@@ -393,18 +393,60 @@
                         </div>
                     </div>
                 </div>
+                <!-- Login/Signup Panel -->
                 <div class="glass-panel rounded-2xl p-8 slideInRight">
-                    <div class="flex justify-center mb-8">
-                        <div class="relative">
-                            <div class="w-24 h-24 rounded-2xl bg-gradient-to-br from-purple-600 to-cyan-500 flex items-center justify-center text-white text-4xl font-bold scaleIn" style="animation-delay: 0.2s">Z</div>
-                            <div class="absolute -inset-2 bg-gradient-to-br from-purple-600 to-cyan-500 rounded-2xl opacity-20 blur-lg"></div>
+                    <div id="auth-panel-container">
+                        <!-- Login form -->
+                        <div id="login-form-container" class="">
+                            <h2 class="text-3xl font-bold text-center text-white mb-2">Welcome Back</h2>
+                            <p class="text-slate-400 text-center mb-6">Sign in to deploy your applications</p>
+                            <form id="login-form" class="space-y-4">
+                                <div>
+                                    <label for="login-email" class="sr-only">Email</label>
+                                    <input type="email" id="login-email" placeholder="Email address" required class="input-field w-full px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30">
+                                </div>
+                                <div>
+                                    <label for="login-password" class="sr-only">Password</label>
+                                    <input type="password" id="login-password" placeholder="Password" required class="input-field w-full px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30">
+                                </div>
+                                <button type="submit" class="btn-primary text-white w-full py-3 rounded-xl font-semibold text-lg">
+                                    Sign In
+                                </button>
+                                <div class="text-center text-slate-400 mt-4">
+                                    Don't have an account? <a href="#" id="show-signup" class="text-purple-400 hover:text-purple-300">Sign up here</a>.
+                                </div>
+                            </form>
+                            <div class="relative flex items-center py-5">
+                                <div class="flex-grow border-t border-slate-700"></div>
+                                <span class="flex-shrink mx-4 text-slate-400 text-sm">OR</span>
+                                <div class="flex-grow border-t border-slate-700"></div>
+                            </div>
+                            <a href="/auth/github" class="group relative overflow-hidden inline-flex items-center justify-center w-full space-x-3 bg-slate-800/50 hover:bg-slate-800/70 text-white py-4 px-6 rounded-xl text-lg font-semibold transition-all border border-slate-700 hover:border-purple-500/30 hover:shadow-lg hover:shadow-purple-500/20 scaleIn" style="animation-delay: 0.3s">
+                                <i class="fab fa-github text-2xl"></i><span>Continue with GitHub</span>
+                            </a>
+                        </div>
+                        <!-- Signup form -->
+                        <div id="signup-form-container" class="hidden">
+                            <h2 class="text-3xl font-bold text-center text-white mb-2">Join Zeeploy</h2>
+                            <p class="text-slate-400 text-center mb-6">Create your account to get started</p>
+                            <form id="signup-form" class="space-y-4">
+                                <div>
+                                    <label for="signup-email" class="sr-only">Email</label>
+                                    <input type="email" id="signup-email" placeholder="Email address" required class="input-field w-full px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30">
+                                </div>
+                                <div>
+                                    <label for="signup-password" class="sr-only">Password</label>
+                                    <input type="password" id="signup-password" placeholder="Password" required class="input-field w-full px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30">
+                                </div>
+                                <button type="submit" class="btn-primary text-white w-full py-3 rounded-xl font-semibold text-lg">
+                                    Sign Up
+                                </button>
+                                <div class="text-center text-slate-400 mt-4">
+                                    Already have an account? <a href="#" id="show-login" class="text-purple-400 hover:text-purple-300">Sign in here</a>.
+                                </div>
+                            </form>
                         </div>
                     </div>
-                    <h2 class="text-3xl font-bold text-center text-white mb-2">Welcome to <span class="text-white font-bold">zeeploy</span></h2>
-                    <p class="text-slate-400 text-center mb-8">Sign in to deploy your applications</p>
-                    <a href="/auth/github" class="group relative overflow-hidden inline-flex items-center justify-center w-full space-x-3 bg-slate-800/50 hover:bg-slate-800/70 text-white py-4 px-6 rounded-xl text-lg font-semibold transition-all border border-slate-700 hover:border-purple-500/30 hover:shadow-lg hover:shadow-purple-500/20 scaleIn" style="animation-delay: 0.3s">
-                        <i class="fab fa-github text-2xl"></i><span>Continue with GitHub</span>
-                    </a>
                     <div class="mt-6 text-center text-slate-400 text-sm">By continuing, you agree to our <a href="#" class="text-purple-400 hover:text-purple-300">Terms of Service</a></div>
                 </div>
             </div>
@@ -490,11 +532,21 @@
             <!-- REPO SELECTION VIEW -->
             <div id="repo-selection-view" class="hidden max-w-4xl mx-auto">
                 <div class="mb-8"><button id="back-to-dashboard-btn" class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Projects</span></button></div>
-                <div class="glass-panel rounded-xl p-6 mb-6">
-                    <h2 class="text-2xl md:text-3xl font-bold mb-2 text-white">Select a Repository</h2>
-                    <p class="text-slate-400 mb-6">Choose a GitHub repository to deploy</p>
-                    <div class="relative mb-6"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="repo-search-input" placeholder="Search repositories..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30"></div>
-                    <div class="glass-panel rounded-lg overflow-hidden"><ul id="repos-list" class="divide-y divide-slate-800/50 max-h-[60vh] overflow-y-auto"></ul></div>
+                <div id="github-not-linked-card" class="glass-panel rounded-xl p-6 mb-6 text-center hidden">
+                    <div class="w-16 h-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-4 mx-auto"><i class="fab fa-github text-3xl text-slate-400"></i></div>
+                    <h2 class="text-2xl font-bold mb-2 text-white">Connect Your GitHub Account</h2>
+                    <p class="text-slate-400 mb-6">You need to link your GitHub account to deploy projects.</p>
+                    <a href="/auth/github/link" class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center justify-center space-x-2 w-full">
+                        <i class="fab fa-github mr-2"></i><span>Link GitHub Account</span>
+                    </a>
+                </div>
+                <div id="repo-list-container">
+                    <div class="glass-panel rounded-xl p-6 mb-6">
+                        <h2 class="text-2xl md:text-3xl font-bold mb-2 text-white">Select a Repository</h2>
+                        <p class="text-slate-400 mb-6">Choose a GitHub repository to deploy</p>
+                        <div class="relative mb-6"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="repo-search-input" placeholder="Search repositories..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30"></div>
+                        <div class="glass-panel rounded-lg overflow-hidden"><ul id="repos-list" class="divide-y divide-slate-800/50 max-h-[60vh] overflow-y-auto"></ul></div>
+                    </div>
                 </div>
             </div>
 
@@ -673,6 +725,8 @@
 
             const api = {
                 getUser: () => fetch('/api/user').then(res => res.ok ? res.json() : Promise.reject(res)),
+                login: (email, password) => fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }).then(res => { if (!res.ok) return res.json().then(err => Promise.reject(err)); return res.json(); }),
+                signup: (email, password) => fetch('/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }).then(res => { if (!res.ok) return res.json().then(err => Promise.reject(err)); return res.json(); }),
                 getDeployments: () => fetch('/api/deployments').then(res => res.json()),
                 getRepos: () => fetch('/api/repos').then(res => res.json()),
                 getLogs: (repoName) => fetch(`/api/logs/${repoName}`).then(res => res.json()),
@@ -729,11 +783,23 @@
             const renderRepoSelection = async () => {
                 if (currentUser.subscriptionStatus !== 'active' && allDeployments.length >= 1) { showNotification('Upgrade to deploy more projects.', 'warning'); showSubscriptionModal(); return; }
                 if (currentUser.subscriptionStatus === 'active' && allDeployments.length >= 5) { showNotification('You have reached the maximum number of deployments for the Pro plan.', 'warning'); return; }
-                const list = document.getElementById('repos-list');
-                list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
+                
+                const githubLinkedCard = document.getElementById('github-not-linked-card');
+                const repoListContainer = document.getElementById('repo-list-container');
+                
+                if (!currentUser.isGithubLinked) {
+                    githubLinkedCard.classList.remove('hidden');
+                    repoListContainer.classList.add('hidden');
+                } else {
+                    githubLinkedCard.classList.add('hidden');
+                    repoListContainer.classList.remove('hidden');
+                    const list = document.getElementById('repos-list');
+                    list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
+                    try { allUserRepos = await api.getRepos(); displayFilteredRepos(''); } 
+                    catch (e) { list.innerHTML = '<li class="px-4 py-6 text-center text-red-400">Error fetching repositories. Please try refreshing.</li>'; }
+                }
+
                 showView('repoSelection');
-                try { allUserRepos = await api.getRepos(); displayFilteredRepos(''); } 
-                catch (e) { list.innerHTML = '<li class="px-4 py-6 text-center text-red-400">Error fetching repositories.</li>'; }
             };
 
             const displayFilteredRepos = (searchTerm) => {
@@ -1093,6 +1159,49 @@
             document.getElementById('clear-logs-btn').addEventListener('click', () => {
                 document.getElementById('logs-body').innerHTML = '';
                 addLogRow('Logs cleared manually');
+            });
+
+            // New: Login/Signup form handlers
+            const loginForm = document.getElementById('login-form');
+            const signupForm = document.getElementById('signup-form');
+            const showSignupBtn = document.getElementById('show-signup');
+            const showLoginBtn = document.getElementById('show-login');
+            const loginFormContainer = document.getElementById('login-form-container');
+            const signupFormContainer = document.getElementById('signup-form-container');
+
+            showSignupBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                loginFormContainer.classList.add('hidden');
+                signupFormContainer.classList.remove('hidden');
+            });
+            showLoginBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                signupFormContainer.classList.add('hidden');
+                loginFormContainer.classList.remove('hidden');
+            });
+            
+            loginForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const email = document.getElementById('login-email').value;
+                const password = document.getElementById('login-password').value;
+                try {
+                    await api.login(email, password);
+                    window.location.reload(); // Reload to fetch user data and show dashboard
+                } catch (error) {
+                    showNotification(`Login failed: ${error.message || 'Invalid email or password'}`, 'error');
+                }
+            });
+            
+            signupForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const email = document.getElementById('signup-email').value;
+                const password = document.getElementById('signup-password').value;
+                try {
+                    await api.signup(email, password);
+                    window.location.reload(); // Reload to fetch user data and show dashboard
+                } catch (error) {
+                    showNotification(`Signup failed: ${error.message || 'An error occurred'}`, 'error');
+                }
             });
             
             init();
