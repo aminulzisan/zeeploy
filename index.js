@@ -30,7 +30,7 @@ const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024; // 2GB in bytes
 // --- NOWPayments API Details ---
 const NOWPAYMENTS_API_KEY = 'REDACTED';
 const NOWPAYMENTS_IPN_SECRET_KEY = 'REDACTED';
-const NOWPAYMENTS_API_URL = 'https://api.nowpayments.io/v1';
+const NOWPAYMENTS_API_URL = '[https://api.nowpayments.io/v1](https://api.nowpayments.io/v1)';
 
 // --- Directory Setup ---
 const LOGS_DIR = path.join(__dirname, 'logs');
@@ -62,7 +62,7 @@ const DeploymentSchema = new mongoose.Schema({
     status: { type: String, default: 'paused', enum: ['deploying', 'running', 'paused', 'failed'] },
     language: { type: String, default: 'unknown' },
     port: { type: Number },
-    subdomain: { type: String, unique: true, sparse: true }, // Changed from previewPath to subdomain
+    subdomain: { type: String, unique: true, sparse: true },
     customDomain: { type: String, unique: true, sparse: true },
 }, { timestamps: true });
 const Deployment = mongoose.model('Deployment', DeploymentSchema);
@@ -109,7 +109,7 @@ app.use((err, req, res, next) => {
 
 // --- Helper Functions ---
 function isSubdomainOfBase(hostname, baseDomain) {
-    if (hostname === baseDomain) return false; // Base domain itself is not a subdomain
+    if (hostname === baseDomain) return false;
     return hostname.endsWith('.' + baseDomain);
 }
 
@@ -346,11 +346,10 @@ app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), 
 async function generateUniqueSubdomain(baseName) {
     let subdomain = baseName.toLowerCase()
         .replace(/[^a-z0-9-]/g, '-')
-        .replace(/^-+|-+$/g, '') // Remove leading/trailing dashes
-        .replace(/--+/g, '-')    // Replace multiple dashes with single dash
-        .substring(0, 20);       // Limit length
+        .replace(/^-+|-+$/g, '')
+        .replace(/--+/g, '-')
+        .substring(0, 20);
     
-    // Ensure it doesn't start with a number or dash
     if (/^[0-9-]/.test(subdomain)) {
         subdomain = 'app-' + subdomain;
     }
@@ -370,7 +369,6 @@ async function generateUniqueSubdomain(baseName) {
 app.get('/api/deployments', ensureAuthenticated, async (req, res) => {
     try {
         const deployments = await Deployment.find({ userId: req.user._id });
-        // Transform the response to include subdomain URLs
         const deploymentsWithUrls = deployments.map(deployment => {
             const deploymentObj = deployment.toObject();
             if (deployment.subdomain) {
@@ -387,7 +385,7 @@ app.get('/api/deployments', ensureAuthenticated, async (req, res) => {
 
 app.get('/api/repos', ensureAuthenticated, async (req, res) => {
     try {
-        const response = await axios.get('https://api.github.com/user/repos?type=all&sort=updated&per_page=100', {
+        const response = await axios.get('[https://api.github.com/user/repos?type=all&sort=updated&per_page=100](https://api.github.com/user/repos?type=all&sort=updated&per_page=100)', {
             headers: {
                 'Authorization': `token ${req.user.accessToken}`,
                 'User-Agent': 'Zeeploy-App'
@@ -468,7 +466,6 @@ app.get('/api/deploy', ensureAuthenticated, async (req, res) => {
     }
 });
 
-// Updated domain management endpoints
 app.post('/api/deployments/:repoName/domain', ensureAuthenticated, async (req, res) => {
     try {
         const { repoName } = req.params;
@@ -643,7 +640,6 @@ app.get('/api/check-domain/:domain', ensureAuthenticated, async (req, res) => {
     }
 });
 
-// --- Updated Caddy On-Demand TLS "ask" endpoint ---
 app.get('/api/check-domain-tls', async (req, res) => {
     const domain = req.query.domain;
     const timestamp = new Date().toISOString();
@@ -662,14 +658,12 @@ app.get('/api/check-domain-tls', async (req, res) => {
     try {
         let deployment;
         
-        // Check if it's a custom domain
         if (!domain.endsWith('.' + BASE_DOMAIN)) {
             deployment = await Deployment.findOne({ 
                 customDomain: domain,
                 status: 'running'
             }).populate('userId');
         } else {
-            // Check if it's a subdomain deployment
             const subdomain = getSubdomainFromHostname(domain, BASE_DOMAIN);
             if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
                 deployment = await Deployment.findOne({ 
@@ -703,7 +697,6 @@ app.get('/api/domain-debug/:domain', ensureAuthenticated, async (req, res) => {
     try {
         let deployment;
         
-        // Check both custom domain and subdomain
         if (domain.endsWith('.' + BASE_DOMAIN)) {
             const subdomain = getSubdomainFromHostname(domain, BASE_DOMAIN);
             deployment = await Deployment.findOne({ subdomain: subdomain }).populate('userId');
@@ -759,7 +752,6 @@ app.get('/api/check-domain-status/:domain', ensureAuthenticated, async (req, res
     try {
         let deployment;
         
-        // Check if it's a subdomain or custom domain
         if (domain.endsWith('.' + BASE_DOMAIN)) {
             const subdomain = getSubdomainFromHostname(domain, BASE_DOMAIN);
             deployment = await Deployment.findOne({ subdomain: subdomain, userId: req.user._id });
@@ -809,7 +801,6 @@ app.get('/api/check-domain-status/:domain', ensureAuthenticated, async (req, res
     }
 });
 
-// --- Logs and Env Vars Routes ---
 app.get('/api/logs/:repoName', ensureAuthenticated, async (req, res) => {
     try {
         const { repoName } = req.params;
@@ -912,7 +903,6 @@ app.post('/api/vars/:repoName', ensureAuthenticated, async (req, res) => {
     }
 });
 
-// --- Health Check Helper ---
 async function performHealthCheck(port, retries = 5, delay = 5000) {
     for (let i = 0; i < retries; i++) {
         try {
@@ -927,8 +917,6 @@ async function performHealthCheck(port, retries = 5, delay = 5000) {
     return false;
 }
 
-// --- Core Deployment Logic ---
-// --- Core Deployment Logic ---
 async function triggerDirectExecutionDeployment(deployment, user, envVars, logger, buildCommand, startCommand) {
     const { repoUrl, repoName } = deployment;
     const cloneDir = path.join(__dirname, 'repos', repoName);
@@ -947,7 +935,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         fs.writeFileSync(logFilePath, `--- NEW DEPLOYMENT ATTEMPT: ${new Date().toISOString()} ---\n`);
         appendToLog(`Starting deployment for ${repoName} on new port ${newPort}...`);
 
-        // Update deployment status to deploying immediately
         await Deployment.findByIdAndUpdate(deployment._id, {
             status: 'deploying',
             port: newPort
@@ -990,14 +977,11 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         newProcess.stdout.on('data', appendToLog);
         newProcess.stderr.on('data', appendToLog);
 
-        // Update the deployment status to running as soon as the process starts
-        // This makes the app immediately available through the reverse proxy
         await Deployment.findByIdAndUpdate(deployment._id, {
             status: 'running',
             port: newPort
         });
         
-        // Log the subdomain URL immediately so it's visible to the user
         const subdomainUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
         appendToLog(`Application starting. It will be available at: ${subdomainUrl}`);
         
@@ -1013,11 +997,9 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             });
         }
 
-        // Monitor the process for unexpected exits
         newProcess.on('close', (code, signal) => {
             appendToLog(`\n--- APPLICATION EXITED ---\nProcess for ${repoName} on port ${newPort} exited with code ${code}, signal ${signal}.`);
             const currentActive = activeDeployments[repoUrl];
-            // Only update status if this specific process was the active one
             if (currentActive && currentActive.process && currentActive.process.pid === newProcess.pid) {
                 delete activeDeployments[repoUrl];
                 Deployment.updateOne({ _id: deployment._id }, { status: 'failed' }).exec();
@@ -1030,7 +1012,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' }).exec();
         });
 
-        // Store the process in active deployments immediately
         activeDeployments[repoUrl] = { process: newProcess, port: newPort };
 
         appendToLog(`Waiting for application on port ${newPort} to become healthy...`);
@@ -1064,7 +1045,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
     }
 }
 
-// --- Server Startup Logic ---
 async function redeployOnStartup() {
     console.log('Checking for deployments to restart...');
     try {
@@ -1101,7 +1081,6 @@ async function redeployOnStartup() {
     }
 }
 
-// --- Global Error Handlers & Graceful Shutdown ---
 process.on('uncaughtException', (err) => console.error('Uncaught Exception:', err));
 process.on('unhandledRejection', (reason, promise) => console.error('Unhandled Rejection at:', promise, 'reason:', reason));
 
@@ -1118,7 +1097,6 @@ const cleanup = async () => {
 process.on('SIGTERM', cleanup);
 process.on('SIGINT', cleanup);
 
-// --- Health Check Route ---
 app.get('/health', (req, res) => {
     res.status(200).json({
         uptime: process.uptime(),
@@ -1128,7 +1106,6 @@ app.get('/health', (req, res) => {
     });
 });
 
-// --- DEBUGGING ENDPOINT ---
 app.get('/api/deployments/debug', ensureAuthenticated, async (req, res) => {
     try {
         const deployments = await Deployment.find({ userId: req.user._id }).select('_id repoName subdomain repoUrl customDomain status port');
@@ -1150,7 +1127,6 @@ app.get('/api/deployments/debug', ensureAuthenticated, async (req, res) => {
     }
 });
 
-// --- Main function to start the application ---
 async function startServer() {
     try {
         console.log('Attempting to connect to MongoDB...');
