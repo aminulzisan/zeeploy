@@ -726,6 +726,7 @@
 
             const api = {
                 getUser: () => apiFetch('/api/user'),
+                // *** FIX: Point to the alternative /api/email endpoint ***
                 saveEmail: (email) => apiFetch('/api/email', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1203,4 +1204,3 @@
 </body>
 
 </html>
-
