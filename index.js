@@ -14,6 +14,7 @@ const Tail = require('tail').Tail;
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const dns = require('dns');
 const nodemailer = require('nodemailer');
+const jwt = require('jsonwebtoken');
 
 // --- Environment & Setup ---
 const execPromise = util.promisify(exec);
@@ -32,32 +33,9 @@ const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
 const GITHUB_APP_ID = '1786166';
 const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET || '94dd23d0843963b902627d7145b8988c0e194746';
 // Replace this with the content of the private key file you downloaded from GitHub
-const GITHUB_PRIVATE_KEY = `REDACTED_PRIVATE_KEY_HEADER
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
-REDACTED
+const GITHUB_PRIVATE_KEY = `
+REDACTED_PRIVATE_KEY_HEADER
+...
 REDACTED_PRIVATE_KEY_FOOTER
 `;
 
@@ -596,11 +574,13 @@ app.post('/api/webhook/github', async (req, res) => {
             return res.status(401).send('Invalid signature');
         }
         
+        const payload = JSON.parse(req.body.toString());
+        const installationId = payload.installation.id;
+
         if (event !== 'push') {
             return res.status(200).send('Event not handled');
         }
         
-        const payload = JSON.parse(req.body.toString());
         const repoUrl = payload.repository.clone_url;
         const commitSha = payload.head_commit?.id;
         const commitMessage = payload.head_commit?.message || 'No commit message';
@@ -686,24 +666,51 @@ app.get('/auth/github', passport.authenticate('github', { scope: ['repo', 'user'
 app.get('/auth/github/callback', passport.authenticate('github', { 
     failureRedirect: '/' 
 }), (req, res) => {
-    // After successful OAuth, redirect user to the app installation page
-    const appInstallationUrl = `https://github.com/apps/zeeploy-xyz/installations/new/permissions?target_id=${req.user.githubId}`;
-    res.redirect(appInstallationUrl);
+    try {
+        if (!req.user || !req.user.githubId) {
+            console.error('Passport failed to serialize user or githubId is missing.');
+            return res.status(500).json({ error: 'Authentication failed. Please try again.' });
+        }
+        // After successful OAuth, redirect user to the app installation page
+        const appInstallationUrl = `https://github.com/apps/zeeploy-xyz/installations/new?target_id=${req.user.githubId}`;
+        res.redirect(appInstallationUrl);
+    } catch (error) {
+        console.error('Redirect to app installation page failed:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
 });
 
 // NEW: Route to handle GitHub App Installation callback
 app.get('/auth/github-app/callback', async (req, res) => {
     try {
-        const { installation_id, setup_action } = req.query;
+        const { installation_id, setup_action, code } = req.query;
 
         if (!installation_id) {
             return res.status(400).json({ error: 'Installation ID is missing.' });
         }
+        
+        // Find the user associated with this installation callback.
+        // We'll use the 'code' parameter to find the user via the OAuth flow.
+        const response = await axios.post(
+            'https://github.com/login/oauth/access_token',
+            {
+                client_id: process.env.GITHUB_CLIENT_ID || 'Iv23liQi38a1BlM01xHf',
+                client_secret: process.env.GITHUB_CLIENT_SECRET || '94dd23d0843963b902627d7145b8988c0e194746',
+                code: code,
+            },
+            { headers: { Accept: 'application/json' } }
+        );
+        const userResponse = await axios.get('https://api.github.com/user', {
+            headers: {
+                Authorization: `token ${response.data.access_token}`,
+                'User-Agent': 'Zeeploy-App',
+            },
+        });
 
-        // Find the user who just installed the app
-        const user = req.user;
+        const user = await User.findOne({ githubId: userResponse.data.id });
+        
         if (!user) {
-            return res.status(401).json({ error: 'User not authenticated.' });
+            return res.status(401).json({ error: 'User not found in database.' });
         }
 
         // Save the installation_id to the user's document in the database
