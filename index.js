@@ -13,7 +13,6 @@ const axios = require('axios');
 const Tail = require('tail').Tail;
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const dns = require('dns');
-const nodemailer = require('nodemailer');
 
 // --- Environment & Setup ---
 const execPromise = util.promisify(exec);
@@ -30,19 +29,6 @@ const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
 const NOWPAYMENTS_API_KEY = 'REDACTED';
 const NOWPAYMENTS_IPN_SECRET_KEY = 'REDACTED';
 const NOWPAYMENTS_API_URL = 'https://api.nowpayments.io/v1';
-
-// --- Email Configuration ---
-const emailConfig = {
-    host: 'REDACTED',
-    port: 465,
-    secure: true, // use SSL
-    auth: {
-        user: 'REDACTED',
-        pass: 'ZISAN#3344'
-    }
-};
-const mailer = nodemailer.createTransport(emailConfig);
-
 
 // --- Directory Setup ---
 const LOGS_DIR = path.join(__dirname, 'logs');
@@ -63,7 +49,6 @@ const portRegistry = new Set();
 const UserSchema = new mongoose.Schema({
     githubId: { type: String, required: true, unique: true },
     username: { type: String, required: true },
-    email: { type: String },
     accessToken: { type: String, required: true },
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
@@ -76,7 +61,6 @@ const DeploymentSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     repoUrl: { type: String, required: true, unique: true },
     repoName: { type: String, required: true },
-    deploymentType: { type: String, default: 'nodejs', enum: ['nodejs', 'static'] },
     buildCommand: { type: String },
     startCommand: { type: String },
     status: { type: String, default: 'paused', enum: ['deploying', 'running', 'paused', 'failed'] },
@@ -119,79 +103,6 @@ app.use(session({
 app.use(passport.initialize());
 app.use(passport.session());
 
-// --- Email Helper Functions ---
-const sendEmail = async (to, subject, html) => {
-    if (!to) {
-        console.warn(`Attempted to send email with no recipient. Subject: ${subject}`);
-        return;
-    }
-    try {
-        await mailer.sendMail({
-            from: '"Zeeploy" <REDACTED>',
-            to,
-            subject,
-            html
-        });
-        console.log(`Email sent to ${to} with subject: ${subject}`);
-    } catch (error) {
-        console.error(`Failed to send email to ${to}:`, error);
-    }
-};
-
-const getWelcomeEmailHTML = (username) => `
-<div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden;">
-  <div style="background-color: #8b5cf6; color: white; padding: 20px; text-align: center;">
-    <h1 style="margin: 0; font-size: 24px;">Welcome to Zeeploy!</h1>
-  </div>
-  <div style="padding: 20px;">
-    <h2 style="color: #8b5cf6;">Hello, ${username}!</h2>
-    <p>We're thrilled to have you on board. Zeeploy makes deploying your applications a breeze.</p>
-    <p>You can now connect your GitHub repositories and deploy your projects in just a few clicks. Get ready to experience the future of cloud deployment.</p>
-    <a href="https://${MAIN_APP_DOMAIN}" style="display: inline-block; background-color: #8b5cf6; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; margin-top: 15px;">Go to Dashboard</a>
-    <p style="margin-top: 20px;">Happy deploying!</p>
-    <p><strong>The Zeeploy Team</strong></p>
-  </div>
-  <div style="background-color: #f7f7f7; color: #777; padding: 15px; text-align: center; font-size: 12px;">
-    <p>You received this email because you signed up on Zeeploy.xyz.</p>
-  </div>
-</div>`;
-
-const getDeploymentSuccessEmailHTML = (username, repoName, url) => `
-<div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden;">
-  <div style="background-color: #10b981; color: white; padding: 20px; text-align: center;">
-    <h1 style="margin: 0; font-size: 24px;">Deployment Successful!</h1>
-  </div>
-  <div style="padding: 20px;">
-    <h2 style="color: #10b981;">Hi, ${username}!</h2>
-    <p>Great news! Your project <strong>${repoName}</strong> has been successfully deployed.</p>
-    <p>Your application is now live and accessible at the following URL:</p>
-    <p style="text-align: center; margin: 20px 0;">
-      <a href="${url}" style="display: inline-block; background-color: #10b981; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px;">Visit Your App</a>
-    </p>
-    <p>You can manage your deployment, view logs, and set environment variables from your Zeeploy dashboard.</p>
-    <p style="margin-top: 20px;">Happy coding!</p>
-    <p><strong>The Zeeploy Team</strong></p>
-  </div>
-</div>`;
-
-const getDomainConnectedEmailHTML = (username, repoName, domain) => `
-<div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden;">
-  <div style="background-color: #3b82f6; color: white; padding: 20px; text-align: center;">
-    <h1 style="margin: 0; font-size: 24px;">Domain Connected!</h1>
-  </div>
-  <div style="padding: 20px;">
-    <h2 style="color: #3b82f6;">Hi, ${username}!</h2>
-    <p>Your custom domain <strong>${domain}</strong> is now successfully connected to your project <strong>${repoName}</strong>.</p>
-    <p>You can now access your application at:</p>
-    <p style="text-align: center; margin: 20px 0;">
-      <a href="https://${domain}" style="display: inline-block; background-color: #3b82f6; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px;">https://${domain}</a>
-    </p>
-    <p>If you have any questions, feel free to reach out to our support.</p>
-    <p><strong>The Zeeploy Team</strong></p>
-  </div>
-</div>`;
-
-
 // --- Helper Functions ---
 function isSubdomainOfBase(hostname, baseDomain) {
     if (hostname === baseDomain) return false;
@@ -217,6 +128,14 @@ function releasePort(port) {
     portRegistry.delete(port);
 }
 
+/**
+ * @function detectLanguage
+ * @param {string} projectPath - The path to the project directory.
+ * @returns {string} The detected language ('nodejs', 'python', 'go'), or 'unknown' if not found.
+ * @description
+ * This function checks for common language-specific files in a project
+ * to determine the primary programming language.
+ */
 async function detectLanguage(projectPath) {
     const files = await fs.promises.readdir(projectPath);
     if (files.includes('package.json')) return 'nodejs';
@@ -225,67 +144,104 @@ async function detectLanguage(projectPath) {
     return 'unknown';
 }
 
-// --- Proxy Middleware ---
+// --- Proxy Middleware (Fixed) ---
 app.use(async (req, res, next) => {
     try {
         const hostname = req.hostname;
         let deployment;
 
+        console.log(`[Proxy] Incoming request for hostname: ${hostname}`);
+
+        // Skip proxy for main app domains and localhost
         if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost') {
             return next();
         }
 
+        // Handle custom domains
         if (!hostname.endsWith('.' + BASE_DOMAIN)) {
-            deployment = await Deployment.findOne({ customDomain: hostname, status: 'running' }).populate('userId');
+            deployment = await Deployment.findOne({ 
+                customDomain: hostname, 
+                status: 'running' 
+            }).populate('userId');
+            console.log(`[Proxy] Custom domain lookup for ${hostname}:`, deployment ? 'found' : 'not found');
         } 
+        // Handle subdomains
         else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
             const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
             if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
-                deployment = await Deployment.findOne({ subdomain: subdomain, status: 'running' }).populate('userId');
+                deployment = await Deployment.findOne({ 
+                    subdomain: subdomain, 
+                    status: 'running' 
+                }).populate('userId');
+                console.log(`[Proxy] Subdomain lookup for ${subdomain}:`, deployment ? 'found' : 'not found');
             }
         }
 
-        if (deployment) {
+        if (deployment && deployment.port) {
             const user = deployment.userId;
+            console.log(`[Proxy] Found deployment for ${hostname}, port: ${deployment.port}`);
+
+            // Check bandwidth limits for trial users
             if (user && user.subscriptionStatus === 'trial' && user.bandwidthUsed >= TRIAL_BANDWIDTH_LIMIT) {
                 return res.status(402).send('<h1>402 Payment Required</h1><p>Trial bandwidth limit exceeded. Please upgrade to a Pro plan.</p>');
             }
 
-            // Handle static deployments
-            if (deployment.deploymentType === 'static') {
-                const staticPath = path.join(REPOS_DIR, deployment.repoName);
-                 // This will serve index.html for root requests to the directory
-                return express.static(staticPath, { index: 'index.html' })(req, res, next);
-            }
-
-            // Handle dynamic deployments
-            if (deployment.port) {
-                const proxy = createProxyMiddleware({
-                    target: `http://localhost:${deployment.port}`,
-                    changeOrigin: true, ws: true, logLevel: 'warn', timeout: 30000, proxyTimeout: 30000,
-                    onError: (err, req, res) => {
-                        if (!res.headersSent) res.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable.</p>');
-                    },
-                    onProxyRes: (proxyRes, req, res) => {
-                        if (user && user.subscriptionStatus === 'trial') {
-                            let totalSize = 0;
-                            const originalWrite = res.write;
-                            const originalEnd = res.end;
-                            res.write = function(chunk) {
-                                if (chunk) totalSize += Buffer.byteLength(chunk);
-                                return originalWrite.apply(res, arguments);
-                            };
-                            res.end = function(chunk) {
-                                if (chunk) totalSize += Buffer.byteLength(chunk);
-                                if (totalSize > 0) User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalSize } }).exec().catch(console.error);
-                                return originalEnd.apply(res, arguments);
-                            };
-                        }
+            const proxy = createProxyMiddleware({
+                target: `http://localhost:${deployment.port}`,
+                changeOrigin: true,
+                ws: true,
+                logLevel: 'warn',
+                timeout: 30000,
+                proxyTimeout: 30000,
+                onError: (err, req, res) => {
+                    console.error(`[Proxy] Error for ${hostname}:`, err.message);
+                    if (!res.headersSent) {
+                        res.status(502).send(`
+                            <h1>502 Bad Gateway</h1>
+                            <p>The application is temporarily unavailable.</p>
+                            <p>This might be because:</p>
+                            <ul>
+                                <li>The application is starting up</li>
+                                <li>The application has crashed</li>
+                                <li>The port is not accessible</li>
+                            </ul>
+                            <p>Please try again in a few moments.</p>
+                        `);
                     }
-                });
-                return proxy(req, res, next);
-            }
+                },
+                onProxyReq: (proxyReq, req, res) => {
+                    console.log(`[Proxy] Forwarding ${req.method} ${req.url} to port ${deployment.port}`);
+                },
+                onProxyRes: (proxyRes, req, res) => {
+                    // Track bandwidth usage for trial users
+                    if (user && user.subscriptionStatus === 'trial') {
+                        let totalSize = 0;
+                        const originalWrite = res.write;
+                        const originalEnd = res.end;
+
+                        res.write = function(chunk) {
+                            if (chunk) totalSize += Buffer.byteLength(chunk);
+                            return originalWrite.apply(res, arguments);
+                        };
+
+                        res.end = function(chunk) {
+                            if (chunk) totalSize += Buffer.byteLength(chunk);
+                            if (totalSize > 0) {
+                                User.findByIdAndUpdate(user._id, { 
+                                    $inc: { bandwidthUsed: totalSize } 
+                                }).exec().catch(console.error);
+                            }
+                            return originalEnd.apply(res, arguments);
+                        };
+                    }
+                }
+            });
+
+            return proxy(req, res, next);
+        } else {
+            console.log(`[Proxy] No deployment found for ${hostname}`);
         }
+
         next();
     } catch (error) {
         console.error('[Proxy] Middleware error:', error);
@@ -299,31 +255,21 @@ app.use(express.static(__dirname));
 passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
-    callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
-    scope: ['user:email', 'repo']
+    callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`
 },
 async (accessToken, refreshToken, profile, done) => {
     try {
         let user = await User.findOne({ githubId: profile.id });
-        const primaryEmail = profile.emails && profile.emails.find(e => e.primary);
-
         if (!user) {
             user = await User.create({
                 githubId: profile.id,
                 username: profile.username,
-                email: primaryEmail ? primaryEmail.value : null,
                 accessToken,
                 trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
             });
-            if (user.email) {
-                await sendEmail(user.email, 'Welcome to Zeeploy!', getWelcomeEmailHTML(user.username));
-            }
         } else {
             user.username = profile.username;
             user.accessToken = accessToken;
-            if (!user.email && primaryEmail) {
-                user.email = primaryEmail.value;
-            }
             await user.save();
         }
         done(null, user);
@@ -339,6 +285,7 @@ passport.deserializeUser(async (id, done) => {
         const user = await User.findById(id);
         done(null, user);
     } catch (err) {
+        console.error('Deserialize user error:', err);
         done(err, null);
     }
 });
@@ -373,26 +320,6 @@ app.get('/api/user', async (req, res) => {
         res.status(500).json({ error: 'Internal server error' });
     }
 });
-
-app.post('/api/user/email', ensureAuthenticated, async (req, res) => {
-    try {
-        const { email } = req.body;
-        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            return res.status(400).json({ error: 'Invalid email format.' });
-        }
-        const user = await User.findById(req.user.id);
-        const isNewEmail = !user.email;
-        user.email = email;
-        await user.save();
-        if (isNewEmail) {
-            await sendEmail(user.email, 'Welcome to Zeeploy!', getWelcomeEmailHTML(user.username));
-        }
-        res.json({ message: 'Email saved successfully.' });
-    } catch (error) {
-        res.status(500).json({ error: 'Failed to save email.' });
-    }
-});
-
 
 app.get('/api/logout', (req, res, next) => {
     req.logout(function(err) {
@@ -528,7 +455,14 @@ async function performHealthCheck(port, retries = 5, delay = 5000) {
 app.get('/api/deployments', ensureAuthenticated, async (req, res) => {
     try {
         const deployments = await Deployment.find({ userId: req.user._id });
-        res.json(deployments);
+        const deploymentsWithUrls = deployments.map(deployment => {
+            const deploymentObj = deployment.toObject();
+            if (deployment.subdomain) {
+                deploymentObj.subdomainUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
+            }
+            return deploymentObj;
+        });
+        res.json(deploymentsWithUrls);
     } catch (error) {
         console.error('Fetch deployments error:', error);
         res.status(500).json({ error: 'Failed to fetch deployments' });
@@ -550,6 +484,7 @@ app.get('/api/repos', ensureAuthenticated, async (req, res) => {
     }
 });
 
+// --- Fixed Deploy Route ---
 app.get('/api/deploy', ensureAuthenticated, async (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
@@ -570,199 +505,534 @@ app.get('/api/deploy', ensureAuthenticated, async (req, res) => {
     req.on('close', () => clearInterval(heartbeat));
 
     try {
-        const { repoUrl, buildCommand, startCommand, deploymentType } = req.query;
-        if (!repoUrl || !deploymentType) return logger({ log: 'Error: Repo URL and deployment type are required.', done: true });
-        if (deploymentType === 'nodejs' && !startCommand) return logger({ log: 'Error: Start Command is required for Node.js apps.', done: true });
-        if (activeDeployments[repoUrl]?.status === 'deploying') return logger({ log: 'Deployment already in progress.', done: true });
+        if (req.user.subscriptionStatus === 'inactive' || (req.user.subscriptionStatus === 'trial' && new Date() >= new Date(req.user.trialEnds))) {
+            logger({ log: "Your subscription is inactive or your trial has expired. Please upgrade.", done: true });
+            return;
+        }
+
+        const { repoUrl, buildCommand, startCommand } = req.query;
+        if (!repoUrl || !startCommand) {
+            logger({ log: 'Error: Repository URL and Start Command are required.', done: true });
+            return;
+        }
+
+        if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
+            logger({ log: 'A deployment for this repository is already in progress.', done: true });
+            return;
+        }
 
         let deployment = await Deployment.findOne({ repoUrl, userId: req.user._id });
+
         if (!deployment) {
             const repoName = repoUrl.split('/').pop().replace('.git', '');
+            const subdomain = await generateUniqueSubdomain(repoName);
             deployment = await Deployment.create({
-                userId: req.user._id, repoUrl, repoName, deploymentType,
-                subdomain: await generateUniqueSubdomain(repoName),
-                buildCommand: buildCommand || null, startCommand: startCommand || null, status: 'deploying'
+                userId: req.user._id,
+                repoUrl,
+                repoName,
+                subdomain,
+                buildCommand: buildCommand || null,
+                startCommand,
+                status: 'deploying'
             });
         } else {
-            deployment.set({ buildCommand, startCommand, deploymentType, status: 'deploying' });
-            if (!deployment.subdomain) deployment.subdomain = await generateUniqueSubdomain(deployment.repoName);
+            if (!deployment.subdomain) {
+                deployment.subdomain = await generateUniqueSubdomain(deployment.repoName);
+            }
+            deployment.buildCommand = buildCommand || deployment.buildCommand;
+            deployment.startCommand = startCommand;
+            deployment.status = 'deploying';
             await deployment.save();
         }
+
+        const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
         
         activeDeployments[repoUrl] = { status: 'deploying' };
-        await triggerDeployment(deployment, req.user, logger);
+        await triggerDirectExecutionDeployment(deployment, req.user, envVars, logger, buildCommand, startCommand);
 
     } catch (error) {
-        logger({ log: `Error: ${error.message}`, done: true });
+        console.error('Deploy error:', error);
+        logger({ log: `Error starting deployment: ${error.message}`, done: true });
         if (req.query.repoUrl) delete activeDeployments[req.query.repoUrl];
     }
 });
 
-async function triggerDeployment(deployment, user, logger) {
-    const { repoUrl, repoName, buildCommand, startCommand, deploymentType } = deployment;
+// --- Fixed Deployment Function ---
+async function triggerDirectExecutionDeployment(deployment, user, envVars, logger, buildCommand, startCommand) {
+    const { repoUrl, repoName } = deployment;
     const cloneDir = path.join(REPOS_DIR, repoName);
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
     
-    if (activeDeployments[repoUrl]?.process) {
+    // Clean up previous deployment
+    if (activeDeployments[repoUrl] && activeDeployments[repoUrl].process) {
         try {
+            const oldPort = activeDeployments[repoUrl].port;
             process.kill(-activeDeployments[repoUrl].process.pid, 'SIGTERM');
-            if (activeDeployments[repoUrl].port) releasePort(activeDeployments[repoUrl].port);
-        } catch (e) {}
+            if (oldPort) releasePort(oldPort);
+            appendToLog('Terminated previous process for this deployment.');
+            await new Promise(resolve => setTimeout(resolve, 2000));
+        } catch (e) {
+            appendToLog(`Error terminating previous process: ${e.message}`);
+        }
+        delete activeDeployments[repoUrl];
     }
     
+    const newPort = generateRandomPort();
+    let newProcess = null;
+
     const appendToLog = (data) => {
-        const plain = data.toString().replace(/[\u001b\u009b][[()#;?]*.?[0-9]{1,4}(?:;[0-9]{0,4})*.?[0-9A-ORZcf-nqry=><]/g, '');
-        logger({ log: plain });
-        fs.appendFileSync(logFilePath, plain + '\n');
+        const plainMessage = data.toString().replace(/[\u001b\u009b][[()#;?]*.?[0-9]{1,4}(?:;[0-9]{0,4})*.?[0-9A-ORZcf-nqry=><]/g, '');
+        if (logger) logger({ log: plainMessage });
+        try {
+            fs.appendFileSync(logFilePath, plainMessage + '\n');
+        } catch (err) {
+            console.error('Error writing to log file:', err);
+        }
     };
 
-    let newPort = null;
     try {
-        fs.writeFileSync(logFilePath, `--- DEPLOYMENT: ${new Date().toISOString()} ---\n`);
-        appendToLog(`Deploying ${repoName} as ${deploymentType}...`);
-        
+        fs.writeFileSync(logFilePath, `--- NEW DEPLOYMENT: ${new Date().toISOString()} ---\n`);
+        appendToLog(`Starting deployment for ${repoName} on port ${newPort}...`);
+
+        await Deployment.findByIdAndUpdate(deployment._id, {
+            status: 'deploying',
+            port: newPort
+        });
+
+        // Clean clone directory
         await fs.promises.rm(cloneDir, { recursive: true, force: true }).catch(() => {});
+        
+        // Clone repository
         const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
+        appendToLog(`Cloning repository from ${repoUrl}...`);
         await execPromise(`git clone --depth 1 "${authenticatedUrl}" "${cloneDir}"`);
-        appendToLog('Repo cloned.');
+        appendToLog('Repository cloned successfully.');
         
-        deployment.language = await detectLanguage(cloneDir);
+        // Detect the language before the build phase
+        const detectedLanguage = await detectLanguage(cloneDir);
+        appendToLog(`Detected language: ${detectedLanguage}`);
+        await Deployment.findByIdAndUpdate(deployment._id, { language: detectedLanguage });
         
-        if (buildCommand) {
-            appendToLog(`Build command: ${buildCommand}`);
+        // Build phase
+        if (buildCommand && buildCommand.trim() !== '') {
+            appendToLog(`Running build command: ${buildCommand}`);
+            const buildProcess = exec(buildCommand, { cwd: cloneDir, timeout: 300000 });
+            buildProcess.stdout.on('data', appendToLog);
+            buildProcess.stderr.on('data', appendToLog);
+
             await new Promise((resolve, reject) => {
-                const p = exec(buildCommand, { cwd: cloneDir });
-                p.stdout.on('data', appendToLog); p.stderr.on('data', appendToLog);
-                p.on('close', code => code === 0 ? resolve() : reject(new Error(`Build failed with exit code: ${code}`)));
+                buildProcess.on('close', code => {
+                    if (code === 0) {
+                        appendToLog('Build completed successfully.');
+                        resolve();
+                    } else {
+                        reject(new Error(`Build process failed with exit code ${code}`));
+                    }
+                });
+                buildProcess.on('error', err => reject(new Error(`Build process error: ${err.message}`)));
             });
+        } else {
+            appendToLog('No build command specified, skipping build phase.');
         }
 
-        if (deploymentType === 'static') {
-            deployment.status = 'running';
-            deployment.port = null; // No port for static
-            await deployment.save();
-            appendToLog('Static deployment successful.');
-            const url = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
-            if (user.email) await sendEmail(user.email, `Deployment Success: ${repoName}`, getDeploymentSuccessEmailHTML(user.username, repoName, url));
-            logger({ log: `🚀 Live at: ${url}`, done: true, deployment: deployment.toObject() });
-            delete activeDeployments[repoUrl];
-            return;
-        }
+        // Start application
+        appendToLog(`Starting application with command: ${startCommand}`);
+        const processEnv = { 
+            ...process.env, 
+            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}), 
+            PORT: newPort.toString(), 
+            NODE_ENV: 'production' 
+        };
 
-        // Dynamic (Node.js) deployment continues
-        newPort = generateRandomPort();
-        deployment.port = newPort;
-        appendToLog(`Starting on port ${newPort} with: ${startCommand}`);
-        const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
-        const processEnv = { ...process.env, ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}), PORT: newPort };
-        const newProcess = spawn(startCommand, [], { cwd: cloneDir, env: processEnv, shell: true, detached: true });
-        newProcess.stdout.on('data', appendToLog); newProcess.stderr.on('data', appendToLog);
+        newProcess = spawn(startCommand, [], { 
+            cwd: cloneDir, 
+            env: processEnv, 
+            shell: true, 
+            detached: true, 
+            stdio: ['ignore', 'pipe', 'pipe'] 
+        });
         
-        activeDeployments[repoUrl] = { process: newProcess, port: newPort, status: 'running' };
-        newProcess.on('close', async (code) => {
-            if (activeDeployments[repoUrl]?.process?.pid === newProcess.pid) {
+        newProcess.stdout.on('data', appendToLog);
+        newProcess.stderr.on('data', appendToLog);
+
+        // Update deployment status
+        await Deployment.findByIdAndUpdate(deployment._id, {
+            status: 'running',
+            port: newPort,
+            buildCommand: buildCommand || null,
+            startCommand
+        });
+        
+        const subdomainUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
+        appendToLog(`Application started. Checking health on port ${newPort}...`);
+        
+        // Store process info
+        activeDeployments[repoUrl] = { 
+            process: newProcess, 
+            port: newPort,
+            status: 'running'
+        };
+
+        // Set up process event handlers
+        newProcess.on('close', async (code, signal) => {
+            appendToLog(`Process exited with code ${code}, signal ${signal}`);
+            const currentActive = activeDeployments[repoUrl];
+            if (currentActive && currentActive.process && currentActive.process.pid === newProcess.pid) {
                 delete activeDeployments[repoUrl];
                 releasePort(newPort);
                 await Deployment.updateOne({ _id: deployment._id }, { status: 'failed' });
+                appendToLog(`Deployment status set to 'failed'.`);
             }
         });
 
-        if (!await performHealthCheck(newPort)) throw new Error('Health check failed.');
+        newProcess.on('error', async (err) => {
+            appendToLog(`Process error: ${err.message}`);
+            await Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' });
+            delete activeDeployments[repoUrl];
+            releasePort(newPort);
+        });
+
+        // Health check
+        appendToLog(`Performing health check on port ${newPort}...`);
+        const isHealthy = await performHealthCheck(newPort);
         
-        deployment.status = 'running';
-        await deployment.save();
-        const url = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
-        if (user.email) await sendEmail(user.email, `Deployment Success: ${repoName}`, getDeploymentSuccessEmailHTML(user.username, repoName, url));
-        logger({ log: `🚀 Live at: ${url}`, done: true, deployment: deployment.toObject() });
+        if (!isHealthy) {
+            throw new Error(`Application failed health check on port ${newPort}`);
+        }
+
+        appendToLog('Health check passed successfully!');
+        appendToLog(`Deployment completed successfully. Application is live at: ${subdomainUrl}`);
+        
+        if (logger) {
+            const updatedDeployment = await Deployment.findById(deployment._id);
+            logger({ 
+                log: `🚀 Deployment successful! Your app is now live at: ${subdomainUrl}`, 
+                done: true, 
+                deployment: {
+                    ...updatedDeployment.toObject(),
+                    subdomainUrl
+                }
+            });
+        }
 
     } catch (error) {
-        appendToLog(`DEPLOY FAILED: ${error.message}`);
-        if (newPort) releasePort(newPort);
+        appendToLog(`DEPLOYMENT FAILED: ${error.message}`);
+        
+        // Cleanup on failure
+        if (newProcess) {
+            try { 
+                process.kill(-newProcess.pid, 'SIGTERM'); 
+            } catch (e) { 
+                console.error('Error killing failed process:', e);
+            }
+        }
+        
+        releasePort(newPort);
         await Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' });
-        logger({ log: `❌ Failed: ${error.message}`, done: true });
+        
+        if (logger) logger({ log: `❌ Deployment failed: ${error.message}`, done: true });
         delete activeDeployments[repoUrl];
     }
 }
 
-// --- Domain Management & Deletion ---
-app.post('/api/deployments/:repoName/domain', ensureAuthenticated, async (req, res) => {
-    const { repoName } = req.params;
-    const { customDomain } = req.body;
-    const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
-    if (!deployment) return res.status(404).json({ error: 'Deployment not found.' });
-    if (customDomain && await Deployment.findOne({ customDomain, _id: { $ne: deployment._id } })) {
-        return res.status(409).json({ error: 'Domain already in use.' });
+// --- Domain Management Routes ---
+// This route is used by the frontend to save or update the custom domain for a deployment.
+app.post('/api/deployments/:identifier/domain', ensureAuthenticated, async (req, res) => {
+    try {
+        const { identifier } = req.params;
+        const { customDomain } = req.body;
+
+        let deployment = await Deployment.findOne({ 
+            userId: req.user._id,
+            $or: [
+                { repoName: identifier },
+                { _id: mongoose.Types.ObjectId.isValid(identifier) ? identifier : null },
+            ]
+        });
+
+        if (!deployment) {
+            return res.status(404).json({ error: 'Deployment not found.' });
+        }
+
+        if (customDomain && !/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(customDomain)) {
+            return res.status(400).json({ error: 'Invalid domain format provided.' });
+        }
+
+        if (customDomain) {
+            // Check if another deployment already uses this domain
+            const existingDeployment = await Deployment.findOne({ 
+                customDomain,
+                _id: { $ne: deployment._id }
+            });
+            if (existingDeployment) {
+                return res.status(409).json({ error: 'This domain is already in use.' });
+            }
+        }
+
+        deployment.customDomain = customDomain || null;
+        await deployment.save();
+
+        res.json({ 
+            message: customDomain ? `Custom domain set to ${customDomain}` : 'Custom domain removed',
+            deployment: {
+                ...deployment.toObject(),
+                subdomainUrl: `https://${deployment.subdomain}.${BASE_DOMAIN}`
+            }
+        });
+
+    } catch (error) {
+        console.error('Error setting custom domain:', error);
+        res.status(500).json({ error: 'Failed to set custom domain.' });
     }
-    deployment.customDomain = customDomain || null;
-    await deployment.save();
-    if (customDomain && req.user.email) {
-        await sendEmail(req.user.email, `Domain Connected: ${customDomain}`, getDomainConnectedEmailHTML(req.user.username, repoName, customDomain));
-    }
-    res.json({ message: 'Domain updated.', deployment });
 });
 
 app.delete('/api/deployments/:repoName', ensureAuthenticated, async (req, res) => {
-    const { repoName } = req.params;
-    const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
-    if (!deployment) return res.status(404).json({ error: 'Deployment not found' });
-    if (activeDeployments[deployment.repoUrl]?.process) {
-        try { process.kill(-activeDeployments[deployment.repoUrl].process.pid, 'SIGTERM'); } catch (e) {}
-        delete activeDeployments[deployment.repoUrl];
-    }
-    await fs.promises.rm(path.join(REPOS_DIR, repoName), { recursive: true, force: true }).catch(() => {});
-    await fs.promises.unlink(path.join(LOGS_DIR, `${repoName}.log`)).catch(() => {});
-    await EnvironmentVariable.deleteMany({ deploymentId: deployment._id });
-    await Deployment.findByIdAndDelete(deployment._id);
-    res.json({ message: 'Deployment deleted.' });
-});
-
-// --- Domain Check & Logs ---
-app.get('/api/check-domain-status/:domain', ensureAuthenticated, async (req, res) => {
     try {
-        const cnames = await dnsPromises.resolveCname(req.params.domain);
-        res.json({ overall: cnames.some(c => c.includes(BASE_DOMAIN)) ? 'live' : 'dns_pending' });
+        const { repoName } = req.params;
+        const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
+        if (!deployment) return res.status(404).json({ error: 'Deployment not found' });
+
+        const active = activeDeployments[deployment.repoUrl];
+        if (active && active.process) {
+            try {
+                process.kill(-active.process.pid, 'SIGTERM');
+                if (active.port) releasePort(active.port);
+            } catch (err) {
+                console.error('Error killing process:', err);
+                try {
+                    active.process.kill('SIGKILL');
+                } catch (killErr) {
+                    console.error('Error force killing process:', killErr);
+                }
+            }
+            delete activeDeployments[deployment.repoUrl];
+        }
+
+        const cloneDir = path.join(REPOS_DIR, repoName);
+        const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
+
+        try {
+            await fs.promises.rm(cloneDir, { recursive: true, force: true });
+        } catch (err) {
+            console.warn('Failed to remove clone directory:', err);
+        }
+
+        try {
+            if (fs.existsSync(logFilePath)) {
+                await fs.promises.unlink(logFilePath);
+            }
+        } catch (err) {
+            console.warn('Failed to remove log file:', err);
+        }
+
+        await EnvironmentVariable.deleteMany({ deploymentId: deployment._id });
+        await Deployment.findByIdAndDelete(deployment._id);
+
+        res.json({ message: 'Deployment deleted successfully.' });
     } catch (error) {
-        res.json({ overall: 'dns_pending' });
+        console.error("Deletion error:", error);
+        res.status(500).json({ error: 'Failed to delete deployment.' });
     }
 });
 
+// --- Domain Check Routes ---
+// This route is used by the frontend to verify the DNS record status.
+app.get('/api/check-domain-status/:domain', ensureAuthenticated, async (req, res) => {
+    const { domain } = req.params;
+    try {
+        // Attempt to resolve the CNAME record for the user's custom domain
+        const cnameRecords = await dnsPromises.resolveCname(domain);
+        
+        let overallStatus = 'dns_pending';
+        // Check if any CNAME record points to our base domain
+        if (cnameRecords.some(cname => cname.includes(BASE_DOMAIN))) {
+            overallStatus = 'live'; // We assume if CNAME is correct, it's live. SSL will be handled by NGINX.
+        }
+
+        // Return the status to the frontend
+        res.json({ overall: overallStatus });
+
+    } catch (error) {
+        // If DNS resolution fails, it means the record isn't set up yet
+        if (['ENOTFOUND', 'ENODATA', 'NODATA'].includes(error.code)) {
+            const deployment = await Deployment.findOne({ customDomain: domain, userId: req.user._id });
+            if (deployment) {
+                // If a deployment exists for this domain, but DNS is not found,
+                // it means the DNS record hasn't propagated yet.
+                res.json({ overall: 'dns_pending' });
+            } else {
+                // If no deployment exists for this domain, it's not configured.
+                res.json({ overall: 'not_configured' });
+            }
+        } else {
+            console.error(`DNS lookup error for ${domain}:`, error);
+            res.status(500).json({ overall: 'error' });
+        }
+    }
+});
+
+// This route is for NGINX to handle the ACME challenge for SSL.
+// It checks if a deployment exists for the requested domain to allow the TLS challenge.
+app.get('/api/check-domain-tls', async (req, res) => {
+    const domain = req.query.domain;
+    const timestamp = new Date().toISOString();
+    
+    if (!domain) {
+        console.log(`[${timestamp}] TLS Check: Denying request with no domain.`);
+        return res.status(400).send("Bad Request: Domain query parameter is required.");
+    }
+
+    const domainRegex = /^[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9](?:\.[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9])*$/;
+    if (!domainRegex.test(domain)) {
+        console.log(`[${timestamp}] TLS Check: Invalid domain format: ${domain}`);
+        return res.status(400).send("Bad Request: Invalid domain format.");
+    }
+
+    try {
+        let deployment;
+        
+        if (!domain.endsWith('.' + BASE_DOMAIN)) {
+            deployment = await Deployment.findOne({ 
+                customDomain: domain,
+                status: 'running'
+            }).populate('userId');
+        } else {
+            const subdomain = getSubdomainFromHostname(domain, BASE_DOMAIN);
+            if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
+                deployment = await Deployment.findOne({ 
+                    subdomain: subdomain,
+                    status: 'running'
+                }).populate('userId');
+            }
+        }
+        
+        if (deployment) {
+            if (deployment.userId.subscriptionStatus === 'inactive') {
+                console.log(`[${timestamp}] TLS Check: Denying certificate for ${domain} - User subscription inactive`);
+                return res.status(403).send("User subscription inactive.");
+            }
+            console.log(`[${timestamp}] TLS Check: Allowing certificate for ${domain}`);
+            return res.status(200).end();
+        } else {
+            console.log(`[${timestamp}] TLS Check: Denying certificate for unknown domain ${domain}`);
+            return res.status(404).send("Domain not found.");
+        }
+    } catch (error) {
+        console.error(`[${timestamp}] TLS Check Error for ${domain}:`, error);
+        res.status(500).send("Internal Server Error");
+    }
+});
+
+// --- Logs Routes ---
 app.get('/api/logs/:repoName', ensureAuthenticated, async (req, res) => {
-    const logPath = path.join(LOGS_DIR, `${req.params.repoName}.log`);
-    res.json({ logs: fs.existsSync(logPath) ? await fs.promises.readFile(logPath, 'utf-8') : 'No logs.' });
+    try {
+        const { repoName } = req.params;
+        const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
+        if (!deployment) return res.status(404).json({ error: 'Deployment not found' });
+
+        const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
+        let logs = 'No logs found for this deployment.';
+        if (fs.existsSync(logFilePath)) {
+            logs = await fs.promises.readFile(logFilePath, 'utf-8');
+        }
+        res.json({ logs });
+    } catch (error) {
+        console.error('Get logs error:', error);
+        res.status(500).json({ error: 'Failed to retrieve logs.' });
+    }
 });
 
 app.get('/api/logs/stream/:repoName', ensureAuthenticated, (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
-    const logPath = path.join(LOGS_DIR, `${req.params.repoName}.log`);
-    if (!fs.existsSync(logPath)) return res.end();
-    const tail = new Tail(logPath, { fromBeginning: true });
-    tail.on("line", data => res.write(`data: ${JSON.stringify({ log: data })}\n\n`));
-    req.on('close', () => tail.unwatch());
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders();
+
+    const { repoName } = req.params;
+    const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
+    let tail = null;
+
+    const sendLog = (data) => {
+        if (!res.writableEnded) {
+            res.write(`data: ${JSON.stringify({ log: data })}\n\n`);
+        }
+    };
+
+    const startTailing = () => {
+        try {
+            tail = new Tail(logFilePath, { fromBeginning: true });
+            tail.on("line", sendLog);
+            tail.on("error", (error) => sendLog("Error reading log stream."));
+            activeLogTails[repoName] = tail;
+        } catch (err) {
+            sendLog("Error creating log stream.");
+        }
+    };
+
+    if (fs.existsSync(logFilePath)) {
+        startTailing();
+    } else {
+        const fileCheckInterval = setInterval(() => {
+            if (fs.existsSync(logFilePath)) {
+                clearInterval(fileCheckInterval);
+                startTailing();
+            }
+        }, 3000);
+        req.on('close', () => clearInterval(fileCheckInterval));
+    }
+
+    req.on('close', () => {
+        if (tail) {
+            tail.unwatch();
+            delete activeLogTails[repoName];
+        }
+        res.end();
+    });
 });
 
-// --- Env Vars ---
+// --- Environment Variables Routes ---
 app.get('/api/vars/:repoName', ensureAuthenticated, async (req, res) => {
-    const deployment = await Deployment.findOne({ repoName: req.params.repoName, userId: req.user._id });
-    const vars = deployment ? await EnvironmentVariable.find({ deploymentId: deployment._id }) : [];
-    res.json(vars.map(v => ({ key: v.key, value: '••••••••' })));
+    try {
+        const deployment = await Deployment.findOne({ repoName: req.params.repoName, userId: req.user._id });
+        if (!deployment) return res.json([]);
+        const vars = await EnvironmentVariable.find({ deploymentId: deployment._id });
+        res.json(vars.map(v => ({ key: v.key, value: '••••••••' })));
+    } catch (error) {
+        console.error('Get env vars error:', error);
+        res.status(500).json({ error: 'Failed to get environment variables' });
+    }
 });
 
 app.post('/api/vars/:repoName', ensureAuthenticated, async (req, res) => {
-    const deployment = await Deployment.findOne({ repoName: req.params.repoName, userId: req.user._id });
-    if (!deployment) return res.status(404).json({ error: 'Deployment not found.' });
-    await EnvironmentVariable.findOneAndUpdate(
-        { deploymentId: deployment._id, key: req.body.key },
-        { value: req.body.value }, { upsert: true }
-    );
-    res.status(201).json({ message: 'Variable saved.' });
+    try {
+        const { key, value } = req.body;
+        const { repoName } = req.params;
+
+        if (!key || !value) {
+            return res.status(400).json({ error: 'Key and value are required' });
+        }
+
+        const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
+        if (!deployment) return res.status(404).json({ error: 'Deployment not found.' });
+
+        await EnvironmentVariable.findOneAndUpdate(
+            { deploymentId: deployment._id, key: key },
+            { value: value },
+            { upsert: true, new: true }
+        );
+        res.status(201).json({ message: 'Variable saved.' });
+    } catch (error) {
+        console.error('Save env var error:', error);
+        res.status(500).json({ error: 'Failed to save environment variable' });
+    }
 });
 
-// --- Startup & Server ---
+// --- Startup Redeployment ---
 async function redeployOnStartup() {
     console.log('Checking for deployments to restart...');
     try {
-        const deploymentsToRestart = await Deployment.find({ status: 'running', deploymentType: 'nodejs' });
-        console.log(`Found ${deploymentsToRestart.length} dynamic deployments to restart.`);
+        const deploymentsToRestart = await Deployment.find({ status: 'running' });
+        console.log(`Found ${deploymentsToRestart.length} deployments to restart.`);
 
         for (const deployment of deploymentsToRestart) {
             try {
@@ -774,9 +1044,16 @@ async function redeployOnStartup() {
                     await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
                     continue;
                 }
+
+                const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
+                const consoleLogger = (msg) => console.log(`[Startup: ${deployment.repoName}]`, msg.log || msg);
                 
-                await triggerDeployment(deployment, user, (msg) => console.log(`[Startup: ${deployment.repoName}]`, msg.log || msg));
+                await triggerDirectExecutionDeployment(
+                    deployment, user, envVars, consoleLogger, 
+                    deployment.buildCommand, deployment.startCommand
+                );
                 
+                // Add delay between deployments to avoid overwhelming the system
                 await new Promise(resolve => setTimeout(resolve, 2000));
                 
             } catch (restartError) {
@@ -792,6 +1069,90 @@ async function redeployOnStartup() {
     }
 }
 
+// --- Debug Routes ---
+app.get('/api/deployments/debug', ensureAuthenticated, async (req, res) => {
+    try {
+        const deployments = await Deployment.find({ userId: req.user._id });
+        res.json({
+            userId: req.user._id,
+            deployments: deployments.map(deployment => ({
+                ...deployment.toObject(),
+                subdomainUrl: deployment.subdomain ? `https://${deployment.subdomain}.${BASE_DOMAIN}` : null,
+                isActive: !!activeDeployments[deployment.repoUrl]
+            })),
+            activeDeployments: Object.keys(activeDeployments).map(repoUrl => ({
+                repoUrl,
+                port: activeDeployments[repoUrl].port,
+                pid: activeDeployments[repoUrl].process?.pid,
+                status: activeDeployments[repoUrl].status
+            })),
+            portRegistry: Array.from(portRegistry)
+        });
+    } catch (error) {
+        console.error('Debug endpoint error:', error);
+        res.status(500).json({ error: 'Failed to fetch debug info' });
+    }
+});
+
+app.get('/health', (req, res) => {
+    res.status(200).json({
+        uptime: process.uptime(),
+        message: 'OK',
+        activeDeployments: Object.keys(activeDeployments).length,
+        mongoStatus: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+        portsInUse: Array.from(portRegistry).length
+    });
+});
+
+// --- Error Handler ---
+app.use((err, req, res, next) => {
+    console.error('Unhandled error:', err);
+    if (!res.headersSent) {
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// --- Process Handlers ---
+process.on('uncaughtException', (err) => {
+    console.error('Uncaught Exception:', err);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+    console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+});
+
+const cleanup = async () => {
+    console.log('Shutting down gracefully...');
+    
+    // Stop all active deployments
+    Object.values(activeDeployments).forEach(dep => {
+        if (dep.process) {
+            try { 
+                process.kill(-dep.process.pid, 'SIGTERM'); 
+            } catch (e) {
+                console.error('Error terminating process during cleanup:', e);
+            }
+        }
+    });
+    
+    // Close log tails
+    Object.values(activeLogTails).forEach(tail => {
+        try {
+            tail.unwatch();
+        } catch (e) {
+            console.error('Error closing log tail:', e);
+        }
+    });
+    
+    // Close database connection
+    await mongoose.connection.close();
+    process.exit(0);
+};
+
+process.on('SIGTERM', cleanup);
+process.on('SIGINT', cleanup);
+
+// --- Server Startup ---
 async function startServer() {
     try {
         console.log('Connecting to MongoDB...');
@@ -806,6 +1167,7 @@ async function startServer() {
             console.log(`🌐 Subdomains: *.${BASE_DOMAIN}`);
             console.log('🔄 Starting deployment recovery...');
             
+            // Start redeployment after a short delay to ensure server is fully ready
             setTimeout(redeployOnStartup, 5000);
         });
 
@@ -819,42 +1181,6 @@ async function startServer() {
     }
 }
 
-// --- Process Handlers ---
-process.on('uncaughtException', (err) => {
-    console.error('Uncaught Exception:', err);
-});
-
-process.on('unhandledRejection', (reason, promise) => {
-    console.error('Unhandled Rejection at:', promise, 'reason:', reason);
-});
-
-const cleanup = async () => {
-    console.log('Shutting down gracefully...');
-    
-    Object.values(activeDeployments).forEach(dep => {
-        if (dep.process) {
-            try { 
-                process.kill(-dep.process.pid, 'SIGTERM'); 
-            } catch (e) {
-                console.error('Error terminating process during cleanup:', e);
-            }
-        }
-    });
-    
-    Object.values(activeLogTails).forEach(tail => {
-        try {
-            tail.unwatch();
-        } catch (e) {
-            console.error('Error closing log tail:', e);
-        }
-    });
-    
-    await mongoose.connection.close();
-    process.exit(0);
-};
-
-process.on('SIGTERM', cleanup);
-process.on('SIGINT', cleanup);
-
-
 startServer();
+
+module.exports = app;
