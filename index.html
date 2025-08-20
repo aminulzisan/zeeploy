@@ -726,7 +726,20 @@
             const api = {
                 getUser: () => fetch('/api/user').then(res => res.ok ? res.json() : Promise.reject(res)),
                 login: (email, password) => fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }).then(res => { if (!res.ok) return res.json().then(err => Promise.reject(err)); return res.json(); }),
-                signup: (email, password) => fetch('/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }).then(res => { if (!res.ok) return res.json().then(err => Promise.reject(err)); return res.json(); }),
+                signup: (email, password) => fetch('/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }).then(async res => {
+                    // New: Improved error handling for non-JSON responses
+                    if (!res.ok) {
+                        const contentType = res.headers.get("content-type");
+                        if (contentType && contentType.indexOf("application/json") !== -1) {
+                            const error = await res.json();
+                            return Promise.reject(error);
+                        } else {
+                            const errorText = await res.text();
+                            return Promise.reject({ error: `Server returned an unexpected response: ${errorText.substring(0, 100)}...` });
+                        }
+                    }
+                    return res.json();
+                }),
                 getDeployments: () => fetch('/api/deployments').then(res => res.json()),
                 getRepos: () => fetch('/api/repos').then(res => res.json()),
                 getLogs: (repoName) => fetch(`/api/logs/${repoName}`).then(res => res.json()),
@@ -1200,7 +1213,7 @@
                     await api.signup(email, password);
                     window.location.reload(); // Reload to fetch user data and show dashboard
                 } catch (error) {
-                    showNotification(`Signup failed: ${error.message || 'An error occurred'}`, 'error');
+                    showNotification(`Signup failed: ${error.error || 'An unexpected error occurred'}`, 'error');
                 }
             });
             
