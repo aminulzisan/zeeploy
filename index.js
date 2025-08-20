@@ -128,6 +128,22 @@ function releasePort(port) {
     portRegistry.delete(port);
 }
 
+/**
+ * @function detectLanguage
+ * @param {string} projectPath - The path to the project directory.
+ * @returns {string} The detected language ('nodejs', 'python', 'go'), or 'unknown' if not found.
+ * @description
+ * This function checks for common language-specific files in a project
+ * to determine the primary programming language.
+ */
+async function detectLanguage(projectPath) {
+    const files = await fs.promises.readdir(projectPath);
+    if (files.includes('package.json')) return 'nodejs';
+    if (files.includes('requirements.txt') || files.includes('Pipfile') || files.includes('setup.py')) return 'python';
+    if (files.includes('go.mod')) return 'go';
+    return 'unknown';
+}
+
 // --- Proxy Middleware (Fixed) ---
 app.use(async (req, res, next) => {
     try {
@@ -591,6 +607,11 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         appendToLog(`Cloning repository from ${repoUrl}...`);
         await execPromise(`git clone --depth 1 "${authenticatedUrl}" "${cloneDir}"`);
         appendToLog('Repository cloned successfully.');
+        
+        // Detect the language before the build phase
+        const detectedLanguage = await detectLanguage(cloneDir);
+        appendToLog(`Detected language: ${detectedLanguage}`);
+        await Deployment.findByIdAndUpdate(deployment._id, { language: detectedLanguage });
         
         // Build phase
         if (buildCommand && buildCommand.trim() !== '') {
