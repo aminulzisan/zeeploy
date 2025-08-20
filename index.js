@@ -910,7 +910,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
     const cloneDir = path.join(__dirname, 'repos', repoName);
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
     
-    // Kill any existing process for this deployment before starting a new one
     if (activeDeployments[repoUrl] && activeDeployments[repoUrl].process) {
         try {
             process.kill(-activeDeployments[repoUrl].process.pid, 'SIGTERM');
