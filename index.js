@@ -25,9 +25,6 @@ const MONGODB_URI = 'REDACTED';
 const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
 const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
-const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET || '92d6a359c12c919918ef35198484e05dbc39d546';
-const GITHUB_APP_SLUG = process.env.GITHUB_APP_SLUG || 'zeeploy-xyz';
-
 
 // --- NOWPayments API Details ---
 const NOWPAYMENTS_API_KEY = 'REDACTED';
@@ -188,14 +185,7 @@ const EnvVariableSchema = new mongoose.Schema({
 const EnvironmentVariable = mongoose.model('EnvironmentVariable', EnvVariableSchema);
 
 // --- Middleware ---
-app.use(express.json({
-    limit: '10mb',
-    verify: (req, res, buf) => {
-        if (req.originalUrl.startsWith('/api/github/webhook')) {
-            req.rawBody = buf.toString();
-        }
-    }
-}));
+app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 app.set('trust proxy', 1);
@@ -391,17 +381,7 @@ function ensureEmailProvided(req, res, next) {
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
 app.get('/auth/github', passport.authenticate('github', { scope: ['repo'] }));
-
-app.get('/auth/github/callback',
-    passport.authenticate('github', { failureRedirect: '/' }),
-    (req, res) => {
-        // Successful authentication, req.user is now available.
-        // Redirect to the GitHub App installation page, pre-selecting the user's account.
-        const targetId = req.user.githubId;
-        const installUrl = `https://github.com/apps/${GITHUB_APP_SLUG}/installations/new/permissions?target_id=${targetId}`;
-        res.redirect(installUrl);
-    }
-);
+app.get('/auth/github/callback', passport.authenticate('github', { successRedirect: '/', failureRedirect: '/' }));
 
 app.get('/api/user', async (req, res) => {
     try {
@@ -535,69 +515,6 @@ app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), 
         res.status(500).send('Internal Server Error');
     }
 });
-
-// --- GitHub Webhook for Auto-Deployment ---
-app.post('/api/github/webhook', async (req, res) => {
-    const signature = req.headers['x-hub-signature-256'];
-    const event = req.headers['x-github-event'];
-
-    if (!signature) {
-        return res.status(401).send('No signature provided.');
-    }
-
-    const hmac = crypto.createHmac('sha256', GITHUB_WEBHOOK_SECRET);
-    const digest = 'sha256=' + hmac.update(req.rawBody).digest('hex');
-
-    if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(digest))) {
-        return res.status(401).send('Invalid signature.');
-    }
-
-    if (event === 'push') {
-        const { repository } = req.body;
-        const repoUrl = repository.clone_url;
-
-        try {
-            const deployment = await Deployment.findOne({ repoUrl }).populate('userId');
-            if (!deployment) {
-                return res.status(404).send('Deployment for this repository not found.');
-            }
-
-            if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
-                console.log(`[Webhook] Deployment for ${repoUrl} already in progress. Skipping.`);
-                return res.status(202).send('Deployment already in progress.');
-            }
-
-            console.log(`[Webhook] Received push event for ${repoUrl}. Triggering redeployment.`);
-
-            const user = deployment.userId;
-            if (!user) {
-                return res.status(404).send('User associated with this deployment not found.');
-            }
-
-            const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
-            const consoleLogger = (msg) => console.log(`[Webhook Deploy: ${deployment.repoName}]`, msg.log || msg);
-
-            // Trigger deployment without waiting for it to finish
-            triggerDirectExecutionDeployment(
-                deployment,
-                user,
-                envVars,
-                consoleLogger,
-                deployment.buildCommand,
-                deployment.startCommand
-            );
-
-            return res.status(202).send('Accepted: Deployment process initiated.');
-
-        } catch (error) {
-            console.error(`[Webhook] Error processing push event for ${repoUrl}:`, error);
-            return res.status(500).send('Internal server error while processing webhook.');
-        }
-    }
-
-    res.status(200).send('Webhook received.');
-});
-
 
 // --- Deployment Helper Functions ---
 async function generateUniqueSubdomain(baseName) {
@@ -1365,4 +1282,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
