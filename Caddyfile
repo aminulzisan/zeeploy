@@ -1,0 +1,38 @@
+# Main application domain
+www.zeeploy.xyz {
+    reverse_proxy localhost:3000
+}
+
+# Redirect non-www to www
+zeeploy.xyz {
+    redir https://www.zeeploy.xyz{uri}
+}
+
+# On-demand TLS for custom domains
+:443 {
+    # Enable on-demand TLS
+    tls {
+        on_demand
+        # Ask endpoint for domain validation
+        ask http://localhost:3000/api/check-domain-tls
+    }
+    
+    # Reverse proxy to your Node.js app
+    reverse_proxy localhost:3000 {
+        # Forward original host header
+        header_up Host {http.request.host}
+        header_up X-Real-IP {http.request.remote.host}
+        header_up X-Forwarded-For {http.request.remote.host}
+        header_up X-Forwarded-Proto {http.request.scheme}
+    }
+    
+    # Health check endpoint
+    handle /health {
+        reverse_proxy localhost:3000
+    }
+}
+
+# HTTP to HTTPS redirect for custom domains
+:80 {
+    redir https://{host}{uri}
+}
