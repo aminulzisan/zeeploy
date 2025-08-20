@@ -502,7 +502,7 @@ app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), 
         const body = JSON.parse(req.body.toString());
         const sortedBody = JSON.stringify(sortObject(body));
         const hmac = crypto.createHmac('sha512', NOWPAYMENTS_IPN_SECRET_KEY);
-        hmac.update(sortedBody);
+        hmmac.update(sortedBody);
         const calculatedSignature = hmac.digest('hex');
 
         if (calculatedSignature !== receivedSignature) {
@@ -1311,6 +1311,15 @@ async function startServer() {
             serverSelectionTimeoutMS: 30000,
         });
         console.log('MongoDB connected successfully.');
+
+        // Verify SMTP connection on startup
+        transporter.verify(function (error, success) {
+            if (error) {
+                console.error("SMTP Connection Error:", error);
+            } else {
+                console.log("📧 SMTP Server is ready to take our messages");
+            }
+        });
 
         const server = app.listen(PORT, () => {
             console.log(`🚀 Server running on http://localhost:${PORT}`);
