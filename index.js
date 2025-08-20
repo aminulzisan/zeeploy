@@ -269,7 +269,7 @@ app.use(async (req, res, next) => {
         console.log(`[Proxy] Incoming request for hostname: ${hostname}`);
 
         // Skip proxy for main app domains and localhost
-        if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost') {
+        if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost' || hostname.startsWith('api.') || hostname.startsWith('www.')) {
             return next();
         }
 
@@ -672,6 +672,16 @@ app.get('/api/deploy', ensureAuthenticated, async (req, res) => {
             return;
         }
         
+        const repoNameForCheck = repoUrl.split('/').pop().replace('.git', '');
+        const cloneDirForCheck = path.join(REPOS_DIR, repoNameForCheck);
+        const detectedLanguageForCheck = await detectLanguage(cloneDirForCheck);
+
+        if (!startCommand && detectedLanguageForCheck !== 'static') {
+            logger({ log: 'Error: Start Command is required for non-static applications.', done: true });
+            return;
+        }
+
+
         if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
             logger({ log: 'A deployment for this repository is already in progress.', done: true });
             return;
@@ -1288,21 +1298,18 @@ app.get('/health', (req, res) => {
     });
 });
 
-// --- Static file serving and Fallback ---
-// This should come AFTER all your API routes
-app.use(express.static(path.join(__dirname)));
-
-app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, 'index.html'));
-});
-
-
 // --- Error Handler ---
 app.use((err, req, res, next) => {
     console.error('Unhandled error:', err);
     if (!res.headersSent) {
         res.status(500).json({ error: 'Internal server error' });
     }
+});
+
+// --- Static file serving and Fallback (MOVED TO THE END) ---
+app.use(express.static(path.join(__dirname, 'build'))); // Assuming your React app builds to a 'build' folder
+app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, 'build', 'index.html'));
 });
 
 // --- Process Handlers ---
