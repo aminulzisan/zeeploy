@@ -331,6 +331,28 @@
             </div>
         </div>
     </div>
+
+    <!-- NEW: Email Prompt Modal -->
+    <div id="email-prompt-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+        <div class="glass-panel rounded-xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
+            id="email-prompt-modal-content">
+            <h2 class="text-3xl font-bold mb-3 text-center text-white">One Last Step!</h2>
+            <p class="text-slate-300 mb-6 text-center">Please provide your email address to continue. We'll send you important notifications about your deployments.</p>
+            <form id="email-prompt-form">
+                <div class="mb-4">
+                    <label for="email-input" class="sr-only">Email Address</label>
+                    <input type="email" id="email-input" placeholder="you@example.com" required
+                        class="input-field w-full px-4 py-3 rounded-lg text-lg text-center">
+                </div>
+                <p id="email-error-message" class="text-red-400 text-sm text-center mb-4 h-5"></p>
+                <button type="submit" id="email-submit-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">
+                    Continue
+                </button>
+            </form>
+        </div>
+    </div>
+
     <div id="subscription-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
         <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
         <div class="glass-panel rounded-xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
@@ -393,60 +415,18 @@
                         </div>
                     </div>
                 </div>
-                <!-- Login/Signup Panel -->
                 <div class="glass-panel rounded-2xl p-8 slideInRight">
-                    <div id="auth-panel-container">
-                        <!-- Login form -->
-                        <div id="login-form-container" class="">
-                            <h2 class="text-3xl font-bold text-center text-white mb-2">Welcome Back</h2>
-                            <p class="text-slate-400 text-center mb-6">Sign in to deploy your applications</p>
-                            <form id="login-form" class="space-y-4">
-                                <div>
-                                    <label for="login-email" class="sr-only">Email</label>
-                                    <input type="email" id="login-email" placeholder="Email address" required class="input-field w-full px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30">
-                                </div>
-                                <div>
-                                    <label for="login-password" class="sr-only">Password</label>
-                                    <input type="password" id="login-password" placeholder="Password" required class="input-field w-full px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30">
-                                </div>
-                                <button type="submit" class="btn-primary text-white w-full py-3 rounded-xl font-semibold text-lg">
-                                    Sign In
-                                </button>
-                                <div class="text-center text-slate-400 mt-4">
-                                    Don't have an account? <a href="#" id="show-signup" class="text-purple-400 hover:text-purple-300">Sign up here</a>.
-                                </div>
-                            </form>
-                            <div class="relative flex items-center py-5">
-                                <div class="flex-grow border-t border-slate-700"></div>
-                                <span class="flex-shrink mx-4 text-slate-400 text-sm">OR</span>
-                                <div class="flex-grow border-t border-slate-700"></div>
-                            </div>
-                            <a href="/auth/github" class="group relative overflow-hidden inline-flex items-center justify-center w-full space-x-3 bg-slate-800/50 hover:bg-slate-800/70 text-white py-4 px-6 rounded-xl text-lg font-semibold transition-all border border-slate-700 hover:border-purple-500/30 hover:shadow-lg hover:shadow-purple-500/20 scaleIn" style="animation-delay: 0.3s">
-                                <i class="fab fa-github text-2xl"></i><span>Continue with GitHub</span>
-                            </a>
-                        </div>
-                        <!-- Signup form -->
-                        <div id="signup-form-container" class="hidden">
-                            <h2 class="text-3xl font-bold text-center text-white mb-2">Join Zeeploy</h2>
-                            <p class="text-slate-400 text-center mb-6">Create your account to get started</p>
-                            <form id="signup-form" class="space-y-4">
-                                <div>
-                                    <label for="signup-email" class="sr-only">Email</label>
-                                    <input type="email" id="signup-email" placeholder="Email address" required class="input-field w-full px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30">
-                                </div>
-                                <div>
-                                    <label for="signup-password" class="sr-only">Password</label>
-                                    <input type="password" id="signup-password" placeholder="Password" required class="input-field w-full px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30">
-                                </div>
-                                <button type="submit" class="btn-primary text-white w-full py-3 rounded-xl font-semibold text-lg">
-                                    Sign Up
-                                </button>
-                                <div class="text-center text-slate-400 mt-4">
-                                    Already have an account? <a href="#" id="show-login" class="text-purple-400 hover:text-purple-300">Sign in here</a>.
-                                </div>
-                            </form>
+                    <div class="flex justify-center mb-8">
+                        <div class="relative">
+                            <div class="w-24 h-24 rounded-2xl bg-gradient-to-br from-purple-600 to-cyan-500 flex items-center justify-center text-white text-4xl font-bold scaleIn" style="animation-delay: 0.2s">Z</div>
+                            <div class="absolute -inset-2 bg-gradient-to-br from-purple-600 to-cyan-500 rounded-2xl opacity-20 blur-lg"></div>
                         </div>
                     </div>
+                    <h2 class="text-3xl font-bold text-center text-white mb-2">Welcome to <span class="text-white font-bold">zeeploy</span></h2>
+                    <p class="text-slate-400 text-center mb-8">Sign in to deploy your applications</p>
+                    <a href="/auth/github" class="group relative overflow-hidden inline-flex items-center justify-center w-full space-x-3 bg-slate-800/50 hover:bg-slate-800/70 text-white py-4 px-6 rounded-xl text-lg font-semibold transition-all border border-slate-700 hover:border-purple-500/30 hover:shadow-lg hover:shadow-purple-500/20 scaleIn" style="animation-delay: 0.3s">
+                        <i class="fab fa-github text-2xl"></i><span>Continue with GitHub</span>
+                    </a>
                     <div class="mt-6 text-center text-slate-400 text-sm">By continuing, you agree to our <a href="#" class="text-purple-400 hover:text-purple-300">Terms of Service</a></div>
                 </div>
             </div>
@@ -532,21 +512,11 @@
             <!-- REPO SELECTION VIEW -->
             <div id="repo-selection-view" class="hidden max-w-4xl mx-auto">
                 <div class="mb-8"><button id="back-to-dashboard-btn" class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Projects</span></button></div>
-                <div id="github-not-linked-card" class="glass-panel rounded-xl p-6 mb-6 text-center hidden">
-                    <div class="w-16 h-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-4 mx-auto"><i class="fab fa-github text-3xl text-slate-400"></i></div>
-                    <h2 class="text-2xl font-bold mb-2 text-white">Connect Your GitHub Account</h2>
-                    <p class="text-slate-400 mb-6">You need to link your GitHub account to deploy projects.</p>
-                    <a href="/auth/github/link" class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center justify-center space-x-2 w-full">
-                        <i class="fab fa-github mr-2"></i><span>Link GitHub Account</span>
-                    </a>
-                </div>
-                <div id="repo-list-container">
-                    <div class="glass-panel rounded-xl p-6 mb-6">
-                        <h2 class="text-2xl md:text-3xl font-bold mb-2 text-white">Select a Repository</h2>
-                        <p class="text-slate-400 mb-6">Choose a GitHub repository to deploy</p>
-                        <div class="relative mb-6"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="repo-search-input" placeholder="Search repositories..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30"></div>
-                        <div class="glass-panel rounded-lg overflow-hidden"><ul id="repos-list" class="divide-y divide-slate-800/50 max-h-[60vh] overflow-y-auto"></ul></div>
-                    </div>
+                <div class="glass-panel rounded-xl p-6 mb-6">
+                    <h2 class="text-2xl md:text-3xl font-bold mb-2 text-white">Select a Repository</h2>
+                    <p class="text-slate-400 mb-6">Choose a GitHub repository to deploy</p>
+                    <div class="relative mb-6"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="repo-search-input" placeholder="Search repositories..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30"></div>
+                    <div class="glass-panel rounded-lg overflow-hidden"><ul id="repos-list" class="divide-y divide-slate-800/50 max-h-[60vh] overflow-y-auto"></ul></div>
                 </div>
             </div>
 
@@ -656,6 +626,7 @@
             const loadingIndicator = document.getElementById('loading-indicator');
             const confirmationModal = document.getElementById('confirmation-modal');
             const subscriptionModal = document.getElementById('subscription-modal');
+            const emailPromptModal = document.getElementById('email-prompt-modal');
             const planDetailsModal = document.getElementById('plan-details-modal');
             let confirmCallback = null, currentUser = null, currentRepo = null, allUserRepos = [], allDeployments = [], deploymentEventSource = null, logStreamEventSource = null;
 
@@ -703,6 +674,7 @@
                 animateModalIn(modalContent);
             };
             const showSubscriptionModal = () => { animateModalIn(document.getElementById('subscription-modal-content')); };
+            const showEmailPromptModal = () => { animateModalIn(document.getElementById('email-prompt-modal-content')); };
             const showPlanDetailsModal = (status) => {
                 const modalContent = document.getElementById('plan-details-modal-content');
                 const title = document.getElementById('plan-modal-title');
@@ -723,34 +695,61 @@
                 if (modal.id === 'confirmation-modal') confirmCallback = null;
             };
 
-            const api = {
-                getUser: () => fetch('/api/user').then(res => res.ok ? res.json() : Promise.reject(res)),
-                login: (email, password) => fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }).then(res => { if (!res.ok) return res.json().then(err => Promise.reject(err)); return res.json(); }),
-                signup: (email, password) => fetch('/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }).then(async res => {
-                    // New: Improved error handling for non-JSON responses
-                    if (!res.ok) {
+            // --- ROBUST API FETCHER ---
+            const apiFetch = async (url, options = {}) => {
+                try {
+                    const res = await fetch(url, options);
+                    if (res.ok) {
                         const contentType = res.headers.get("content-type");
                         if (contentType && contentType.indexOf("application/json") !== -1) {
-                            const error = await res.json();
-                            return Promise.reject(error);
-                        } else {
-                            const errorText = await res.text();
-                            return Promise.reject({ error: `Server returned an unexpected response: ${errorText.substring(0, 100)}...` });
+                            return res.json();
                         }
+                        return {}; // Handle non-JSON success responses (e.g., 204 No Content)
+                    } else {
+                        // Handle HTTP errors
+                        console.error(`API Error: ${res.status} on ${url}`); // Added logging
+                        let errorData;
+                        try {
+                            errorData = await res.json();
+                        } catch (e) {
+                            // If the error response is not JSON, create a generic error
+                            throw new Error(`HTTP error! Status: ${res.status}`);
+                        }
+                        throw new Error(errorData.error || `HTTP error! Status: ${res.status}`);
                     }
-                    return res.json();
-                }),
-                getDeployments: () => fetch('/api/deployments').then(res => res.json()),
-                getRepos: () => fetch('/api/repos').then(res => res.json()),
-                getLogs: (repoName) => fetch(`/api/logs/${repoName}`).then(res => res.json()),
-                getVars: (repoName) => fetch(`/api/vars/${repoName}`).then(res => res.json()),
-                addVar: (repoName, key, value) => fetch(`/api/vars/${repoName}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, value }) }).then(res => res.json()),
-                deleteDeployment: (repoName) => fetch(`/api/deployments/${repoName}`, { method: 'DELETE' }).then(res => res.json()),
-                createInvoice: () => fetch('/api/create-invoice', { method: 'POST' }).then(res => res.json()),
-                checkDomain: (domain) => fetch(`/api/check-domain/${domain}`).then(res => res.json()),
-                // Added a new API call to check domain status with a more comprehensive endpoint
-                checkDomainStatus: (domain) => fetch(`/api/check-domain-status/${domain}`).then(res => res.json())
+                } catch (error) {
+                    // Handle network errors
+                    console.error(`API Fetch Error on ${url}:`, error); // Added logging
+                    throw error;
+                }
             };
+
+            const api = {
+                getUser: () => apiFetch('/api/user'),
+                saveEmail: (email) => apiFetch('/api/user/email', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email })
+                }),
+                getDeployments: () => apiFetch('/api/deployments'),
+                getRepos: () => apiFetch('/api/repos'),
+                getLogs: (repoName) => apiFetch(`/api/logs/${repoName}`),
+                getVars: (repoName) => apiFetch(`/api/vars/${repoName}`),
+                addVar: (repoName, key, value) => apiFetch(`/api/vars/${repoName}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key, value })
+                }),
+                deleteDeployment: (repoName) => apiFetch(`/api/deployments/${repoName}`, { method: 'DELETE' }),
+                createInvoice: () => apiFetch('/api/create-invoice', { method: 'POST' }),
+                checkDomainStatus: (domain) => apiFetch(`/api/check-domain-status/${domain}`),
+                updateDomain: (repoName, customDomain) => apiFetch(`/api/deployments/${repoName}/domain`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ customDomain })
+                })
+            };
+
 
             const getLanguageIcon = (language) => {
                 const lang = (language || 'unknown').toLowerCase();
@@ -796,23 +795,11 @@
             const renderRepoSelection = async () => {
                 if (currentUser.subscriptionStatus !== 'active' && allDeployments.length >= 1) { showNotification('Upgrade to deploy more projects.', 'warning'); showSubscriptionModal(); return; }
                 if (currentUser.subscriptionStatus === 'active' && allDeployments.length >= 5) { showNotification('You have reached the maximum number of deployments for the Pro plan.', 'warning'); return; }
-                
-                const githubLinkedCard = document.getElementById('github-not-linked-card');
-                const repoListContainer = document.getElementById('repo-list-container');
-                
-                if (!currentUser.isGithubLinked) {
-                    githubLinkedCard.classList.remove('hidden');
-                    repoListContainer.classList.add('hidden');
-                } else {
-                    githubLinkedCard.classList.add('hidden');
-                    repoListContainer.classList.remove('hidden');
-                    const list = document.getElementById('repos-list');
-                    list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
-                    try { allUserRepos = await api.getRepos(); displayFilteredRepos(''); } 
-                    catch (e) { list.innerHTML = '<li class="px-4 py-6 text-center text-red-400">Error fetching repositories. Please try refreshing.</li>'; }
-                }
-
+                const list = document.getElementById('repos-list');
+                list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
                 showView('repoSelection');
+                try { allUserRepos = await api.getRepos(); displayFilteredRepos(''); } 
+                catch (e) { list.innerHTML = '<li class="px-4 py-6 text-center text-red-400">Error fetching repositories.</li>'; }
             };
 
             const displayFilteredRepos = (searchTerm) => {
@@ -1088,6 +1075,15 @@
             const init = async () => {
                 try {
                     currentUser = await api.getUser();
+
+                    // Check if user has provided an email
+                    if (!currentUser.email) {
+                        loadingIndicator.classList.add('hidden'); // Hide main loader
+                        showEmailPromptModal();
+                        // Stop further execution until email is provided
+                        return;
+                    }
+
                     const username = currentUser.username || 'user';
                     document.getElementById('user-info').querySelector('div').textContent = username.substring(0, 2).toUpperCase();
                     document.getElementById('user-info').querySelector('span').textContent = username;
@@ -1136,13 +1132,7 @@
                 // If the custom domain has changed, save it first before triggering a redeploy.
                 if (customDomain !== currentRepo.customDomain) {
                     try {
-                        const response = await fetch(`/api/deployments/${currentRepo.repoName}/domain`, { 
-                            method: 'POST', 
-                            headers: { 'Content-Type': 'application/json' }, 
-                            body: JSON.stringify({ customDomain }) 
-                        });
-                        const result = await response.json();
-                        if (!response.ok) throw new Error(result.error);
+                        const result = await api.updateDomain(currentRepo.repoName, customDomain);
                         showNotification('Custom domain saved!', 'success');
                         currentRepo.customDomain = customDomain;
                         if (result.deployment) { currentRepo = { ...currentRepo, ...result.deployment }; }
@@ -1173,50 +1163,40 @@
                 document.getElementById('logs-body').innerHTML = '';
                 addLogRow('Logs cleared manually');
             });
-
-            // New: Login/Signup form handlers
-            const loginForm = document.getElementById('login-form');
-            const signupForm = document.getElementById('signup-form');
-            const showSignupBtn = document.getElementById('show-signup');
-            const showLoginBtn = document.getElementById('show-login');
-            const loginFormContainer = document.getElementById('login-form-container');
-            const signupFormContainer = document.getElementById('signup-form-container');
-
-            showSignupBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                loginFormContainer.classList.add('hidden');
-                signupFormContainer.classList.remove('hidden');
-            });
-            showLoginBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                signupFormContainer.classList.add('hidden');
-                loginFormContainer.classList.remove('hidden');
-            });
             
-            loginForm.addEventListener('submit', async (e) => {
+            // Event listener for the email prompt form
+            document.getElementById('email-prompt-form').addEventListener('submit', async (e) => {
                 e.preventDefault();
-                const email = document.getElementById('login-email').value;
-                const password = document.getElementById('login-password').value;
+                const emailInput = document.getElementById('email-input');
+                const email = emailInput.value.trim();
+                const errorMsg = document.getElementById('email-error-message');
+                const submitBtn = document.getElementById('email-submit-btn');
+                
+                errorMsg.textContent = '';
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
+
                 try {
-                    await api.login(email, password);
-                    window.location.reload(); // Reload to fetch user data and show dashboard
+                    const result = await api.saveEmail(email);
+                    currentUser = result.user; // Update the global user object
+                    showNotification('Welcome! Your email has been saved.', 'success');
+                    
+                    // Hide modal first
+                    hideModal(emailPromptModal);
+
+                    // Wait for modal animation to finish, then show loader and re-init
+                    setTimeout(async () => {
+                        loadingIndicator.classList.remove('hidden');
+                        await init(); 
+                    }, 300);
+
                 } catch (error) {
-                    showNotification(`Login failed: ${error.message || 'Invalid email or password'}`, 'error');
+                    errorMsg.textContent = error.message || 'An error occurred.';
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Continue';
                 }
             });
-            
-            signupForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const email = document.getElementById('signup-email').value;
-                const password = document.getElementById('signup-password').value;
-                try {
-                    await api.signup(email, password);
-                    window.location.reload(); // Reload to fetch user data and show dashboard
-                } catch (error) {
-                    showNotification(`Signup failed: ${error.error || 'An unexpected error occurred'}`, 'error');
-                }
-            });
-            
+
             init();
         });
     </script>
