@@ -50,7 +50,7 @@ const activeLogTails = {};
 const portRegistry = new Set();
 
 // --- Nodemailer Transport ---
-const transporter = nodemailer.createTransporter({
+const transporter = nodemailer.createTransport({
     host: "REDACTED",
     port: 465,
     secure: true, // true for 465, false for other ports
@@ -1765,3 +1765,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
