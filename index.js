@@ -25,7 +25,8 @@ const MONGODB_URI = 'REDACTED';
 const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
 const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
-const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET || '92d6a359c12c919918ef35198484e05dbc39d546';
+const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET || 'your-super-secret-webhook-secret';
+const GITHUB_APP_SLUG = process.env.GITHUB_APP_SLUG || 'your-app-slug';
 
 
 // --- NOWPayments API Details ---
@@ -390,7 +391,17 @@ function ensureEmailProvided(req, res, next) {
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
 app.get('/auth/github', passport.authenticate('github', { scope: ['repo'] }));
-app.get('/auth/github/callback', passport.authenticate('github', { successRedirect: '/', failureRedirect: '/' }));
+
+app.get('/auth/github/callback',
+    passport.authenticate('github', { failureRedirect: '/' }),
+    (req, res) => {
+        // Successful authentication, req.user is now available.
+        // Redirect to the GitHub App installation page, pre-selecting the user's account.
+        const targetId = req.user.githubId;
+        const installUrl = `https://github.com/apps/${GITHUB_APP_SLUG}/installations/new/permissions?target_id=${targetId}`;
+        res.redirect(installUrl);
+    }
+);
 
 app.get('/api/user', async (req, res) => {
     try {
