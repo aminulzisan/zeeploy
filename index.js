@@ -13,6 +13,7 @@ const axios = require('axios');
 const Tail = require('tail').Tail;
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const dns = require('dns');
+const nodemailer = require('nodemailer');
 
 // --- Environment & Setup ---
 const execPromise = util.promisify(exec);
@@ -45,10 +46,114 @@ const activeDeployments = {};
 const activeLogTails = {};
 const portRegistry = new Set();
 
+
+// --- Nodemailer Transport ---
+const transporter = nodemailer.createTransport({
+    host: "REDACTED",
+    port: 465,
+    secure: true, // true for 465, false for other ports
+    auth: {
+        user: "REDACTED",
+        pass: "ZISAN#3344",
+    },
+});
+
+
+// --- Email Sending Function ---
+async function sendEmail({ to, subject, html, text }) {
+    try {
+        const info = await transporter.sendMail({
+            from: '"Zeeploy Admin" <REDACTED>',
+            to: to, // list of receivers
+            subject: subject, // Subject line
+            text: text, // plain text body
+            html: html, // html body
+        });
+        console.log("Message sent: %s", info.messageId);
+    } catch (error) {
+        console.error("Error sending email:", error);
+    }
+}
+
+// --- Email Templates ---
+const EmailTemplates = {
+    welcome: (username) => ({
+        subject: '🎉 Welcome to Zeeploy!',
+        html: `
+            <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden;">
+                <div style="background-color: #8b5cf6; color: white; padding: 20px; text-align: center;">
+                    <h1 style="margin: 0;">Welcome, ${username}!</h1>
+                </div>
+                <div style="padding: 20px;">
+                    <p>Hi ${username},</p>
+                    <p>Thank you for joining Zeeploy! We're thrilled to have you on board. You're just a few clicks away from deploying your applications with ease.</p>
+                    <p>To get started, simply log in to your dashboard and select a repository to deploy.</p>
+                    <div style="text-align: center; margin: 20px 0;">
+                        <a href="https://${MAIN_APP_DOMAIN}" style="background-color: #7c3aed; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">Go to Dashboard</a>
+                    </div>
+                    <p>If you have any questions, feel free to reach out. We're here to help!</p>
+                    <p>Happy deploying,<br>The Zeeploy Team</p>
+                </div>
+                <div style="background-color: #f7f7f7; color: #777; padding: 10px; text-align: center; font-size: 12px;">
+                    <p>&copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.</p>
+                </div>
+            </div>
+        `,
+    }),
+    deploymentSuccess: (username, repoName, url) => ({
+        subject: `🚀 Deployment Successful: ${repoName}`,
+        html: `
+            <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden;">
+                <div style="background-color: #10b981; color: white; padding: 20px; text-align: center;">
+                    <h1 style="margin: 0;">Deployment Successful!</h1>
+                </div>
+                <div style="padding: 20px;">
+                    <p>Hi ${username},</p>
+                    <p>Great news! Your application <strong>${repoName}</strong> has been successfully deployed and is now live.</p>
+                    <p>You can access it at the following URL:</p>
+                    <div style="text-align: center; margin: 20px 0;">
+                        <a href="${url}" style="background-color: #059669; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">View Your App</a>
+                    </div>
+                    <p>You can manage your deployment, view logs, and set up a custom domain from your dashboard.</p>
+                    <p>Keep up the great work!<br>The Zeeploy Team</p>
+                </div>
+                 <div style="background-color: #f7f7f7; color: #777; padding: 10px; text-align: center; font-size: 12px;">
+                    <p>&copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.</p>
+                </div>
+            </div>
+        `,
+    }),
+    domainConnected: (username, repoName, customDomain) => ({
+        subject: `✅ Domain Connected: ${customDomain}`,
+        html: `
+             <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden;">
+                <div style="background-color: #06b6d4; color: white; padding: 20px; text-align: center;">
+                    <h1 style="margin: 0;">Custom Domain Connected!</h1>
+                </div>
+                <div style="padding: 20px;">
+                    <p>Hi ${username},</p>
+                    <p>Your custom domain <strong>${customDomain}</strong> has been successfully connected to your <strong>${repoName}</strong> application.</p>
+                    <p>Your application is now accessible at:</p>
+                     <div style="text-align: center; margin: 20px 0;">
+                        <a href="https://${customDomain}" style="background-color: #0891b2; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">Visit ${customDomain}</a>
+                    </div>
+                    <p>Please note that it might take a few minutes for SSL certificates to be issued and for the changes to propagate globally.</p>
+                    <p>Cheers,<br>The Zeeploy Team</p>
+                </div>
+                 <div style="background-color: #f7f7f7; color: #777; padding: 10px; text-align: center; font-size: 12px;">
+                    <p>&copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.</p>
+                </div>
+            </div>
+        `,
+    }),
+};
+
+
 // --- Database Schemas ---
 const UserSchema = new mongoose.Schema({
     githubId: { type: String, required: true, unique: true },
     username: { type: String, required: true },
+    email: { type: String }, // Added email field
     accessToken: { type: String, required: true },
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
@@ -63,6 +168,7 @@ const DeploymentSchema = new mongoose.Schema({
     repoName: { type: String, required: true },
     buildCommand: { type: String },
     startCommand: { type: String },
+    isStatic: { type: Boolean, default: false }, // Added for static sites
     status: { type: String, default: 'paused', enum: ['deploying', 'running', 'paused', 'failed'] },
     language: { type: String, default: 'unknown' },
     port: { type: Number },
@@ -131,16 +237,17 @@ function releasePort(port) {
 /**
  * @function detectLanguage
  * @param {string} projectPath - The path to the project directory.
- * @returns {string} The detected language ('nodejs', 'python', 'go'), or 'unknown' if not found.
+ * @returns {string} The detected language ('nodejs', 'python', 'go', 'static'), or 'unknown' if not found.
  * @description
  * This function checks for common language-specific files in a project
- * to determine the primary programming language.
+ * to determine the primary programming language or if it's a static site.
  */
 async function detectLanguage(projectPath) {
     const files = await fs.promises.readdir(projectPath);
     if (files.includes('package.json')) return 'nodejs';
     if (files.includes('requirements.txt') || files.includes('Pipfile') || files.includes('setup.py')) return 'python';
     if (files.includes('go.mod')) return 'go';
+    if (files.includes('index.html')) return 'static'; // Detect static sites
     return 'unknown';
 }
 
@@ -255,21 +362,31 @@ app.use(express.static(__dirname));
 passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
-    callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`
+    callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
+    scope: ['user:email', 'repo'] // Request email scope
 },
 async (accessToken, refreshToken, profile, done) => {
     try {
+        const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
         let user = await User.findOne({ githubId: profile.id });
+
         if (!user) {
             user = await User.create({
                 githubId: profile.id,
                 username: profile.username,
+                email: email,
                 accessToken,
                 trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
             });
+            // Send welcome email to new user
+            if (email) {
+                const { subject, html } = EmailTemplates.welcome(user.username);
+                await sendEmail({ to: email, subject, html });
+            }
         } else {
             user.username = profile.username;
             user.accessToken = accessToken;
+            user.email = email || user.email; // Update email if it exists
             await user.save();
         }
         done(null, user);
@@ -511,10 +628,16 @@ app.get('/api/deploy', ensureAuthenticated, async (req, res) => {
         }
 
         const { repoUrl, buildCommand, startCommand } = req.query;
-        if (!repoUrl || !startCommand) {
-            logger({ log: 'Error: Repository URL and Start Command are required.', done: true });
+        if (!repoUrl) {
+            logger({ log: 'Error: Repository URL is required.', done: true });
             return;
         }
+         // For static sites, startCommand can be empty. We'll handle it later.
+        if (!startCommand && !(await detectLanguage(path.join(REPOS_DIR, repoUrl.split('/').pop().replace('.git', ''))) === 'static')) {
+            logger({ log: 'Error: Start Command is required for non-static applications.', done: true });
+            return;
+        }
+
 
         if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
             logger({ log: 'A deployment for this repository is already in progress.', done: true });
@@ -532,7 +655,7 @@ app.get('/api/deploy', ensureAuthenticated, async (req, res) => {
                 repoName,
                 subdomain,
                 buildCommand: buildCommand || null,
-                startCommand,
+                startCommand: startCommand || null,
                 status: 'deploying'
             });
         } else {
@@ -540,7 +663,7 @@ app.get('/api/deploy', ensureAuthenticated, async (req, res) => {
                 deployment.subdomain = await generateUniqueSubdomain(deployment.repoName);
             }
             deployment.buildCommand = buildCommand || deployment.buildCommand;
-            deployment.startCommand = startCommand;
+            deployment.startCommand = startCommand || deployment.startCommand;
             deployment.status = 'deploying';
             await deployment.save();
         }
@@ -611,7 +734,22 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         // Detect the language before the build phase
         const detectedLanguage = await detectLanguage(cloneDir);
         appendToLog(`Detected language: ${detectedLanguage}`);
-        await Deployment.findByIdAndUpdate(deployment._id, { language: detectedLanguage });
+        
+        let finalStartCommand = startCommand;
+        let isStatic = false;
+        
+        // Handle static site deployment
+        if (detectedLanguage === 'static' && !startCommand) {
+            appendToLog('Static site detected. Using `npx serve` to host files.');
+            // If there's a build command, we assume it creates a build directory (e.g., 'build', 'dist')
+            let serveDir = buildCommand ? (buildCommand.includes('build') ? 'build' : 'dist') : '.';
+            finalStartCommand = `npx serve -s -l ${newPort} ${serveDir}`;
+            isStatic = true;
+        } else if (!startCommand) {
+             throw new Error("Start command is required for this project type.");
+        }
+        
+        await Deployment.findByIdAndUpdate(deployment._id, { language: detectedLanguage, isStatic });
         
         // Build phase
         if (buildCommand && buildCommand.trim() !== '') {
@@ -636,7 +774,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         }
 
         // Start application
-        appendToLog(`Starting application with command: ${startCommand}`);
+        appendToLog(`Starting application with command: ${finalStartCommand}`);
         const processEnv = { 
             ...process.env, 
             ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}), 
@@ -644,7 +782,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             NODE_ENV: 'production' 
         };
 
-        newProcess = spawn(startCommand, [], { 
+        newProcess = spawn(finalStartCommand, [], { 
             cwd: cloneDir, 
             env: processEnv, 
             shell: true, 
@@ -660,7 +798,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             status: 'running',
             port: newPort,
             buildCommand: buildCommand || null,
-            startCommand
+            startCommand: finalStartCommand
         });
         
         const subdomainUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
@@ -702,6 +840,12 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
 
         appendToLog('Health check passed successfully!');
         appendToLog(`Deployment completed successfully. Application is live at: ${subdomainUrl}`);
+        
+        // Send success email
+        if (user.email) {
+            const { subject, html } = EmailTemplates.deploymentSuccess(user.username, repoName, subdomainUrl);
+            await sendEmail({ to: user.email, subject, html });
+        }
         
         if (logger) {
             const updatedDeployment = await Deployment.findById(deployment._id);
@@ -769,8 +913,15 @@ app.post('/api/deployments/:identifier/domain', ensureAuthenticated, async (req,
             }
         }
 
+        const oldDomain = deployment.customDomain;
         deployment.customDomain = customDomain || null;
         await deployment.save();
+        
+        // Send email if a new domain was added
+        if (customDomain && customDomain !== oldDomain && req.user.email) {
+            const { subject, html } = EmailTemplates.domainConnected(req.user.username, deployment.repoName, customDomain);
+            await sendEmail({ to: req.user.email, subject, html });
+        }
 
         res.json({ 
             message: customDomain ? `Custom domain set to ${customDomain}` : 'Custom domain removed',
