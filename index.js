@@ -342,7 +342,12 @@ app.use(async (req, res, next) => {
     }
 });
 
-app.use(express.static(path.join(__dirname, 'public')));
+// --- Static File Serving ---
+// Serve index.html from the root directory
+app.use(express.static(__dirname));
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
 
 
 // --- Passport Configuration ---
@@ -397,9 +402,7 @@ function ensureAuthenticated(req, res, next) {
     res.status(401).json({ error: 'Unauthorized' });
 }
 
-// --- Routes ---
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
-
+// --- API Routes ---
 app.get('/auth/github', passport.authenticate('github', { scope: ['repo'] }));
 app.get('/auth/github/callback', passport.authenticate('github', { successRedirect: '/', failureRedirect: '/' }));
 
@@ -421,7 +424,7 @@ app.get('/api/user', async (req, res) => {
     }
 });
 
-// --- UPDATED ROUTE: To save user's email and refresh session ---
+// --- CORRECTED ROUTE: To save user's email and refresh session ---
 app.post('/api/user/email', ensureAuthenticated, async (req, res, next) => {
     try {
         const { email } = req.body;
@@ -429,24 +432,37 @@ app.post('/api/user/email', ensureAuthenticated, async (req, res, next) => {
             return res.status(400).json({ error: 'Invalid email format.' });
         }
 
-        const user = await User.findById(req.user.id);
-        const isFirstTime = !user.email; 
+        // Find the user to check if they already have an email
+        const originalUser = await User.findById(req.user.id);
+        if (!originalUser) {
+             return res.status(404).json({ error: 'User not found.' });
+        }
+        const isFirstTime = !originalUser.email;
 
-        user.email = email;
-        await user.save();
+        // Update the user and get the new document
+        const updatedUser = await User.findByIdAndUpdate(
+            req.user.id,
+            { $set: { email: email } },
+            { new: true } // This option returns the updated document
+        );
+
+        if (!updatedUser) {
+            return res.status(404).json({ error: 'Could not find user to update.' });
+        }
 
         if (isFirstTime) {
-            const { subject, html } = EmailTemplates.welcome(user.username);
-            await sendEmail({ to: user.email, subject, html });
+            const { subject, html } = EmailTemplates.welcome(updatedUser.username);
+            await sendEmail({ to: updatedUser.email, subject, html });
         }
 
         // Re-login the user to update the session with the new user object
-        req.login(user, (err) => {
+        req.login(updatedUser, (err) => {
             if (err) {
                 console.error('Error re-logging in user after email update:', err);
                 return next(err); // Pass error to Express error handler
             }
-            return res.json({ success: true, message: 'Email updated successfully.', user: user.toObject() });
+            // Send the updated user object back to the client
+            return res.json({ success: true, message: 'Email updated successfully.', user: updatedUser.toObject() });
         });
 
     } catch (error) {
