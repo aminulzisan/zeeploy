@@ -46,6 +46,7 @@ const activeDeployments = {};
 const activeLogTails = {};
 const portRegistry = new Set();
 
+
 // --- Nodemailer Transport ---
 const transporter = nodemailer.createTransport({
     host: "REDACTED",
@@ -56,6 +57,7 @@ const transporter = nodemailer.createTransport({
         pass: "ZISAN#3344",
     },
 });
+
 
 // --- Email Sending Function ---
 async function sendEmail({ to, subject, html, text }) {
@@ -146,11 +148,12 @@ const EmailTemplates = {
     }),
 };
 
+
 // --- Database Schemas ---
 const UserSchema = new mongoose.Schema({
     githubId: { type: String, required: true, unique: true },
     username: { type: String, required: true },
-    email: { type: String }, // Added email field
+    email: { type: String, default: null }, // MODIFIED: Set a default of null. We will manually prompt for this later.
     accessToken: { type: String, required: true },
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
@@ -240,21 +243,12 @@ function releasePort(port) {
  * to determine the primary programming language or if it's a static site.
  */
 async function detectLanguage(projectPath) {
-    try {
-        const files = await fs.promises.readdir(projectPath);
-        if (files.includes('package.json')) return 'nodejs';
-        if (files.includes('requirements.txt') || files.includes('Pipfile') || files.includes('setup.py')) return 'python';
-        if (files.includes('go.mod')) return 'go';
-        if (files.includes('index.html')) return 'static'; // Detect static sites
-        return 'unknown';
-    } catch (error) {
-        // If the directory doesn't exist yet (e.g., before cloning), it's 'unknown'.
-        if (error.code === 'ENOENT') {
-            return 'unknown';
-        }
-        // Re-throw other errors
-        throw error;
-    }
+    const files = await fs.promises.readdir(projectPath);
+    if (files.includes('package.json')) return 'nodejs';
+    if (files.includes('requirements.txt') || files.includes('Pipfile') || files.includes('setup.py')) return 'python';
+    if (files.includes('go.mod')) return 'go';
+    if (files.includes('index.html')) return 'static'; // Detect static sites
+    return 'unknown';
 }
 
 // --- Proxy Middleware (Fixed) ---
@@ -362,35 +356,32 @@ app.use(async (req, res, next) => {
     }
 });
 
+app.use(express.static(__dirname));
+
 // --- Passport Configuration ---
 passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
     callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
-    scope: ['user:email', 'repo'] // Request email scope
+    scope: ['user:email', 'repo']
 },
 async (accessToken, refreshToken, profile, done) => {
     try {
-        const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
+        // MODIFIED: We will no longer rely on GitHub for email. We will prompt the user manually.
         let user = await User.findOne({ githubId: profile.id });
 
         if (!user) {
             user = await User.create({
                 githubId: profile.id,
                 username: profile.username,
-                email: email,
+                email: null, // Always start with a null email
                 accessToken,
                 trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
             });
-            // Send welcome email to new user ONLY if email is available
-            if (email) {
-                const { subject, html } = EmailTemplates.welcome(user.username);
-                await sendEmail({ to: email, subject, html });
-            }
         } else {
+            // Update existing user with new details, but don't overwrite email if it already exists
             user.username = profile.username;
             user.accessToken = accessToken;
-            user.email = email || user.email; // Update email if it exists
             await user.save();
         }
         done(null, user);
@@ -411,6 +402,7 @@ passport.deserializeUser(async (id, done) => {
     }
 });
 
+// Middleware to ensure user is authenticated
 function ensureAuthenticated(req, res, next) {
     if (req.isAuthenticated()) {
         return next();
@@ -418,7 +410,23 @@ function ensureAuthenticated(req, res, next) {
     res.status(401).json({ error: 'Unauthorized' });
 }
 
-// --- API Routes ---
+// NEW: Middleware to ensure user has provided an email
+function ensureEmailProvided(req, res, next) {
+    if (req.isAuthenticated()) {
+        if (req.user && req.user.email) {
+            return next();
+        } else {
+            // Instead of redirecting on the server, we'll send a status
+            // the frontend can use to show the email prompt.
+            return res.status(403).json({ error: 'Email required' });
+        }
+    }
+    res.status(401).json({ error: 'Unauthorized' });
+}
+
+// --- Routes ---
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+
 app.get('/auth/github', passport.authenticate('github', { scope: ['user:email', 'repo'] }));
 app.get('/auth/github/callback', passport.authenticate('github', { successRedirect: '/', failureRedirect: '/' }));
 
@@ -440,6 +448,29 @@ app.get('/api/user', async (req, res) => {
     }
 });
 
+// NEW: Route to handle email submission
+app.post('/api/user/email', ensureAuthenticated, async (req, res) => {
+    const { email } = req.body;
+    if (!email) {
+        return res.status(400).json({ error: 'Email is required' });
+    }
+
+    try {
+        const user = req.user;
+        user.email = email;
+        await user.save();
+
+        // Send welcome email after the email has been provided
+        const { subject, html } = EmailTemplates.welcome(user.username);
+        await sendEmail({ to: email, subject, html });
+
+        res.json({ message: 'Email saved successfully' });
+    } catch (error) {
+        console.error('Error saving user email:', error);
+        res.status(500).json({ error: 'Failed to save email' });
+    }
+});
+
 app.get('/api/logout', (req, res, next) => {
     req.logout(function(err) {
         if (err) {
@@ -456,39 +487,8 @@ app.get('/api/logout', (req, res, next) => {
     });
 });
 
-// --- NEW ROUTE TO SAVE USER EMAIL ---
-app.post('/api/user/email', ensureAuthenticated, async (req, res) => {
-    try {
-        const { email } = req.body;
-        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            return res.status(400).json({ error: 'A valid email is required.' });
-        }
-
-        const user = await User.findById(req.user.id);
-        if (!user) {
-            return res.status(404).json({ error: 'User not found.' });
-        }
-
-        const isFirstEmail = !user.email;
-        user.email = email;
-        await user.save();
-
-        // If it's the first time the email is being set, send the welcome email
-        if (isFirstEmail) {
-            const { subject, html } = EmailTemplates.welcome(user.username);
-            await sendEmail({ to: user.email, subject, html });
-        }
-
-        res.json({ message: 'Email updated successfully.', user: user.toObject() });
-
-    } catch (error) {
-        console.error('Update email error:', error);
-        res.status(500).json({ error: 'Failed to update email.' });
-    }
-});
-
 // --- Payment Routes ---
-app.post('/api/create-invoice', ensureAuthenticated, async (req, res) => {
+app.post('/api/create-invoice', ensureEmailProvided, async (req, res) => {
     try {
         const orderId = `sub-${req.user.id}-${Date.now()}`;
         const ipnCallbackUrl = `https://${req.get('host')}/api/nowpayments-webhook`;
@@ -535,7 +535,7 @@ app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), 
         const body = JSON.parse(req.body.toString());
         const sortedBody = JSON.stringify(sortObject(body));
         const hmac = crypto.createHmac('sha512', NOWPAYMENTS_IPN_SECRET_KEY);
-        hmac.update(sortedBody);
+        hmmac.update(sortedBody);
         const calculatedSignature = hmac.digest('hex');
 
         if (calculatedSignature !== receivedSignature) {
@@ -602,7 +602,7 @@ async function performHealthCheck(port, retries = 5, delay = 5000) {
 }
 
 // --- Deployment Routes ---
-app.get('/api/deployments', ensureAuthenticated, async (req, res) => {
+app.get('/api/deployments', ensureEmailProvided, async (req, res) => {
     try {
         const deployments = await Deployment.find({ userId: req.user._id });
         const deploymentsWithUrls = deployments.map(deployment => {
@@ -619,7 +619,7 @@ app.get('/api/deployments', ensureAuthenticated, async (req, res) => {
     }
 });
 
-app.get('/api/repos', ensureAuthenticated, async (req, res) => {
+app.get('/api/repos', ensureEmailProvided, async (req, res) => {
     try {
         const response = await axios.get('https://api.github.com/user/repos?type=all&sort=updated&per_page=100', {
             headers: {
@@ -635,7 +635,7 @@ app.get('/api/repos', ensureAuthenticated, async (req, res) => {
 });
 
 // --- Fixed Deploy Route ---
-app.get('/api/deploy', ensureAuthenticated, async (req, res) => {
+app.get('/api/deploy', ensureEmailProvided, async (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
@@ -665,15 +665,12 @@ app.get('/api/deploy', ensureAuthenticated, async (req, res) => {
             logger({ log: 'Error: Repository URL is required.', done: true });
             return;
         }
-        
-        const repoNameForCheck = repoUrl.split('/').pop().replace('.git', '');
-        const cloneDirForCheck = path.join(REPOS_DIR, repoNameForCheck);
-        const detectedLanguageForCheck = await detectLanguage(cloneDirForCheck);
-
-        if (!startCommand && detectedLanguageForCheck !== 'static') {
+        // For static sites, startCommand can be empty. We'll handle it later.
+        if (!startCommand && !(await detectLanguage(path.join(REPOS_DIR, repoUrl.split('/').pop().replace('.git', ''))) === 'static')) {
             logger({ log: 'Error: Start Command is required for non-static applications.', done: true });
             return;
         }
+
 
         if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
             logger({ log: 'A deployment for this repository is already in progress.', done: true });
@@ -782,7 +779,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             finalStartCommand = `npx serve -s -l ${newPort} ${serveDir}`;
             isStatic = true;
         } else if (!startCommand) {
-             throw new Error("Start command is required for this project type.");
+              throw new Error("Start command is required for this project type.");
         }
         
         await Deployment.findByIdAndUpdate(deployment._id, { language: detectedLanguage, isStatic });
@@ -917,7 +914,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
 
 // --- Domain Management Routes ---
 // This route is used by the frontend to save or update the custom domain for a deployment.
-app.post('/api/deployments/:identifier/domain', ensureAuthenticated, async (req, res) => {
+app.post('/api/deployments/:identifier/domain', ensureEmailProvided, async (req, res) => {
     try {
         const { identifier } = req.params;
         const { customDomain } = req.body;
@@ -973,7 +970,7 @@ app.post('/api/deployments/:identifier/domain', ensureAuthenticated, async (req,
     }
 });
 
-app.delete('/api/deployments/:repoName', ensureAuthenticated, async (req, res) => {
+app.delete('/api/deployments/:repoName', ensureEmailProvided, async (req, res) => {
     try {
         const { repoName } = req.params;
         const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
@@ -1024,7 +1021,7 @@ app.delete('/api/deployments/:repoName', ensureAuthenticated, async (req, res) =
 
 // --- Domain Check Routes ---
 // This route is used by the frontend to verify the DNS record status.
-app.get('/api/check-domain-status/:domain', ensureAuthenticated, async (req, res) => {
+app.get('/api/check-domain-status/:domain', ensureEmailProvided, async (req, res) => {
     const { domain } = req.params;
     try {
         // Attempt to resolve the CNAME record for the user's custom domain
@@ -1111,7 +1108,7 @@ app.get('/api/check-domain-tls', async (req, res) => {
 });
 
 // --- Logs Routes ---
-app.get('/api/logs/:repoName', ensureAuthenticated, async (req, res) => {
+app.get('/api/logs/:repoName', ensureEmailProvided, async (req, res) => {
     try {
         const { repoName } = req.params;
         const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
@@ -1129,7 +1126,7 @@ app.get('/api/logs/:repoName', ensureAuthenticated, async (req, res) => {
     }
 });
 
-app.get('/api/logs/stream/:repoName', ensureAuthenticated, (req, res) => {
+app.get('/api/logs/stream/:repoName', ensureEmailProvided, (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
@@ -1178,7 +1175,7 @@ app.get('/api/logs/stream/:repoName', ensureAuthenticated, (req, res) => {
 });
 
 // --- Environment Variables Routes ---
-app.get('/api/vars/:repoName', ensureAuthenticated, async (req, res) => {
+app.get('/api/vars/:repoName', ensureEmailProvided, async (req, res) => {
     try {
         const deployment = await Deployment.findOne({ repoName: req.params.repoName, userId: req.user._id });
         if (!deployment) return res.json([]);
@@ -1190,7 +1187,7 @@ app.get('/api/vars/:repoName', ensureAuthenticated, async (req, res) => {
     }
 });
 
-app.post('/api/vars/:repoName', ensureAuthenticated, async (req, res) => {
+app.post('/api/vars/:repoName', ensureEmailProvided, async (req, res) => {
     try {
         const { key, value } = req.body;
         const { repoName } = req.params;
@@ -1257,7 +1254,7 @@ async function redeployOnStartup() {
 }
 
 // --- Debug Routes ---
-app.get('/api/deployments/debug', ensureAuthenticated, async (req, res) => {
+app.get('/api/deployments/debug', ensureEmailProvided, async (req, res) => {
     try {
         const deployments = await Deployment.find({ userId: req.user._id });
         res.json({
@@ -1289,13 +1286,6 @@ app.get('/health', (req, res) => {
         mongoStatus: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
         portsInUse: Array.from(portRegistry).length
     });
-});
-
-// --- Static file serving and Fallback ---
-// This should come AFTER all your API routes
-app.use(express.static(__dirname));
-app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, 'index.html'));
 });
 
 // --- Error Handler ---
