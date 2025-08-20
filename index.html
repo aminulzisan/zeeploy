@@ -572,11 +572,13 @@
                 connectToLogStream();
             };
 
+            // This function is called to check the DNS status of a custom domain.
             const checkDomainStatus = async (domain) => {
                 const statusIndicator = document.getElementById('domain-status-indicator');
+                // Show a loading state
                 statusIndicator.innerHTML = `<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`;
                 try {
-                    // Use the more comprehensive check-domain-status endpoint
+                    // Use the new API endpoint
                     const { overall } = await api.checkDomainStatus(domain);
                     let statusText = '';
                     let statusColor = '';
@@ -612,6 +614,20 @@
                     statusIndicator.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas fa-times-circle mr-2"></i>Error</span>`; 
                 }
             };
+            
+            // Add a live listener to the custom domain input field
+            const customDomainInput = document.getElementById('custom-domain-input');
+            let debounceTimeout;
+            customDomainInput.addEventListener('input', () => {
+                clearTimeout(debounceTimeout);
+                const domain = customDomainInput.value.trim();
+                if (domain.length > 0) {
+                    debounceTimeout = setTimeout(() => checkDomainStatus(domain), 500);
+                } else {
+                    document.getElementById('domain-status-indicator').innerHTML = '';
+                }
+            });
+
 
             const updateStatusUI = (status) => {
                 const statusIndicator = document.getElementById('deploy-status-indicator');
@@ -789,20 +805,33 @@
                 const buildCommand = document.getElementById('build-command-input').value.trim() || null;
                 const startCommand = document.getElementById('start-command-input').value.trim() || null;
                 const customDomain = document.getElementById('custom-domain-input').value.trim() || null;
-                if (!startCommand) { showNotification('Start command is required.', 'error'); return; }
-                if (customDomain && customDomain !== currentRepo.customDomain) {
+
+                if (!startCommand) { 
+                    showNotification('Start command is required.', 'error'); 
+                    return; 
+                }
+
+                // If the custom domain has changed, save it first before triggering a redeploy.
+                if (customDomain !== currentRepo.customDomain) {
                     try {
-                        const body = { customDomain };
-                        if (currentRepo.status === 'new') { body.repoUrl = currentRepo.repoUrl; }
-                        const response = await fetch(`/api/deployments/${currentRepo.repoName}/domain`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+                        const response = await fetch(`/api/deployments/${currentRepo.repoName}/domain`, { 
+                            method: 'POST', 
+                            headers: { 'Content-Type': 'application/json' }, 
+                            body: JSON.stringify({ customDomain }) 
+                        });
                         const result = await response.json();
                         if (!response.ok) throw new Error(result.error);
                         showNotification('Custom domain saved!', 'success');
                         currentRepo.customDomain = customDomain;
                         if (result.deployment) { currentRepo = { ...currentRepo, ...result.deployment }; }
                         checkDomainStatus(customDomain);
-                    } catch (err) { showNotification(`Error: ${err.message}`, 'error'); return; }
+                    } catch (err) { 
+                        showNotification(`Error: ${err.message}`, 'error'); 
+                        return; 
+                    }
                 }
+                
+                // Now, trigger the deployment
                 startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand);
             });
             document.getElementById('redeploy-quick-btn').addEventListener('click', () => { if (currentRepo) { startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand, currentRepo.startCommand); } });
