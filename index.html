@@ -331,28 +331,6 @@
             </div>
         </div>
     </div>
-
-    <!-- NEW: Email Prompt Modal -->
-    <div id="email-prompt-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-        <div class="glass-panel rounded-xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
-            id="email-prompt-modal-content">
-            <h2 class="text-3xl font-bold mb-3 text-center text-white">One Last Step!</h2>
-            <p class="text-slate-300 mb-6 text-center">Please provide your email address to continue. We'll send you important notifications about your deployments.</p>
-            <form id="email-prompt-form">
-                <div class="mb-4">
-                    <label for="email-input" class="sr-only">Email Address</label>
-                    <input type="email" id="email-input" placeholder="you@example.com" required
-                        class="input-field w-full px-4 py-3 rounded-lg text-lg text-center">
-                </div>
-                <p id="email-error-message" class="text-red-400 text-sm text-center mb-4 h-5"></p>
-                <button type="submit" id="email-submit-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">
-                    Continue
-                </button>
-            </form>
-        </div>
-    </div>
-
     <div id="subscription-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
         <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
         <div class="glass-panel rounded-xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
@@ -468,6 +446,29 @@
         </div>
     </div>
 
+    <!-- EMAIL PROMPT VIEW -->
+    <div id="email-prompt-view" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+        <div class="glass-panel rounded-xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
+            id="email-prompt-content">
+            <div class="flex justify-center mb-6">
+                <i class="fas fa-envelope-open-text text-6xl text-purple-400 neon-text"></i>
+            </div>
+            <h2 class="text-3xl font-bold mb-4 text-center text-white">Just one more step!</h2>
+            <p class="text-slate-300 mb-8 text-center">To complete your sign-up and start deploying, please enter your email address.</p>
+            <form id="email-prompt-form" class="space-y-4">
+                <div>
+                    <input type="email" id="user-email-input" placeholder="Enter your email address" required
+                        class="input-field w-full px-4 py-3 rounded-lg text-lg text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/50">
+                </div>
+                <button type="submit"
+                    class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg flex items-center justify-center space-x-2">
+                    <i class="fas fa-check-circle"></i> <span>Continue to Dashboard</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
     <!-- MAIN APP SHELL -->
     <div id="app-shell" class="hidden min-h-screen flex flex-col">
         <!-- Navigation -->
@@ -578,7 +579,7 @@
                     typewriterText.textContent = displayText;
                     charIndex = isDeleting ? charIndex - 1 : charIndex + 1;
                     let typeSpeed = isDeleting ? 100 : 200;
-                    if (!isDeleting && charIndex === currentWord.length) { typeSpeed = 2000; isDeleting = true; } 
+                    if (!isDeleting && charIndex === currentWord.length) { typeSpeed = 2000; isDeleting = true; }
                     else if (isDeleting && charIndex === 0) { isDeleting = false; wordIndex = (wordIndex + 1) % words.length; typeSpeed = 500; }
                     setTimeout(type, typeSpeed);
                 }
@@ -607,7 +608,7 @@
                     const line = lines[lineIndex];
                     const lineEl = document.createElement('div');
                     lineEl.className = 'terminal-line mb-2';
-                    if (line.command) { lineEl.innerHTML = `<span class="prompt">$</span><span class="command">${line.command}</span>`; } 
+                    if (line.command) { lineEl.innerHTML = `<span class="prompt">$</span><span class="command">${line.command}</span>`; }
                     else { lineEl.innerHTML = `<span class="output ${line.color || ''}">${line.output}</span>`; }
                     terminalBody.appendChild(lineEl);
                     terminalBody.scrollTop = terminalBody.scrollHeight;
@@ -622,11 +623,10 @@
             const BASE_DOMAIN = 'zeeploy.xyz';
             const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
             document.getElementById('main-app-domain-text').textContent = MAIN_APP_DOMAIN;
-            const views = { login: document.getElementById('login-view'), app: document.getElementById('app-shell'), dashboard: document.getElementById('dashboard-view'), repoSelection: document.getElementById('repo-selection-view'), details: document.getElementById('details-view') };
+            const views = { login: document.getElementById('login-view'), emailPrompt: document.getElementById('email-prompt-view'), app: document.getElementById('app-shell'), dashboard: document.getElementById('dashboard-view'), repoSelection: document.getElementById('repo-selection-view'), details: document.getElementById('details-view') };
             const loadingIndicator = document.getElementById('loading-indicator');
             const confirmationModal = document.getElementById('confirmation-modal');
             const subscriptionModal = document.getElementById('subscription-modal');
-            const emailPromptModal = document.getElementById('email-prompt-modal');
             const planDetailsModal = document.getElementById('plan-details-modal');
             let confirmCallback = null, currentUser = null, currentRepo = null, allUserRepos = [], allDeployments = [], deploymentEventSource = null, logStreamEventSource = null;
 
@@ -652,8 +652,9 @@
             const showView = (viewName) => {
                 if (logStreamEventSource) { logStreamEventSource.close(); logStreamEventSource = null; }
                 Object.keys(views).forEach(key => { if (key !== 'app') views[key].classList.add('hidden'); });
-                if (viewName === 'login') { views.app.classList.add('hidden'); views.login.classList.remove('hidden'); } 
-                else { views.login.classList.add('hidden'); views.app.classList.remove('hidden'); views[viewName].classList.remove('hidden'); }
+                if (viewName === 'login') { views.app.classList.add('hidden'); views.login.classList.remove('hidden'); }
+                else if (viewName === 'emailPrompt') { views.login.classList.add('hidden'); views.app.classList.add('hidden'); views.emailPrompt.classList.remove('hidden'); }
+                else { views.login.classList.add('hidden'); views.emailPrompt.classList.add('hidden'); views.app.classList.remove('hidden'); views[viewName].classList.remove('hidden'); }
                 loadingIndicator.classList.add('hidden');
             };
 
@@ -674,7 +675,6 @@
                 animateModalIn(modalContent);
             };
             const showSubscriptionModal = () => { animateModalIn(document.getElementById('subscription-modal-content')); };
-            const showEmailPromptModal = () => { animateModalIn(document.getElementById('email-prompt-modal-content')); };
             const showPlanDetailsModal = (status) => {
                 const modalContent = document.getElementById('plan-details-modal-content');
                 const title = document.getElementById('plan-modal-title');
@@ -697,7 +697,7 @@
 
             const api = {
                 getUser: () => fetch('/api/user').then(res => res.ok ? res.json() : Promise.reject(res)),
-                saveEmail: (email) => fetch('/api/user/email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }).then(res => res.json().then(data => { if (!res.ok) throw new Error(data.error); return data; })),
+                saveEmail: (email) => fetch('/api/user/email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }).then(res => res.json().then(data => ({ ok: res.ok, data }))),
                 getDeployments: () => fetch('/api/deployments').then(res => res.json()),
                 getRepos: () => fetch('/api/repos').then(res => res.json()),
                 getLogs: (repoName) => fetch(`/api/logs/${repoName}`).then(res => res.json()),
@@ -712,7 +712,7 @@
 
             const getLanguageIcon = (language) => {
                 const lang = (language || 'unknown').toLowerCase();
-                const icons = { nodejs: 'fab fa-node-js text-green-500', python: 'fab fa-python text-blue-500', java: 'fab fa-java text-red-500', go: 'fab fa-golang text-cyan-400', unknown: 'fas fa-code text-gray-400' };
+                const icons = { nodejs: 'fab fa-node-js text-green-500', python: 'fab fa-python text-blue-500', java: 'fab fa-java text-red-500', go: 'fab fa-golang text-cyan-400', unknown: 'fas fa-code text-gray-400', static: 'fas fa-file-code text-orange-400' };
                 return `<i class="${icons[lang] || icons.unknown}"></i>`;
             };
             const formatDate = (dateString) => new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
@@ -746,8 +746,8 @@
             const fetchAndRenderDashboard = async () => {
                 const grid = document.getElementById('deployments-grid');
                 grid.innerHTML = `<div class="col-span-full flex justify-center items-center h-64"><div class="animate-spin rounded-full h-12 w-12 border-4 border-purple-500 border-t-transparent"></div></div>`;
-                try { allDeployments = await api.getDeployments(); renderDeployments(allDeployments); } 
-                catch (e) { grid.innerHTML = `<div class="card-gradient rounded-xl p-6 text-center col-span-full"><p class="text-red-400">Could not load deployments.</p></div>`; }
+                try { allDeployments = await api.getDeployments(); renderDeployments(allDeployments); }
+                catch (e) { grid.innerHTML = `<div class="card-gradient rounded-xl p-6 text-center col-span-full"><p class="text-red-400">Could not load deployments. Please make sure your email is verified.</p></div>`; }
                 showView('dashboard');
             };
 
@@ -757,7 +757,7 @@
                 const list = document.getElementById('repos-list');
                 list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
                 showView('repoSelection');
-                try { allUserRepos = await api.getRepos(); displayFilteredRepos(''); } 
+                try { allUserRepos = await api.getRepos(); displayFilteredRepos(''); }
                 catch (e) { list.innerHTML = '<li class="px-4 py-6 text-center text-red-400">Error fetching repositories.</li>'; }
             };
 
@@ -832,7 +832,7 @@
                     liveUrlContainer.classList.add('hidden');
                 }
 
-                if (currentRepo.customDomain) { checkDomainStatus(currentRepo.customDomain); } 
+                if (currentRepo.customDomain) { checkDomainStatus(currentRepo.customDomain); }
                 else { document.getElementById('domain-status-indicator').innerHTML = ''; }
                 
                 showView('details');
@@ -881,7 +881,7 @@
                     }
                     statusIndicator.innerHTML = `<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`;
                 } catch (e) {
-                    statusIndicator.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas fa-times-circle mr-2"></i>Error</span>`; 
+                    statusIndicator.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas fa-times-circle mr-2"></i>Error</span>`;
                 }
             };
             
@@ -980,7 +980,7 @@
                 try {
                     const data = await api.getLogs(currentRepo.repoName);
                     logsBody.innerHTML = '';
-                    if (data.logs && data.logs.trim()) { data.logs.split('\n').forEach(line => { if (line.trim()) addLogRow(line.trim()); }); } 
+                    if (data.logs && data.logs.trim()) { data.logs.split('\n').forEach(line => { if (line.trim()) addLogRow(line.trim()); }); }
                     else { addLogRow('No previous logs found.'); }
                 } catch (e) { addLogRow('Could not load logs.'); }
             };
@@ -1032,31 +1032,30 @@
             };
 
             const init = async () => {
+                loadingIndicator.classList.remove('hidden');
                 try {
-                    currentUser = await api.getUser();
-
-                    // NEW: Check if user has provided an email
-                    if (!currentUser.email) {
-                        showEmailPromptModal();
-                        // Stop further execution until email is provided
-                        return;
-                    }
-
-                    const username = currentUser.username || 'user';
-                    document.getElementById('user-info').querySelector('div').textContent = username.substring(0, 2).toUpperCase();
-                    document.getElementById('user-info').querySelector('span').textContent = username;
-                    const userStatusBadge = document.getElementById('user-status-badge');
-                    const upgradeBtn = document.getElementById('upgrade-btn');
-                    if (currentUser.subscriptionStatus === 'active') {
-                        userStatusBadge.textContent = 'Pro';
-                        userStatusBadge.classList.add('text-yellow-400', 'border-yellow-700');
-                        upgradeBtn.classList.add('hidden');
+                    const response = await api.getUser();
+                    if (response.requiresEmail) {
+                        showView('emailPrompt');
+                        animateModalIn(document.getElementById('email-prompt-content'));
                     } else {
-                        userStatusBadge.textContent = 'Trial';
-                        userStatusBadge.classList.add('text-cyan-400', 'border-slate-700');
-                        upgradeBtn.classList.remove('hidden');
+                        currentUser = response.user;
+                        const username = currentUser.username || 'user';
+                        document.getElementById('user-info').querySelector('div').textContent = username.substring(0, 2).toUpperCase();
+                        document.getElementById('user-info').querySelector('span').textContent = username;
+                        const userStatusBadge = document.getElementById('user-status-badge');
+                        const upgradeBtn = document.getElementById('upgrade-btn');
+                        if (currentUser.subscriptionStatus === 'active') {
+                            userStatusBadge.textContent = 'Pro';
+                            userStatusBadge.classList.add('text-yellow-400', 'border-yellow-700');
+                            upgradeBtn.classList.add('hidden');
+                        } else {
+                            userStatusBadge.textContent = 'Trial';
+                            userStatusBadge.classList.add('text-cyan-400', 'border-slate-700');
+                            upgradeBtn.classList.remove('hidden');
+                        }
+                        await fetchAndRenderDashboard();
                     }
-                    await fetchAndRenderDashboard();
                 } catch (e) { showView('login'); }
             };
 
@@ -1082,8 +1081,8 @@
                 const startCommand = document.getElementById('start-command-input').value.trim() || null;
                 const customDomain = document.getElementById('custom-domain-input').value.trim() || null;
 
-                if (!startCommand) { 
-                    showNotification('Start command is required.', 'error'); 
+                if (!startCommand && currentRepo.isStatic === false) { 
+                    showNotification('Start command is required.', 'error');
                     return; 
                 }
 
@@ -1127,34 +1126,32 @@
                 document.getElementById('logs-body').innerHTML = '';
                 addLogRow('Logs cleared manually');
             });
-            
-            // NEW: Event listener for the email prompt form
+
+            // New email prompt logic
             document.getElementById('email-prompt-form').addEventListener('submit', async (e) => {
                 e.preventDefault();
-                const emailInput = document.getElementById('email-input');
+                const emailInput = document.getElementById('user-email-input');
                 const email = emailInput.value.trim();
-                const errorMsg = document.getElementById('email-error-message');
-                const submitBtn = document.getElementById('email-submit-btn');
-                
-                errorMsg.textContent = '';
-                submitBtn.disabled = true;
-                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
-
+                if (!email) {
+                    showNotification('Please enter a valid email address.', 'error');
+                    return;
+                }
                 try {
-                    const result = await api.saveEmail(email);
-                    currentUser = result.user; // Update the global user object
-                    showNotification('Welcome! Your email has been saved.', 'success');
-                    hideModal(emailPromptModal);
-                    // Now that email is saved, proceed to the dashboard
-                    await init(); 
+                    const response = await api.saveEmail(email);
+                    if (response.ok) {
+                        currentUser = response.data.user;
+                        showNotification('Email saved successfully! Welcome aboard.', 'success');
+                        animateModalOut(document.getElementById('email-prompt-content'));
+                        fetchAndRenderDashboard();
+                    } else {
+                        throw new Error(response.data.error || 'Failed to save email.');
+                    }
                 } catch (error) {
-                    errorMsg.textContent = error.message || 'An error occurred.';
-                } finally {
-                    submitBtn.disabled = false;
-                    submitBtn.textContent = 'Continue';
+                    console.error('Email submission error:', error);
+                    showNotification(error.message, 'error');
                 }
             });
-
+            
             init();
         });
     </script>
