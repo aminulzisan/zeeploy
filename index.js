@@ -153,7 +153,9 @@ const EmailTemplates = {
 const UserSchema = new mongoose.Schema({
     githubId: { type: String, required: true, unique: true },
     username: { type: String, required: true },
-    email: { type: String, unique: true, sparse: true }, // Added email field
+    // Email is now optional at creation, but required for app usage.
+    // sparse: true allows multiple null values but enforces uniqueness for actual emails.
+    email: { type: String, unique: true, sparse: true },
     accessToken: { type: String, required: true },
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
@@ -266,19 +268,19 @@ app.use(async (req, res, next) => {
 
         // Handle custom domains
         if (!hostname.endsWith('.' + BASE_DOMAIN)) {
-            deployment = await Deployment.findOne({
-                customDomain: hostname,
-                status: 'running'
+            deployment = await Deployment.findOne({ 
+                customDomain: hostname, 
+                status: 'running' 
             }).populate('userId');
             console.log(`[Proxy] Custom domain lookup for ${hostname}:`, deployment ? 'found' : 'not found');
-        }
+        } 
         // Handle subdomains
         else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
             const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
             if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
-                deployment = await Deployment.findOne({
-                    subdomain: subdomain,
-                    status: 'running'
+                deployment = await Deployment.findOne({ 
+                    subdomain: subdomain, 
+                    status: 'running' 
                 }).populate('userId');
                 console.log(`[Proxy] Subdomain lookup for ${subdomain}:`, deployment ? 'found' : 'not found');
             }
@@ -313,7 +315,7 @@ app.use(async (req, res, next) => {
                                 <li>The port is not accessible</li>
                             </ul>
                             <p>Please try again in a few moments.</p>
-                            `);
+                        `);
                     }
                 },
                 onProxyReq: (proxyReq, req, res) => {
@@ -334,8 +336,8 @@ app.use(async (req, res, next) => {
                         res.end = function(chunk) {
                             if (chunk) totalSize += Buffer.byteLength(chunk);
                             if (totalSize > 0) {
-                                User.findByIdAndUpdate(user._id, {
-                                    $inc: { bandwidthUsed: totalSize }
+                                User.findByIdAndUpdate(user._id, { 
+                                    $inc: { bandwidthUsed: totalSize } 
                                 }).exec().catch(console.error);
                             }
                             return originalEnd.apply(res, arguments);
@@ -363,22 +365,25 @@ passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
     callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
-    scope: ['repo'] // Do not request 'user:email'
+    // We no longer request the email scope from GitHub
+    scope: ['repo']
 },
 async (accessToken, refreshToken, profile, done) => {
     try {
         let user = await User.findOne({ githubId: profile.id });
 
         if (!user) {
-            // New user, create without email
+            // Create user without an email initially
             user = await User.create({
                 githubId: profile.id,
                 username: profile.username,
+                email: null, // Email will be collected later
                 accessToken,
                 trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
             });
+            // Welcome email will be sent after the user provides their email
         } else {
-            // Existing user, update token and username
+            // Update existing user's info
             user.username = profile.username;
             user.accessToken = accessToken;
             await user.save();
@@ -401,6 +406,7 @@ passport.deserializeUser(async (id, done) => {
     }
 });
 
+// --- Authentication Middleware ---
 function ensureAuthenticated(req, res, next) {
     if (req.isAuthenticated()) {
         return next();
@@ -408,13 +414,14 @@ function ensureAuthenticated(req, res, next) {
     res.status(401).json({ error: 'Unauthorized' });
 }
 
-// Middleware to ensure user has an email
-function ensureEmailExists(req, res, next) {
-    if (req.isAuthenticated() && req.user.email) {
+// NEW: Middleware to check if user has provided an email
+function ensureEmailProvided(req, res, next) {
+    if (req.user && req.user.email) {
         return next();
     }
-    res.status(403).json({ error: 'Email required to access this resource.' });
+    res.status(403).json({ error: 'Email required to perform this action.' });
 }
+
 
 // --- Routes ---
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
@@ -426,17 +433,11 @@ app.get('/api/user', async (req, res) => {
     try {
         if (req.isAuthenticated()) {
             const user = req.user.toObject();
-            if (user.email) {
-                // If user has email, check and update subscription status as usual
-                if (user.subscriptionStatus === 'trial' && new Date() > new Date(user.trialEnds)) {
-                    await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
-                    user.subscriptionStatus = 'inactive';
-                }
-                res.json({ requiresEmail: false, user });
-            } else {
-                // If user has no email, send a flag to the frontend
-                res.json({ requiresEmail: true, user });
+            if (user.subscriptionStatus === 'trial' && new Date() > new Date(user.trialEnds)) {
+                await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
+                user.subscriptionStatus = 'inactive';
             }
+            res.json(user);
         } else {
             res.status(401).json({ error: 'Not authenticated' });
         }
@@ -446,41 +447,41 @@ app.get('/api/user', async (req, res) => {
     }
 });
 
-// New route to save the user's email
+// NEW: Endpoint to save user's email
 app.post('/api/user/email', ensureAuthenticated, async (req, res) => {
     const { email } = req.body;
-    if (!email) {
-        return res.status(400).json({ error: 'Email is required.' });
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!email || !/\S+@\S+\.\S+/.test(email)) {
         return res.status(400).json({ error: 'Invalid email format.' });
     }
 
     try {
-        const existingUser = await User.findOne({ email });
-        if (existingUser) {
-            return res.status(409).json({ error: 'This email is already registered.' });
+        const user = await User.findById(req.user.id);
+        if (!user) {
+            return res.status(404).json({ error: 'User not found.' });
+        }
+        if (user.email) {
+            return res.status(400).json({ error: 'Email has already been set.' });
         }
 
-        const user = await User.findByIdAndUpdate(
-            req.user.id,
-            { email },
-            { new: true }
-        );
+        user.email = email;
+        await user.save();
 
-        if (user) {
-            // Send welcome email after email is saved
-            const { subject, html } = EmailTemplates.welcome(user.username);
-            await sendEmail({ to: user.email, subject, html });
-            res.json({ message: 'Email saved successfully.', user: user.toObject() });
-        } else {
-            res.status(404).json({ error: 'User not found.' });
-        }
+        // Send welcome email now that we have the address
+        const { subject, html } = EmailTemplates.welcome(user.username);
+        await sendEmail({ to: user.email, subject, html });
+
+        res.json({ success: true, message: 'Email updated successfully.', user });
+
     } catch (error) {
-        console.error('Error saving user email:', error);
+        // Handle potential unique constraint violation
+        if (error.code === 11000) {
+            return res.status(409).json({ error: 'This email is already in use.' });
+        }
+        console.error('Error saving email:', error);
         res.status(500).json({ error: 'Failed to save email.' });
     }
 });
+
 
 app.get('/api/logout', (req, res, next) => {
     req.logout(function(err) {
@@ -499,7 +500,7 @@ app.get('/api/logout', (req, res, next) => {
 });
 
 // --- Payment Routes ---
-app.post('/api/create-invoice', ensureEmailExists, ensureAuthenticated, async (req, res) => {
+app.post('/api/create-invoice', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const orderId = `sub-${req.user.id}-${Date.now()}`;
         const ipnCallbackUrl = `https://${req.get('host')}/api/nowpayments-webhook`;
@@ -613,7 +614,8 @@ async function performHealthCheck(port, retries = 5, delay = 5000) {
 }
 
 // --- Deployment Routes ---
-app.get('/api/deployments', ensureEmailExists, ensureAuthenticated, async (req, res) => {
+// Apply ensureEmailProvided middleware to all deployment-related routes
+app.get('/api/deployments', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const deployments = await Deployment.find({ userId: req.user._id });
         const deploymentsWithUrls = deployments.map(deployment => {
@@ -630,7 +632,7 @@ app.get('/api/deployments', ensureEmailExists, ensureAuthenticated, async (req, 
     }
 });
 
-app.get('/api/repos', ensureEmailExists, ensureAuthenticated, async (req, res) => {
+app.get('/api/repos', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const response = await axios.get('https://api.github.com/user/repos?type=all&sort=updated&per_page=100', {
             headers: {
@@ -646,7 +648,7 @@ app.get('/api/repos', ensureEmailExists, ensureAuthenticated, async (req, res) =
 });
 
 // --- Fixed Deploy Route ---
-app.get('/api/deploy', ensureEmailExists, ensureAuthenticated, async (req, res) => {
+app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
@@ -676,7 +678,7 @@ app.get('/api/deploy', ensureEmailExists, ensureAuthenticated, async (req, res) 
             logger({ log: 'Error: Repository URL is required.', done: true });
             return;
         }
-         // For static sites, startCommand can be empty. We'll handle it later.
+       // For static sites, startCommand can be empty. We'll handle it later.
         if (!startCommand && !(await detectLanguage(path.join(REPOS_DIR, repoUrl.split('/').pop().replace('.git', ''))) === 'static')) {
             logger({ log: 'Error: Start Command is required for non-static applications.', done: true });
             return;
@@ -819,19 +821,19 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
 
         // Start application
         appendToLog(`Starting application with command: ${finalStartCommand}`);
-        const processEnv = {
-            ...process.env,
-            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
-            PORT: newPort.toString(),
-            NODE_ENV: 'production'
+        const processEnv = { 
+            ...process.env, 
+            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}), 
+            PORT: newPort.toString(), 
+            NODE_ENV: 'production' 
         };
 
-        newProcess = spawn(finalStartCommand, [], {
-            cwd: cloneDir,
-            env: processEnv,
-            shell: true,
-            detached: true,
-            stdio: ['ignore', 'pipe', 'pipe']
+        newProcess = spawn(finalStartCommand, [], { 
+            cwd: cloneDir, 
+            env: processEnv, 
+            shell: true, 
+            detached: true, 
+            stdio: ['ignore', 'pipe', 'pipe'] 
         });
         
         newProcess.stdout.on('data', appendToLog);
@@ -849,8 +851,8 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         appendToLog(`Application started. Checking health on port ${newPort}...`);
         
         // Store process info
-        activeDeployments[repoUrl] = {
-            process: newProcess,
+        activeDeployments[repoUrl] = { 
+            process: newProcess, 
             port: newPort,
             status: 'running'
         };
@@ -893,9 +895,9 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         
         if (logger) {
             const updatedDeployment = await Deployment.findById(deployment._id);
-            logger({
-                log: `🚀 Deployment successful! Your app is now live at: ${subdomainUrl}`,
-                done: true,
+            logger({ 
+                log: `🚀 Deployment successful! Your app is now live at: ${subdomainUrl}`, 
+                done: true, 
                 deployment: {
                     ...updatedDeployment.toObject(),
                     subdomainUrl
@@ -908,9 +910,9 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         
         // Cleanup on failure
         if (newProcess) {
-            try {
-                process.kill(-newProcess.pid, 'SIGTERM');
-            } catch (e) {
+            try { 
+                process.kill(-newProcess.pid, 'SIGTERM'); 
+            } catch (e) { 
                 console.error('Error killing failed process:', e);
             }
         }
@@ -925,12 +927,12 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
 
 // --- Domain Management Routes ---
 // This route is used by the frontend to save or update the custom domain for a deployment.
-app.post('/api/deployments/:identifier/domain', ensureEmailExists, ensureAuthenticated, async (req, res) => {
+app.post('/api/deployments/:identifier/domain', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const { identifier } = req.params;
         const { customDomain } = req.body;
 
-        let deployment = await Deployment.findOne({
+        let deployment = await Deployment.findOne({ 
             userId: req.user._id,
             $or: [
                 { repoName: identifier },
@@ -948,7 +950,7 @@ app.post('/api/deployments/:identifier/domain', ensureEmailExists, ensureAuthent
 
         if (customDomain) {
             // Check if another deployment already uses this domain
-            const existingDeployment = await Deployment.findOne({
+            const existingDeployment = await Deployment.findOne({ 
                 customDomain,
                 _id: { $ne: deployment._id }
             });
@@ -967,7 +969,7 @@ app.post('/api/deployments/:identifier/domain', ensureEmailExists, ensureAuthent
             await sendEmail({ to: req.user.email, subject, html });
         }
 
-        res.json({
+        res.json({ 
             message: customDomain ? `Custom domain set to ${customDomain}` : 'Custom domain removed',
             deployment: {
                 ...deployment.toObject(),
@@ -981,7 +983,7 @@ app.post('/api/deployments/:identifier/domain', ensureEmailExists, ensureAuthent
     }
 });
 
-app.delete('/api/deployments/:repoName', ensureEmailExists, ensureAuthenticated, async (req, res) => {
+app.delete('/api/deployments/:repoName', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const { repoName } = req.params;
         const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
@@ -1014,10 +1016,6 @@ app.delete('/api/deployments/:repoName', ensureEmailExists, ensureAuthenticated,
 
         try {
             if (fs.existsSync(logFilePath)) {
-                if (activeLogTails[repoName]) {
-                    activeLogTails[repoName].unwatch();
-                    delete activeLogTails[repoName];
-                }
                 await fs.promises.unlink(logFilePath);
             }
         } catch (err) {
@@ -1036,7 +1034,7 @@ app.delete('/api/deployments/:repoName', ensureEmailExists, ensureAuthenticated,
 
 // --- Domain Check Routes ---
 // This route is used by the frontend to verify the DNS record status.
-app.get('/api/check-domain-status/:domain', ensureEmailExists, ensureAuthenticated, async (req, res) => {
+app.get('/api/check-domain-status/:domain', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     const { domain } = req.params;
     try {
         // Attempt to resolve the CNAME record for the user's custom domain
@@ -1091,14 +1089,14 @@ app.get('/api/check-domain-tls', async (req, res) => {
         let deployment;
         
         if (!domain.endsWith('.' + BASE_DOMAIN)) {
-            deployment = await Deployment.findOne({
+            deployment = await Deployment.findOne({ 
                 customDomain: domain,
                 status: 'running'
             }).populate('userId');
         } else {
             const subdomain = getSubdomainFromHostname(domain, BASE_DOMAIN);
             if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
-                deployment = await Deployment.findOne({
+                deployment = await Deployment.findOne({ 
                     subdomain: subdomain,
                     status: 'running'
                 }).populate('userId');
@@ -1123,7 +1121,7 @@ app.get('/api/check-domain-tls', async (req, res) => {
 });
 
 // --- Logs Routes ---
-app.get('/api/logs/:repoName', ensureEmailExists, ensureAuthenticated, async (req, res) => {
+app.get('/api/logs/:repoName', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const { repoName } = req.params;
         const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
@@ -1141,7 +1139,7 @@ app.get('/api/logs/:repoName', ensureEmailExists, ensureAuthenticated, async (re
     }
 });
 
-app.get('/api/logs/stream/:repoName', ensureEmailExists, ensureAuthenticated, (req, res) => {
+app.get('/api/logs/stream/:repoName', ensureAuthenticated, ensureEmailProvided, (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
@@ -1190,7 +1188,7 @@ app.get('/api/logs/stream/:repoName', ensureEmailExists, ensureAuthenticated, (r
 });
 
 // --- Environment Variables Routes ---
-app.get('/api/vars/:repoName', ensureEmailExists, ensureAuthenticated, async (req, res) => {
+app.get('/api/vars/:repoName', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const deployment = await Deployment.findOne({ repoName: req.params.repoName, userId: req.user._id });
         if (!deployment) return res.json([]);
@@ -1202,7 +1200,7 @@ app.get('/api/vars/:repoName', ensureEmailExists, ensureAuthenticated, async (re
     }
 });
 
-app.post('/api/vars/:repoName', ensureEmailExists, ensureAuthenticated, async (req, res) => {
+app.post('/api/vars/:repoName', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const { key, value } = req.body;
         const { repoName } = req.params;
@@ -1248,7 +1246,7 @@ async function redeployOnStartup() {
                 const consoleLogger = (msg) => console.log(`[Startup: ${deployment.repoName}]`, msg.log || msg);
                 
                 await triggerDirectExecutionDeployment(
-                    deployment, user, envVars, consoleLogger,
+                    deployment, user, envVars, consoleLogger, 
                     deployment.buildCommand, deployment.startCommand
                 );
                 
@@ -1269,7 +1267,7 @@ async function redeployOnStartup() {
 }
 
 // --- Debug Routes ---
-app.get('/api/deployments/debug', ensureEmailExists, ensureAuthenticated, async (req, res) => {
+app.get('/api/deployments/debug', ensureAuthenticated, async (req, res) => {
     try {
         const deployments = await Deployment.find({ userId: req.user._id });
         res.json({
@@ -1326,8 +1324,8 @@ const cleanup = async () => {
     // Stop all active deployments
     Object.values(activeDeployments).forEach(dep => {
         if (dep.process) {
-            try {
-                process.kill(-dep.process.pid, 'SIGTERM');
+            try { 
+                process.kill(-dep.process.pid, 'SIGTERM'); 
             } catch (e) {
                 console.error('Error terminating process during cleanup:', e);
             }
