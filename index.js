@@ -25,8 +25,8 @@ const MONGODB_URI = 'REDACTED';
 const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
 const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
-const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET || 'your-super-secret-webhook-secret';
-const GITHUB_APP_SLUG = process.env.GITHUB_APP_SLUG || 'your-app-slug';
+const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET || '92d6a359c12c919918ef35198484e05dbc39d546';
+const GITHUB_APP_SLUG = process.env.GITHUB_APP_SLUG || 'zeeploy-xyz';
 
 
 // --- NOWPayments API Details ---
@@ -1365,3 +1365,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
