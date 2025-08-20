@@ -13,6 +13,7 @@ const axios = require('axios');
 const Tail = require('tail').Tail;
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const dns = require('dns');
+const bcrypt = require('bcryptjs'); // New: For password hashing
 
 // --- Environment & Setup ---
 const execPromise = util.promisify(exec);
@@ -47,9 +48,11 @@ const portRegistry = new Set();
 
 // --- Database Schemas ---
 const UserSchema = new mongoose.Schema({
-    githubId: { type: String, required: true, unique: true },
+    email: { type: String, unique: true, sparse: true }, // New: Email field
+    password: { type: String, sparse: true }, // New: Password field
+    githubId: { type: String, unique: true, sparse: true }, // Made sparse to allow email-only users
     username: { type: String, required: true },
-    accessToken: { type: String, required: true },
+    accessToken: { type: String, sparse: true }, // Made sparse
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
     nowPaymentsInvoiceId: { type: String },
@@ -252,30 +255,72 @@ app.use(async (req, res, next) => {
 app.use(express.static(__dirname));
 
 // --- Passport Configuration ---
+// Strategy for GitHub OAuth
 passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
-    callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`
+    callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
+    passReqToCallback: true // New: Allows us to access the session in the callback
 },
-async (accessToken, refreshToken, profile, done) => {
+async (req, accessToken, refreshToken, profile, done) => {
     try {
-        let user = await User.findOne({ githubId: profile.id });
-        if (!user) {
-            user = await User.create({
-                githubId: profile.id,
-                username: profile.username,
-                accessToken,
-                trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
-            });
-        } else {
-            user.username = profile.username;
+        let user;
+        if (req.user) { // If user is already authenticated (email/password)
+            user = await User.findById(req.user.id);
+            if (!user) {
+                 return done(new Error('User not found'));
+            }
+            if (user.githubId) { // Check if they already have a GitHub account linked
+                return done(null, user); // Do nothing if already linked
+            }
+            // Link GitHub to existing user
+            user.githubId = profile.id;
             user.accessToken = accessToken;
+            user.username = profile.username;
             await user.save();
+            return done(null, user);
+        } else { // New user or logging in with GitHub
+            user = await User.findOne({ githubId: profile.id });
+            if (!user) {
+                user = await User.create({
+                    githubId: profile.id,
+                    username: profile.username,
+                    accessToken,
+                    trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
+                });
+            } else {
+                user.username = profile.username;
+                user.accessToken = accessToken;
+                await user.save();
+            }
+            done(null, user);
         }
-        done(null, user);
     } catch (err) {
         console.error('GitHub auth error:', err);
         done(err, null);
+    }
+}));
+
+// New: Strategy for local email/password login
+passport.use('local', new (require('passport-local').Strategy)({
+    usernameField: 'email'
+},
+async (email, password, done) => {
+    try {
+        const user = await User.findOne({ email });
+        if (!user) {
+            return done(null, false, { message: 'Incorrect email or password.' });
+        }
+        if (!user.password) {
+            return done(null, false, { message: 'Please use GitHub login.' });
+        }
+        const isMatch = await bcrypt.compare(password, user.password);
+        if (!isMatch) {
+            return done(null, false, { message: 'Incorrect email or password.' });
+        }
+        return done(null, user);
+    } catch (err) {
+        return done(err);
     }
 }));
 
@@ -300,8 +345,52 @@ function ensureAuthenticated(req, res, next) {
 // --- Routes ---
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
+// New: User registration endpoint
+app.post('/api/register', async (req, res) => {
+    const { email, password } = req.body;
+    if (!email || !password) {
+        return res.status(400).json({ error: 'Email and password are required.' });
+    }
+    try {
+        const existingUser = await User.findOne({ email });
+        if (existingUser) {
+            return res.status(409).json({ error: 'Email already in use.' });
+        }
+        const hashedPassword = await bcrypt.hash(password, 10);
+        const newUser = await User.create({
+            email,
+            password: hashedPassword,
+            username: email.split('@')[0], // Use email prefix as username
+            trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
+        });
+        req.login(newUser, (err) => {
+            if (err) {
+                console.error('Login after registration error:', err);
+                return res.status(500).json({ error: 'Failed to log in after registration.' });
+            }
+            res.status(201).json({ message: 'User registered and logged in successfully!' });
+        });
+    } catch (error) {
+        console.error('Registration error:', error);
+        res.status(500).json({ error: 'Internal server error.' });
+    }
+});
+
+// New: User login endpoint
+app.post('/api/login', passport.authenticate('local'), (req, res) => {
+    res.json({ message: 'Logged in successfully!' });
+});
+
 app.get('/auth/github', passport.authenticate('github', { scope: ['user:email', 'repo'] }));
 app.get('/auth/github/callback', passport.authenticate('github', { successRedirect: '/', failureRedirect: '/' }));
+
+// New: Endpoint to initiate GitHub linking for an authenticated user
+app.get('/auth/github/link', ensureAuthenticated, passport.authorize('github', { scope: ['user:email', 'repo'] }));
+// New: Callback for linking. A separate callback is needed to avoid conflicting with the main login callback.
+app.get('/auth/github/link/callback', ensureAuthenticated, passport.authorize('github', {
+    failureRedirect: '/',
+    successRedirect: '/'
+}));
 
 app.get('/api/user', async (req, res) => {
     try {
@@ -311,6 +400,8 @@ app.get('/api/user', async (req, res) => {
                 await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
                 user.subscriptionStatus = 'inactive';
             }
+            // Add a flag to indicate if GitHub is linked
+            user.isGithubLinked = !!user.githubId;
             res.json(user);
         } else {
             res.status(401).json({ error: 'Not authenticated' });
@@ -470,6 +561,10 @@ app.get('/api/deployments', ensureAuthenticated, async (req, res) => {
 });
 
 app.get('/api/repos', ensureAuthenticated, async (req, res) => {
+    // Check if the user has connected their GitHub account
+    if (!req.user.accessToken) {
+        return res.status(400).json({ error: 'GitHub account not linked.' });
+    }
     try {
         const response = await axios.get('https://api.github.com/user/repos?type=all&sort=updated&per_page=100', {
             headers: {
@@ -513,6 +608,12 @@ app.get('/api/deploy', ensureAuthenticated, async (req, res) => {
         const { repoUrl, buildCommand, startCommand } = req.query;
         if (!repoUrl || !startCommand) {
             logger({ log: 'Error: Repository URL and Start Command are required.', done: true });
+            return;
+        }
+        
+        // New: Check if user has an accessToken before trying to deploy
+        if (!req.user.accessToken) {
+            logger({ log: 'Error: GitHub account not linked. Please link your account to deploy.', done: true });
             return;
         }
 
@@ -1042,6 +1143,13 @@ async function redeployOnStartup() {
                 if (!user) {
                     console.warn(`User not found for deployment ${deployment.repoName}, setting to paused.`);
                     await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
+                    continue;
+                }
+                
+                // New: Skip redeployment if GitHub is not linked
+                if (!user.accessToken) {
+                    console.warn(`User for deployment ${deployment.repoName} has no GitHub token. Skipping restart.`);
+                    await Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' });
                     continue;
                 }
 
