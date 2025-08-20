@@ -371,7 +371,8 @@
 
             // --- COMPLETE APP LOGIC ---
             const ansiConverter = typeof AnsiToHtml !== 'undefined' ? new AnsiToHtml({ fg: '#f8fafc', bg: '#020617' }) : null;
-            const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
+            const BASE_DOMAIN = 'zeeploy.xyz';
+            const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
             document.getElementById('main-app-domain-text').textContent = MAIN_APP_DOMAIN;
             const views = { login: document.getElementById('login-view'), app: document.getElementById('app-shell'), dashboard: document.getElementById('dashboard-view'), repoSelection: document.getElementById('repo-selection-view'), details: document.getElementById('details-view') };
             const loadingIndicator = document.getElementById('loading-indicator');
@@ -461,8 +462,9 @@
                     const statusClass = `status-${status.toLowerCase()}`;
                     let statusIcon = 'fa-circle-question';
                     switch (status) { case 'running': statusIcon = 'fa-circle-check'; break; case 'paused': statusIcon = 'fa-circle-pause'; break; case 'failed': statusIcon = 'fa-circle-exclamation'; break; case 'deploying': statusIcon = 'fa-circle-notch fa-spin'; break; }
-                    const liveUrl = dep.customDomain ? `https://${dep.customDomain}` : `https://${MAIN_APP_DOMAIN}/preview/${dep.previewPath}`;
-                    const displayUrl = dep.customDomain || `${dep.previewPath}.${MAIN_APP_DOMAIN.replace('www.','')}`;
+                    const previewUrl = dep.subdomain ? `https://${dep.subdomain}.${BASE_DOMAIN}` : '#';
+                    const liveUrl = dep.customDomain ? `https://${dep.customDomain}` : previewUrl;
+                    const displayUrl = dep.customDomain || `${dep.subdomain}.${BASE_DOMAIN}`;
                     card.innerHTML = `<div class="h-full flex flex-col"><div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-semibold text-white">${dep.repoName}</h3><a href="${liveUrl}" target="_blank" class="text-xs text-cyan-400 hover:underline break-all">${displayUrl}</a></div><div class="text-xs px-2 py-1 rounded-full ${statusClass} border border-transparent flex-shrink-0"><i class="fas ${statusIcon} mr-1"></i>${status.charAt(0).toUpperCase() + status.slice(1)}</div></div><div class="mt-auto flex justify-between items-center text-xs text-slate-400"><span>${getLanguageIcon(dep.language)} ${dep.language || 'unknown'}</span><span>${formatDate(dep.createdAt)}</span></div></div>`;
                     card.addEventListener('click', () => showDetailsView(dep));
                     grid.appendChild(card);
@@ -501,7 +503,7 @@
             };
 
             const showDeployConfigView = (repoUrl, repoName) => {
-                currentRepo = { repoUrl, repoName, status: 'new', customDomain: null, buildCommand: null, startCommand: null };
+                currentRepo = { repoUrl, repoName, status: 'new', customDomain: null, subdomain: null, buildCommand: null, startCommand: null };
                 document.getElementById('details-repo-name').textContent = repoName;
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${repoName}</h3><p class="text-sm text-slate-400">New Deployment</p>`;
                 ['custom-domain-input', 'build-command-input', 'start-command-input'].forEach(id => document.getElementById(id).value = '');
@@ -529,7 +531,7 @@
                 const liveUrlContainer = document.getElementById('live-url-container');
                 liveUrlContainer.innerHTML = ''; // Clear previous
                 if (currentRepo.status === 'running') {
-                    const previewUrl = `https://${MAIN_APP_DOMAIN}/preview/${currentRepo.previewPath}`;
+                    const previewUrl = `https://${currentRepo.subdomain}.${BASE_DOMAIN}`;
                     liveUrlContainer.innerHTML += `
                         <div>
                             <label class="text-sm font-medium text-slate-300">Preview URL</label>
