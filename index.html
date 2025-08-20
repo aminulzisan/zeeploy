@@ -316,6 +316,7 @@
 </head>
 
 <body class="min-h-screen">
+    <!-- MODALS AND OTHER UI ELEMENTS -->
     <div id="confirmation-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
         <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
         <div class="glass-panel rounded-xl p-6 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
@@ -340,7 +341,7 @@
                 <li class="flex items-center space-x-3"><i class="fas fa-check-circle text-green-400"></i><span>Deploy up to <strong>5 applications</strong></span></li>
                 <li class="flex items-center space-x-3"><i class="fas fa-check-circle text-green-400"></i><span><strong>Unlimited</strong> bandwidth</span></li>
                 <li class="flex items-center space-x-3"><i class="fas fa-check-circle text-green-400"></i><span><strong>No usage limits</strong></span></li>
-                   <li class="flex items-center space-x-3"><i class="fas fa-check-circle text-green-400"></i><span><strong>Pro support</strong> from admin</span></li>
+                 <li class="flex items-center space-x-3"><i class="fas fa-check-circle text-green-400"></i><span><strong>Pro support</strong> from admin</span></li>
             </ul>
             <div class="text-center mb-6"><span class="text-4xl font-bold">$3</span><span class="text-slate-400">/ month</span></div>
             <div class="flex flex-col items-center space-y-4">
@@ -358,6 +359,7 @@
             <div class="flex flex-col items-center space-y-4"><button id="plan-details-close-btn" class="text-slate-400 hover:text-white transition-colors">Close</button></div>
         </div>
     </div>
+    <!-- NEW EMAIL PROMPT MODAL -->
     <div id="email-prompt-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
         <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
         <div class="glass-panel rounded-xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="email-prompt-modal-content">
@@ -376,8 +378,10 @@
         </div>
     </div>
 
+    <!-- Notification container -->
     <div id="notification-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
 
+    <!-- LOGIN / LANDING VIEW -->
     <div id="login-view" class="relative">
         <div class="floating-shapes">
             <div></div><div></div><div></div><div></div>
@@ -454,7 +458,9 @@
         </div>
     </div>
 
+    <!-- MAIN APP SHELL -->
     <div id="app-shell" class="hidden min-h-screen flex flex-col">
+        <!-- Navigation -->
         <nav class="glass-panel border-b border-slate-800/50 px-4 sm:px-6 py-3 flex justify-between items-center sticky top-0 z-40">
             <div class="flex items-center space-x-2 sm:space-x-6">
                 <a href="#" id="nav-brand" class="text-2xl font-bold text-white flex items-center">
@@ -477,6 +483,7 @@
         </nav>
 
         <main class="flex-1 p-4 sm:p-6 md:p-8">
+            <!-- DASHBOARD VIEW -->
             <div id="dashboard-view" class="max-w-7xl mx-auto hidden">
                 <div class="mb-8 slideInUp">
                     <h1 class="text-3xl md:text-4xl font-bold text-white mb-2">Your Deployments</h1>
@@ -492,6 +499,7 @@
                 <div id="deployments-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
             </div>
 
+            <!-- REPO SELECTION VIEW -->
             <div id="repo-selection-view" class="hidden max-w-4xl mx-auto">
                 <div class="mb-8"><button id="back-to-dashboard-btn" class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Projects</span></button></div>
                 <div class="glass-panel rounded-xl p-6 mb-6">
@@ -502,6 +510,7 @@
                 </div>
             </div>
 
+            <!-- DETAILS VIEW -->
             <div id="details-view" class="hidden max-w-7xl mx-auto">
                 <div class="mb-6"><button id="back-to-dashboard-btn-2" class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Projects</span></button></div>
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -619,8 +628,7 @@
                 notification.innerHTML = `<i class="fas ${icons[type]}"></i><span>${message}</span>`;
                 document.getElementById('notification-container').appendChild(notification);
                 
-                // Trigger reflow
-                notification.offsetHeight;
+                notification.offsetHeight; // Trigger reflow
                 
                 notification.classList.add('show');
                 
@@ -680,7 +688,18 @@
 
             const api = {
                 getUser: () => fetch('/api/user').then(res => res.ok ? res.json() : Promise.reject(res)),
-                saveEmail: (email) => fetch('/api/user/email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }).then(res => res.ok ? res.json() : Promise.reject(res.json())),
+                saveEmail: (email) => fetch('/api/user/email', { 
+                    method: 'POST', 
+                    headers: { 'Content-Type': 'application/json' }, 
+                    body: JSON.stringify({ email }) 
+                }).then(res => {
+                    if (res.ok) return res.json();
+                    // Improved error handling for non-JSON responses
+                    return res.json().catch(() => res.text()).then(errorBody => {
+                        const errorMessage = typeof errorBody === 'object' ? errorBody.error : errorBody;
+                        return Promise.reject({ error: errorMessage || 'An unknown server error occurred.' });
+                    });
+                }),
                 getDeployments: () => fetch('/api/deployments').then(res => res.json()),
                 getRepos: () => fetch('/api/repos').then(res => res.json()),
                 getLogs: (repoName) => fetch(`/api/logs/${repoName}`).then(res => res.json()),
@@ -688,14 +707,12 @@
                 addVar: (repoName, key, value) => fetch(`/api/vars/${repoName}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, value }) }).then(res => res.json()),
                 deleteDeployment: (repoName) => fetch(`/api/deployments/${repoName}`, { method: 'DELETE' }).then(res => res.json()),
                 createInvoice: () => fetch('/api/create-invoice', { method: 'POST' }).then(res => res.json()),
-                checkDomain: (domain) => fetch(`/api/check-domain/${domain}`).then(res => res.json()),
-                // Added a new API call to check domain status with a more comprehensive endpoint
                 checkDomainStatus: (domain) => fetch(`/api/check-domain-status/${domain}`).then(res => res.json())
             };
 
             const getLanguageIcon = (language) => {
                 const lang = (language || 'unknown').toLowerCase();
-                const icons = { nodejs: 'fab fa-node-js text-green-500', python: 'fab fa-python text-blue-500', java: 'fab fa-java text-red-500', go: 'fab fa-golang text-cyan-400', unknown: 'fas fa-code text-gray-400' };
+                const icons = { nodejs: 'fab fa-node-js text-green-500', python: 'fab fa-python text-blue-500', java: 'fab fa-java text-red-500', go: 'fab fa-golang text-cyan-400', static: 'fas fa-file-code text-indigo-400', unknown: 'fas fa-code text-gray-400' };
                 return `<i class="${icons[lang] || icons.unknown}"></i>`;
             };
             const formatDate = (dateString) => new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
@@ -729,10 +746,7 @@
             const fetchAndRenderDashboard = async () => {
                 const grid = document.getElementById('deployments-grid');
                 grid.innerHTML = `<div class="col-span-full flex justify-center items-center h-64"><div class="animate-spin rounded-full h-12 w-12 border-4 border-purple-500 border-t-transparent"></div></div>`;
-                try { 
-                    allDeployments = await api.getDeployments(); 
-                    renderDeployments(allDeployments); 
-                } 
+                try { allDeployments = await api.getDeployments(); renderDeployments(allDeployments); } 
                 catch (e) { grid.innerHTML = `<div class="card-gradient rounded-xl p-6 text-center col-span-full"><p class="text-red-400">Could not load deployments.</p></div>`; }
                 showView('dashboard');
             };
@@ -788,7 +802,6 @@
                 
                 const liveUrlContainer = document.getElementById('live-url-container');
                 liveUrlContainer.innerHTML = ''; // Clear previous
-                // Only show URLs if a subdomain exists
                 if (currentRepo.subdomain) {
                     const previewUrl = `https://${currentRepo.subdomain}.${BASE_DOMAIN}`;
                     liveUrlContainer.innerHTML += `
@@ -828,42 +841,16 @@
                 connectToLogStream();
             };
 
-            // This function is called to check the DNS status of a custom domain.
             const checkDomainStatus = async (domain) => {
                 const statusIndicator = document.getElementById('domain-status-indicator');
-                // Show a loading state
                 statusIndicator.innerHTML = `<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`;
                 try {
-                    // Use the new API endpoint
                     const { overall } = await api.checkDomainStatus(domain);
-                    let statusText = '';
-                    let statusColor = '';
-                    let statusIcon = '';
+                    let statusText = '', statusColor = '', statusIcon = '';
                     switch(overall) {
-                        case 'live':
-                            statusText = 'Live';
-                            statusColor = 'text-green-400';
-                            statusIcon = 'fa-check-circle';
-                            break;
-                        case 'ssl_pending':
-                            statusText = 'SSL Pending';
-                            statusColor = 'text-yellow-400';
-                            statusIcon = 'fa-exclamation-circle';
-                            break;
-                        case 'dns_pending':
-                            statusText = 'DNS Pending';
-                            statusColor = 'text-yellow-400';
-                            statusIcon = 'fa-exclamation-circle';
-                            break;
-                        case 'not_configured':
-                            statusText = 'Not Configured';
-                            statusColor = 'text-gray-400';
-                            statusIcon = 'fa-circle-question';
-                            break;
-                        default:
-                            statusText = 'Error';
-                            statusColor = 'text-red-400';
-                            statusIcon = 'fa-times-circle';
+                        case 'live': statusText = 'Live'; statusColor = 'text-green-400'; statusIcon = 'fa-check-circle'; break;
+                        case 'dns_pending': statusText = 'DNS Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
+                        default: statusText = 'Error'; statusColor = 'text-red-400'; statusIcon = 'fa-times-circle';
                     }
                     statusIndicator.innerHTML = `<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`;
                 } catch (e) {
@@ -871,7 +858,6 @@
                 }
             };
             
-            // Add a live listener to the custom domain input field
             const customDomainInput = document.getElementById('custom-domain-input');
             let debounceTimeout;
             customDomainInput.addEventListener('input', () => {
@@ -899,7 +885,7 @@
                 statusIndicator.innerHTML = `<span class="${statusColorClass} mr-2"><i class="fas ${statusIcon}"></i></span><span class="text-slate-300">${statusMessage}</span>`;
             };
 
-            const startDeployment = async (repoUrl, repoName, buildCommand, startCommand) => {
+            const startDeployment = (repoUrl, repoName, buildCommand, startCommand) => {
                 showTab('deploy-logs-tab');
                 const logsBody = document.getElementById('logs-body');
                 const deployBtn = document.getElementById('deploy-redeploy-btn');
@@ -943,13 +929,12 @@
                 const row = document.createElement('div');
                 const formattedMessage = ansiConverter ? ansiConverter.toHtml(message) : message;
                 
-                // Add log type detection for styling
                 let logType = 'info';
-                if (message.includes('ERR') || message.includes('Error') || message.includes('error') || message.includes('FAIL')) {
+                if (message.toLowerCase().includes('error') || message.toLowerCase().includes('fail')) {
                     logType = 'error';
-                } else if (message.includes('WARN') || message.includes('Warning') || message.includes('warning')) {
+                } else if (message.toLowerCase().includes('warn')) {
                     logType = 'warning';
-                } else if (message.includes('SUCCESS') || message.includes('Success') || message.includes('complete') || message.includes('done')) {
+                } else if (message.toLowerCase().includes('success') || message.toLowerCase().includes('complete')) {
                     logType = 'success';
                 }
                 
@@ -1035,9 +1020,8 @@
                         upgradeBtn.classList.remove('hidden');
                     }
 
-                    // *** NEW LOGIC: Check for email and show prompt if missing ***
                     if (!currentUser.email) {
-                        showView('app'); // Show the app shell but not a specific view
+                        showView('app');
                         showEmailPromptModal();
                     } else {
                         await fetchAndRenderDashboard();
@@ -1068,12 +1052,11 @@
                 const startCommand = document.getElementById('start-command-input').value.trim() || null;
                 const customDomain = document.getElementById('custom-domain-input').value.trim() || null;
 
-                if (!startCommand) { 
-                    showNotification('Start command is required.', 'error'); 
+                if (!startCommand && currentRepo.language !== 'static') { 
+                    showNotification('Start command is required for non-static sites.', 'error'); 
                     return; 
                 }
 
-                // If the custom domain has changed, save it first before triggering a redeploy.
                 if (customDomain !== currentRepo.customDomain) {
                     try {
                         const response = await fetch(`/api/deployments/${currentRepo.repoName}/domain`, { 
@@ -1086,14 +1069,13 @@
                         showNotification('Custom domain saved!', 'success');
                         currentRepo.customDomain = customDomain;
                         if (result.deployment) { currentRepo = { ...currentRepo, ...result.deployment }; }
-                        checkDomainStatus(customDomain);
+                        if (customDomain) checkDomainStatus(customDomain);
                     } catch (err) { 
                         showNotification(`Error: ${err.message}`, 'error'); 
                         return; 
                     }
                 }
                 
-                // Now, trigger the deployment
                 startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand);
             });
             document.getElementById('redeploy-quick-btn').addEventListener('click', () => { if (currentRepo) { startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand, currentRepo.startCommand); } });
@@ -1114,7 +1096,6 @@
                 addLogRow('Logs cleared manually');
             });
             
-            // *** NEW EVENT LISTENER for the email prompt form ***
             document.getElementById('email-prompt-form').addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const emailInput = document.getElementById('email-prompt-input');
@@ -1131,12 +1112,11 @@
 
                 try {
                     const result = await api.saveEmail(email);
-                    currentUser = result.user; // Update the global user object
+                    currentUser = result.user;
                     showNotification('Welcome! Your email has been saved.', 'success');
                     hideModal(emailPromptModal);
-                    await fetchAndRenderDashboard(); // Proceed to the dashboard
-                } catch (error) {
-                    const err = await error;
+                    await fetchAndRenderDashboard();
+                } catch (err) {
                     showNotification(err.error || 'Could not save email.', 'error');
                 } finally {
                     saveBtn.disabled = false;
@@ -1148,4 +1128,5 @@
         });
     </script>
 </body>
+
 </html>
