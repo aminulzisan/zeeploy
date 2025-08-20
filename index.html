@@ -317,17 +317,6 @@
 
 <body class="min-h-screen">
     <!-- MODALS AND OTHER UI ELEMENTS -->
-    <div id="email-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-        <div class="glass-panel rounded-xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="email-modal-content">
-            <h2 class="text-2xl font-bold mb-3 text-white">One Last Step</h2>
-            <p class="text-slate-300 mb-6">Please provide your email address to receive important notifications about your deployments.</p>
-            <form id="email-form">
-                <input type="email" id="email-input" placeholder="you@example.com" required class="input-field w-full px-4 py-3 rounded-lg mb-4">
-                <button type="submit" id="save-email-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold">Save Email</button>
-            </form>
-        </div>
-    </div>
     <div id="confirmation-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
         <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
         <div class="glass-panel rounded-xl p-6 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
@@ -616,7 +605,6 @@
             const confirmationModal = document.getElementById('confirmation-modal');
             const subscriptionModal = document.getElementById('subscription-modal');
             const planDetailsModal = document.getElementById('plan-details-modal');
-            const emailModal = document.getElementById('email-modal');
             let confirmCallback = null, currentUser = null, currentRepo = null, allUserRepos = [], allDeployments = [], deploymentEventSource = null, logStreamEventSource = null;
 
             // Enhanced notification system
@@ -692,35 +680,14 @@
                 addVar: (repoName, key, value) => fetch(`/api/vars/${repoName}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, value }) }).then(res => res.json()),
                 deleteDeployment: (repoName) => fetch(`/api/deployments/${repoName}`, { method: 'DELETE' }).then(res => res.json()),
                 createInvoice: () => fetch('/api/create-invoice', { method: 'POST' }).then(res => res.json()),
-                checkDomainStatus: (domain) => fetch(`/api/check-domain-status/${domain}`).then(res => res.json()),
-saveEmail: async (email) => {
-    try {
-        const response = await fetch('/api/user/email', {
-            method: 'POST',
-            headers: { 
-                'Content-Type': 'application/json' 
-            },
-            credentials: 'include', // Important for session cookies
-            body: JSON.stringify({ email })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.error || `Failed to save email: ${response.statusText}`);
-        }
-
-        return data;
-    } catch (error) {
-        console.error('Error saving email:', error);
-        throw error;
-    }
-}
+                checkDomain: (domain) => fetch(`/api/check-domain/${domain}`).then(res => res.json()),
+                // Added a new API call to check domain status with a more comprehensive endpoint
+                checkDomainStatus: (domain) => fetch(`/api/check-domain-status/${domain}`).then(res => res.json())
             };
 
             const getLanguageIcon = (language) => {
                 const lang = (language || 'unknown').toLowerCase();
-                const icons = { nodejs: 'fab fa-node-js text-green-500', python: 'fab fa-python text-blue-500', java: 'fab fa-java text-red-500', go: 'fab fa-golang text-cyan-400', static: 'fas fa-file-code text-indigo-400', unknown: 'fas fa-code text-gray-400' };
+                const icons = { nodejs: 'fab fa-node-js text-green-500', python: 'fab fa-python text-blue-500', java: 'fab fa-java text-red-500', go: 'fab fa-golang text-cyan-400', unknown: 'fas fa-code text-gray-400' };
                 return `<i class="${icons[lang] || icons.unknown}"></i>`;
             };
             const formatDate = (dateString) => new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
@@ -850,17 +817,42 @@ saveEmail: async (email) => {
                 connectToLogStream();
             };
 
+            // This function is called to check the DNS status of a custom domain.
             const checkDomainStatus = async (domain) => {
                 const statusIndicator = document.getElementById('domain-status-indicator');
+                // Show a loading state
                 statusIndicator.innerHTML = `<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`;
                 try {
+                    // Use the new API endpoint
                     const { overall } = await api.checkDomainStatus(domain);
-                    let statusText = '', statusColor = '', statusIcon = '';
+                    let statusText = '';
+                    let statusColor = '';
+                    let statusIcon = '';
                     switch(overall) {
-                        case 'live': statusText = 'Live'; statusColor = 'text-green-400'; statusIcon = 'fa-check-circle'; break;
-                        case 'dns_pending': statusText = 'DNS Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
-                        case 'not_configured': statusText = 'Not Configured'; statusColor = 'text-gray-400'; statusIcon = 'fa-circle-question'; break;
-                        default: statusText = 'Error'; statusColor = 'text-red-400'; statusIcon = 'fa-times-circle';
+                        case 'live':
+                            statusText = 'Live';
+                            statusColor = 'text-green-400';
+                            statusIcon = 'fa-check-circle';
+                            break;
+                        case 'ssl_pending':
+                            statusText = 'SSL Pending';
+                            statusColor = 'text-yellow-400';
+                            statusIcon = 'fa-exclamation-circle';
+                            break;
+                        case 'dns_pending':
+                            statusText = 'DNS Pending';
+                            statusColor = 'text-yellow-400';
+                            statusIcon = 'fa-exclamation-circle';
+                            break;
+                        case 'not_configured':
+                            statusText = 'Not Configured';
+                            statusColor = 'text-gray-400';
+                            statusIcon = 'fa-circle-question';
+                            break;
+                        default:
+                            statusText = 'Error';
+                            statusColor = 'text-red-400';
+                            statusIcon = 'fa-times-circle';
                     }
                     statusIndicator.innerHTML = `<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`;
                 } catch (e) {
@@ -868,6 +860,7 @@ saveEmail: async (email) => {
                 }
             };
             
+            // Add a live listener to the custom domain input field
             const customDomainInput = document.getElementById('custom-domain-input');
             let debounceTimeout;
             customDomainInput.addEventListener('input', () => {
@@ -939,12 +932,13 @@ saveEmail: async (email) => {
                 const row = document.createElement('div');
                 const formattedMessage = ansiConverter ? ansiConverter.toHtml(message) : message;
                 
+                // Add log type detection for styling
                 let logType = 'info';
-                if (message.toLowerCase().includes('error') || message.toLowerCase().includes('fail')) {
+                if (message.includes('ERR') || message.includes('Error') || message.includes('error') || message.includes('FAIL')) {
                     logType = 'error';
-                } else if (message.toLowerCase().includes('warn')) {
+                } else if (message.includes('WARN') || message.includes('Warning') || message.includes('warning')) {
                     logType = 'warning';
-                } else if (message.toLowerCase().includes('success') || message.toLowerCase().includes('complete')) {
+                } else if (message.includes('SUCCESS') || message.includes('Success') || message.includes('complete') || message.includes('done')) {
                     logType = 'success';
                 }
                 
@@ -1015,11 +1009,6 @@ saveEmail: async (email) => {
             const init = async () => {
                 try {
                     currentUser = await api.getUser();
-                    
-                    if (!currentUser.email) {
-                        animateModalIn(document.getElementById('email-modal-content'));
-                    }
-
                     const username = currentUser.username || 'user';
                     document.getElementById('user-info').querySelector('div').textContent = username.substring(0, 2).toUpperCase();
                     document.getElementById('user-info').querySelector('span').textContent = username;
@@ -1060,11 +1049,12 @@ saveEmail: async (email) => {
                 const startCommand = document.getElementById('start-command-input').value.trim() || null;
                 const customDomain = document.getElementById('custom-domain-input').value.trim() || null;
 
-                if (!startCommand && !currentRepo.isStatic) { 
+                if (!startCommand) { 
                     showNotification('Start command is required.', 'error'); 
                     return; 
                 }
 
+                // If the custom domain has changed, save it first before triggering a redeploy.
                 if (customDomain !== currentRepo.customDomain) {
                     try {
                         const response = await fetch(`/api/deployments/${currentRepo.repoName}/domain`, { 
@@ -1077,13 +1067,14 @@ saveEmail: async (email) => {
                         showNotification('Custom domain saved!', 'success');
                         currentRepo.customDomain = customDomain;
                         if (result.deployment) { currentRepo = { ...currentRepo, ...result.deployment }; }
-                        if(customDomain) checkDomainStatus(customDomain);
+                        checkDomainStatus(customDomain);
                     } catch (err) { 
                         showNotification(`Error: ${err.message}`, 'error'); 
                         return; 
                     }
                 }
                 
+                // Now, trigger the deployment
                 startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand);
             });
             document.getElementById('redeploy-quick-btn').addEventListener('click', () => { if (currentRepo) { startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand, currentRepo.startCommand); } });
@@ -1104,38 +1095,9 @@ saveEmail: async (email) => {
                 addLogRow('Logs cleared manually');
             });
             
-            document.getElementById('email-form').addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const emailInput = document.getElementById('email-input');
-                const email = emailInput.value.trim();
-                if (!email) {
-                    showNotification('Please enter a valid email.', 'error');
-                    return;
-                }
-                
-                const saveBtn = document.getElementById('save-email-btn');
-                saveBtn.disabled = true;
-                saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
-
-                try {
-                    const result = await api.saveEmail(email);
-                    if (result.error) throw new Error(result.error);
-
-                    currentUser.email = email; // Update local user object
-                    showNotification('Email saved successfully! Welcome email sent.', 'success');
-                    hideModal(emailModal);
-                } catch (err) {
-                    showNotification(`Error: ${err.message}`, 'error');
-                } finally {
-                    saveBtn.disabled = false;
-                    saveBtn.innerHTML = 'Save Email';
-                }
-            });
-
             init();
         });
     </script>
 </body>
 
 </html>
-
