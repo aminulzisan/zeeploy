@@ -26,8 +26,40 @@ const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
 const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
 
-// --- Webhook Secret for GitHub ---
-const GITHUB_WEBHOOK_SECRET = '94dd23d0843963b902627d7145b8988c0e194746';
+// --- GitHub App Details & Secrets ---
+// NOTE: These are different from the OAuth client secrets.
+// You need to generate a private key for your app in GitHub settings.
+const GITHUB_APP_ID = '1786166';
+const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET || '94dd23d0843963b902627d7145b8988c0e194746';
+// Replace this with the content of the private key file you downloaded from GitHub
+const GITHUB_PRIVATE_KEY = `REDACTED_PRIVATE_KEY_HEADER
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED
+REDACTED_PRIVATE_KEY_FOOTER
+`;
 
 // --- NOWPayments API Details ---
 const NOWPAYMENTS_API_KEY = 'REDACTED';
@@ -181,6 +213,7 @@ const UserSchema = new mongoose.Schema({
     username: { type: String, required: true },
     email: { type: String, unique: true, sparse: true },
     accessToken: { type: String, required: true },
+    installationId: { type: String }, // NEW: Store the GitHub App installation ID
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
     nowPaymentsInvoiceId: { type: String },
@@ -273,6 +306,37 @@ async function detectLanguage(projectPath) {
     return 'unknown';
 }
 
+/**
+ * Generates an access token for a specific installation of the GitHub App.
+ * This token is required to make API calls on behalf of the installed app.
+ * @param {string} installationId - The ID of the app installation.
+ * @returns {Promise<string>} The installation access token.
+ */
+async function getInstallationAccessToken(installationId) {
+    const jwt = require('jsonwebtoken');
+
+    const payload = {
+        iat: Math.floor(Date.now() / 1000),
+        exp: Math.floor(Date.now() / 1000) + (10 * 60), // Expires in 10 minutes
+        iss: GITHUB_APP_ID
+    };
+
+    const privateKey = GITHUB_PRIVATE_KEY;
+    const token = jwt.sign(payload, privateKey, { algorithm: 'RS256' });
+
+    const response = await axios.post(
+        `https://api.github.com/app/installations/${installationId}/access_tokens`, {},
+        {
+            headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: 'application/vnd.github.v3+json',
+                'User-Agent': 'Zeeploy-App'
+            }
+        }
+    );
+    return response.data.token;
+}
+
 // --- GitHub Webhook Functions ---
 function verifyGitHubWebhook(payload, signature) {
     const hmac = crypto.createHmac('sha256', GITHUB_WEBHOOK_SECRET);
@@ -280,8 +344,11 @@ function verifyGitHubWebhook(payload, signature) {
     return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(digest));
 }
 
-async function setupGitHubWebhook(repoUrl, accessToken) {
+async function setupGitHubWebhook(repoUrl, installationId) {
     try {
+        // Get the installation token for the app
+        const installationToken = await getInstallationAccessToken(installationId);
+        
         // Extract owner and repo from URL
         const match = repoUrl.match(/github\.com\/([^\/]+)\/([^\/]+)/);
         if (!match) {
@@ -310,7 +377,7 @@ async function setupGitHubWebhook(repoUrl, accessToken) {
             webhookData,
             {
                 headers: {
-                    'Authorization': `token ${accessToken}`,
+                    'Authorization': `token ${installationToken}`,
                     'Accept': 'application/vnd.github.v3+json',
                     'User-Agent': 'Zeeploy-App'
                 }
@@ -320,17 +387,17 @@ async function setupGitHubWebhook(repoUrl, accessToken) {
         return response.data.id;
     } catch (error) {
         if (error.response?.status === 422 && error.response?.data?.errors?.some(e => e.message?.includes('already exists'))) {
-            // Webhook already exists, try to find it
             const match = repoUrl.match(/github\.com\/([^\/]+)\/([^\/]+)/);
             const [, owner, repo] = match;
             const repoName = repo.replace('.git', '');
             
             try {
+                const installationToken = await getInstallationAccessToken(installationId);
                 const hooksResponse = await axios.get(
                     `https://api.github.com/repos/${owner}/${repoName}/hooks`,
                     {
                         headers: {
-                            'Authorization': `token ${accessToken}`,
+                            'Authorization': `token ${installationToken}`,
                             'Accept': 'application/vnd.github.v3+json',
                             'User-Agent': 'Zeeploy-App'
                         }
@@ -354,10 +421,11 @@ async function setupGitHubWebhook(repoUrl, accessToken) {
     }
 }
 
-async function removeGitHubWebhook(repoUrl, accessToken, webhookId) {
+async function removeGitHubWebhook(repoUrl, installationId, webhookId) {
     try {
         if (!webhookId) return;
         
+        const installationToken = await getInstallationAccessToken(installationId);
         const match = repoUrl.match(/github\.com\/([^\/]+)\/([^\/]+)/);
         if (!match) return;
         
@@ -368,7 +436,7 @@ async function removeGitHubWebhook(repoUrl, accessToken, webhookId) {
             `https://api.github.com/repos/${owner}/${repoName}/hooks/${webhookId}`,
             {
                 headers: {
-                    'Authorization': `token ${accessToken}`,
+                    'Authorization': `token ${installationToken}`,
                     'Accept': 'application/vnd.github.v3+json',
                     'User-Agent': 'Zeeploy-App'
                 }
@@ -461,10 +529,10 @@ app.use(express.static(__dirname));
 
 // --- Passport Configuration ---
 passport.use(new GitHubStrategy({
-    clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
-    clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
+    clientID: process.env.GITHUB_CLIENT_ID || 'Iv23liQi38a1BlM01xHf',
+    clientSecret: process.env.GITHUB_CLIENT_SECRET || '94dd23d0843963b902627d7145b8988c0e194746',
     callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
-    scope: ['repo']
+    scope: ['repo', 'user']
 },
 async (accessToken, refreshToken, profile, done) => {
     try {
@@ -614,8 +682,40 @@ app.post('/api/webhook/github', async (req, res) => {
 // --- Routes ---
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
-app.get('/auth/github', passport.authenticate('github', { scope: ['repo'] }));
-app.get('/auth/github/callback', passport.authenticate('github', { successRedirect: '/', failureRedirect: '/' }));
+app.get('/auth/github', passport.authenticate('github', { scope: ['repo', 'user'] }));
+app.get('/auth/github/callback', passport.authenticate('github', { 
+    failureRedirect: '/' 
+}), (req, res) => {
+    // After successful OAuth, redirect user to the app installation page
+    const appInstallationUrl = `https://github.com/apps/zeeploy-xyz/installations/new/permissions?target_id=${req.user.githubId}`;
+    res.redirect(appInstallationUrl);
+});
+
+// NEW: Route to handle GitHub App Installation callback
+app.get('/auth/github-app/callback', async (req, res) => {
+    try {
+        const { installation_id, setup_action } = req.query;
+
+        if (!installation_id) {
+            return res.status(400).json({ error: 'Installation ID is missing.' });
+        }
+
+        // Find the user who just installed the app
+        const user = req.user;
+        if (!user) {
+            return res.status(401).json({ error: 'User not authenticated.' });
+        }
+
+        // Save the installation_id to the user's document in the database
+        await User.findByIdAndUpdate(user._id, { installationId: installation_id });
+        
+        res.redirect('/?appInstalled=true'); // Redirect to dashboard or a success page
+    } catch (error) {
+        console.error('GitHub App installation callback error:', error);
+        res.status(500).json({ error: 'Failed to process app installation.' });
+    }
+});
+
 
 app.get('/api/user', async (req, res) => {
     try {
@@ -805,9 +905,15 @@ app.get('/api/deployments', ensureAuthenticated, ensureEmailProvided, async (req
 
 app.get('/api/repos', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
-        const response = await axios.get('https://api.github.com/user/repos?type=all&sort=updated&per_page=100', {
+        // You can use the installation token here to list repos the app has access to.
+        if (!req.user.installationId) {
+            return res.status(403).json({ error: 'App not installed on any repository.' });
+        }
+        const installationToken = await getInstallationAccessToken(req.user.installationId);
+        
+        const response = await axios.get('https://api.github.com/installation/repositories', {
             headers: {
-                'Authorization': `token ${req.user.accessToken}`,
+                'Authorization': `token ${installationToken}`,
                 'User-Agent': 'Zeeploy-App'
             }
         });
@@ -841,6 +947,13 @@ app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res
             logger({ log: "Your subscription is inactive or your trial has expired. Please upgrade.", done: true });
             return;
         }
+        
+        // Ensure user has installed the app
+        if (!req.user.installationId) {
+            logger({ log: "Please install the GitHub App first on a repository to deploy.", done: true });
+            return;
+        }
+
 
         const { repoUrl, buildCommand, startCommand, customDomain } = req.query;
         if (!repoUrl) {
@@ -868,12 +981,8 @@ app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res
                     delete activeDeployments[existingDeployment.repoUrl];
                 }
                 
-                // Remove existing webhook
-                if (existingDeployment.githubWebhookId) {
-                    const existingUser = await User.findById(existingDeployment.userId);
-                    if (existingUser) {
-                        await removeGitHubWebhook(existingDeployment.repoUrl, existingUser.accessToken, existingDeployment.githubWebhookId);
-                    }
+                if (existingDeployment.githubWebhookId && existingDeployment.userId?.installationId) {
+                    await removeGitHubWebhook(existingDeployment.repoUrl, existingDeployment.userId.installationId, existingDeployment.githubWebhookId);
                 }
                 
                 await EnvironmentVariable.deleteMany({ deploymentId: existingDeployment._id });
@@ -904,10 +1013,10 @@ app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res
             await deployment.save();
         }
 
-        // Setup GitHub webhook
+        // Setup GitHub webhook using the installation ID
         try {
             logger({ log: 'Setting up GitHub webhook for auto-redeployment...' });
-            const webhookId = await setupGitHubWebhook(deployment.repoUrl, req.user.accessToken);
+            const webhookId = await setupGitHubWebhook(deployment.repoUrl, req.user.installationId);
             await Deployment.findByIdAndUpdate(deployment._id, { githubWebhookId: webhookId });
             logger({ log: 'GitHub webhook configured successfully.' });
         } catch (webhookError) {
@@ -1243,9 +1352,9 @@ app.delete('/api/deployments/:repoName', ensureAuthenticated, ensureEmailProvide
         }
 
         // Remove GitHub webhook
-        if (deployment.githubWebhookId) {
+        if (deployment.githubWebhookId && deployment.userId?.installationId) {
             try {
-                await removeGitHubWebhook(deployment.repoUrl, req.user.accessToken, deployment.githubWebhookId);
+                await removeGitHubWebhook(deployment.repoUrl, deployment.userId.installationId, deployment.githubWebhookId);
             } catch (webhookError) {
                 console.error('Error removing webhook during deployment deletion:', webhookError);
             }
@@ -1593,8 +1702,15 @@ app.get('/api/deployments/:repoName/webhook-status', ensureAuthenticated, ensure
         if (!deployment) {
             return res.status(404).json({ error: 'Deployment not found.' });
         }
+        
+        if (!req.user.installationId) {
+            return res.json({ 
+                webhookConfigured: false, 
+                error: 'App not installed' 
+            });
+        }
 
-        // Check if webhook exists on GitHub
+        const installationToken = await getInstallationAccessToken(req.user.installationId);
         const match = deployment.repoUrl.match(/github\.com\/([^\/]+)\/([^\/]+)/);
         if (!match) {
             return res.json({ 
@@ -1611,7 +1727,7 @@ app.get('/api/deployments/:repoName/webhook-status', ensureAuthenticated, ensure
                 `https://api.github.com/repos/${owner}/${repoNameClean}/hooks`,
                 {
                     headers: {
-                        'Authorization': `token ${req.user.accessToken}`,
+                        'Authorization': `token ${installationToken}`,
                         'Accept': 'application/vnd.github.v3+json',
                         'User-Agent': 'Zeeploy-App'
                     }
@@ -1654,8 +1770,12 @@ app.post('/api/deployments/:repoName/setup-webhook', ensureAuthenticated, ensure
             return res.status(404).json({ error: 'Deployment not found.' });
         }
 
+        if (!req.user.installationId) {
+            return res.status(403).json({ error: 'Please install the GitHub App first.' });
+        }
+
         try {
-            const webhookId = await setupGitHubWebhook(deployment.repoUrl, req.user.accessToken);
+            const webhookId = await setupGitHubWebhook(deployment.repoUrl, req.user.installationId);
             await Deployment.findByIdAndUpdate(deployment._id, { 
                 githubWebhookId: webhookId,
                 autoRedeploy: true
@@ -1765,5 +1885,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
