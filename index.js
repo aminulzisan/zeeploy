@@ -251,10 +251,11 @@ async function detectLanguage(projectPath) {
         if (files.includes('index.html')) return 'static'; // Detect static sites
         return 'unknown';
     } catch (error) {
-        // If directory doesn't exist yet, it's unknown.
+        // If the directory doesn't exist yet (e.g., before cloning), it's 'unknown'.
         if (error.code === 'ENOENT') {
             return 'unknown';
         }
+        // Re-throw other errors
         throw error;
     }
 }
@@ -364,7 +365,7 @@ app.use(async (req, res, next) => {
     }
 });
 
-app.use(express.static(__dirname));
+
 
 // --- Passport Configuration ---
 passport.use(new GitHubStrategy({
@@ -422,9 +423,7 @@ function ensureAuthenticated(req, res, next) {
     res.status(401).json({ error: 'Unauthorized' });
 }
 
-// --- Routes ---
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
-
+// --- API Routes ---
 app.get('/auth/github', passport.authenticate('github', { scope: ['user:email', 'repo'] }));
 app.get('/auth/github/callback', passport.authenticate('github', { successRedirect: '/', failureRedirect: '/' }));
 
@@ -1298,6 +1297,14 @@ app.get('/health', (req, res) => {
         portsInUse: Array.from(portRegistry).length
     });
 });
+
+// --- Static file serving and Fallback ---
+// This should come AFTER all your API routes
+app.use(express.static(__dirname));
+app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
+
 
 // --- Error Handler ---
 app.use((err, req, res, next) => {
