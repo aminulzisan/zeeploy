@@ -609,13 +609,11 @@ app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res
             return;
         }
 
-        const { repoUrl, buildCommand, startCommand } = req.query;
+        const { repoUrl, buildCommand, startCommand, customDomain } = req.query;
         if (!repoUrl) {
             logger({ log: 'Error: Repository URL is required.', done: true });
             return;
         }
-        
-        // Check for start command is now handled inside triggerDirectExecutionDeployment
         
         if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
             logger({ log: 'A deployment for this repository is already in progress.', done: true });
@@ -625,28 +623,22 @@ app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res
         let deployment = await Deployment.findOne({ repoUrl, userId: req.user._id });
 
         if (!deployment) {
-            // FIX: Handle case where repoUrl exists but for another user or is orphaned.
             const existingDeployment = await Deployment.findOne({ repoUrl });
             if (existingDeployment) {
                 logger({ log: `Found an existing deployment for ${repoUrl}. Removing it before proceeding.` });
-                
-                // Full cleanup of the old deployment
                 const active = activeDeployments[existingDeployment.repoUrl];
                 if (active && active.process) {
                     try {
                         process.kill(-active.process.pid, 'SIGTERM');
                         if (active.port) releasePort(active.port);
-                    } catch (err) { /* Ignore errors during cleanup */ }
+                    } catch (err) { /* Ignore */ }
                     delete activeDeployments[existingDeployment.repoUrl];
                 }
-                
                 await EnvironmentVariable.deleteMany({ deploymentId: existingDeployment._id });
                 await Deployment.findByIdAndDelete(existingDeployment._id);
-                
                 logger({ log: `Previous deployment record for ${repoUrl} has been deleted.` });
             }
 
-            // Now create a new deployment record
             const repoName = repoUrl.split('/').pop().replace('.git', '');
             const subdomain = await generateUniqueSubdomain(repoName);
             deployment = await Deployment.create({
@@ -654,12 +646,12 @@ app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res
                 repoUrl,
                 repoName,
                 subdomain,
+                customDomain: customDomain || null,
                 buildCommand: buildCommand || null,
                 startCommand: startCommand || null,
                 status: 'deploying'
             });
         } else {
-            // This is a redeployment for an existing project
             if (!deployment.subdomain) {
                 deployment.subdomain = await generateUniqueSubdomain(deployment.repoName);
             }
