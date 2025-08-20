@@ -24,8 +24,8 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const MONGODB_URI = 'REDACTED';
 const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
-const BASE_DOMAIN = 'zeeploy.xyz'; // Base domain for subdomains
-const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024; // 2GB in bytes
+const BASE_DOMAIN = 'zeeploy.xyz';
+const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
 
 // --- NOWPayments API Details ---
 const NOWPAYMENTS_API_KEY = 'REDACTED';
@@ -118,21 +118,15 @@ function getSubdomainFromHostname(hostname, baseDomain) {
     return hostname.replace('.' + baseDomain, '');
 }
 
-// --- Updated Reverse Proxy Middleware with Subdomain Support ---
 app.use(async (req, res, next) => {
     try {
         const hostname = req.hostname;
         let deployment;
 
-        // Check if it's a custom domain (not our base domain or www subdomain)
         if (hostname !== MAIN_APP_DOMAIN && hostname !== BASE_DOMAIN && hostname !== 'localhost' && !hostname.endsWith('.' + BASE_DOMAIN)) {
             deployment = await Deployment.findOne({ customDomain: hostname, status: 'running' }).populate('userId');
-        } 
-        // Check if it's a subdomain of our base domain
-        else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
+        } else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
             const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
-            
-            // Skip www and other reserved subdomains
             if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
                 deployment = await Deployment.findOne({ subdomain: subdomain, status: 'running' }).populate('userId');
             }
@@ -181,7 +175,6 @@ app.use(async (req, res, next) => {
 
 app.use(express.static(__dirname));
 
-// --- Passport GitHub Authentication ---
 passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
@@ -227,10 +220,8 @@ function ensureAuthenticated(req, res, next) {
     res.status(401).json({ error: 'Unauthorized' });
 }
 
-// --- API Routes ---
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
-// --- Auth Routes ---
 app.get('/auth/github', passport.authenticate('github', { scope: ['user:email', 'repo'] }));
 app.get('/auth/github/callback', passport.authenticate('github', { successRedirect: '/', failureRedirect: '/' }));
 
@@ -268,7 +259,6 @@ app.get('/api/logout', (req, res, next) => {
     });
 });
 
-// --- Subscription & Webhook Routes ---
 app.post('/api/create-invoice', ensureAuthenticated, async (req, res) => {
     try {
         const orderId = `sub-${req.user.id}-${Date.now()}`;
@@ -342,7 +332,6 @@ app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), 
     }
 });
 
-// --- Helper function to generate unique subdomain ---
 async function generateUniqueSubdomain(baseName) {
     let subdomain = baseName.toLowerCase()
         .replace(/[^a-z0-9-]/g, '-')
@@ -365,7 +354,6 @@ async function generateUniqueSubdomain(baseName) {
     return uniqueSubdomain;
 }
 
-// --- Deployment Routes ---
 app.get('/api/deployments', ensureAuthenticated, async (req, res) => {
     try {
         const deployments = await Deployment.find({ userId: req.user._id });
@@ -640,8 +628,6 @@ app.get('/api/check-domain/:domain', ensureAuthenticated, async (req, res) => {
     }
 });
 
-// IMPROVEMENT: Updated the TLS check endpoint to be more lenient and allow a certificate for 'deploying' and 'running' statuses.
-// This prevents the "Your connection is not private" error during the initial deployment phase.
 app.get('/api/check-domain-tls', async (req, res) => {
     const domain = req.query.domain;
     const timestamp = new Date().toISOString();
@@ -660,24 +646,19 @@ app.get('/api/check-domain-tls', async (req, res) => {
     try {
         let deployment;
         
-        // Caddy is asking for a subdomain of our base domain
-        if (domain.endsWith('.' + BASE_DOMAIN) && domain !== BASE_DOMAIN) {
+        if (!domain.endsWith('.' + BASE_DOMAIN)) {
+            deployment = await Deployment.findOne({ 
+                customDomain: domain,
+                status: 'running'
+            }).populate('userId');
+        } else {
             const subdomain = getSubdomainFromHostname(domain, BASE_DOMAIN);
             if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
                 deployment = await Deployment.findOne({ 
                     subdomain: subdomain,
-                    // Allowing certificates for 'deploying' and 'running' statuses
-                    status: { $in: ['deploying', 'running'] } 
+                    status: 'running'
                 }).populate('userId');
             }
-        } 
-        // Caddy is asking for a custom domain
-        else {
-            deployment = await Deployment.findOne({ 
-                customDomain: domain,
-                // Allowing certificates for 'deploying' and 'running' statuses
-                status: { $in: ['deploying', 'running'] }
-            }).populate('userId');
         }
         
         if (deployment) {
@@ -928,6 +909,18 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
     const { repoUrl, repoName } = deployment;
     const cloneDir = path.join(__dirname, 'repos', repoName);
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
+    
+    // Kill any existing process for this deployment before starting a new one
+    if (activeDeployments[repoUrl] && activeDeployments[repoUrl].process) {
+        try {
+            process.kill(-activeDeployments[repoUrl].process.pid, 'SIGTERM');
+            appendToLog('Terminating previous process for this deployment.');
+            await new Promise(resolve => setTimeout(resolve, 1000));
+        } catch (e) {
+            appendToLog(`Error while terminating previous process: ${e.message}`);
+        }
+        delete activeDeployments[repoUrl];
+    }
     
     const newPort = 4000 + Math.floor(Math.random() * 5000);
     let newProcess = null;
