@@ -80,70 +80,70 @@ const EmailTemplates = {
     welcome: (username) => ({
         subject: '🎉 Welcome to Zeeploy!',
         html: `
-            <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden;">
-                <div style="background-color: #8b5cf6; color: white; padding: 20px; text-align: center;">
-                    <h1 style="margin: 0;">Welcome, ${username}!</h1>
-                </div>
-                <div style="padding: 20px;">
-                    <p>Hi ${username},</p>
-                    <p>Thank you for joining Zeeploy! We're thrilled to have you on board. You're just a few clicks away from deploying your applications with ease.</p>
-                    <p>To get started, simply log in to your dashboard and select a repository to deploy.</p>
-                    <div style="text-align: center; margin: 20px 0;">
-                        <a href="https://${MAIN_APP_DOMAIN}" style="background-color: #7c3aed; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">Go to Dashboard</a>
-                    </div>
-                    <p>If you have any questions, feel free to reach out. We're here to help!</p>
-                    <p>Happy deploying,<br>The Zeeploy Team</p>
-                </div>
-                <div style="background-color: #f7f7f7; color: #777; padding: 10px; text-align: center; font-size: 12px;">
-                    <p>&copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.</p>
-                </div>
-            </div>
+          <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden;">
+              <div style="background-color: #8b5cf6; color: white; padding: 20px; text-align: center;">
+                  <h1 style="margin: 0;">Welcome, ${username}!</h1>
+              </div>
+              <div style="padding: 20px;">
+                  <p>Hi ${username},</p>
+                  <p>Thank you for joining Zeeploy! We're thrilled to have you on board. You're just a few clicks away from deploying your applications with ease.</p>
+                  <p>To get started, simply log in to your dashboard and select a repository to deploy.</p>
+                  <div style="text-align: center; margin: 20px 0;">
+                      <a href="https://${MAIN_APP_DOMAIN}" style="background-color: #7c3aed; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">Go to Dashboard</a>
+                  </div>
+                  <p>If you have any questions, feel free to reach out. We're here to help!</p>
+                  <p>Happy deploying,<br>The Zeeploy Team</p>
+              </div>
+              <div style="background-color: #f7f7f7; color: #777; padding: 10px; text-align: center; font-size: 12px;">
+                  <p>&copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.</p>
+              </div>
+          </div>
         `,
     }),
     deploymentSuccess: (username, repoName, url) => ({
         subject: `🚀 Deployment Successful: ${repoName}`,
         html: `
-            <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden;">
-                <div style="background-color: #10b981; color: white; padding: 20px; text-align: center;">
-                    <h1 style="margin: 0;">Deployment Successful!</h1>
-                </div>
-                <div style="padding: 20px;">
-                    <p>Hi ${username},</p>
-                    <p>Great news! Your application <strong>${repoName}</strong> has been successfully deployed and is now live.</p>
-                    <p>You can access it at the following URL:</p>
-                    <div style="text-align: center; margin: 20px 0;">
-                        <a href="${url}" style="background-color: #059669; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">View Your App</a>
-                    </div>
-                    <p>You can manage your deployment, view logs, and set up a custom domain from your dashboard.</p>
-                    <p>Keep up the great work!<br>The Zeeploy Team</p>
-                </div>
-                 <div style="background-color: #f7f7f7; color: #777; padding: 10px; text-align: center; font-size: 12px;">
-                    <p>&copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.</p>
-                </div>
-            </div>
+          <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden;">
+              <div style="background-color: #10b981; color: white; padding: 20px; text-align: center;">
+                  <h1 style="margin: 0;">Deployment Successful!</h1>
+              </div>
+              <div style="padding: 20px;">
+                  <p>Hi ${username},</p>
+                  <p>Great news! Your application <strong>${repoName}</strong> has been successfully deployed and is now live.</p>
+                  <p>You can access it at the following URL:</p>
+                  <div style="text-align: center; margin: 20px 0;">
+                      <a href="${url}" style="background-color: #059669; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">View Your App</a>
+                  </div>
+                  <p>You can manage your deployment, view logs, and set up a custom domain from your dashboard.</p>
+                  <p>Keep up the great work!<br>The Zeeploy Team</p>
+              </div>
+               <div style="background-color: #f7f7f7; color: #777; padding: 10px; text-align: center; font-size: 12px;">
+                  <p>&copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.</p>
+              </div>
+          </div>
         `,
     }),
     domainConnected: (username, repoName, customDomain) => ({
         subject: `✅ Domain Connected: ${customDomain}`,
         html: `
-             <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden;">
-                <div style="background-color: #06b6d4; color: white; padding: 20px; text-align: center;">
-                    <h1 style="margin: 0;">Custom Domain Connected!</h1>
-                </div>
-                <div style="padding: 20px;">
-                    <p>Hi ${username},</p>
-                    <p>Your custom domain <strong>${customDomain}</strong> has been successfully connected to your <strong>${repoName}</strong> application.</p>
-                    <p>Your application is now accessible at:</p>
-                     <div style="text-align: center; margin: 20px 0;">
-                        <a href="https://${customDomain}" style="background-color: #0891b2; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">Visit ${customDomain}</a>
-                    </div>
-                    <p>Please note that it might take a few minutes for SSL certificates to be issued and for the changes to propagate globally.</p>
-                    <p>Cheers,<br>The Zeeploy Team</p>
-                </div>
-                 <div style="background-color: #f7f7f7; color: #777; padding: 10px; text-align: center; font-size: 12px;">
-                    <p>&copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.</p>
-                </div>
-            </div>
+            <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden;">
+              <div style="background-color: #06b6d4; color: white; padding: 20px; text-align: center;">
+                  <h1 style="margin: 0;">Custom Domain Connected!</h1>
+              </div>
+              <div style="padding: 20px;">
+                  <p>Hi ${username},</p>
+                  <p>Your custom domain <strong>${customDomain}</strong> has been successfully connected to your <strong>${repoName}</strong> application.</p>
+                  <p>Your application is now accessible at:</p>
+                   <div style="text-align: center; margin: 20px 0;">
+                      <a href="https://${customDomain}" style="background-color: #0891b2; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">Visit ${customDomain}</a>
+                  </div>
+                  <p>Please note that it might take a few minutes for SSL certificates to be issued and for the changes to propagate globally.</p>
+                  <p>Cheers,<br>The Zeeploy Team</p>
+              </div>
+               <div style="background-color: #f7f7f7; color: #777; padding: 10px; text-align: center; font-size: 12px;">
+                  <p>&copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.</p>
+              </div>
+          </div>
         `,
     }),
 };
@@ -153,7 +153,7 @@ const EmailTemplates = {
 const UserSchema = new mongoose.Schema({
     githubId: { type: String, required: true, unique: true },
     username: { type: String, required: true },
-    email: { type: String }, // Added email field
+    email: { type: String, default: null }, // Email is now optional and null by default
     accessToken: { type: String, required: true },
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
@@ -363,30 +363,26 @@ passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
     callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
-    scope: ['user:email', 'repo'] // Request email scope
+    scope: ['repo'] // REMOVED 'user:email' scope
 },
 async (accessToken, refreshToken, profile, done) => {
     try {
-        const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
         let user = await User.findOne({ githubId: profile.id });
 
         if (!user) {
+            // Create user without an email
             user = await User.create({
                 githubId: profile.id,
                 username: profile.username,
-                email: email,
+                email: null, // Email is explicitly set to null for new users
                 accessToken,
                 trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
             });
-            // Send welcome email to new user
-            if (email) {
-                const { subject, html } = EmailTemplates.welcome(user.username);
-                await sendEmail({ to: email, subject, html });
-            }
+            // Welcome email is now sent after user provides it manually
         } else {
+            // Update existing user info, but don't overwrite a manually entered email
             user.username = profile.username;
             user.accessToken = accessToken;
-            user.email = email || user.email; // Update email if it exists
             await user.save();
         }
         done(null, user);
@@ -417,7 +413,7 @@ function ensureAuthenticated(req, res, next) {
 // --- Routes ---
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
-app.get('/auth/github', passport.authenticate('github', { scope: ['user:email', 'repo'] }));
+app.get('/auth/github', passport.authenticate('github', { scope: ['repo'] }));
 app.get('/auth/github/callback', passport.authenticate('github', { successRedirect: '/', failureRedirect: '/' }));
 
 app.get('/api/user', async (req, res) => {
@@ -437,6 +433,36 @@ app.get('/api/user', async (req, res) => {
         res.status(500).json({ error: 'Internal server error' });
     }
 });
+
+// --- NEW ROUTE: To save user's email ---
+app.post('/api/user/email', ensureAuthenticated, async (req, res) => {
+    try {
+        const { email } = req.body;
+        if (!email || !/\S+@\S+\.\S+/.test(email)) {
+            return res.status(400).json({ error: 'Invalid email format.' });
+        }
+
+        const user = await User.findById(req.user.id);
+        // Only update and send email if it's their first time setting it
+        const isFirstTime = !user.email; 
+
+        user.email = email;
+        await user.save();
+
+        if (isFirstTime) {
+            // Send welcome email now that we have the address
+            const { subject, html } = EmailTemplates.welcome(user.username);
+            await sendEmail({ to: user.email, subject, html });
+        }
+
+        res.json({ success: true, message: 'Email updated successfully.', user });
+
+    } catch (error) {
+        console.error('Update email error:', error);
+        res.status(500).json({ error: 'Failed to update email.' });
+    }
+});
+
 
 app.get('/api/logout', (req, res, next) => {
     req.logout(function(err) {
@@ -502,7 +528,7 @@ app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), 
         const body = JSON.parse(req.body.toString());
         const sortedBody = JSON.stringify(sortObject(body));
         const hmac = crypto.createHmac('sha512', NOWPAYMENTS_IPN_SECRET_KEY);
-        hmmac.update(sortedBody);
+        hmac.update(sortedBody);
         const calculatedSignature = hmac.digest('hex');
 
         if (calculatedSignature !== receivedSignature) {
