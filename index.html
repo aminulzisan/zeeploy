@@ -331,19 +331,6 @@
             </div>
         </div>
     </div>
-    <div id="email-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-        <div class="glass-panel rounded-xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
-            id="email-modal-content">
-            <h2 class="text-2xl font-bold mb-4 text-center text-white">Confirm Your Email</h2>
-            <p class="text-slate-300 mb-6 text-center">Please provide your email address to receive important notifications about your account and deployments.</p>
-            <form id="email-form" class="space-y-4">
-                <input type="email" id="email-input" placeholder="you@example.com" required
-                    class="input-field w-full px-4 py-3 rounded-lg">
-                <button type="submit" class="btn-primary text-white w-full py-3 rounded-lg font-semibold">Save Email</button>
-            </form>
-        </div>
-    </div>
     <div id="subscription-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
         <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
         <div class="glass-panel rounded-xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
@@ -510,28 +497,6 @@
                     <div class="glass-panel rounded-lg overflow-hidden"><ul id="repos-list" class="divide-y divide-slate-800/50 max-h-[60vh] overflow-y-auto"></ul></div>
                 </div>
             </div>
-            
-            <!-- DEPLOYMENT TYPE SELECTION VIEW -->
-            <div id="deploy-type-view" class="hidden max-w-2xl mx-auto">
-                 <div class="mb-8"><button id="back-to-repos-btn" class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Repositories</span></button></div>
-                <div class="glass-panel rounded-xl p-8 text-center">
-                    <h2 class="text-2xl md:text-3xl font-bold mb-2 text-white">Select Deployment Type</h2>
-                    <p class="text-slate-400 mb-8">How would you like to deploy <strong id="selected-repo-name" class="text-cyan-300"></strong>?</p>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <button data-type="nodejs" class="deploy-type-btn card-gradient p-8 rounded-xl text-left">
-                            <i class="fab fa-node-js text-4xl text-green-400 mb-4"></i>
-                            <h3 class="text-xl font-semibold mb-2">Node.js App</h3>
-                            <p class="text-slate-400">Deploy a dynamic Node.js application with a start command.</p>
-                        </button>
-                        <button data-type="static" class="deploy-type-btn card-gradient p-8 rounded-xl text-left">
-                           <i class="fas fa-file-code text-4xl text-purple-400 mb-4"></i>
-                            <h3 class="text-xl font-semibold mb-2">Static Site</h3>
-                            <p class="text-slate-400">Deploy a static HTML, CSS, and JavaScript site.</p>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
 
             <!-- DETAILS VIEW -->
             <div id="details-view" class="hidden max-w-7xl mx-auto">
@@ -568,7 +533,7 @@
                                 <div id="logs-body" class="logs-body divide-y divide-slate-800/50 max-h-[60vh] overflow-y-auto font-mono text-sm p-4"></div>
                             </div>
                         </div>
-                        <div id="build-settings-tab" class="tab-content hidden"><div class="glass-panel rounded-xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-cogs text-cyan-400"></i><span>Build & Run Settings</span></h3><div class="space-y-6"><div class="form-group"><label for="custom-domain-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-globe text-xs opacity-70"></i><span>Custom Domain</span></label><div class="flex items-center space-x-2"><input type="text" id="custom-domain-input" placeholder="e.g., app.yourdomain.com" class="input-field w-full px-4 py-3 rounded-lg"><div id="domain-status-indicator" class="flex-shrink-0"></div></div><p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to <strong id="main-app-domain-text"></strong>.</p></div><div class="form-group"><label for="build-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-terminal text-xs opacity-70"></i><span>Build Command</span></label><input type="text" id="build-command-input" placeholder="e.g., npm install && npm run build" class="input-field w-full px-4 py-3 rounded-lg"><p class="mt-1 text-xs text-slate-500">Leave empty if no build step is needed</p></div><div class="form-group" id="start-command-wrapper"><label for="start-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-play text-xs opacity-70"></i><span>Start Command</span></label><input type="text" id="start-command-input" placeholder="e.g., npm start or node dist/index.js" class="input-field w-full px-4 py-3 rounded-lg"><p class="mt-1 text-xs text-slate-500">Required to start your application</p></div></div></div></div>
+                        <div id="build-settings-tab" class="tab-content hidden"><div class="glass-panel rounded-xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-cogs text-cyan-400"></i><span>Build & Run Settings</span></h3><div class="space-y-6"><div class="form-group"><label for="custom-domain-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-globe text-xs opacity-70"></i><span>Custom Domain</span></label><div class="flex items-center space-x-2"><input type="text" id="custom-domain-input" placeholder="e.g., app.yourdomain.com" class="input-field w-full px-4 py-3 rounded-lg"><div id="domain-status-indicator" class="flex-shrink-0"></div></div><p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to <strong id="main-app-domain-text"></strong>.</p></div><div class="form-group"><label for="build-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-terminal text-xs opacity-70"></i><span>Build Command</span></label><input type="text" id="build-command-input" placeholder="e.g., npm install && npm run build" class="input-field w-full px-4 py-3 rounded-lg"><p class="mt-1 text-xs text-slate-500">Leave empty if no build step is needed</p></div><div class="form-group"><label for="start-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-play text-xs opacity-70"></i><span>Start Command</span></label><input type="text" id="start-command-input" placeholder="e.g., npm start or node dist/index.js" class="input-field w-full px-4 py-3 rounded-lg"><p class="mt-1 text-xs text-slate-500">Required to start your application</p></div></div></div></div>
                         <div id="vars-tab" class="tab-content hidden"><div class="glass-panel rounded-xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div><form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3"><div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-2"><button type="submit" class="bg-cyan-600 hover:bg-cyan-700 text-white w-full px-4 py-3 rounded-lg font-semibold"><i class="fas fa-plus mr-1"></i> Add</button></div></form></div></div>
                         <div id="settings-tab" class="tab-content hidden"><div class="glass-panel rounded-xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2 text-red-400"><i class="fas fa-exclamation-triangle"></i><span>Danger Zone</span></h3><div class="space-y-6"><div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><h4 class="font-semibold text-slate-300">Delete Project</h4><p class="text-sm text-slate-500 mt-1">This will permanently delete the project and all data. This action cannot be undone.</p></div><button id="delete-btn" class="bg-gradient-to-r from-red-600 to-pink-600 text-white px-4 py-2 rounded-lg font-semibold whitespace-nowrap hover:opacity-90 transition-opacity"><i class="fas fa-trash-alt mr-1"></i> Delete Project</button></div></div></div></div></div>
                     </div>
@@ -635,10 +600,9 @@
             const BASE_DOMAIN = 'zeeploy.xyz';
             const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
             document.getElementById('main-app-domain-text').textContent = MAIN_APP_DOMAIN;
-            const views = { login: document.getElementById('login-view'), app: document.getElementById('app-shell'), dashboard: document.getElementById('dashboard-view'), repoSelection: document.getElementById('repo-selection-view'), details: document.getElementById('details-view'), deployType: document.getElementById('deploy-type-view') };
+            const views = { login: document.getElementById('login-view'), app: document.getElementById('app-shell'), dashboard: document.getElementById('dashboard-view'), repoSelection: document.getElementById('repo-selection-view'), details: document.getElementById('details-view') };
             const loadingIndicator = document.getElementById('loading-indicator');
             const confirmationModal = document.getElementById('confirmation-modal');
-            const emailModal = document.getElementById('email-modal');
             const subscriptionModal = document.getElementById('subscription-modal');
             const planDetailsModal = document.getElementById('plan-details-modal');
             let confirmCallback = null, currentUser = null, currentRepo = null, allUserRepos = [], allDeployments = [], deploymentEventSource = null, logStreamEventSource = null;
@@ -686,7 +650,6 @@
                 confirmCallback = onConfirm;
                 animateModalIn(modalContent);
             };
-            const showEmailModal = () => { animateModalIn(document.getElementById('email-modal-content')); };
             const showSubscriptionModal = () => { animateModalIn(document.getElementById('subscription-modal-content')); };
             const showPlanDetailsModal = (status) => {
                 const modalContent = document.getElementById('plan-details-modal-content');
@@ -710,7 +673,6 @@
 
             const api = {
                 getUser: () => fetch('/api/user').then(res => res.ok ? res.json() : Promise.reject(res)),
-                saveEmail: (email) => fetch('/api/user/email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }).then(res => res.json()),
                 getDeployments: () => fetch('/api/deployments').then(res => res.json()),
                 getRepos: () => fetch('/api/repos').then(res => res.json()),
                 getLogs: (repoName) => fetch(`/api/logs/${repoName}`).then(res => res.json()),
@@ -719,13 +681,11 @@
                 deleteDeployment: (repoName) => fetch(`/api/deployments/${repoName}`, { method: 'DELETE' }).then(res => res.json()),
                 createInvoice: () => fetch('/api/create-invoice', { method: 'POST' }).then(res => res.json()),
                 checkDomain: (domain) => fetch(`/api/check-domain/${domain}`).then(res => res.json()),
+                // Added a new API call to check domain status with a more comprehensive endpoint
                 checkDomainStatus: (domain) => fetch(`/api/check-domain-status/${domain}`).then(res => res.json())
             };
 
-            const getLanguageIcon = (language, type) => {
-                if (type === 'static') {
-                    return `<i class="fas fa-file-code text-purple-400"></i>`;
-                }
+            const getLanguageIcon = (language) => {
                 const lang = (language || 'unknown').toLowerCase();
                 const icons = { nodejs: 'fab fa-node-js text-green-500', python: 'fab fa-python text-blue-500', java: 'fab fa-java text-red-500', go: 'fab fa-golang text-cyan-400', unknown: 'fas fa-code text-gray-400' };
                 return `<i class="${icons[lang] || icons.unknown}"></i>`;
@@ -752,8 +712,7 @@
                     const previewUrl = dep.subdomain ? `https://${dep.subdomain}.${BASE_DOMAIN}` : '#';
                     const liveUrl = dep.customDomain ? `https://${dep.customDomain}` : previewUrl;
                     const displayUrl = dep.customDomain || `${dep.subdomain}.${BASE_DOMAIN}`;
-                    const typeText = dep.deploymentType === 'static' ? 'Static Site' : (dep.language || 'unknown');
-                    card.innerHTML = `<div class="h-full flex flex-col"><div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-semibold text-white">${dep.repoName}</h3><a href="${liveUrl}" target="_blank" class="text-xs text-cyan-400 hover:underline break-all">${displayUrl}</a></div><div class="text-xs px-2 py-1 rounded-full ${statusClass} border border-transparent flex-shrink-0"><i class="fas ${statusIcon} mr-1"></i>${status.charAt(0).toUpperCase() + status.slice(1)}</div></div><div class="mt-auto flex justify-between items-center text-xs text-slate-400"><span>${getLanguageIcon(dep.language, dep.deploymentType)} ${typeText}</span><span>${formatDate(dep.createdAt)}</span></div></div>`;
+                    card.innerHTML = `<div class="h-full flex flex-col"><div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-semibold text-white">${dep.repoName}</h3><a href="${liveUrl}" target="_blank" class="text-xs text-cyan-400 hover:underline break-all">${displayUrl}</a></div><div class="text-xs px-2 py-1 rounded-full ${statusClass} border border-transparent flex-shrink-0"><i class="fas ${statusIcon} mr-1"></i>${status.charAt(0).toUpperCase() + status.slice(1)}</div></div><div class="mt-auto flex justify-between items-center text-xs text-slate-400"><span>${getLanguageIcon(dep.language)} ${dep.language || 'unknown'}</span><span>${formatDate(dep.createdAt)}</span></div></div>`;
                     card.addEventListener('click', () => showDetailsView(dep));
                     grid.appendChild(card);
                 });
@@ -789,34 +748,12 @@
                     list.appendChild(li);
                 });
             };
-            
-            const showDeployTypeSelection = (repoUrl, repoName) => {
-                currentRepo = { repoUrl, repoName };
-                document.getElementById('selected-repo-name').textContent = repoName;
-                showView('deployType');
-            };
 
-            const showDeployConfigView = (deploymentType) => {
-                currentRepo.deploymentType = deploymentType;
-                currentRepo.status = 'new';
-                currentRepo.customDomain = null;
-                currentRepo.subdomain = null;
-                currentRepo.buildCommand = null;
-                currentRepo.startCommand = null;
-
-                document.getElementById('details-repo-name').textContent = currentRepo.repoName;
-                document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${currentRepo.repoName}</h3><p class="text-sm text-slate-400">New ${deploymentType === 'static' ? 'Static' : 'Node.js'} Deployment</p>`;
+            const showDeployConfigView = (repoUrl, repoName) => {
+                currentRepo = { repoUrl, repoName, status: 'new', customDomain: null, subdomain: null, buildCommand: null, startCommand: null };
+                document.getElementById('details-repo-name').textContent = repoName;
+                document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${repoName}</h3><p class="text-sm text-slate-400">New Deployment</p>`;
                 ['custom-domain-input', 'build-command-input', 'start-command-input'].forEach(id => document.getElementById(id).value = '');
-                
-                const startCommandWrapper = document.getElementById('start-command-wrapper');
-                if (deploymentType === 'static') {
-                    startCommandWrapper.classList.add('hidden');
-                    document.getElementById('build-command-input').placeholder = "e.g., npm run build (for static site generators)";
-                } else {
-                    startCommandWrapper.classList.remove('hidden');
-                     document.getElementById('build-command-input').placeholder = "e.g., npm install && npm run build";
-                }
-
                 const deployBtn = document.getElementById('deploy-redeploy-btn');
                 deployBtn.innerHTML = '<i class="fas fa-rocket mr-2"></i> Deploy Now';
                 deployBtn.disabled = false;
@@ -832,17 +769,7 @@
                 currentRepo = deployment;
                 document.getElementById('details-repo-name').textContent = currentRepo.repoName;
                 document.getElementById('build-command-input').value = currentRepo.buildCommand || '';
-                
-                const startCommandWrapper = document.getElementById('start-command-wrapper');
-                const startCommandInput = document.getElementById('start-command-input');
-                if(currentRepo.deploymentType === 'static') {
-                    startCommandWrapper.classList.add('hidden');
-                    startCommandInput.value = '';
-                } else {
-                    startCommandWrapper.classList.remove('hidden');
-                    startCommandInput.value = currentRepo.startCommand || '';
-                }
-
+                document.getElementById('start-command-input').value = currentRepo.startCommand || '';
                 document.getElementById('custom-domain-input').value = currentRepo.customDomain || '';
                 document.getElementById('deploy-redeploy-btn').innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
                 updateStatusUI(deployment.status);
@@ -850,6 +777,7 @@
                 
                 const liveUrlContainer = document.getElementById('live-url-container');
                 liveUrlContainer.innerHTML = ''; // Clear previous
+                // Only show URLs if a subdomain exists
                 if (currentRepo.subdomain) {
                     const previewUrl = `https://${currentRepo.subdomain}.${BASE_DOMAIN}`;
                     liveUrlContainer.innerHTML += `
@@ -889,18 +817,42 @@
                 connectToLogStream();
             };
 
+            // This function is called to check the DNS status of a custom domain.
             const checkDomainStatus = async (domain) => {
                 const statusIndicator = document.getElementById('domain-status-indicator');
+                // Show a loading state
                 statusIndicator.innerHTML = `<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`;
                 try {
+                    // Use the new API endpoint
                     const { overall } = await api.checkDomainStatus(domain);
-                    let statusText = '', statusColor = '', statusIcon = '';
+                    let statusText = '';
+                    let statusColor = '';
+                    let statusIcon = '';
                     switch(overall) {
-                        case 'live': statusText = 'Live'; statusColor = 'text-green-400'; statusIcon = 'fa-check-circle'; break;
-                        case 'ssl_pending': statusText = 'SSL Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
-                        case 'dns_pending': statusText = 'DNS Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
-                        case 'not_configured': statusText = 'Not Configured'; statusColor = 'text-gray-400'; statusIcon = 'fa-circle-question'; break;
-                        default: statusText = 'Error'; statusColor = 'text-red-400'; statusIcon = 'fa-times-circle';
+                        case 'live':
+                            statusText = 'Live';
+                            statusColor = 'text-green-400';
+                            statusIcon = 'fa-check-circle';
+                            break;
+                        case 'ssl_pending':
+                            statusText = 'SSL Pending';
+                            statusColor = 'text-yellow-400';
+                            statusIcon = 'fa-exclamation-circle';
+                            break;
+                        case 'dns_pending':
+                            statusText = 'DNS Pending';
+                            statusColor = 'text-yellow-400';
+                            statusIcon = 'fa-exclamation-circle';
+                            break;
+                        case 'not_configured':
+                            statusText = 'Not Configured';
+                            statusColor = 'text-gray-400';
+                            statusIcon = 'fa-circle-question';
+                            break;
+                        default:
+                            statusText = 'Error';
+                            statusColor = 'text-red-400';
+                            statusIcon = 'fa-times-circle';
                     }
                     statusIndicator.innerHTML = `<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`;
                 } catch (e) {
@@ -908,6 +860,7 @@
                 }
             };
             
+            // Add a live listener to the custom domain input field
             const customDomainInput = document.getElementById('custom-domain-input');
             let debounceTimeout;
             customDomainInput.addEventListener('input', () => {
@@ -919,6 +872,7 @@
                     document.getElementById('domain-status-indicator').innerHTML = '';
                 }
             });
+
 
             const updateStatusUI = (status) => {
                 const statusIndicator = document.getElementById('deploy-status-indicator');
@@ -934,7 +888,7 @@
                 statusIndicator.innerHTML = `<span class="${statusColorClass} mr-2"><i class="fas ${statusIcon}"></i></span><span class="text-slate-300">${statusMessage}</span>`;
             };
 
-            const startDeployment = (repoUrl, repoName, deploymentType, buildCommand, startCommand) => {
+            const startDeployment = (repoUrl, repoName, buildCommand, startCommand) => {
                 showTab('deploy-logs-tab');
                 const logsBody = document.getElementById('logs-body');
                 const deployBtn = document.getElementById('deploy-redeploy-btn');
@@ -945,15 +899,7 @@
                 updateStatusUI('deploying');
                 if (deploymentEventSource) deploymentEventSource.close();
                 if (logStreamEventSource) logStreamEventSource.close();
-                
-                const params = new URLSearchParams({
-                    repoUrl,
-                    deploymentType,
-                    buildCommand: buildCommand || '',
-                    startCommand: startCommand || ''
-                });
-
-                deploymentEventSource = new EventSource(`/api/deploy?${params.toString()}`);
+                deploymentEventSource = new EventSource(`/api/deploy?repoUrl=${encodeURIComponent(repoUrl)}&buildCommand=${encodeURIComponent(buildCommand || '')}&startCommand=${encodeURIComponent(startCommand || '')}`);
                 deploymentEventSource.onmessage = function (event) {
                     const data = JSON.parse(event.data);
                     if (data.log) addLogRow(data.log);
@@ -986,6 +932,7 @@
                 const row = document.createElement('div');
                 const formattedMessage = ansiConverter ? ansiConverter.toHtml(message) : message;
                 
+                // Add log type detection for styling
                 let logType = 'info';
                 if (message.includes('ERR') || message.includes('Error') || message.includes('error') || message.includes('FAIL')) {
                     logType = 'error';
@@ -1015,9 +962,8 @@
 
             const connectToLogStream = () => {
                 if (logStreamEventSource) logStreamEventSource.close();
-                if (!currentRepo || !currentRepo.repoName || currentRepo.status !== 'running' || currentRepo.deploymentType === 'static') {
-                    if (currentRepo.deploymentType === 'static') addLogRow('--- Live logs are not available for static sites. ---');
-                    else if (currentRepo.status !== 'deploying') addLogRow('--- Application not running. Live logs unavailable. ---');
+                if (!currentRepo || !currentRepo.repoName || currentRepo.status !== 'running') {
+                    if (currentRepo.status !== 'deploying') addLogRow('--- Application not running. Live logs unavailable. ---');
                     return;
                 }
                 logStreamEventSource = new EventSource(`/api/logs/stream/${currentRepo.repoName}`);
@@ -1063,9 +1009,6 @@
             const init = async () => {
                 try {
                     currentUser = await api.getUser();
-                    if (!currentUser.email) {
-                        showEmailModal();
-                    }
                     const username = currentUser.username || 'user';
                     document.getElementById('user-info').querySelector('div').textContent = username.substring(0, 2).toUpperCase();
                     document.getElementById('user-info').querySelector('span').textContent = username;
@@ -1087,18 +1030,6 @@
             // Event listeners
             document.getElementById('modal-confirm-btn').addEventListener('click', () => { if (confirmCallback) confirmCallback(); hideModal(confirmationModal); });
             document.getElementById('modal-cancel-btn').addEventListener('click', () => hideModal(confirmationModal));
-            document.getElementById('email-form').addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const email = document.getElementById('email-input').value;
-                try {
-                    await api.saveEmail(email);
-                    currentUser.email = email;
-                    hideModal(emailModal);
-                    showNotification('Email address saved successfully!', 'success');
-                } catch (err) {
-                    showNotification('Failed to save email address.', 'error');
-                }
-            });
             document.getElementById('subscription-cancel-btn').addEventListener('click', () => hideModal(subscriptionModal));
             document.getElementById('plan-details-close-btn').addEventListener('click', () => hideModal(planDetailsModal));
             document.getElementById('plan-details-overlay').addEventListener('click', () => hideModal(planDetailsModal));
@@ -1109,10 +1040,8 @@
             document.getElementById('new-deployment-btn').addEventListener('click', renderRepoSelection);
             document.getElementById('back-to-dashboard-btn').addEventListener('click', fetchAndRenderDashboard);
             document.getElementById('back-to-dashboard-btn-2').addEventListener('click', fetchAndRenderDashboard);
-            document.getElementById('back-to-repos-btn').addEventListener('click', renderRepoSelection);
             document.getElementById('nav-brand').addEventListener('click', (e) => { e.preventDefault(); if (currentUser) fetchAndRenderDashboard(); });
-            document.getElementById('repos-list').addEventListener('click', (e) => { const btn = e.target.closest('.deploy-repo-btn'); if (btn) showDeployTypeSelection(btn.dataset.url, btn.dataset.name); });
-            document.querySelectorAll('.deploy-type-btn').forEach(btn => btn.addEventListener('click', () => showDeployConfigView(btn.dataset.type)));
+            document.getElementById('repos-list').addEventListener('click', (e) => { const btn = e.target.closest('.deploy-repo-btn'); if (btn) showDeployConfigView(btn.dataset.url, btn.dataset.name); });
             document.getElementById('repo-search-input').addEventListener('input', (e) => displayFilteredRepos(e.target.value));
             document.getElementById('deploy-redeploy-btn').addEventListener('click', async () => {
                 if (!currentRepo) return;
@@ -1120,11 +1049,12 @@
                 const startCommand = document.getElementById('start-command-input').value.trim() || null;
                 const customDomain = document.getElementById('custom-domain-input').value.trim() || null;
 
-                if (currentRepo.deploymentType !== 'static' && !startCommand) { 
-                    showNotification('Start command is required for Node.js apps.', 'error'); 
+                if (!startCommand) { 
+                    showNotification('Start command is required.', 'error'); 
                     return; 
                 }
 
+                // If the custom domain has changed, save it first before triggering a redeploy.
                 if (customDomain !== currentRepo.customDomain) {
                     try {
                         const response = await fetch(`/api/deployments/${currentRepo.repoName}/domain`, { 
@@ -1144,9 +1074,10 @@
                     }
                 }
                 
-                startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.deploymentType, buildCommand, startCommand);
+                // Now, trigger the deployment
+                startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand);
             });
-            document.getElementById('redeploy-quick-btn').addEventListener('click', () => { if (currentRepo) { startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.deploymentType, currentRepo.buildCommand, currentRepo.startCommand); } });
+            document.getElementById('redeploy-quick-btn').addEventListener('click', () => { if (currentRepo) { startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand, currentRepo.startCommand); } });
             document.getElementById('add-env-var-form').addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const keyInput = document.getElementById('env-key');
