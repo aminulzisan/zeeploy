@@ -46,9 +46,8 @@ const activeDeployments = {};
 const activeLogTails = {};
 const portRegistry = new Set();
 
-
 // --- Nodemailer Transport ---
-const transporter = nodemailer.createTransport({
+const transporter = nodemailer.createTransporter({
     host: "REDACTED",
     port: 465,
     secure: true, // true for 465, false for other ports
@@ -57,7 +56,6 @@ const transporter = nodemailer.createTransport({
         pass: "ZISAN#3344",
     },
 });
-
 
 // --- Email Sending Function ---
 async function sendEmail({ to, subject, html, text }) {
@@ -147,7 +145,6 @@ const EmailTemplates = {
         `,
     }),
 };
-
 
 // --- Database Schemas ---
 const UserSchema = new mongoose.Schema({
@@ -269,7 +266,7 @@ app.use(async (req, res, next) => {
         console.log(`[Proxy] Incoming request for hostname: ${hostname}`);
 
         // Skip proxy for main app domains and localhost
-        if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost' || hostname.startsWith('api.') || hostname.startsWith('www.')) {
+        if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost') {
             return next();
         }
 
@@ -365,8 +362,6 @@ app.use(async (req, res, next) => {
     }
 });
 
-
-
 // --- Passport Configuration ---
 passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
@@ -376,7 +371,7 @@ passport.use(new GitHubStrategy({
 },
 async (accessToken, refreshToken, profile, done) => {
     try {
-        const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
+        const email = profile.emails && profile.emails[0] ? profile.emails.value : null;
         let user = await User.findOne({ githubId: profile.id });
 
         if (!user) {
@@ -491,7 +486,6 @@ app.post('/api/user/email', ensureAuthenticated, async (req, res) => {
         res.status(500).json({ error: 'Failed to update email.' });
     }
 });
-
 
 // --- Payment Routes ---
 app.post('/api/create-invoice', ensureAuthenticated, async (req, res) => {
@@ -680,7 +674,6 @@ app.get('/api/deploy', ensureAuthenticated, async (req, res) => {
             logger({ log: 'Error: Start Command is required for non-static applications.', done: true });
             return;
         }
-
 
         if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
             logger({ log: 'A deployment for this repository is already in progress.', done: true });
@@ -1298,18 +1291,19 @@ app.get('/health', (req, res) => {
     });
 });
 
+// --- Static file serving and Fallback ---
+// This should come AFTER all your API routes
+app.use(express.static(__dirname));
+app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
+
 // --- Error Handler ---
 app.use((err, req, res, next) => {
     console.error('Unhandled error:', err);
     if (!res.headersSent) {
         res.status(500).json({ error: 'Internal server error' });
     }
-});
-
-// --- Static file serving and Fallback (MOVED TO THE END) ---
-app.use(express.static(path.join(__dirname, 'build'))); // Assuming your React app builds to a 'build' folder
-app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, 'build', 'index.html'));
 });
 
 // --- Process Handlers ---
