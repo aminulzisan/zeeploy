@@ -436,6 +436,8 @@
                 deleteDeployment: (repoName) => fetch(`/api/deployments/${repoName}`, { method: 'DELETE' }).then(res => res.json()),
                 createInvoice: () => fetch('/api/create-invoice', { method: 'POST' }).then(res => res.json()),
                 checkDomain: (domain) => fetch(`/api/check-domain/${domain}`).then(res => res.json()),
+                // Added a new API call to check domain status with a more comprehensive endpoint
+                checkDomainStatus: (domain) => fetch(`/api/check-domain-status/${domain}`).then(res => res.json())
             };
 
             const getLanguageIcon = (language) => {
@@ -530,7 +532,8 @@
                 
                 const liveUrlContainer = document.getElementById('live-url-container');
                 liveUrlContainer.innerHTML = ''; // Clear previous
-                if (currentRepo.status === 'running') {
+                // Only show URLs if a subdomain exists
+                if (currentRepo.subdomain) {
                     const previewUrl = `https://${currentRepo.subdomain}.${BASE_DOMAIN}`;
                     liveUrlContainer.innerHTML += `
                         <div>
@@ -573,10 +576,41 @@
                 const statusIndicator = document.getElementById('domain-status-indicator');
                 statusIndicator.innerHTML = `<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`;
                 try {
-                    const { status } = await api.checkDomain(domain);
-                    if (status === 'live') { statusIndicator.innerHTML = `<span class="text-xs text-green-400 font-semibold flex items-center"><i class="fas fa-check-circle mr-2"></i>Live</span>`; } 
-                    else { statusIndicator.innerHTML = `<span class="text-xs text-yellow-400 font-semibold flex items-center"><i class="fas fa-exclamation-circle mr-2"></i>Pending</span>`; }
-                } catch (e) { statusIndicator.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas fa-times-circle mr-2"></i>Error</span>`; }
+                    // Use the more comprehensive check-domain-status endpoint
+                    const { overall } = await api.checkDomainStatus(domain);
+                    let statusText = '';
+                    let statusColor = '';
+                    let statusIcon = '';
+                    switch(overall) {
+                        case 'live':
+                            statusText = 'Live';
+                            statusColor = 'text-green-400';
+                            statusIcon = 'fa-check-circle';
+                            break;
+                        case 'ssl_pending':
+                            statusText = 'SSL Pending';
+                            statusColor = 'text-yellow-400';
+                            statusIcon = 'fa-exclamation-circle';
+                            break;
+                        case 'dns_pending':
+                            statusText = 'DNS Pending';
+                            statusColor = 'text-yellow-400';
+                            statusIcon = 'fa-exclamation-circle';
+                            break;
+                        case 'not_configured':
+                            statusText = 'Not Configured';
+                            statusColor = 'text-gray-400';
+                            statusIcon = 'fa-circle-question';
+                            break;
+                        default:
+                            statusText = 'Error';
+                            statusColor = 'text-red-400';
+                            statusIcon = 'fa-times-circle';
+                    }
+                    statusIndicator.innerHTML = `<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`;
+                } catch (e) {
+                    statusIndicator.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas fa-times-circle mr-2"></i>Error</span>`; 
+                }
             };
 
             const updateStatusUI = (status) => {
