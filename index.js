@@ -13,7 +13,7 @@ const axios = require('axios');
 const Tail = require('tail').Tail;
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const dns = require('dns');
-const bcrypt = require('bcryptjs'); // New: For password hashing
+const bcrypt = require('bcryptjs'); // For password hashing
 
 // --- Environment & Setup ---
 const execPromise = util.promisify(exec);
@@ -260,7 +260,7 @@ passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
     callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
-    passReqToCallback: true // New: Allows us to access the session in the callback
+    passReqToCallback: true // Allows us to access the session in the callback
 },
 async (req, accessToken, refreshToken, profile, done) => {
     try {
@@ -301,7 +301,7 @@ async (req, accessToken, refreshToken, profile, done) => {
     }
 }));
 
-// New: Strategy for local email/password login
+// Strategy for local email/password login
 passport.use('local', new (require('passport-local').Strategy)({
     usernameField: 'email'
 },
@@ -345,7 +345,7 @@ function ensureAuthenticated(req, res, next) {
 // --- Routes ---
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
-// New: User registration endpoint
+// Updated: User registration endpoint with specific error handling
 app.post('/api/register', async (req, res) => {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -372,11 +372,15 @@ app.post('/api/register', async (req, res) => {
         });
     } catch (error) {
         console.error('Registration error:', error);
+        // Explicitly check for Mongoose duplicate key error
+        if (error.code === 11000) {
+            return res.status(409).json({ error: 'Email already in use.' });
+        }
         res.status(500).json({ error: 'Internal server error.' });
     }
 });
 
-// New: User login endpoint
+// User login endpoint
 app.post('/api/login', passport.authenticate('local'), (req, res) => {
     res.json({ message: 'Logged in successfully!' });
 });
@@ -384,9 +388,9 @@ app.post('/api/login', passport.authenticate('local'), (req, res) => {
 app.get('/auth/github', passport.authenticate('github', { scope: ['user:email', 'repo'] }));
 app.get('/auth/github/callback', passport.authenticate('github', { successRedirect: '/', failureRedirect: '/' }));
 
-// New: Endpoint to initiate GitHub linking for an authenticated user
+// Endpoint to initiate GitHub linking for an authenticated user
 app.get('/auth/github/link', ensureAuthenticated, passport.authorize('github', { scope: ['user:email', 'repo'] }));
-// New: Callback for linking. A separate callback is needed to avoid conflicting with the main login callback.
+// Callback for linking. A separate callback is needed to avoid conflicting with the main login callback.
 app.get('/auth/github/link/callback', ensureAuthenticated, passport.authorize('github', {
     failureRedirect: '/',
     successRedirect: '/'
@@ -611,7 +615,7 @@ app.get('/api/deploy', ensureAuthenticated, async (req, res) => {
             return;
         }
         
-        // New: Check if user has an accessToken before trying to deploy
+        // Check if user has an accessToken before trying to deploy
         if (!req.user.accessToken) {
             logger({ log: 'Error: GitHub account not linked. Please link your account to deploy.', done: true });
             return;
@@ -1146,7 +1150,7 @@ async function redeployOnStartup() {
                     continue;
                 }
                 
-                // New: Skip redeployment if GitHub is not linked
+                // Skip redeployment if GitHub is not linked
                 if (!user.accessToken) {
                     console.warn(`User for deployment ${deployment.repoName} has no GitHub token. Skipping restart.`);
                     await Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' });
