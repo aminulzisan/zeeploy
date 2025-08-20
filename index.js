@@ -3,9 +3,7 @@ const mongoose = require('mongoose');
 const passport = require('passport');
 const session = require('express-session');
 const MongoStore = require('connect-mongo');
-const LocalStrategy = require('passport-local').Strategy;
 const GitHubStrategy = require('passport-github2').Strategy;
-const bcrypt = require('bcrypt');
 const path = require('path');
 const fs = require('fs');
 const { exec, spawn } = require('child_process');
@@ -53,7 +51,7 @@ const portRegistry = new Set();
 const transporter = nodemailer.createTransport({
     host: "REDACTED",
     port: 465,
-    secure: true,
+    secure: true, // true for 465, false for other ports
     auth: {
         user: "REDACTED",
         pass: "ZISAN#3344",
@@ -66,10 +64,10 @@ async function sendEmail({ to, subject, html, text }) {
     try {
         const info = await transporter.sendMail({
             from: '"Zeeploy Admin" <REDACTED>',
-            to: to,
-            subject: subject,
-            text: text,
-            html: html,
+            to: to, // list of receivers
+            subject: subject, // Subject line
+            text: text, // plain text body
+            html: html, // html body
         });
         console.log("Message sent: %s", info.messageId);
     } catch (error) {
@@ -88,35 +86,13 @@ const EmailTemplates = {
                 </div>
                 <div style="padding: 20px;">
                     <p>Hi ${username},</p>
-                    <p>Thank you for joining Zeeploy! We're thrilled to have you on board. Please connect your GitHub account to start deploying your apps.</p>
+                    <p>Thank you for joining Zeeploy! We're thrilled to have you on board. You're just a few clicks away from deploying your applications with ease.</p>
+                    <p>To get started, simply log in to your dashboard and select a repository to deploy.</p>
                     <div style="text-align: center; margin: 20px 0;">
                         <a href="https://${MAIN_APP_DOMAIN}" style="background-color: #7c3aed; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">Go to Dashboard</a>
                     </div>
                     <p>If you have any questions, feel free to reach out. We're here to help!</p>
                     <p>Happy deploying,<br>The Zeeploy Team</p>
-                </div>
-                <div style="background-color: #f7f7f7; color: #777; padding: 10px; text-align: center; font-size: 12px;">
-                    <p>&copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.</p>
-                </div>
-            </div>
-        `,
-    }),
-    passwordReset: (otp) => ({
-        subject: '🔒 Zeeploy Password Reset',
-        html: `
-            <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden;">
-                <div style="background-color: #8b5cf6; color: white; padding: 20px; text-align: center;">
-                    <h1 style="margin: 0;">Password Reset Request</h1>
-                </div>
-                <div style="padding: 20px;">
-                    <p>You have requested a password reset for your Zeeploy account.</p>
-                    <p>Your one-time password (OTP) is:</p>
-                    <div style="text-align: center; margin: 20px 0;">
-                        <span style="font-size: 24px; font-weight: bold; padding: 10px 20px; background-color: #f3f4f6; border-radius: 8px; color: #4338ca;">${otp}</span>
-                    </div>
-                    <p>This OTP is valid for 10 minutes. Please use it to reset your password.</p>
-                    <p>If you did not request this, please ignore this email.</p>
-                    <p>Thanks,<br>The Zeeploy Team</p>
                 </div>
                 <div style="background-color: #f7f7f7; color: #777; padding: 10px; text-align: center; font-size: 12px;">
                     <p>&copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.</p>
@@ -175,18 +151,16 @@ const EmailTemplates = {
 
 // --- Database Schemas ---
 const UserSchema = new mongoose.Schema({
-    name: { type: String, required: true },
-    email: { type: String, required: true, unique: true },
-    password: { type: String, required: true }, // Store hashed password
-    githubId: { type: String, unique: true, sparse: true },
-    username: { type: String, unique: true, sparse: true },
-    accessToken: { type: String },
+    githubId: { type: String, required: true, unique: true },
+    username: { type: String, required: true },
+    // Email is now optional at creation, but required for app usage.
+    // sparse: true allows multiple null values but enforces uniqueness for actual emails.
+    email: { type: String, unique: true, sparse: true },
+    accessToken: { type: String, required: true },
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
     nowPaymentsInvoiceId: { type: String },
-    bandwidthUsed: { type: Number, default: 0 },
-    otp: { type: String }, // For password reset
-    otpExpires: { type: Date } // For password reset
+    bandwidthUsed: { type: Number, default: 0 }
 });
 const User = mongoose.model('User', UserSchema);
 
@@ -196,7 +170,7 @@ const DeploymentSchema = new mongoose.Schema({
     repoName: { type: String, required: true },
     buildCommand: { type: String },
     startCommand: { type: String },
-    isStatic: { type: Boolean, default: false },
+    isStatic: { type: Boolean, default: false }, // Added for static sites
     status: { type: String, default: 'paused', enum: ['deploying', 'running', 'paused', 'failed'] },
     language: { type: String, default: 'unknown' },
     port: { type: Number },
@@ -237,87 +211,6 @@ app.use(session({
 app.use(passport.initialize());
 app.use(passport.session());
 
-// --- Passport Configuration ---
-// Local Strategy for email/password login
-passport.use(new LocalStrategy({ usernameField: 'email' },
-    async (email, password, done) => {
-        try {
-            const user = await User.findOne({ email });
-            if (!user) {
-                return done(null, false, { message: 'Incorrect email.' });
-            }
-            const isMatch = await bcrypt.compare(password, user.password);
-            if (!isMatch) {
-                return done(null, false, { message: 'Incorrect password.' });
-            }
-            return done(null, user);
-        } catch (err) {
-            return done(err);
-        }
-    }
-));
-
-// GitHub Strategy for linking
-passport.use(new GitHubStrategy({
-    clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
-    clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
-    callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/link/callback`,
-    passReqToCallback: true,
-    scope: ['repo']
-},
-async (req, accessToken, refreshToken, profile, done) => {
-    try {
-        const githubId = profile.id;
-        const existingUser = await User.findOne({ githubId });
-        
-        if (existingUser && existingUser._id.toString() !== req.user.id) {
-            return done(null, false, { message: 'This GitHub account is already linked to another user.' });
-        }
-
-        if (req.user) {
-            const user = await User.findById(req.user.id);
-            if (user) {
-                user.githubId = githubId;
-                user.username = profile.username;
-                user.accessToken = accessToken;
-                user.trialEnds = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-                await user.save();
-                return done(null, user);
-            }
-        }
-        return done(null, false, { message: 'User not found or not authenticated.' });
-    } catch (err) {
-        console.error('GitHub linking error:', err);
-        return done(err, null);
-    }
-}));
-
-passport.serializeUser((user, done) => done(null, user.id));
-passport.deserializeUser(async (id, done) => {
-    try {
-        const user = await User.findById(id);
-        done(null, user);
-    } catch (err) {
-        console.error('Deserialize user error:', err);
-        done(err, null);
-    }
-});
-
-// --- Middleware ---
-function ensureAuthenticated(req, res, next) {
-    if (req.isAuthenticated()) {
-        return next();
-    }
-    res.status(401).json({ error: 'Unauthorized' });
-}
-
-function ensureGithubConnected(req, res, next) {
-    if (req.isAuthenticated() && req.user.githubId) {
-        return next();
-    }
-    res.status(403).json({ error: 'Forbidden: GitHub account not linked.' });
-}
-
 // --- Helper Functions ---
 function isSubdomainOfBase(hostname, baseDomain) {
     if (hostname === baseDomain) return false;
@@ -334,6 +227,7 @@ function generateRandomPort() {
     do {
         port = 4000 + Math.floor(Math.random() * 5000);
     } while (portRegistry.has(port));
+    
     portRegistry.add(port);
     return port;
 }
@@ -342,36 +236,65 @@ function releasePort(port) {
     portRegistry.delete(port);
 }
 
+/**
+ * @function detectLanguage
+ * @param {string} projectPath - The path to the project directory.
+ * @returns {string} The detected language ('nodejs', 'python', 'go', 'static'), or 'unknown' if not found.
+ * @description
+ * This function checks for common language-specific files in a project
+ * to determine the primary programming language or if it's a static site.
+ */
 async function detectLanguage(projectPath) {
     const files = await fs.promises.readdir(projectPath);
     if (files.includes('package.json')) return 'nodejs';
     if (files.includes('requirements.txt') || files.includes('Pipfile') || files.includes('setup.py')) return 'python';
     if (files.includes('go.mod')) return 'go';
-    if (files.includes('index.html')) return 'static';
+    if (files.includes('index.html')) return 'static'; // Detect static sites
     return 'unknown';
 }
 
+// --- Proxy Middleware (Fixed) ---
 app.use(async (req, res, next) => {
     try {
         const hostname = req.hostname;
         let deployment;
+
+        console.log(`[Proxy] Incoming request for hostname: ${hostname}`);
+
+        // Skip proxy for main app domains and localhost
         if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost') {
             return next();
         }
+
+        // Handle custom domains
         if (!hostname.endsWith('.' + BASE_DOMAIN)) {
-            deployment = await Deployment.findOne({ customDomain: hostname, status: 'running' }).populate('userId');
-        }
+            deployment = await Deployment.findOne({ 
+                customDomain: hostname, 
+                status: 'running' 
+            }).populate('userId');
+            console.log(`[Proxy] Custom domain lookup for ${hostname}:`, deployment ? 'found' : 'not found');
+        } 
+        // Handle subdomains
         else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
             const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
             if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
-                deployment = await Deployment.findOne({ subdomain: subdomain, status: 'running' }).populate('userId');
+                deployment = await Deployment.findOne({ 
+                    subdomain: subdomain, 
+                    status: 'running' 
+                }).populate('userId');
+                console.log(`[Proxy] Subdomain lookup for ${subdomain}:`, deployment ? 'found' : 'not found');
             }
         }
+
         if (deployment && deployment.port) {
             const user = deployment.userId;
+            console.log(`[Proxy] Found deployment for ${hostname}, port: ${deployment.port}`);
+
+            // Check bandwidth limits for trial users
             if (user && user.subscriptionStatus === 'trial' && user.bandwidthUsed >= TRIAL_BANDWIDTH_LIMIT) {
                 return res.status(402).send('<h1>402 Payment Required</h1><p>Trial bandwidth limit exceeded. Please upgrade to a Pro plan.</p>');
             }
+
             const proxy = createProxyMiddleware({
                 target: `http://localhost:${deployment.port}`,
                 changeOrigin: true,
@@ -380,33 +303,54 @@ app.use(async (req, res, next) => {
                 timeout: 30000,
                 proxyTimeout: 30000,
                 onError: (err, req, res) => {
+                    console.error(`[Proxy] Error for ${hostname}:`, err.message);
                     if (!res.headersSent) {
-                        res.status(502).send(`<h1>502 Bad Gateway</h1>`);
+                        res.status(502).send(`
+                            <h1>502 Bad Gateway</h1>
+                            <p>The application is temporarily unavailable.</p>
+                            <p>This might be because:</p>
+                            <ul>
+                                <li>The application is starting up</li>
+                                <li>The application has crashed</li>
+                                <li>The port is not accessible</li>
+                            </ul>
+                            <p>Please try again in a few moments.</p>
+                        `);
                     }
                 },
+                onProxyReq: (proxyReq, req, res) => {
+                    console.log(`[Proxy] Forwarding ${req.method} ${req.url} to port ${deployment.port}`);
+                },
                 onProxyRes: (proxyRes, req, res) => {
+                    // Track bandwidth usage for trial users
                     if (user && user.subscriptionStatus === 'trial') {
                         let totalSize = 0;
                         const originalWrite = res.write;
                         const originalEnd = res.end;
+
                         res.write = function(chunk) {
                             if (chunk) totalSize += Buffer.byteLength(chunk);
                             return originalWrite.apply(res, arguments);
                         };
+
                         res.end = function(chunk) {
                             if (chunk) totalSize += Buffer.byteLength(chunk);
                             if (totalSize > 0) {
-                                User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalSize } }).exec().catch(console.error);
+                                User.findByIdAndUpdate(user._id, { 
+                                    $inc: { bandwidthUsed: totalSize } 
+                                }).exec().catch(console.error);
                             }
                             return originalEnd.apply(res, arguments);
                         };
                     }
                 }
             });
+
             return proxy(req, res, next);
         } else {
             console.log(`[Proxy] No deployment found for ${hostname}`);
         }
+
         next();
     } catch (error) {
         console.error('[Proxy] Middleware error:', error);
@@ -414,117 +358,264 @@ app.use(async (req, res, next) => {
     }
 });
 
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(__dirname));
+
+// --- Passport Configuration ---
+passport.use(new GitHubStrategy({
+    clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
+    clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
+    callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
+    // We no longer request the email scope from GitHub
+    scope: ['repo']
+},
+async (accessToken, refreshToken, profile, done) => {
+    try {
+        let user = await User.findOne({ githubId: profile.id });
+
+        if (!user) {
+            // Create user without an email initially
+            user = await User.create({
+                githubId: profile.id,
+                username: profile.username,
+                email: null, // Email will be collected later
+                accessToken,
+                trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
+            });
+            // Welcome email will be sent after the user provides their email
+        } else {
+            // Update existing user's info
+            user.username = profile.username;
+            user.accessToken = accessToken;
+            await user.save();
+        }
+        done(null, user);
+    } catch (err) {
+        console.error('GitHub auth error:', err);
+        done(err, null);
+    }
+}));
+
+passport.serializeUser((user, done) => done(null, user.id));
+passport.deserializeUser(async (id, done) => {
+    try {
+        const user = await User.findById(id);
+        done(null, user);
+    } catch (err) {
+        console.error('Deserialize user error:', err);
+        done(err, null);
+    }
+});
+
+// --- Authentication Middleware ---
+function ensureAuthenticated(req, res, next) {
+    if (req.isAuthenticated()) {
+        return next();
+    }
+    res.status(401).json({ error: 'Unauthorized' });
+}
+
+// NEW: Middleware to check if user has provided an email
+function ensureEmailProvided(req, res, next) {
+    if (req.user && req.user.email) {
+        return next();
+    }
+    res.status(403).json({ error: 'Email required to perform this action.' });
+}
+
+
+// --- Routes ---
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
-// --- New Authentication Routes ---
-app.post('/api/signup', async (req, res) => {
+app.get('/auth/github', passport.authenticate('github', { scope: ['repo'] }));
+app.get('/auth/github/callback', passport.authenticate('github', { successRedirect: '/', failureRedirect: '/' }));
+
+app.get('/api/user', async (req, res) => {
     try {
-        const { name, email, password } = req.body;
-        if (!name || !email || !password) {
-            return res.status(400).json({ error: 'All fields are required.' });
+        if (req.isAuthenticated()) {
+            const user = req.user.toObject();
+            if (user.subscriptionStatus === 'trial' && new Date() > new Date(user.trialEnds)) {
+                await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
+                user.subscriptionStatus = 'inactive';
+            }
+            res.json(user);
+        } else {
+            res.status(401).json({ error: 'Not authenticated' });
         }
-        const existingUser = await User.findOne({ email });
-        if (existingUser) {
-            return res.status(409).json({ error: 'Email already in use.' });
-        }
-        const hashedPassword = await bcrypt.hash(password, 10);
-        const newUser = new User({ name, email, password: hashedPassword });
-        await newUser.save();
-        req.login(newUser, (err) => {
-            if (err) return res.status(500).json({ error: 'Login failed after signup.' });
-            res.status(201).json({ message: 'User created and logged in successfully.' });
-        });
-    } catch (error) {
-        console.error('Signup error:', error);
-        res.status(500).json({ error: 'Internal server error.' });
-    }
-});
-
-app.post('/api/login', passport.authenticate('local'), (req, res) => {
-    res.json(req.user);
-});
-
-// GitHub linking routes
-app.get('/auth/github/link', ensureAuthenticated, (req, res, next) => {
-    passport.authenticate('github', { scope: ['repo'], state: req.user.id })(req, res, next);
-});
-
-app.get('/auth/github/link/callback', (req, res, next) => {
-    passport.authenticate('github', { 
-        failureRedirect: '/', 
-        successRedirect: '/'
-    })(req, res, next);
-});
-
-app.get('/api/logout', (req, res, next) => {
-    req.logout(function(err) {
-        if (err) return next(err);
-        req.session.destroy(() => {
-            res.clearCookie('connect.sid');
-            res.redirect('/');
-        });
-    });
-});
-
-// --- Password Reset Routes ---
-app.post('/api/forgot-password', async (req, res) => {
-    try {
-        const { email } = req.body;
-        const user = await User.findOne({ email });
-        if (!user) {
-            return res.status(404).json({ error: 'User not found.' });
-        }
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
-        const otpExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-        user.otp = otp;
-        user.otpExpires = otpExpires;
-        await user.save();
-        const { subject, html } = EmailTemplates.passwordReset(otp);
-        await sendEmail({ to: user.email, subject, html });
-        res.json({ message: 'OTP sent to your email.' });
-    } catch (error) {
-        console.error('Forgot password error:', error);
-        res.status(500).json({ error: 'Internal server error.' });
-    }
-});
-
-app.post('/api/reset-password', async (req, res) => {
-    try {
-        const { email, otp, newPassword } = req.body;
-        const user = await User.findOne({ email });
-        if (!user || user.otp !== otp || user.otpExpires < new Date()) {
-            return res.status(400).json({ error: 'Invalid or expired OTP.' });
-        }
-        const hashedPassword = await bcrypt.hash(newPassword, 10);
-        user.password = hashedPassword;
-        user.otp = undefined;
-        user.otpExpires = undefined;
-        await user.save();
-        res.json({ message: 'Password reset successfully.' });
-    } catch (error) {
-        console.error('Reset password error:', error);
-        res.status(500).json({ error: 'Internal server error.' });
-    }
-});
-
-
-// --- Core App Routes (Protected by ensureGithubConnected) ---
-app.get('/api/user', ensureAuthenticated, async (req, res) => {
-    try {
-        const user = req.user.toObject();
-        if (user.subscriptionStatus === 'trial' && new Date() > new Date(user.trialEnds)) {
-            await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
-            user.subscriptionStatus = 'inactive';
-        }
-        res.json(user);
     } catch (error) {
         console.error('Get user error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
 
-app.get('/api/deployments', ensureAuthenticated, ensureGithubConnected, async (req, res) => {
+// NEW: Endpoint to save user's email
+app.post('/api/user/email', ensureAuthenticated, async (req, res) => {
+    const { email } = req.body;
+    if (!email || !/\S+@\S+\.\S+/.test(email)) {
+        return res.status(400).json({ error: 'Invalid email format.' });
+    }
+
+    try {
+        const user = await User.findById(req.user.id);
+        if (!user) {
+            return res.status(404).json({ error: 'User not found.' });
+        }
+        if (user.email) {
+            return res.status(400).json({ error: 'Email has already been set.' });
+        }
+
+        user.email = email;
+        await user.save();
+
+        // Send welcome email now that we have the address
+        const { subject, html } = EmailTemplates.welcome(user.username);
+        await sendEmail({ to: user.email, subject, html });
+
+        res.json({ success: true, message: 'Email updated successfully.', user });
+
+    } catch (error) {
+        // Handle potential unique constraint violation
+        if (error.code === 11000) {
+            return res.status(409).json({ error: 'This email is already in use.' });
+        }
+        console.error('Error saving email:', error);
+        res.status(500).json({ error: 'Failed to save email.' });
+    }
+});
+
+
+app.get('/api/logout', (req, res, next) => {
+    req.logout(function(err) {
+        if (err) {
+            console.error('Logout error:', err);
+            return next(err);
+        }
+        req.session.destroy((err) => {
+            if (err) {
+                console.error('Session destroy error:', err);
+            }
+            res.clearCookie('connect.sid');
+            res.redirect('/');
+        });
+    });
+});
+
+// --- Payment Routes ---
+app.post('/api/create-invoice', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
+    try {
+        const orderId = `sub-${req.user.id}-${Date.now()}`;
+        const ipnCallbackUrl = `https://${req.get('host')}/api/nowpayments-webhook`;
+
+        const invoiceData = {
+            price_amount: 3.00,
+            price_currency: 'usd',
+            order_id: orderId,
+            ipn_callback_url: ipnCallbackUrl,
+        };
+
+        const response = await axios.post(`${NOWPAYMENTS_API_URL}/invoice`, invoiceData, {
+            headers: { 'x-api-key': NOWPAYMENTS_API_KEY },
+            timeout: 10000
+        });
+
+        if (response.data && response.data.id) {
+            await User.findByIdAndUpdate(req.user.id, { nowPaymentsInvoiceId: response.data.id });
+            res.json({ invoiceUrl: response.data.invoice_url });
+        } else {
+            throw new Error('Invalid response from NOWPayments API');
+        }
+    } catch (error) {
+        console.error('Error creating NOWPayments invoice:', error.response ? error.response.data : error.message);
+        res.status(500).json({ error: 'Failed to create payment invoice.' });
+    }
+});
+
+const sortObject = (obj) => {
+    if (typeof obj !== 'object' || obj === null) return obj;
+    return Object.keys(obj).sort().reduce((result, key) => {
+        result[key] = sortObject(obj[key]);
+        return result;
+    }, {});
+};
+
+app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+    try {
+        const receivedSignature = req.headers['x-nowpayments-sig'];
+        if (!receivedSignature) {
+            return res.status(401).send('No signature provided.');
+        }
+
+        const body = JSON.parse(req.body.toString());
+        const sortedBody = JSON.stringify(sortObject(body));
+        const hmac = crypto.createHmac('sha512', NOWPAYMENTS_IPN_SECRET_KEY);
+        hmac.update(sortedBody);
+        const calculatedSignature = hmac.digest('hex');
+
+        if (calculatedSignature !== receivedSignature) {
+            console.warn('Invalid NOWPayments webhook signature received.');
+            return res.status(401).send('Invalid signature.');
+        }
+
+        const { payment_status, invoice_id } = body;
+        console.log(`Webhook received for invoice ${invoice_id} with status: ${payment_status}`);
+
+        if (payment_status === 'finished') {
+            const user = await User.findOne({ nowPaymentsInvoiceId: invoice_id });
+            if (user && user.subscriptionStatus !== 'active') {
+                user.subscriptionStatus = 'active';
+                await user.save();
+                console.log(`User ${user.username} subscription activated successfully.`);
+            }
+        }
+        res.status(200).send('Webhook processed successfully.');
+    } catch (error) {
+        console.error('Webhook processing error:', error);
+        res.status(500).send('Internal Server Error');
+    }
+});
+
+// --- Deployment Helper Functions ---
+async function generateUniqueSubdomain(baseName) {
+    let subdomain = baseName.toLowerCase()
+        .replace(/[^a-z0-9-]/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .replace(/--+/g, '-')
+        .substring(0, 20);
+    
+    if (/^[0-9-]/.test(subdomain)) {
+        subdomain = 'app-' + subdomain;
+    }
+    
+    let count = 0;
+    let uniqueSubdomain = subdomain;
+    
+    while (await Deployment.findOne({ subdomain: uniqueSubdomain })) {
+        count++;
+        uniqueSubdomain = `${subdomain}-${count}`;
+    }
+    
+    return uniqueSubdomain;
+}
+
+async function performHealthCheck(port, retries = 5, delay = 5000) {
+    for (let i = 0; i < retries; i++) {
+        try {
+            await axios.get(`http://localhost:${port}`, { timeout: 3000 });
+            console.log(`[Health Check] Port ${port} is healthy`);
+            return true;
+        } catch (error) {
+            console.log(`[Health Check] Port ${port} attempt ${i + 1} failed:`, error.message);
+            if (i < retries - 1) {
+                await new Promise(resolve => setTimeout(resolve, delay));
+            }
+        }
+    }
+    console.log(`[Health Check] Port ${port} failed all attempts`);
+    return false;
+}
+
+// --- Deployment Routes ---
+// Apply ensureEmailProvided middleware to all deployment-related routes
+app.get('/api/deployments', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const deployments = await Deployment.find({ userId: req.user._id });
         const deploymentsWithUrls = deployments.map(deployment => {
@@ -541,7 +632,7 @@ app.get('/api/deployments', ensureAuthenticated, ensureGithubConnected, async (r
     }
 });
 
-app.get('/api/repos', ensureAuthenticated, ensureGithubConnected, async (req, res) => {
+app.get('/api/repos', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const response = await axios.get('https://api.github.com/user/repos?type=all&sort=updated&per_page=100', {
             headers: {
@@ -556,7 +647,8 @@ app.get('/api/repos', ensureAuthenticated, ensureGithubConnected, async (req, re
     }
 });
 
-app.get('/api/deploy', ensureAuthenticated, ensureGithubConnected, async (req, res) => {
+// --- Fixed Deploy Route ---
+app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
@@ -586,10 +678,13 @@ app.get('/api/deploy', ensureAuthenticated, ensureGithubConnected, async (req, r
             logger({ log: 'Error: Repository URL is required.', done: true });
             return;
         }
+       // For static sites, startCommand can be empty. We'll handle it later.
         if (!startCommand && !(await detectLanguage(path.join(REPOS_DIR, repoUrl.split('/').pop().replace('.git', ''))) === 'static')) {
             logger({ log: 'Error: Start Command is required for non-static applications.', done: true });
             return;
         }
+
+
         if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
             logger({ log: 'A deployment for this repository is already in progress.', done: true });
             return;
@@ -631,11 +726,13 @@ app.get('/api/deploy', ensureAuthenticated, ensureGithubConnected, async (req, r
     }
 });
 
+// --- Fixed Deployment Function ---
 async function triggerDirectExecutionDeployment(deployment, user, envVars, logger, buildCommand, startCommand) {
     const { repoUrl, repoName } = deployment;
     const cloneDir = path.join(REPOS_DIR, repoName);
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
     
+    // Clean up previous deployment
     if (activeDeployments[repoUrl] && activeDeployments[repoUrl].process) {
         try {
             const oldPort = activeDeployments[repoUrl].port;
@@ -671,21 +768,26 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             port: newPort
         });
 
+        // Clean clone directory
         await fs.promises.rm(cloneDir, { recursive: true, force: true }).catch(() => {});
         
+        // Clone repository
         const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
         appendToLog(`Cloning repository from ${repoUrl}...`);
         await execPromise(`git clone --depth 1 "${authenticatedUrl}" "${cloneDir}"`);
         appendToLog('Repository cloned successfully.');
         
+        // Detect the language before the build phase
         const detectedLanguage = await detectLanguage(cloneDir);
         appendToLog(`Detected language: ${detectedLanguage}`);
         
         let finalStartCommand = startCommand;
         let isStatic = false;
         
+        // Handle static site deployment
         if (detectedLanguage === 'static' && !startCommand) {
             appendToLog('Static site detected. Using `npx serve` to host files.');
+            // If there's a build command, we assume it creates a build directory (e.g., 'build', 'dist')
             let serveDir = buildCommand ? (buildCommand.includes('build') ? 'build' : 'dist') : '.';
             finalStartCommand = `npx serve -s -l ${newPort} ${serveDir}`;
             isStatic = true;
@@ -695,15 +797,21 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         
         await Deployment.findByIdAndUpdate(deployment._id, { language: detectedLanguage, isStatic });
         
+        // Build phase
         if (buildCommand && buildCommand.trim() !== '') {
             appendToLog(`Running build command: ${buildCommand}`);
             const buildProcess = exec(buildCommand, { cwd: cloneDir, timeout: 300000 });
             buildProcess.stdout.on('data', appendToLog);
             buildProcess.stderr.on('data', appendToLog);
+
             await new Promise((resolve, reject) => {
                 buildProcess.on('close', code => {
-                    if (code === 0) { appendToLog('Build completed successfully.'); resolve(); }
-                    else { reject(new Error(`Build process failed with exit code ${code}`)); }
+                    if (code === 0) {
+                        appendToLog('Build completed successfully.');
+                        resolve();
+                    } else {
+                        reject(new Error(`Build process failed with exit code ${code}`));
+                    }
                 });
                 buildProcess.on('error', err => reject(new Error(`Build process error: ${err.message}`)));
             });
@@ -711,25 +819,27 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             appendToLog('No build command specified, skipping build phase.');
         }
 
+        // Start application
         appendToLog(`Starting application with command: ${finalStartCommand}`);
-        const processEnv = {  
-            ...process.env,  
-            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),  
-            PORT: newPort.toString(),  
-            NODE_ENV: 'production'  
+        const processEnv = { 
+            ...process.env, 
+            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}), 
+            PORT: newPort.toString(), 
+            NODE_ENV: 'production' 
         };
 
-        newProcess = spawn(finalStartCommand, [], {  
-            cwd: cloneDir,  
-            env: processEnv,  
-            shell: true,  
-            detached: true,  
-            stdio: ['ignore', 'pipe', 'pipe']  
+        newProcess = spawn(finalStartCommand, [], { 
+            cwd: cloneDir, 
+            env: processEnv, 
+            shell: true, 
+            detached: true, 
+            stdio: ['ignore', 'pipe', 'pipe'] 
         });
         
         newProcess.stdout.on('data', appendToLog);
         newProcess.stderr.on('data', appendToLog);
 
+        // Update deployment status
         await Deployment.findByIdAndUpdate(deployment._id, {
             status: 'running',
             port: newPort,
@@ -740,12 +850,14 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         const subdomainUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
         appendToLog(`Application started. Checking health on port ${newPort}...`);
         
-        activeDeployments[repoUrl] = {  
-            process: newProcess,  
+        // Store process info
+        activeDeployments[repoUrl] = { 
+            process: newProcess, 
             port: newPort,
             status: 'running'
         };
 
+        // Set up process event handlers
         newProcess.on('close', async (code, signal) => {
             appendToLog(`Process exited with code ${code}, signal ${signal}`);
             const currentActive = activeDeployments[repoUrl];
@@ -764,6 +876,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             releasePort(newPort);
         });
 
+        // Health check
         appendToLog(`Performing health check on port ${newPort}...`);
         const isHealthy = await performHealthCheck(newPort);
         
@@ -774,16 +887,17 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         appendToLog('Health check passed successfully!');
         appendToLog(`Deployment completed successfully. Application is live at: ${subdomainUrl}`);
         
+        // Send success email
         if (user.email) {
-            const { subject, html } = EmailTemplates.deploymentSuccess(user.name, repoName, subdomainUrl);
+            const { subject, html } = EmailTemplates.deploymentSuccess(user.username, repoName, subdomainUrl);
             await sendEmail({ to: user.email, subject, html });
         }
         
         if (logger) {
             const updatedDeployment = await Deployment.findById(deployment._id);
-            logger({  
-                log: `🚀 Deployment successful! Your app is now live at: ${subdomainUrl}`,  
-                done: true,  
+            logger({ 
+                log: `🚀 Deployment successful! Your app is now live at: ${subdomainUrl}`, 
+                done: true, 
                 deployment: {
                     ...updatedDeployment.toObject(),
                     subdomainUrl
@@ -794,10 +908,11 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
     } catch (error) {
         appendToLog(`DEPLOYMENT FAILED: ${error.message}`);
         
+        // Cleanup on failure
         if (newProcess) {
-            try {  
-                process.kill(-newProcess.pid, 'SIGTERM');  
-            } catch (e) {  
+            try { 
+                process.kill(-newProcess.pid, 'SIGTERM'); 
+            } catch (e) { 
                 console.error('Error killing failed process:', e);
             }
         }
@@ -811,12 +926,13 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
 }
 
 // --- Domain Management Routes ---
-app.post('/api/deployments/:identifier/domain', ensureAuthenticated, ensureGithubConnected, async (req, res) => {
+// This route is used by the frontend to save or update the custom domain for a deployment.
+app.post('/api/deployments/:identifier/domain', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const { identifier } = req.params;
         const { customDomain } = req.body;
 
-        let deployment = await Deployment.findOne({  
+        let deployment = await Deployment.findOne({ 
             userId: req.user._id,
             $or: [
                 { repoName: identifier },
@@ -833,7 +949,11 @@ app.post('/api/deployments/:identifier/domain', ensureAuthenticated, ensureGithu
         }
 
         if (customDomain) {
-            const existingDeployment = await Deployment.findOne({ customDomain, _id: { $ne: deployment._id } });
+            // Check if another deployment already uses this domain
+            const existingDeployment = await Deployment.findOne({ 
+                customDomain,
+                _id: { $ne: deployment._id }
+            });
             if (existingDeployment) {
                 return res.status(409).json({ error: 'This domain is already in use.' });
             }
@@ -843,12 +963,13 @@ app.post('/api/deployments/:identifier/domain', ensureAuthenticated, ensureGithu
         deployment.customDomain = customDomain || null;
         await deployment.save();
         
+        // Send email if a new domain was added
         if (customDomain && customDomain !== oldDomain && req.user.email) {
-            const { subject, html } = EmailTemplates.domainConnected(req.user.name, deployment.repoName, customDomain);
+            const { subject, html } = EmailTemplates.domainConnected(req.user.username, deployment.repoName, customDomain);
             await sendEmail({ to: req.user.email, subject, html });
         }
 
-        res.json({  
+        res.json({ 
             message: customDomain ? `Custom domain set to ${customDomain}` : 'Custom domain removed',
             deployment: {
                 ...deployment.toObject(),
@@ -862,7 +983,7 @@ app.post('/api/deployments/:identifier/domain', ensureAuthenticated, ensureGithu
     }
 });
 
-app.delete('/api/deployments/:repoName', ensureAuthenticated, ensureGithubConnected, async (req, res) => {
+app.delete('/api/deployments/:repoName', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const { repoName } = req.params;
         const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
@@ -875,17 +996,35 @@ app.delete('/api/deployments/:repoName', ensureAuthenticated, ensureGithubConnec
                 if (active.port) releasePort(active.port);
             } catch (err) {
                 console.error('Error killing process:', err);
-                try { active.process.kill('SIGKILL'); } catch (killErr) { console.error('Error force killing process:', killErr); }
+                try {
+                    active.process.kill('SIGKILL');
+                } catch (killErr) {
+                    console.error('Error force killing process:', killErr);
+                }
             }
             delete activeDeployments[deployment.repoUrl];
         }
 
         const cloneDir = path.join(REPOS_DIR, repoName);
         const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
-        try { await fs.promises.rm(cloneDir, { recursive: true, force: true }); } catch (err) { console.warn('Failed to remove clone directory:', err); }
-        try { if (fs.existsSync(logFilePath)) { await fs.promises.unlink(logFilePath); } } catch (err) { console.warn('Failed to remove log file:', err); }
+
+        try {
+            await fs.promises.rm(cloneDir, { recursive: true, force: true });
+        } catch (err) {
+            console.warn('Failed to remove clone directory:', err);
+        }
+
+        try {
+            if (fs.existsSync(logFilePath)) {
+                await fs.promises.unlink(logFilePath);
+            }
+        } catch (err) {
+            console.warn('Failed to remove log file:', err);
+        }
+
         await EnvironmentVariable.deleteMany({ deploymentId: deployment._id });
         await Deployment.findByIdAndDelete(deployment._id);
+
         res.json({ message: 'Deployment deleted successfully.' });
     } catch (error) {
         console.error("Deletion error:", error);
@@ -894,20 +1033,34 @@ app.delete('/api/deployments/:repoName', ensureAuthenticated, ensureGithubConnec
 });
 
 // --- Domain Check Routes ---
-app.get('/api/check-domain-status/:domain', ensureAuthenticated, ensureGithubConnected, async (req, res) => {
+// This route is used by the frontend to verify the DNS record status.
+app.get('/api/check-domain-status/:domain', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     const { domain } = req.params;
     try {
+        // Attempt to resolve the CNAME record for the user's custom domain
         const cnameRecords = await dnsPromises.resolveCname(domain);
+        
         let overallStatus = 'dns_pending';
+        // Check if any CNAME record points to our base domain
         if (cnameRecords.some(cname => cname.includes(BASE_DOMAIN))) {
-            overallStatus = 'live';
+            overallStatus = 'live'; // We assume if CNAME is correct, it's live. SSL will be handled by NGINX.
         }
+
+        // Return the status to the frontend
         res.json({ overall: overallStatus });
+
     } catch (error) {
+        // If DNS resolution fails, it means the record isn't set up yet
         if (['ENOTFOUND', 'ENODATA', 'NODATA'].includes(error.code)) {
             const deployment = await Deployment.findOne({ customDomain: domain, userId: req.user._id });
-            if (deployment) { res.json({ overall: 'dns_pending' }); } 
-            else { res.json({ overall: 'not_configured' }); }
+            if (deployment) {
+                // If a deployment exists for this domain, but DNS is not found,
+                // it means the DNS record hasn't propagated yet.
+                res.json({ overall: 'dns_pending' });
+            } else {
+                // If no deployment exists for this domain, it's not configured.
+                res.json({ overall: 'not_configured' });
+            }
         } else {
             console.error(`DNS lookup error for ${domain}:`, error);
             res.status(500).json({ overall: 'error' });
@@ -915,28 +1068,41 @@ app.get('/api/check-domain-status/:domain', ensureAuthenticated, ensureGithubCon
     }
 });
 
+// This route is for NGINX to handle the ACME challenge for SSL.
+// It checks if a deployment exists for the requested domain to allow the TLS challenge.
 app.get('/api/check-domain-tls', async (req, res) => {
     const domain = req.query.domain;
     const timestamp = new Date().toISOString();
+    
     if (!domain) {
         console.log(`[${timestamp}] TLS Check: Denying request with no domain.`);
         return res.status(400).send("Bad Request: Domain query parameter is required.");
     }
+
     const domainRegex = /^[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9](?:\.[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9])*$/;
     if (!domainRegex.test(domain)) {
         console.log(`[${timestamp}] TLS Check: Invalid domain format: ${domain}`);
         return res.status(400).send("Bad Request: Invalid domain format.");
     }
+
     try {
         let deployment;
+        
         if (!domain.endsWith('.' + BASE_DOMAIN)) {
-            deployment = await Deployment.findOne({ customDomain: domain, status: 'running' }).populate('userId');
+            deployment = await Deployment.findOne({ 
+                customDomain: domain,
+                status: 'running'
+            }).populate('userId');
         } else {
             const subdomain = getSubdomainFromHostname(domain, BASE_DOMAIN);
             if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
-                deployment = await Deployment.findOne({ subdomain: subdomain, status: 'running' }).populate('userId');
+                deployment = await Deployment.findOne({ 
+                    subdomain: subdomain,
+                    status: 'running'
+                }).populate('userId');
             }
         }
+        
         if (deployment) {
             if (deployment.userId.subscriptionStatus === 'inactive') {
                 console.log(`[${timestamp}] TLS Check: Denying certificate for ${domain} - User subscription inactive`);
@@ -954,12 +1120,13 @@ app.get('/api/check-domain-tls', async (req, res) => {
     }
 });
 
-// --- Logs and Vars Routes (Protected) ---
-app.get('/api/logs/:repoName', ensureAuthenticated, ensureGithubConnected, async (req, res) => {
+// --- Logs Routes ---
+app.get('/api/logs/:repoName', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const { repoName } = req.params;
         const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
         if (!deployment) return res.status(404).json({ error: 'Deployment not found' });
+
         const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
         let logs = 'No logs found for this deployment.';
         if (fs.existsSync(logFilePath)) {
@@ -972,27 +1139,36 @@ app.get('/api/logs/:repoName', ensureAuthenticated, ensureGithubConnected, async
     }
 });
 
-app.get('/api/logs/stream/:repoName', ensureAuthenticated, ensureGithubConnected, (req, res) => {
+app.get('/api/logs/stream/:repoName', ensureAuthenticated, ensureEmailProvided, (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
     res.flushHeaders();
+
     const { repoName } = req.params;
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
     let tail = null;
+
     const sendLog = (data) => {
-        if (!res.writableEnded) { res.write(`data: ${JSON.stringify({ log: data })}\n\n`); }
+        if (!res.writableEnded) {
+            res.write(`data: ${JSON.stringify({ log: data })}\n\n`);
+        }
     };
+
     const startTailing = () => {
         try {
             tail = new Tail(logFilePath, { fromBeginning: true });
             tail.on("line", sendLog);
             tail.on("error", (error) => sendLog("Error reading log stream."));
             activeLogTails[repoName] = tail;
-        } catch (err) { sendLog("Error creating log stream."); }
+        } catch (err) {
+            sendLog("Error creating log stream.");
+        }
     };
-    if (fs.existsSync(logFilePath)) { startTailing(); } 
-    else {
+
+    if (fs.existsSync(logFilePath)) {
+        startTailing();
+    } else {
         const fileCheckInterval = setInterval(() => {
             if (fs.existsSync(logFilePath)) {
                 clearInterval(fileCheckInterval);
@@ -1001,13 +1177,18 @@ app.get('/api/logs/stream/:repoName', ensureAuthenticated, ensureGithubConnected
         }, 3000);
         req.on('close', () => clearInterval(fileCheckInterval));
     }
+
     req.on('close', () => {
-        if (tail) { tail.unwatch(); delete activeLogTails[repoName]; }
+        if (tail) {
+            tail.unwatch();
+            delete activeLogTails[repoName];
+        }
         res.end();
     });
 });
 
-app.get('/api/vars/:repoName', ensureAuthenticated, ensureGithubConnected, async (req, res) => {
+// --- Environment Variables Routes ---
+app.get('/api/vars/:repoName', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const deployment = await Deployment.findOne({ repoName: req.params.repoName, userId: req.user._id });
         if (!deployment) return res.json([]);
@@ -1019,14 +1200,23 @@ app.get('/api/vars/:repoName', ensureAuthenticated, ensureGithubConnected, async
     }
 });
 
-app.post('/api/vars/:repoName', ensureAuthenticated, ensureGithubConnected, async (req, res) => {
+app.post('/api/vars/:repoName', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const { key, value } = req.body;
         const { repoName } = req.params;
-        if (!key || !value) { return res.status(400).json({ error: 'Key and value are required' }); }
+
+        if (!key || !value) {
+            return res.status(400).json({ error: 'Key and value are required' });
+        }
+
         const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
         if (!deployment) return res.status(404).json({ error: 'Deployment not found.' });
-        await EnvironmentVariable.findOneAndUpdate({ deploymentId: deployment._id, key: key }, { value: value }, { upsert: true, new: true });
+
+        await EnvironmentVariable.findOneAndUpdate(
+            { deploymentId: deployment._id, key: key },
+            { value: value },
+            { upsert: true, new: true }
+        );
         res.status(201).json({ message: 'Variable saved.' });
     } catch (error) {
         console.error('Save env var error:', error);
@@ -1040,28 +1230,37 @@ async function redeployOnStartup() {
     try {
         const deploymentsToRestart = await Deployment.find({ status: 'running' });
         console.log(`Found ${deploymentsToRestart.length} deployments to restart.`);
+
         for (const deployment of deploymentsToRestart) {
             try {
                 console.log(`Restarting deployment: ${deployment.repoName}`);
                 const user = await User.findById(deployment.userId);
+
                 if (!user) {
                     console.warn(`User not found for deployment ${deployment.repoName}, setting to paused.`);
                     await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
                     continue;
                 }
+
                 const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
                 const consoleLogger = (msg) => console.log(`[Startup: ${deployment.repoName}]`, msg.log || msg);
+                
                 await triggerDirectExecutionDeployment(
-                    deployment, user, envVars, consoleLogger,
+                    deployment, user, envVars, consoleLogger, 
                     deployment.buildCommand, deployment.startCommand
                 );
+                
+                // Add delay between deployments to avoid overwhelming the system
                 await new Promise(resolve => setTimeout(resolve, 2000));
+                
             } catch (restartError) {
                 console.error(`Error restarting deployment ${deployment.repoName}:`, restartError);
                 await Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' });
             }
         }
+        
         console.log('Finished startup redeployment process.');
+
     } catch (error) {
         console.error('Error during startup redeployment:', error);
     }
@@ -1102,21 +1301,51 @@ app.get('/health', (req, res) => {
     });
 });
 
-// --- Error Handler & Cleanup ---
+// --- Error Handler ---
 app.use((err, req, res, next) => {
     console.error('Unhandled error:', err);
-    if (!res.headersSent) { res.status(500).json({ error: 'Internal server error' }); }
+    if (!res.headersSent) {
+        res.status(500).json({ error: 'Internal server error' });
+    }
 });
-process.on('uncaughtException', (err) => { console.error('Uncaught Exception:', err); });
-process.on('unhandledRejection', (reason, promise) => { console.error('Unhandled Rejection at:', promise, 'reason:', reason); });
+
+// --- Process Handlers ---
+process.on('uncaughtException', (err) => {
+    console.error('Uncaught Exception:', err);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+    console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+});
 
 const cleanup = async () => {
     console.log('Shutting down gracefully...');
-    Object.values(activeDeployments).forEach(dep => { if (dep.process) { try { process.kill(-dep.process.pid, 'SIGTERM'); } catch (e) { console.error('Error terminating process during cleanup:', e); } } });
-    Object.values(activeLogTails).forEach(tail => { try { tail.unwatch(); } catch (e) { console.error('Error closing log tail:', e); } });
+    
+    // Stop all active deployments
+    Object.values(activeDeployments).forEach(dep => {
+        if (dep.process) {
+            try { 
+                process.kill(-dep.process.pid, 'SIGTERM'); 
+            } catch (e) {
+                console.error('Error terminating process during cleanup:', e);
+            }
+        }
+    });
+    
+    // Close log tails
+    Object.values(activeLogTails).forEach(tail => {
+        try {
+            tail.unwatch();
+        } catch (e) {
+            console.error('Error closing log tail:', e);
+        }
+    });
+    
+    // Close database connection
     await mongoose.connection.close();
     process.exit(0);
 };
+
 process.on('SIGTERM', cleanup);
 process.on('SIGINT', cleanup);
 
@@ -1124,26 +1353,40 @@ process.on('SIGINT', cleanup);
 async function startServer() {
     try {
         console.log('Connecting to MongoDB...');
-        await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 30000 });
-        console.log('MongoDB connected successfully.');
-        transporter.verify(function (error, success) {
-            if (error) { console.error("SMTP Connection Error:", error); } 
-            else { console.log("📧 SMTP Server is ready to take our messages"); }
+        await mongoose.connect(MONGODB_URI, {
+            serverSelectionTimeoutMS: 30000,
         });
+        console.log('MongoDB connected successfully.');
+
+        // Verify SMTP connection on startup
+        transporter.verify(function (error, success) {
+            if (error) {
+                console.error("SMTP Connection Error:", error);
+            } else {
+                console.log("📧 SMTP Server is ready to take our messages");
+            }
+        });
+
         const server = app.listen(PORT, () => {
             console.log(`🚀 Server running on http://localhost:${PORT}`);
             console.log(`📱 Main app: https://${MAIN_APP_DOMAIN}`);
             console.log(`🌐 Subdomains: *.${BASE_DOMAIN}`);
             console.log('🔄 Starting deployment recovery...');
+            
+            // Start redeployment after a short delay to ensure server is fully ready
             setTimeout(redeployOnStartup, 5000);
         });
+
         server.timeout = 0;
         server.keepAliveTimeout = 0;
         server.headersTimeout = 0;
+
     } catch (err) {
         console.error('Failed to start server:', err);
         process.exit(1);
     }
 }
+
 startServer();
+
 module.exports = app;
