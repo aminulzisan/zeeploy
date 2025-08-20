@@ -15,6 +15,7 @@ const { createProxyMiddleware } = require('http-proxy-middleware');
 const dns = require('dns');
 const https = require('https');
 const http = require('http');
+const portfinder = require('portfinder');
 
 // --- Environment & Setup ---
 const execPromise = util.promisify(exec);
@@ -909,7 +910,8 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
     const { repoUrl, repoName } = deployment;
     const cloneDir = path.join(__dirname, 'repos', repoName);
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
-    
+
+    // Kill any existing process for this deployment before starting a new one
     if (activeDeployments[repoUrl] && activeDeployments[repoUrl].process) {
         try {
             process.kill(-activeDeployments[repoUrl].process.pid, 'SIGTERM');
@@ -921,7 +923,8 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         delete activeDeployments[repoUrl];
     }
     
-    const newPort = 4000 + Math.floor(Math.random() * 5000);
+    // Find an available port to use, starting from 4000
+    const portToUse = await portfinder.getPortPromise({ port: 4000 });
     let newProcess = null;
 
     const appendToLog = (data) => {
@@ -932,11 +935,11 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
 
     try {
         fs.writeFileSync(logFilePath, `--- NEW DEPLOYMENT ATTEMPT: ${new Date().toISOString()} ---\n`);
-        appendToLog(`Starting deployment for ${repoName} on new port ${newPort}...`);
+        appendToLog(`Starting deployment for ${repoName} on new port ${portToUse}...`);
 
         await Deployment.findByIdAndUpdate(deployment._id, {
             status: 'deploying',
-            port: newPort
+            port: portToUse
         });
 
         await fs.promises.rm(cloneDir, { recursive: true, force: true }).catch(err => {});
@@ -961,7 +964,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         const processEnv = { 
             ...process.env, 
             ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}), 
-            PORT: newPort, 
+            PORT: portToUse, 
             NODE_ENV: 'production' 
         };
 
@@ -978,7 +981,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
 
         await Deployment.findByIdAndUpdate(deployment._id, {
             status: 'running',
-            port: newPort
+            port: portToUse
         });
         
         const subdomainUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
@@ -991,13 +994,13 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
                     ...deployment.toObject(),
                     subdomainUrl,
                     status: 'running',
-                    port: newPort
+                    port: portToUse
                 }
             });
         }
 
         newProcess.on('close', (code, signal) => {
-            appendToLog(`\n--- APPLICATION EXITED ---\nProcess for ${repoName} on port ${newPort} exited with code ${code}, signal ${signal}.`);
+            appendToLog(`\n--- APPLICATION EXITED ---\nProcess for ${repoName} on port ${portToUse} exited with code ${code}, signal ${signal}.`);
             const currentActive = activeDeployments[repoUrl];
             if (currentActive && currentActive.process && currentActive.process.pid === newProcess.pid) {
                 delete activeDeployments[repoUrl];
@@ -1011,11 +1014,11 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' }).exec();
         });
 
-        activeDeployments[repoUrl] = { process: newProcess, port: newPort };
+        activeDeployments[repoUrl] = { process: newProcess, port: portToUse };
 
-        appendToLog(`Waiting for application on port ${newPort} to become healthy...`);
-        if (!await performHealthCheck(newPort)) {
-            throw new Error(`Application failed to start or respond to health checks on port ${newPort}.`);
+        appendToLog(`Waiting for application on port ${portToUse} to become healthy...`);
+        if (!await performHealthCheck(portToUse)) {
+            throw new Error(`Application failed to start or respond to health checks on port ${portToUse}.`);
         }
         appendToLog('Health check passed. Application is running.');
 
