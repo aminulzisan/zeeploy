@@ -331,17 +331,28 @@
             </div>
         </div>
     </div>
+
+    <!-- NEW: Email Prompt Modal -->
     <div id="email-prompt-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
         <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-        <div class="glass-panel rounded-xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="email-prompt-modal-content">
-            <h2 class="text-3xl font-bold mb-4 text-center text-white">One Last Step</h2>
-            <p class="text-slate-300 mb-8 text-center">Please provide your email address to continue to your dashboard. We'll use this for important notifications.</p>
-            <form id="email-prompt-form" class="space-y-4">
-                <input type="email" id="email-input" placeholder="Enter your email address" required class="input-field w-full px-4 py-3 rounded-lg text-slate-300 placeholder-slate-500">
-                <button type="submit" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">Submit Email</button>
+        <div class="glass-panel rounded-xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
+            id="email-prompt-modal-content">
+            <h2 class="text-3xl font-bold mb-3 text-center text-white">One Last Step!</h2>
+            <p class="text-slate-300 mb-6 text-center">Please provide your email address to continue. We'll send you important notifications about your deployments.</p>
+            <form id="email-prompt-form">
+                <div class="mb-4">
+                    <label for="email-input" class="sr-only">Email Address</label>
+                    <input type="email" id="email-input" placeholder="you@example.com" required
+                        class="input-field w-full px-4 py-3 rounded-lg text-lg text-center">
+                </div>
+                <p id="email-error-message" class="text-red-400 text-sm text-center mb-4 h-5"></p>
+                <button type="submit" id="email-submit-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">
+                    Continue
+                </button>
             </form>
         </div>
     </div>
+
     <div id="subscription-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
         <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
         <div class="glass-panel rounded-xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
@@ -391,7 +402,7 @@
                     <div class="mb-8">
                         <div class="w-16 h-16 rounded-xl bg-gradient-to-br from-purple-600 to-cyan-500 flex items-center justify-center text-white text-2xl font-bold mb-4 scaleIn">Z</div>
                         <h1 class="hero-text mb-4 h-28 md:h-36">
-                            Deploy  
+                            Deploy 
                             <span id="typewriter-text" class="text-cyan-300" data-words='["with Speed.", "with Ease.", "with Confidence."]'></span>
                             <span class="typewriter-cursor"></span>
                         </h1>
@@ -615,8 +626,8 @@
             const loadingIndicator = document.getElementById('loading-indicator');
             const confirmationModal = document.getElementById('confirmation-modal');
             const subscriptionModal = document.getElementById('subscription-modal');
-            const planDetailsModal = document.getElementById('plan-details-modal');
             const emailPromptModal = document.getElementById('email-prompt-modal');
+            const planDetailsModal = document.getElementById('plan-details-modal');
             let confirmCallback = null, currentUser = null, currentRepo = null, allUserRepos = [], allDeployments = [], deploymentEventSource = null, logStreamEventSource = null;
 
             // Enhanced notification system
@@ -641,7 +652,7 @@
             const showView = (viewName) => {
                 if (logStreamEventSource) { logStreamEventSource.close(); logStreamEventSource = null; }
                 Object.keys(views).forEach(key => { if (key !== 'app') views[key].classList.add('hidden'); });
-                if (viewName === 'login') { views.app.classList.add('hidden'); views.login.classList.remove('hidden'); }
+                if (viewName === 'login') { views.app.classList.add('hidden'); views.login.classList.remove('hidden'); } 
                 else { views.login.classList.add('hidden'); views.app.classList.remove('hidden'); views[viewName].classList.remove('hidden'); }
                 loadingIndicator.classList.add('hidden');
             };
@@ -662,8 +673,8 @@
                 confirmCallback = onConfirm;
                 animateModalIn(modalContent);
             };
-            const showEmailPromptModal = () => { animateModalIn(document.getElementById('email-prompt-modal-content')); };
             const showSubscriptionModal = () => { animateModalIn(document.getElementById('subscription-modal-content')); };
+            const showEmailPromptModal = () => { animateModalIn(document.getElementById('email-prompt-modal-content')); };
             const showPlanDetailsModal = (status) => {
                 const modalContent = document.getElementById('plan-details-modal-content');
                 const title = document.getElementById('plan-modal-title');
@@ -684,20 +695,55 @@
                 if (modal.id === 'confirmation-modal') confirmCallback = null;
             };
 
-            const api = {
-                getUser: () => fetch('/api/user').then(res => res.ok ? res.json() : Promise.reject(res)),
-                saveEmail: (email) => fetch('/api/user/email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }).then(res => res.ok ? res.json() : Promise.reject(res)),
-                getDeployments: () => fetch('/api/deployments').then(res => res.json()),
-                getRepos: () => fetch('/api/repos').then(res => res.json()),
-                getLogs: (repoName) => fetch(`/api/logs/${repoName}`).then(res => res.json()),
-                getVars: (repoName) => fetch(`/api/vars/${repoName}`).then(res => res.json()),
-                addVar: (repoName, key, value) => fetch(`/api/vars/${repoName}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, value }) }).then(res => res.json()),
-                deleteDeployment: (repoName) => fetch(`/api/deployments/${repoName}`, { method: 'DELETE' }).then(res => res.json()),
-                createInvoice: () => fetch('/api/create-invoice', { method: 'POST' }).then(res => res.json()),
-                checkDomain: (domain) => fetch(`/api/check-domain/${domain}`).then(res => res.json()),
-                // Added a new API call to check domain status with a more comprehensive endpoint
-                checkDomainStatus: (domain) => fetch(`/api/check-domain-status/${domain}`).then(res => res.json())
+            // --- NEW: ROBUST API FETCHER ---
+            const apiFetch = async (url, options = {}) => {
+                try {
+                    const res = await fetch(url, options);
+                    if (res.ok) {
+                        const contentType = res.headers.get("content-type");
+                        if (contentType && contentType.indexOf("application/json") !== -1) {
+                            return res.json();
+                        }
+                        return {}; // Handle non-JSON success responses (e.g., 204 No Content)
+                    } else {
+                        // Handle HTTP errors
+                        let errorData;
+                        try {
+                            errorData = await res.json();
+                        } catch (e) {
+                            // If the error response is not JSON, create a generic error
+                            throw new Error(`HTTP error! Status: ${res.status}`);
+                        }
+                        throw new Error(errorData.error || `HTTP error! Status: ${res.status}`);
+                    }
+                } catch (error) {
+                    // Handle network errors
+                    console.error('API Fetch Error:', error);
+                    throw error;
+                }
             };
+
+            const api = {
+                getUser: () => apiFetch('/api/user'),
+                saveEmail: (email) => apiFetch('/api/user/email', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email })
+                }),
+                getDeployments: () => apiFetch('/api/deployments'),
+                getRepos: () => apiFetch('/api/repos'),
+                getLogs: (repoName) => apiFetch(`/api/logs/${repoName}`),
+                getVars: (repoName) => apiFetch(`/api/vars/${repoName}`),
+                addVar: (repoName, key, value) => apiFetch(`/api/vars/${repoName}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key, value })
+                }),
+                deleteDeployment: (repoName) => apiFetch(`/api/deployments/${repoName}`, { method: 'DELETE' }),
+                createInvoice: () => apiFetch('/api/create-invoice', { method: 'POST' }),
+                checkDomainStatus: (domain) => apiFetch(`/api/check-domain-status/${domain}`)
+            };
+
 
             const getLanguageIcon = (language) => {
                 const lang = (language || 'unknown').toLowerCase();
@@ -735,7 +781,7 @@
             const fetchAndRenderDashboard = async () => {
                 const grid = document.getElementById('deployments-grid');
                 grid.innerHTML = `<div class="col-span-full flex justify-center items-center h-64"><div class="animate-spin rounded-full h-12 w-12 border-4 border-purple-500 border-t-transparent"></div></div>`;
-                try { allDeployments = await api.getDeployments(); renderDeployments(allDeployments); }
+                try { allDeployments = await api.getDeployments(); renderDeployments(allDeployments); } 
                 catch (e) { grid.innerHTML = `<div class="card-gradient rounded-xl p-6 text-center col-span-full"><p class="text-red-400">Could not load deployments.</p></div>`; }
                 showView('dashboard');
             };
@@ -746,7 +792,7 @@
                 const list = document.getElementById('repos-list');
                 list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
                 showView('repoSelection');
-                try { allUserRepos = await api.getRepos(); displayFilteredRepos(''); }
+                try { allUserRepos = await api.getRepos(); displayFilteredRepos(''); } 
                 catch (e) { list.innerHTML = '<li class="px-4 py-6 text-center text-red-400">Error fetching repositories.</li>'; }
             };
 
@@ -821,7 +867,7 @@
                     liveUrlContainer.classList.add('hidden');
                 }
 
-                if (currentRepo.customDomain) { checkDomainStatus(currentRepo.customDomain); }
+                if (currentRepo.customDomain) { checkDomainStatus(currentRepo.customDomain); } 
                 else { document.getElementById('domain-status-indicator').innerHTML = ''; }
                 
                 showView('details');
@@ -870,7 +916,7 @@
                     }
                     statusIndicator.innerHTML = `<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`;
                 } catch (e) {
-                    statusIndicator.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas fa-times-circle mr-2"></i>Error</span>`;
+                    statusIndicator.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas fa-times-circle mr-2"></i>Error</span>`; 
                 }
             };
             
@@ -969,7 +1015,7 @@
                 try {
                     const data = await api.getLogs(currentRepo.repoName);
                     logsBody.innerHTML = '';
-                    if (data.logs && data.logs.trim()) { data.logs.split('\n').forEach(line => { if (line.trim()) addLogRow(line.trim()); }); }
+                    if (data.logs && data.logs.trim()) { data.logs.split('\n').forEach(line => { if (line.trim()) addLogRow(line.trim()); }); } 
                     else { addLogRow('No previous logs found.'); }
                 } catch (e) { addLogRow('Could not load logs.'); }
             };
@@ -1023,12 +1069,15 @@
             const init = async () => {
                 try {
                     currentUser = await api.getUser();
+
+                    // Check if user has provided an email
                     if (!currentUser.email) {
+                        loadingIndicator.classList.add('hidden'); // Hide main loader
                         showEmailPromptModal();
-                        showView('app'); // Keep the app shell visible for the modal
+                        // Stop further execution until email is provided
                         return;
                     }
-                    
+
                     const username = currentUser.username || 'user';
                     document.getElementById('user-info').querySelector('div').textContent = username.substring(0, 2).toUpperCase();
                     document.getElementById('user-info').querySelector('span').textContent = username;
@@ -1050,22 +1099,6 @@
             // Event listeners
             document.getElementById('modal-confirm-btn').addEventListener('click', () => { if (confirmCallback) confirmCallback(); hideModal(confirmationModal); });
             document.getElementById('modal-cancel-btn').addEventListener('click', () => hideModal(confirmationModal));
-            document.getElementById('email-prompt-form').addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const emailInput = document.getElementById('email-input');
-                const email = emailInput.value.trim();
-                if (email) {
-                    try {
-                        await api.saveEmail(email);
-                        hideModal(emailPromptModal);
-                        showNotification('Email saved successfully! You can now access the dashboard.', 'success');
-                        init(); // Reload the app state
-                    } catch (error) {
-                        showNotification('Failed to save email. Please try again.', 'error');
-                        console.error('Email save error:', error);
-                    }
-                }
-            });
             document.getElementById('subscription-cancel-btn').addEventListener('click', () => hideModal(subscriptionModal));
             document.getElementById('plan-details-close-btn').addEventListener('click', () => hideModal(planDetailsModal));
             document.getElementById('plan-details-overlay').addEventListener('click', () => hideModal(planDetailsModal));
@@ -1085,18 +1118,18 @@
                 const startCommand = document.getElementById('start-command-input').value.trim() || null;
                 const customDomain = document.getElementById('custom-domain-input').value.trim() || null;
 
-                if (!startCommand) {  
-                    showNotification('Start command is required.', 'error');  
-                    return;  
+                if (!startCommand) { 
+                    showNotification('Start command is required.', 'error'); 
+                    return; 
                 }
 
                 // If the custom domain has changed, save it first before triggering a redeploy.
                 if (customDomain !== currentRepo.customDomain) {
                     try {
-                        const response = await fetch(`/api/deployments/${currentRepo.repoName}/domain`, {  
-                            method: 'POST',  
-                            headers: { 'Content-Type': 'application/json' },  
-                            body: JSON.stringify({ customDomain })  
+                        const response = await fetch(`/api/deployments/${currentRepo.repoName}/domain`, { 
+                            method: 'POST', 
+                            headers: { 'Content-Type': 'application/json' }, 
+                            body: JSON.stringify({ customDomain }) 
                         });
                         const result = await response.json();
                         if (!response.ok) throw new Error(result.error);
@@ -1104,9 +1137,9 @@
                         currentRepo.customDomain = customDomain;
                         if (result.deployment) { currentRepo = { ...currentRepo, ...result.deployment }; }
                         checkDomainStatus(customDomain);
-                    } catch (err) {  
-                        showNotification(`Error: ${err.message}`, 'error');  
-                        return;  
+                    } catch (err) { 
+                        showNotification(`Error: ${err.message}`, 'error'); 
+                        return; 
                     }
                 }
                 
@@ -1131,6 +1164,39 @@
                 addLogRow('Logs cleared manually');
             });
             
+            // Event listener for the email prompt form
+            document.getElementById('email-prompt-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const emailInput = document.getElementById('email-input');
+                const email = emailInput.value.trim();
+                const errorMsg = document.getElementById('email-error-message');
+                const submitBtn = document.getElementById('email-submit-btn');
+                
+                errorMsg.textContent = '';
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
+
+                try {
+                    const result = await api.saveEmail(email);
+                    currentUser = result.user; // Update the global user object
+                    showNotification('Welcome! Your email has been saved.', 'success');
+                    
+                    // Hide modal first
+                    hideModal(emailPromptModal);
+
+                    // Wait for modal animation to finish, then show loader and re-init
+                    setTimeout(async () => {
+                        loadingIndicator.classList.remove('hidden');
+                        await init(); 
+                    }, 300);
+
+                } catch (error) {
+                    errorMsg.textContent = error.message || 'An error occurred.';
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Continue';
+                }
+            });
+
             init();
         });
     </script>
