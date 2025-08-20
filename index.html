@@ -693,7 +693,29 @@
                 deleteDeployment: (repoName) => fetch(`/api/deployments/${repoName}`, { method: 'DELETE' }).then(res => res.json()),
                 createInvoice: () => fetch('/api/create-invoice', { method: 'POST' }).then(res => res.json()),
                 checkDomainStatus: (domain) => fetch(`/api/check-domain-status/${domain}`).then(res => res.json()),
-                saveEmail: (email) => fetch('/api/user/email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }).then(res => res.json())
+saveEmail: async (email) => {
+    try {
+        const response = await fetch('/api/user/email', {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json' 
+            },
+            credentials: 'include', // Important for session cookies
+            body: JSON.stringify({ email })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || `Failed to save email: ${response.statusText}`);
+        }
+
+        return data;
+    } catch (error) {
+        console.error('Error saving email:', error);
+        throw error;
+    }
+}
             };
 
             const getLanguageIcon = (language) => {
@@ -1116,3 +1138,4 @@
 </body>
 
 </html>
+
