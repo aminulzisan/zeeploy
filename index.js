@@ -243,12 +243,20 @@ function releasePort(port) {
  * to determine the primary programming language or if it's a static site.
  */
 async function detectLanguage(projectPath) {
-    const files = await fs.promises.readdir(projectPath);
-    if (files.includes('package.json')) return 'nodejs';
-    if (files.includes('requirements.txt') || files.includes('Pipfile') || files.includes('setup.py')) return 'python';
-    if (files.includes('go.mod')) return 'go';
-    if (files.includes('index.html')) return 'static'; // Detect static sites
-    return 'unknown';
+    try {
+        const files = await fs.promises.readdir(projectPath);
+        if (files.includes('package.json')) return 'nodejs';
+        if (files.includes('requirements.txt') || files.includes('Pipfile') || files.includes('setup.py')) return 'python';
+        if (files.includes('go.mod')) return 'go';
+        if (files.includes('index.html')) return 'static'; // Detect static sites
+        return 'unknown';
+    } catch (error) {
+        // If directory doesn't exist yet, it's unknown.
+        if (error.code === 'ENOENT') {
+            return 'unknown';
+        }
+        throw error;
+    }
 }
 
 // --- Proxy Middleware (Fixed) ---
@@ -378,7 +386,7 @@ async (accessToken, refreshToken, profile, done) => {
                 accessToken,
                 trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
             });
-            // Send welcome email to new user
+            // Send welcome email to new user ONLY if email is available
             if (email) {
                 const { subject, html } = EmailTemplates.welcome(user.username);
                 await sendEmail({ to: email, subject, html });
@@ -454,6 +462,38 @@ app.get('/api/logout', (req, res, next) => {
     });
 });
 
+// --- NEW ROUTE TO SAVE USER EMAIL ---
+app.post('/api/user/email', ensureAuthenticated, async (req, res) => {
+    try {
+        const { email } = req.body;
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            return res.status(400).json({ error: 'A valid email is required.' });
+        }
+
+        const user = await User.findById(req.user.id);
+        if (!user) {
+            return res.status(404).json({ error: 'User not found.' });
+        }
+
+        const isFirstEmail = !user.email;
+        user.email = email;
+        await user.save();
+
+        // If it's the first time the email is being set, send the welcome email
+        if (isFirstEmail) {
+            const { subject, html } = EmailTemplates.welcome(user.username);
+            await sendEmail({ to: user.email, subject, html });
+        }
+
+        res.json({ message: 'Email updated successfully.', user: user.toObject() });
+
+    } catch (error) {
+        console.error('Update email error:', error);
+        res.status(500).json({ error: 'Failed to update email.' });
+    }
+});
+
+
 // --- Payment Routes ---
 app.post('/api/create-invoice', ensureAuthenticated, async (req, res) => {
     try {
@@ -502,7 +542,7 @@ app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), 
         const body = JSON.parse(req.body.toString());
         const sortedBody = JSON.stringify(sortObject(body));
         const hmac = crypto.createHmac('sha512', NOWPAYMENTS_IPN_SECRET_KEY);
-        hmmac.update(sortedBody);
+        hmac.update(sortedBody);
         const calculatedSignature = hmac.digest('hex');
 
         if (calculatedSignature !== receivedSignature) {
@@ -632,8 +672,12 @@ app.get('/api/deploy', ensureAuthenticated, async (req, res) => {
             logger({ log: 'Error: Repository URL is required.', done: true });
             return;
         }
-         // For static sites, startCommand can be empty. We'll handle it later.
-        if (!startCommand && !(await detectLanguage(path.join(REPOS_DIR, repoUrl.split('/').pop().replace('.git', ''))) === 'static')) {
+        
+        const repoNameForCheck = repoUrl.split('/').pop().replace('.git', '');
+        const cloneDirForCheck = path.join(REPOS_DIR, repoNameForCheck);
+        const detectedLanguageForCheck = await detectLanguage(cloneDirForCheck);
+
+        if (!startCommand && detectedLanguageForCheck !== 'static') {
             logger({ log: 'Error: Start Command is required for non-static applications.', done: true });
             return;
         }
