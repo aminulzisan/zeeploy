@@ -26,6 +26,9 @@ const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
 const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
 
+// --- Webhook Secret for GitHub ---
+const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET || '94dd23d0843963b902627d7145b8988c0e194746';
+
 // --- NOWPayments API Details ---
 const NOWPAYMENTS_API_KEY = 'REDACTED';
 const NOWPAYMENTS_IPN_SECRET_KEY = 'REDACTED';
@@ -46,9 +49,8 @@ const activeDeployments = {};
 const activeLogTails = {};
 const portRegistry = new Set();
 
-
 // --- Nodemailer Transport ---
-const transporter = nodemailer.createTransport({
+const transporter = nodemailer.createTransporter({
     host: "REDACTED",
     port: 465,
     secure: true, // true for 465, false for other ports
@@ -57,7 +59,6 @@ const transporter = nodemailer.createTransport({
         pass: "ZISAN#3344",
     },
 });
-
 
 // --- Email Sending Function ---
 async function sendEmail({ to, subject, html, text }) {
@@ -123,6 +124,32 @@ const EmailTemplates = {
             </div>
         `,
     }),
+    autoRedeployment: (username, repoName, commitMessage, commitAuthor, url) => ({
+        subject: `🔄 Auto-Redeployment: ${repoName}`,
+        html: `
+            <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden;">
+                <div style="background-color: #3b82f6; color: white; padding: 20px; text-align: center;">
+                    <h1 style="margin: 0;">Auto-Redeployment Triggered!</h1>
+                </div>
+                <div style="padding: 20px;">
+                    <p>Hi ${username},</p>
+                    <p>Your application <strong>${repoName}</strong> has been automatically redeployed due to a new commit.</p>
+                    <div style="background-color: #f8f9fa; padding: 15px; border-radius: 5px; margin: 15px 0;">
+                        <p style="margin: 5px 0;"><strong>Commit by:</strong> ${commitAuthor}</p>
+                        <p style="margin: 5px 0;"><strong>Message:</strong> "${commitMessage}"</p>
+                    </div>
+                    <p>Your updated application is now live at:</p>
+                    <div style="text-align: center; margin: 20px 0;">
+                        <a href="${url}" style="background-color: #2563eb; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">View Updated App</a>
+                    </div>
+                    <p>Happy coding!<br>The Zeeploy Team</p>
+                </div>
+                <div style="background-color: #f7f7f7; color: #777; padding: 10px; text-align: center; font-size: 12px;">
+                    <p>&copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.</p>
+                </div>
+            </div>
+        `,
+    }),
     domainConnected: (username, repoName, customDomain) => ({
         subject: `✅ Domain Connected: ${customDomain}`,
         html: `
@@ -147,7 +174,6 @@ const EmailTemplates = {
         `,
     }),
 };
-
 
 // --- Database Schemas ---
 const UserSchema = new mongoose.Schema({
@@ -174,6 +200,9 @@ const DeploymentSchema = new mongoose.Schema({
     port: { type: Number },
     subdomain: { type: String, unique: true, sparse: true },
     customDomain: { type: String, unique: true, sparse: true },
+    autoRedeploy: { type: Boolean, default: true },
+    githubWebhookId: { type: String }, // Store webhook ID for cleanup
+    lastCommitSha: { type: String }, // Track last deployed commit
 }, { timestamps: true });
 const Deployment = mongoose.model('Deployment', DeploymentSchema);
 
@@ -185,6 +214,7 @@ const EnvVariableSchema = new mongoose.Schema({
 const EnvironmentVariable = mongoose.model('EnvironmentVariable', EnvVariableSchema);
 
 // --- Middleware ---
+app.use('/api/webhook/github', express.raw({ type: 'application/json' })); // Raw body for webhook
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
@@ -241,6 +271,114 @@ async function detectLanguage(projectPath) {
     if (files.includes('go.mod')) return 'go';
     if (files.includes('index.html')) return 'static';
     return 'unknown';
+}
+
+// --- GitHub Webhook Functions ---
+function verifyGitHubWebhook(payload, signature) {
+    const hmac = crypto.createHmac('sha256', GITHUB_WEBHOOK_SECRET);
+    const digest = 'sha256=' + hmac.update(payload).digest('hex');
+    return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(digest));
+}
+
+async function setupGitHubWebhook(repoUrl, accessToken) {
+    try {
+        // Extract owner and repo from URL
+        const match = repoUrl.match(/github\.com\/([^\/]+)\/([^\/]+)/);
+        if (!match) {
+            throw new Error('Invalid GitHub repository URL');
+        }
+        
+        const [, owner, repo] = match;
+        const repoName = repo.replace('.git', '');
+        
+        const webhookUrl = `https://${MAIN_APP_DOMAIN}/api/webhook/github`;
+        
+        const webhookData = {
+            name: 'web',
+            active: true,
+            events: ['push'],
+            config: {
+                url: webhookUrl,
+                content_type: 'json',
+                secret: GITHUB_WEBHOOK_SECRET,
+                insecure_ssl: '0'
+            }
+        };
+        
+        const response = await axios.post(
+            `https://api.github.com/repos/${owner}/${repoName}/hooks`,
+            webhookData,
+            {
+                headers: {
+                    'Authorization': `token ${accessToken}`,
+                    'Accept': 'application/vnd.github.v3+json',
+                    'User-Agent': 'Zeeploy-App'
+                }
+            }
+        );
+        
+        return response.data.id;
+    } catch (error) {
+        if (error.response?.status === 422 && error.response?.data?.errors?.some(e => e.message?.includes('already exists'))) {
+            // Webhook already exists, try to find it
+            const match = repoUrl.match(/github\.com\/([^\/]+)\/([^\/]+)/);
+            const [, owner, repo] = match;
+            const repoName = repo.replace('.git', '');
+            
+            try {
+                const hooksResponse = await axios.get(
+                    `https://api.github.com/repos/${owner}/${repoName}/hooks`,
+                    {
+                        headers: {
+                            'Authorization': `token ${accessToken}`,
+                            'Accept': 'application/vnd.github.v3+json',
+                            'User-Agent': 'Zeeploy-App'
+                        }
+                    }
+                );
+                
+                const existingHook = hooksResponse.data.find(hook => 
+                    hook.config.url === `https://${MAIN_APP_DOMAIN}/api/webhook/github`
+                );
+                
+                if (existingHook) {
+                    return existingHook.id;
+                }
+            } catch (findError) {
+                console.error('Error finding existing webhook:', findError.message);
+            }
+        }
+        
+        console.error('Error setting up GitHub webhook:', error.response?.data || error.message);
+        throw error;
+    }
+}
+
+async function removeGitHubWebhook(repoUrl, accessToken, webhookId) {
+    try {
+        if (!webhookId) return;
+        
+        const match = repoUrl.match(/github\.com\/([^\/]+)\/([^\/]+)/);
+        if (!match) return;
+        
+        const [, owner, repo] = match;
+        const repoName = repo.replace('.git', '');
+        
+        await axios.delete(
+            `https://api.github.com/repos/${owner}/${repoName}/hooks/${webhookId}`,
+            {
+                headers: {
+                    'Authorization': `token ${accessToken}`,
+                    'Accept': 'application/vnd.github.v3+json',
+                    'User-Agent': 'Zeeploy-App'
+                }
+            }
+        );
+        
+        console.log(`Webhook ${webhookId} removed successfully`);
+    } catch (error) {
+        console.error('Error removing webhook:', error.response?.data || error.message);
+    }
 }
 
 // --- Proxy Middleware ---
@@ -376,6 +514,102 @@ function ensureEmailProvided(req, res, next) {
     res.status(403).json({ error: 'Email required to perform this action.' });
 }
 
+// --- GitHub Webhook Route ---
+app.post('/api/webhook/github', async (req, res) => {
+    try {
+        const signature = req.headers['x-hub-signature-256'];
+        const event = req.headers['x-github-event'];
+        
+        if (!signature) {
+            return res.status(401).send('No signature provided');
+        }
+        
+        if (!verifyGitHubWebhook(req.body, signature)) {
+            return res.status(401).send('Invalid signature');
+        }
+        
+        if (event !== 'push') {
+            return res.status(200).send('Event not handled');
+        }
+        
+        const payload = JSON.parse(req.body.toString());
+        const repoUrl = payload.repository.clone_url;
+        const commitSha = payload.head_commit?.id;
+        const commitMessage = payload.head_commit?.message || 'No commit message';
+        const commitAuthor = payload.head_commit?.author?.name || 'Unknown';
+        const branch = payload.ref?.replace('refs/heads/', '') || 'main';
+        
+        // Only process main/master branch pushes
+        if (branch !== 'main' && branch !== 'master') {
+            return res.status(200).send('Non-main branch push ignored');
+        }
+        
+        console.log(`Webhook received for ${repoUrl}, commit: ${commitSha}`);
+        
+        // Find deployment for this repository
+        const deployment = await Deployment.findOne({ repoUrl }).populate('userId');
+        
+        if (!deployment) {
+            console.log(`No deployment found for ${repoUrl}`);
+            return res.status(200).send('No deployment found');
+        }
+        
+        if (!deployment.autoRedeploy) {
+            console.log(`Auto-redeploy disabled for ${repoUrl}`);
+            return res.status(200).send('Auto-redeploy disabled');
+        }
+        
+        if (deployment.lastCommitSha === commitSha) {
+            console.log(`Commit ${commitSha} already deployed`);
+            return res.status(200).send('Commit already deployed');
+        }
+        
+        const user = deployment.userId;
+        
+        // Check subscription status
+        if (user.subscriptionStatus === 'inactive' || (user.subscriptionStatus === 'trial' && new Date() >= new Date(user.trialEnds))) {
+            console.log(`User ${user.username} subscription inactive, skipping auto-redeploy`);
+            return res.status(200).send('Subscription inactive');
+        }
+        
+        console.log(`Starting auto-redeploy for ${deployment.repoName}`);
+        
+        // Update last commit SHA
+        await Deployment.findByIdAndUpdate(deployment._id, { 
+            lastCommitSha: commitSha 
+        });
+        
+        // Trigger redeployment in background
+        setImmediate(async () => {
+            try {
+                const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
+                const consoleLogger = (msg) => {
+                    const logMessage = typeof msg === 'string' ? msg : (msg.log || JSON.stringify(msg));
+                    console.log(`[Auto-Redeploy: ${deployment.repoName}]`, logMessage);
+                };
+                
+                await triggerDirectExecutionDeployment(
+                    deployment, 
+                    user, 
+                    envVars, 
+                    consoleLogger, 
+                    deployment.buildCommand, 
+                    deployment.startCommand,
+                    true, // isAutoRedeploy flag
+                    { commitMessage, commitAuthor }
+                );
+            } catch (error) {
+                console.error(`Auto-redeploy failed for ${deployment.repoName}:`, error.message);
+            }
+        });
+        
+        res.status(200).send('Webhook processed');
+        
+    } catch (error) {
+        console.error('Webhook error:', error);
+        res.status(500).send('Internal Server Error');
+    }
+});
 
 // --- Routes ---
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
@@ -431,7 +665,6 @@ app.post('/api/user/email', ensureAuthenticated, async (req, res) => {
         res.status(500).json({ error: 'Failed to save email.' });
     }
 });
-
 
 app.get('/api/logout', (req, res, next) => {
     req.logout(function(err) {
@@ -634,6 +867,15 @@ app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res
                     } catch (err) { /* Ignore */ }
                     delete activeDeployments[existingDeployment.repoUrl];
                 }
+                
+                // Remove existing webhook
+                if (existingDeployment.githubWebhookId) {
+                    const existingUser = await User.findById(existingDeployment.userId);
+                    if (existingUser) {
+                        await removeGitHubWebhook(existingDeployment.repoUrl, existingUser.accessToken, existingDeployment.githubWebhookId);
+                    }
+                }
+                
                 await EnvironmentVariable.deleteMany({ deploymentId: existingDeployment._id });
                 await Deployment.findByIdAndDelete(existingDeployment._id);
                 logger({ log: `Previous deployment record for ${repoUrl} has been deleted.` });
@@ -649,7 +891,8 @@ app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res
                 customDomain: customDomain || null,
                 buildCommand: buildCommand || null,
                 startCommand: startCommand || null,
-                status: 'deploying'
+                status: 'deploying',
+                autoRedeploy: true
             });
         } else {
             if (!deployment.subdomain) {
@@ -659,6 +902,16 @@ app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res
             deployment.startCommand = startCommand || deployment.startCommand;
             deployment.status = 'deploying';
             await deployment.save();
+        }
+
+        // Setup GitHub webhook
+        try {
+            logger({ log: 'Setting up GitHub webhook for auto-redeployment...' });
+            const webhookId = await setupGitHubWebhook(deployment.repoUrl, req.user.accessToken);
+            await Deployment.findByIdAndUpdate(deployment._id, { githubWebhookId: webhookId });
+            logger({ log: 'GitHub webhook configured successfully.' });
+        } catch (webhookError) {
+            logger({ log: `Warning: Failed to setup GitHub webhook: ${webhookError.message}` });
         }
 
         const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
@@ -672,7 +925,7 @@ app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res
     }
 });
 
-async function triggerDirectExecutionDeployment(deployment, user, envVars, logger, buildCommand, startCommand) {
+async function triggerDirectExecutionDeployment(deployment, user, envVars, logger, buildCommand, startCommand, isAutoRedeploy = false, commitInfo = null) {
     const { repoUrl, repoName } = deployment;
     const cloneDir = path.join(REPOS_DIR, repoName);
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
@@ -704,8 +957,15 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
     };
 
     try {
-        fs.writeFileSync(logFilePath, `--- NEW DEPLOYMENT: ${new Date().toISOString()} ---\n`);
-        appendToLog(`Starting deployment for ${repoName} on port ${newPort}...`);
+        const deploymentType = isAutoRedeploy ? 'AUTO-REDEPLOYMENT' : 'DEPLOYMENT';
+        fs.writeFileSync(logFilePath, `--- NEW ${deploymentType}: ${new Date().toISOString()} ---\n`);
+        
+        if (isAutoRedeploy && commitInfo) {
+            appendToLog(`🔄 Auto-redeployment triggered by commit from ${commitInfo.commitAuthor}`);
+            appendToLog(`📝 Commit message: "${commitInfo.commitMessage}"`);
+        }
+        
+        appendToLog(`Starting ${deploymentType.toLowerCase()} for ${repoName} on port ${newPort}...`);
 
         await Deployment.findByIdAndUpdate(deployment._id, {
             status: 'deploying',
@@ -784,6 +1044,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         });
         
         const subdomainUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
+        const displayUrl = deployment.customDomain ? `https://${deployment.customDomain}` : subdomainUrl;
         appendToLog(`Application started. Checking health on port ${newPort}...`);
         
         activeDeployments[repoUrl] = { 
@@ -817,17 +1078,32 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         }
 
         appendToLog('Health check passed successfully!');
-        appendToLog(`Deployment completed successfully. Application is live at: ${subdomainUrl}`);
+        const successMessage = isAutoRedeploy ? 
+            `🔄 Auto-redeployment completed successfully! Your app is now live at: ${displayUrl}` :
+            `🚀 Deployment completed successfully! Your app is now live at: ${displayUrl}`;
+        appendToLog(successMessage);
         
+        // Send appropriate email notification
         if (user.email) {
-            const { subject, html } = EmailTemplates.deploymentSuccess(user.username, repoName, subdomainUrl);
-            await sendEmail({ to: user.email, subject, html });
+            if (isAutoRedeploy && commitInfo) {
+                const { subject, html } = EmailTemplates.autoRedeployment(
+                    user.username, 
+                    repoName, 
+                    commitInfo.commitMessage, 
+                    commitInfo.commitAuthor, 
+                    displayUrl
+                );
+                await sendEmail({ to: user.email, subject, html });
+            } else {
+                const { subject, html } = EmailTemplates.deploymentSuccess(user.username, repoName, displayUrl);
+                await sendEmail({ to: user.email, subject, html });
+            }
         }
         
         if (logger) {
             const updatedDeployment = await Deployment.findById(deployment._id);
             logger({ 
-                log: `🚀 Deployment successful! Your app is now live at: ${subdomainUrl}`, 
+                log: successMessage, 
                 done: true, 
                 deployment: {
                     ...updatedDeployment.toObject(),
@@ -837,7 +1113,8 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         }
 
     } catch (error) {
-        appendToLog(`DEPLOYMENT FAILED: ${error.message}`);
+        const errorType = isAutoRedeploy ? 'AUTO-REDEPLOYMENT' : 'DEPLOYMENT';
+        appendToLog(`${errorType} FAILED: ${error.message}`);
         
         if (newProcess) {
             try { 
@@ -850,10 +1127,47 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         releasePort(newPort);
         await Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' });
         
-        if (logger) logger({ log: `❌ Deployment failed: ${error.message}`, done: true });
+        const failMessage = isAutoRedeploy ? 
+            `❌ Auto-redeployment failed: ${error.message}` : 
+            `❌ Deployment failed: ${error.message}`;
+        
+        if (logger) logger({ log: failMessage, done: true });
         delete activeDeployments[repoUrl];
     }
 }
+
+// --- Auto-Redeploy Settings Routes ---
+app.patch('/api/deployments/:repoName/auto-redeploy', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
+    try {
+        const { repoName } = req.params;
+        const { autoRedeploy } = req.body;
+        
+        if (typeof autoRedeploy !== 'boolean') {
+            return res.status(400).json({ error: 'autoRedeploy must be a boolean value.' });
+        }
+
+        const deployment = await Deployment.findOne({ 
+            userId: req.user._id,
+            repoName: repoName
+        });
+
+        if (!deployment) {
+            return res.status(404).json({ error: 'Deployment not found.' });
+        }
+
+        deployment.autoRedeploy = autoRedeploy;
+        await deployment.save();
+
+        res.json({ 
+            message: `Auto-redeploy ${autoRedeploy ? 'enabled' : 'disabled'} for ${repoName}`,
+            autoRedeploy: deployment.autoRedeploy
+        });
+
+    } catch (error) {
+        console.error('Error updating auto-redeploy setting:', error);
+        res.status(500).json({ error: 'Failed to update auto-redeploy setting.' });
+    }
+});
 
 // --- Domain Management Routes ---
 app.post('/api/deployments/:repoName/domain', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
@@ -926,6 +1240,15 @@ app.delete('/api/deployments/:repoName', ensureAuthenticated, ensureEmailProvide
                 }
             }
             delete activeDeployments[deployment.repoUrl];
+        }
+
+        // Remove GitHub webhook
+        if (deployment.githubWebhookId) {
+            try {
+                await removeGitHubWebhook(deployment.repoUrl, req.user.accessToken, deployment.githubWebhookId);
+            } catch (webhookError) {
+                console.error('Error removing webhook during deployment deletion:', webhookError);
+            }
         }
 
         const cloneDir = path.join(REPOS_DIR, repoName);
@@ -1126,6 +1449,65 @@ app.post('/api/vars/:repoName', ensureAuthenticated, ensureEmailProvided, async 
     }
 });
 
+// --- Manual Redeploy Route ---
+app.post('/api/deployments/:repoName/redeploy', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
+    try {
+        const { repoName } = req.params;
+        const deployment = await Deployment.findOne({ 
+            userId: req.user._id,
+            repoName: repoName
+        });
+
+        if (!deployment) {
+            return res.status(404).json({ error: 'Deployment not found.' });
+        }
+
+        if (activeDeployments[deployment.repoUrl] && activeDeployments[deployment.repoUrl].status === 'deploying') {
+            return res.status(409).json({ error: 'A deployment for this repository is already in progress.' });
+        }
+
+        // Check subscription status
+        if (req.user.subscriptionStatus === 'inactive' || 
+            (req.user.subscriptionStatus === 'trial' && new Date() >= new Date(req.user.trialEnds))) {
+            return res.status(402).json({ error: 'Your subscription is inactive or your trial has expired. Please upgrade.' });
+        }
+
+        // Trigger redeployment in background
+        setImmediate(async () => {
+            try {
+                const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
+                const consoleLogger = (msg) => {
+                    const logMessage = typeof msg === 'string' ? msg : (msg.log || JSON.stringify(msg));
+                    console.log(`[Manual Redeploy: ${deployment.repoName}]`, logMessage);
+                };
+                
+                await triggerDirectExecutionDeployment(
+                    deployment, 
+                    req.user, 
+                    envVars, 
+                    consoleLogger, 
+                    deployment.buildCommand, 
+                    deployment.startCommand
+                );
+            } catch (error) {
+                console.error(`Manual redeploy failed for ${deployment.repoName}:`, error.message);
+            }
+        });
+
+        res.json({ 
+            message: `Manual redeployment started for ${repoName}`,
+            deployment: {
+                ...deployment.toObject(),
+                subdomainUrl: `https://${deployment.subdomain}.${BASE_DOMAIN}`
+            }
+        });
+
+    } catch (error) {
+        console.error('Error starting manual redeployment:', error);
+        res.status(500).json({ error: 'Failed to start redeployment.' });
+    }
+});
+
 // --- Startup Redeployment ---
 async function redeployOnStartup() {
     console.log('Checking for deployments to restart...');
@@ -1194,8 +1576,107 @@ app.get('/health', (req, res) => {
         message: 'OK',
         activeDeployments: Object.keys(activeDeployments).length,
         mongoStatus: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
-        portsInUse: Array.from(portRegistry).length
+        portsInUse: Array.from(portRegistry).length,
+        webhookEndpoint: `https://${MAIN_APP_DOMAIN}/api/webhook/github`
     });
+});
+
+// --- Webhook Management Routes ---
+app.get('/api/deployments/:repoName/webhook-status', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
+    try {
+        const { repoName } = req.params;
+        const deployment = await Deployment.findOne({ 
+            userId: req.user._id,
+            repoName: repoName
+        });
+
+        if (!deployment) {
+            return res.status(404).json({ error: 'Deployment not found.' });
+        }
+
+        // Check if webhook exists on GitHub
+        const match = deployment.repoUrl.match(/github\.com\/([^\/]+)\/([^\/]+)/);
+        if (!match) {
+            return res.json({ 
+                webhookConfigured: false, 
+                error: 'Invalid GitHub repository URL' 
+            });
+        }
+
+        const [, owner, repo] = match;
+        const repoNameClean = repo.replace('.git', '');
+
+        try {
+            const response = await axios.get(
+                `https://api.github.com/repos/${owner}/${repoNameClean}/hooks`,
+                {
+                    headers: {
+                        'Authorization': `token ${req.user.accessToken}`,
+                        'Accept': 'application/vnd.github.v3+json',
+                        'User-Agent': 'Zeeploy-App'
+                    }
+                }
+            );
+
+            const webhookExists = response.data.some(hook => 
+                hook.config.url === `https://${MAIN_APP_DOMAIN}/api/webhook/github`
+            );
+
+            res.json({
+                webhookConfigured: webhookExists,
+                autoRedeploy: deployment.autoRedeploy,
+                githubWebhookId: deployment.githubWebhookId
+            });
+
+        } catch (error) {
+            res.json({
+                webhookConfigured: false,
+                autoRedeploy: deployment.autoRedeploy,
+                error: 'Unable to check webhook status'
+            });
+        }
+
+    } catch (error) {
+        console.error('Error checking webhook status:', error);
+        res.status(500).json({ error: 'Failed to check webhook status.' });
+    }
+});
+
+app.post('/api/deployments/:repoName/setup-webhook', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
+    try {
+        const { repoName } = req.params;
+        const deployment = await Deployment.findOne({ 
+            userId: req.user._id,
+            repoName: repoName
+        });
+
+        if (!deployment) {
+            return res.status(404).json({ error: 'Deployment not found.' });
+        }
+
+        try {
+            const webhookId = await setupGitHubWebhook(deployment.repoUrl, req.user.accessToken);
+            await Deployment.findByIdAndUpdate(deployment._id, { 
+                githubWebhookId: webhookId,
+                autoRedeploy: true
+            });
+
+            res.json({ 
+                message: 'GitHub webhook configured successfully',
+                webhookId: webhookId,
+                autoRedeploy: true
+            });
+
+        } catch (error) {
+            res.status(500).json({ 
+                error: `Failed to setup GitHub webhook: ${error.message}` 
+            });
+        }
+
+    } catch (error) {
+        console.error('Error setting up webhook:', error);
+        res.status(500).json({ error: 'Failed to setup webhook.' });
+    }
 });
 
 // --- Error Handler ---
@@ -1264,6 +1745,8 @@ async function startServer() {
             console.log(`🚀 Server running on http://localhost:${PORT}`);
             console.log(`📱 Main app: https://${MAIN_APP_DOMAIN}`);
             console.log(`🌐 Subdomains: *.${BASE_DOMAIN}`);
+            console.log(`🪝 Webhook endpoint: https://${MAIN_APP_DOMAIN}/api/webhook/github`);
+            console.log(`🔑 Webhook secret: ${GITHUB_WEBHOOK_SECRET.substring(0, 8)}...`);
             console.log('🔄 Starting deployment recovery...');
             
             setTimeout(redeployOnStartup, 5000);
