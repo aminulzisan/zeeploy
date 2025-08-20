@@ -48,11 +48,11 @@ const portRegistry = new Set();
 
 // --- Database Schemas ---
 const UserSchema = new mongoose.Schema({
-    email: { type: String, unique: true, sparse: true }, // New: Email field
-    password: { type: String, sparse: true }, // New: Password field
-    githubId: { type: String, unique: true, sparse: true }, // Made sparse to allow email-only users
+    email: { type: String, unique: true, sparse: true },
+    password: { type: String, sparse: true },
+    githubId: { type: String, unique: true, sparse: true },
     username: { type: String, required: true },
-    accessToken: { type: String, sparse: true }, // Made sparse
+    accessToken: { type: String, sparse: true },
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
     nowPaymentsInvoiceId: { type: String },
