@@ -715,6 +715,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
 }
 
 // --- Domain Management Routes ---
+// This route is used by the frontend to save or update the custom domain for a deployment.
 app.post('/api/deployments/:identifier/domain', ensureAuthenticated, async (req, res) => {
     try {
         const { identifier } = req.params;
@@ -737,6 +738,7 @@ app.post('/api/deployments/:identifier/domain', ensureAuthenticated, async (req,
         }
 
         if (customDomain) {
+            // Check if another deployment already uses this domain
             const existingDeployment = await Deployment.findOne({ 
                 customDomain,
                 _id: { $ne: deployment._id }
@@ -813,26 +815,43 @@ app.delete('/api/deployments/:repoName', ensureAuthenticated, async (req, res) =
 });
 
 // --- Domain Check Routes ---
-app.get('/api/check-domain/:domain', ensureAuthenticated, async (req, res) => {
+// This route is used by the frontend to verify the DNS record status.
+app.get('/api/check-domain-status/:domain', ensureAuthenticated, async (req, res) => {
     const { domain } = req.params;
     try {
-        const addresses = await dnsPromises.resolveCname(domain);
-        const targetDomain = BASE_DOMAIN;
-        if (addresses && addresses.some(addr => addr.includes('zeeploy.xyz') || addr === targetDomain)) {
-            res.json({ status: 'live' });
-        } else {
-            res.json({ status: 'pending' });
+        // Attempt to resolve the CNAME record for the user's custom domain
+        const cnameRecords = await dnsPromises.resolveCname(domain);
+        
+        let overallStatus = 'dns_pending';
+        // Check if any CNAME record points to our base domain
+        if (cnameRecords.some(cname => cname.includes(BASE_DOMAIN))) {
+            overallStatus = 'live'; // We assume if CNAME is correct, it's live. SSL will be handled by NGINX.
         }
+
+        // Return the status to the frontend
+        res.json({ overall: overallStatus });
+
     } catch (error) {
+        // If DNS resolution fails, it means the record isn't set up yet
         if (['ENOTFOUND', 'ENODATA', 'NODATA'].includes(error.code)) {
-            res.json({ status: 'pending' });
+            const deployment = await Deployment.findOne({ customDomain: domain, userId: req.user._id });
+            if (deployment) {
+                // If a deployment exists for this domain, but DNS is not found,
+                // it means the DNS record hasn't propagated yet.
+                res.json({ overall: 'dns_pending' });
+            } else {
+                // If no deployment exists for this domain, it's not configured.
+                res.json({ overall: 'not_configured' });
+            }
         } else {
             console.error(`DNS lookup error for ${domain}:`, error);
-            res.status(500).json({ error: 'Error checking domain status.' });
+            res.status(500).json({ overall: 'error' });
         }
     }
 });
 
+// This route is for NGINX to handle the ACME challenge for SSL.
+// It checks if a deployment exists for the requested domain to allow the TLS challenge.
 app.get('/api/check-domain-tls', async (req, res) => {
     const domain = req.query.domain;
     const timestamp = new Date().toISOString();
