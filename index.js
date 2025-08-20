@@ -30,7 +30,7 @@ const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024; // 2GB in bytes
 // --- NOWPayments API Details ---
 const NOWPAYMENTS_API_KEY = 'REDACTED';
 const NOWPAYMENTS_IPN_SECRET_KEY = 'REDACTED';
-const NOWPAYMENTS_API_URL = '[https://api.nowpayments.io/v1](https://api.nowpayments.io/v1)';
+const NOWPAYMENTS_API_URL = 'https://api.nowpayments.io/v1';
 
 // --- Directory Setup ---
 const LOGS_DIR = path.join(__dirname, 'logs');
@@ -385,7 +385,7 @@ app.get('/api/deployments', ensureAuthenticated, async (req, res) => {
 
 app.get('/api/repos', ensureAuthenticated, async (req, res) => {
     try {
-        const response = await axios.get('[https://api.github.com/user/repos?type=all&sort=updated&per_page=100](https://api.github.com/user/repos?type=all&sort=updated&per_page=100)', {
+        const response = await axios.get('https://api.github.com/user/repos?type=all&sort=updated&per_page=100', {
             headers: {
                 'Authorization': `token ${req.user.accessToken}`,
                 'User-Agent': 'Zeeploy-App'
@@ -640,6 +640,8 @@ app.get('/api/check-domain/:domain', ensureAuthenticated, async (req, res) => {
     }
 });
 
+// IMPROVEMENT: Updated the TLS check endpoint to be more lenient and allow a certificate for 'deploying' and 'running' statuses.
+// This prevents the "Your connection is not private" error during the initial deployment phase.
 app.get('/api/check-domain-tls', async (req, res) => {
     const domain = req.query.domain;
     const timestamp = new Date().toISOString();
@@ -658,19 +660,24 @@ app.get('/api/check-domain-tls', async (req, res) => {
     try {
         let deployment;
         
-        if (!domain.endsWith('.' + BASE_DOMAIN)) {
-            deployment = await Deployment.findOne({ 
-                customDomain: domain,
-                status: 'running'
-            }).populate('userId');
-        } else {
+        // Caddy is asking for a subdomain of our base domain
+        if (domain.endsWith('.' + BASE_DOMAIN) && domain !== BASE_DOMAIN) {
             const subdomain = getSubdomainFromHostname(domain, BASE_DOMAIN);
             if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
                 deployment = await Deployment.findOne({ 
                     subdomain: subdomain,
-                    status: 'running'
+                    // Allowing certificates for 'deploying' and 'running' statuses
+                    status: { $in: ['deploying', 'running'] } 
                 }).populate('userId');
             }
+        } 
+        // Caddy is asking for a custom domain
+        else {
+            deployment = await Deployment.findOne({ 
+                customDomain: domain,
+                // Allowing certificates for 'deploying' and 'running' statuses
+                status: { $in: ['deploying', 'running'] }
+            }).populate('userId');
         }
         
         if (deployment) {
