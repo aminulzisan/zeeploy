@@ -672,16 +672,6 @@ app.get('/api/deploy', ensureAuthenticated, async (req, res) => {
             return;
         }
         
-        const repoNameForCheck = repoUrl.split('/').pop().replace('.git', '');
-        const cloneDirForCheck = path.join(REPOS_DIR, repoNameForCheck);
-        const detectedLanguageForCheck = await detectLanguage(cloneDirForCheck);
-
-        if (!startCommand && detectedLanguageForCheck !== 'static') {
-            logger({ log: 'Error: Start Command is required for non-static applications.', done: true });
-            return;
-        }
-
-
         if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
             logger({ log: 'A deployment for this repository is already in progress.', done: true });
             return;
@@ -1300,7 +1290,8 @@ app.get('/health', (req, res) => {
 
 // --- Static file serving and Fallback ---
 // This should come AFTER all your API routes
-app.use(express.static(__dirname));
+app.use(express.static(path.join(__dirname)));
+
 app.get('*', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
