@@ -460,30 +460,54 @@ app.get('/api/logout', (req, res, next) => {
 app.post('/api/user/email', ensureAuthenticated, async (req, res) => {
     try {
         const { email } = req.body;
+        
+        console.log('Received email update request:', { email, userId: req.user._id });
+        
         if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            return res.status(400).json({ error: 'A valid email is required.' });
+            return res.status(400).json({ 
+                success: false,
+                error: 'A valid email is required.' 
+            });
         }
 
-        const user = await User.findById(req.user.id);
+        const user = await User.findById(req.user._id);
         if (!user) {
-            return res.status(404).json({ error: 'User not found.' });
+            return res.status(404).json({ 
+                success: false,
+                error: 'User not found.' 
+            });
         }
 
         const isFirstEmail = !user.email;
         user.email = email;
         await user.save();
 
-        // If it's the first time the email is being set, send the welcome email
+        console.log('Email updated successfully for user:', user.username);
+
+        // Send welcome email if it's the first time
         if (isFirstEmail) {
-            const { subject, html } = EmailTemplates.welcome(user.username);
-            await sendEmail({ to: user.email, subject, html });
+            try {
+                const { subject, html } = EmailTemplates.welcome(user.username);
+                await sendEmail({ to: user.email, subject, html });
+                console.log('Welcome email sent to:', email);
+            } catch (emailError) {
+                console.error('Error sending welcome email:', emailError);
+                // Don't fail the request if email sending fails
+            }
         }
 
-        res.json({ message: 'Email updated successfully.', user: user.toObject() });
+        res.json({ 
+            success: true,
+            message: 'Email updated successfully.', 
+            user: user.toObject()
+        });
 
     } catch (error) {
         console.error('Update email error:', error);
-        res.status(500).json({ error: 'Failed to update email.' });
+        res.status(500).json({ 
+            success: false,
+            error: 'Failed to update email.' 
+        });
     }
 });
 
@@ -1387,3 +1411,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
