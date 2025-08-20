@@ -726,7 +726,7 @@
 
             const api = {
                 getUser: () => apiFetch('/api/user'),
-                saveEmail: (email) => apiFetch('/api/user/email', {
+                saveEmail: (email) => apiFetch('/api/email', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email })
@@ -1203,3 +1203,4 @@
 </body>
 
 </html>
+
