@@ -33,9 +33,10 @@ const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
 const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
 
-const GITHUB_APP_ID = process.env.GITHUB_APP_ID || '1786166'; // Replace with your App ID
-const GITHUB_APP_CLIENT_ID = process.env.GITHUB_APP_CLIENT_ID || 'Iv23liQi38a1BlM01xHf'; // Replace with your Client ID
-const GITHUB_APP_CLIENT_SECRET = process.env.GITHUB_APP_CLIENT_SECRET || 'd1b78b56755ec3e41782f2b2b6e26fb435e7afba'; // Replace with your Client Secret
+// --- GitHub App Configuration ---
+const GITHUB_APP_ID = process.env.GITHUB_APP_ID || 'YOUR_APP_ID'; // Replace with your App ID
+const GITHUB_APP_CLIENT_ID = process.env.GITHUB_APP_CLIENT_ID || 'YOUR_CLIENT_ID'; // Replace with your Client ID
+const GITHUB_APP_CLIENT_SECRET = process.env.GITHUB_APP_CLIENT_SECRET || 'YOUR_CLIENT_SECRET'; // Replace with your Client Secret
 const GITHUB_APP_PRIVATE_KEY = process.env.GITHUB_APP_PRIVATE_KEY || fs.readFileSync('private-key.pem', 'utf8'); // Replace with your private key path
 
 const auth = createAppAuth({
@@ -438,20 +439,31 @@ app.get('/auth/github', passport.authenticate('github', { scope: ['user:email', 
 app.get('/auth/github/callback', passport.authenticate('github', { successRedirect: '/', failureRedirect: '/' }));
 
 // --- GitHub App Routes ---
-app.get('/github/app/callback', ensureAuthenticated, async (req, res) => {
+app.get('/github/app/callback', ensureAuthenticated, async (req, res, next) => {
     const { installation_id, setup_action } = req.query;
-    if (setup_action === 'install') {
+    if (setup_action === 'install' && installation_id) {
         try {
-            await User.findByIdAndUpdate(req.user.id, {
-                githubAppInstallationId: installation_id
-            });
-            console.log(`GitHub App installation ID ${installation_id} saved for user ${req.user.username}`);
+            const user = await User.findById(req.user.id);
+            if (user) {
+                user.githubAppInstallationId = installation_id;
+                await user.save();
+
+                // *** FIX: Refresh the user in the session with the new data ***
+                req.login(user, (err) => {
+                    if (err) { return next(err); }
+                    console.log(`GitHub App installation ID ${installation_id} saved for user ${user.username} and session updated.`);
+                    return res.redirect(`/?installation_id=${installation_id}`);
+                });
+            } else {
+                 res.redirect('/');
+            }
         } catch (error) {
             console.error('Error saving GitHub App installation ID:', error);
             return res.status(500).send('Error saving installation details.');
         }
+    } else {
+        res.redirect('/');
     }
-    res.redirect(`/?installation_id=${installation_id}`);
 });
 
 app.get('/api/github/app/status', ensureAuthenticated, async (req, res) => {
@@ -462,10 +474,7 @@ app.get('/api/github/app/status', ensureAuthenticated, async (req, res) => {
     }
 
     try {
-        // Authenticate as the app to make a server-to-server call to verify the installation
         const appAuthentication = await auth({ type: "app" });
-
-        // This call will throw an error if the installation ID is not valid
         await axios.get(`https://api.github.com/app/installations/${req.user.githubAppInstallationId}`, {
             headers: {
                 'Authorization': `Bearer ${appAuthentication.token}`,
@@ -473,20 +482,13 @@ app.get('/api/github/app/status', ensureAuthenticated, async (req, res) => {
                 'User-Agent': 'Zeeploy-App'
             }
         });
-
-        // If the call succeeds, the installation is valid
         res.json({ installed: true, installUrl });
-
     } catch (error) {
-        // If the API call fails (e.g., 404 Not Found), the installation is no longer valid.
         console.log(`Stale GitHub App installation ID ${req.user.githubAppInstallationId} for user ${req.user.username}. Clearing it.`);
-        
-        // Clear the invalid ID from the database
         await User.findByIdAndUpdate(req.user.id, {
             $unset: { githubAppInstallationId: "" } 
         });
-
-        // Tell the frontend to show the install prompt
+        req.user.githubAppInstallationId = null;
         res.json({ installed: false, installUrl });
     }
 });
