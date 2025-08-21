@@ -26,6 +26,17 @@ const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
 const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
 
+// --- GitHub App Credentials ---
+// IMPORTANT: For production, these should be environment variables.
+
+// These credentials are for the OAuth App used for user login.
+const GITHUB_OAUTH_CLIENT_ID = 'REDACTED';
+const GITHUB_OAUTH_SECRET = 'f518e0270db1261c35222af6851d16241cef46fc';
+
+// This secret is for the separate GitHub App used to verify webhooks.
+const GITHUB_WEBHOOK_SECRET = '424ed9b84cd6487f31f324c8f3bff57253d029f0';
+
+
 // --- NOWPayments API Details ---
 const NOWPAYMENTS_API_KEY = 'REDACTED';
 const NOWPAYMENTS_IPN_SECRET_KEY = 'REDACTED';
@@ -173,8 +184,6 @@ const DeploymentSchema = new mongoose.Schema({
     language: { type: String, default: 'unknown' },
     port: { type: Number },
     subdomain: { type: String, unique: true, sparse: true },
-    // *** FIX: Changed the index definition to be more robust.
-    // This ensures that the unique constraint only applies when customDomain is not null.
     customDomain: { 
         type: String, 
         trim: true,
@@ -194,46 +203,33 @@ const EnvVariableSchema = new mongoose.Schema({
 const EnvironmentVariable = mongoose.model('EnvironmentVariable', EnvVariableSchema);
 
 // --- GITHUB WEBHOOK HANDLER ---
-// This endpoint receives notifications from your GitHub App.
-// It uses `express.raw` to get the raw request body, which is necessary for verifying the signature.
 app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
-    // 1. Verify the request is genuinely from GitHub
     const signature = req.headers['x-hub-signature-256'];
     if (!signature) {
         return res.status(401).send('No signature provided.');
     }
-
-    const webhookSecret = process.env.GITHUB_WEBHOOK_SECRET; // Store your secret in environment variables!
-    if (!webhookSecret) {
-        console.error('GITHUB_WEBHOOK_SECRET is not set.');
-        return res.status(500).send('Webhook secret not configured on server.');
-    }
-
-    const hmac = crypto.createHmac('sha256', webhookSecret);
+    
+    const hmac = crypto.createHmac('sha256', GITHUB_WEBHOOK_SECRET);
     const digest = 'sha256=' + hmac.update(req.body).digest('hex');
 
     if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(digest))) {
         return res.status(401).send('Invalid signature.');
     }
 
-    // 2. Process the event payload
     const event = req.headers['x-github-event'];
     const payload = JSON.parse(req.body);
 
-    // We only care about 'push' events to the main branch
     if (event === 'push' && (payload.ref === 'refs/heads/main' || payload.ref === 'refs/heads/master')) {
         const repoUrl = payload.repository.clone_url;
         console.log(`[Webhook] Received push event for repository: ${repoUrl}`);
 
         try {
-            // Find the deployment associated with this repository
             const deployment = await Deployment.findOne({ repoUrl }).populate('userId');
             if (!deployment) {
                 console.log(`[Webhook] No deployment found for ${repoUrl}. Ignoring.`);
                 return res.status(200).send('No deployment configured for this repository.');
             }
 
-            // Check if a deployment is already in progress
             if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
                  console.log(`[Webhook] Deployment for ${repoUrl} is already in progress. Ignoring push event.`);
                  return res.status(200).send('Deployment already in progress.');
@@ -250,7 +246,6 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async
             const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
             const consoleLogger = (msg) => console.log(`[Redeploy: ${deployment.repoName}]`, msg.log || msg);
             
-            // Use the existing deployment logic to redeploy the application
             triggerDirectExecutionDeployment(
                 deployment,
                 user,
@@ -267,14 +262,12 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async
             res.status(500).send('Internal Server Error while processing webhook.');
         }
     } else {
-        // If it's not a push event we care about, just acknowledge it.
         res.status(200).send('Event received, but no action taken.');
     }
 });
 
 
 // --- Middleware ---
-// IMPORTANT: These must come *after* the raw webhook handler
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
@@ -413,8 +406,8 @@ app.use(express.static(__dirname));
 
 // --- Passport Configuration ---
 passport.use(new GitHubStrategy({
-    clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
-    clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
+    clientID: GITHUB_OAUTH_CLIENT_ID,
+    clientSecret: GITHUB_OAUTH_SECRET,
     callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
     scope: ['repo']
 },
@@ -736,7 +729,6 @@ app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res
                 repoUrl,
                 repoName,
                 subdomain,
-                // *** FIX: Ensure customDomain is undefined if empty, which works better with sparse indexes
                 customDomain: customDomain || undefined,
                 buildCommand: buildCommand || null,
                 startCommand: startCommand || null,
