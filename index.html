@@ -822,92 +822,198 @@
                 }
             };
             
-            const connectToLogStream = () => {
-                if (socket) {
-                    socket.disconnect();
-                }
+const connectToLogStream = () => {
+    if (socket) {
+        socket.disconnect();
+    }
 
-                if (!currentRepo || !currentRepo.repoName) {
-                    addLogRow('⚠️ No repository selected for log streaming.', 'warning');
-                    return;
-                }
+    if (!currentRepo || !currentRepo.repoName) {
+        addLogRow('⚠️ No repository selected for log streaming.', 'warning');
+        return;
+    }
 
-                socket = io({
-                    reconnectionAttempts: 5,
-                    reconnectionDelay: 2000,
-                });
+    socket = io({
+        reconnectionAttempts: 5,
+        reconnectionDelay: 2000,
+    });
 
-                socket.on('connect', () => {
-                    console.log('Connected to log server.');
-                    updateConnectionStatus('connected', 'Live');
-                    socket.emit('join-room', currentRepo.repoName);
-                });
+    socket.on('connect', () => {
+        console.log('Connected to log server.');
+        updateConnectionStatus('connected', 'Live');
+        socket.emit('join-room', currentRepo.repoName);
+    });
 
-                socket.on('log', (data) => {
-                    addLogRow(data.log, 'info', data.timestamp);
-                });
+    socket.on('room-joined', (data) => {
+        addLogRow(`📡 Joined deployment room for ${data.repoName}`, 'info');
+    });
 
-                // --- FIX: Listen for deployment success/failure events ---
-                socket.on('deployment-success', (data) => {
-                    showNotification('🎉 Deployment completed successfully!', 'success');
-                    addLogRow(data.log, 'success');
-                    currentRepo = data.deployment;
-                    const index = allDeployments.findIndex(d => d._id === currentRepo._id);
-                    if (index !== -1) allDeployments[index] = currentRepo;
-                    else allDeployments.push(currentRepo);
-                    updateStatusUI('running');
-                    const deployBtn = document.getElementById('deploy-redeploy-btn');
-                    deployBtn.disabled = false;
-                    deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                });
+    socket.on('deployment-status', (data) => {
+        addLogRow(`📊 Current deployment status: ${data.status}`, 'info');
+        updateStatusUI(data.status);
+    });
 
-                socket.on('deployment-failed', (data) => {
-                    showNotification(`❌ Deployment failed: ${data.log}`, 'error');
-                    addLogRow(data.log, 'error');
-                    updateStatusUI('failed');
-                    const deployBtn = document.getElementById('deploy-redeploy-btn');
-                    deployBtn.disabled = false;
-                    deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                });
+    socket.on('log', (data) => {
+        addLogRow(data.log, 'info', data.timestamp);
+    });
 
-                socket.on('disconnect', () => {
-                    console.log('Disconnected from log server.');
-                    updateConnectionStatus('disconnected', 'Disconnected');
-                });
-                
-                socket.on('connect_error', () => {
-                    console.error('Connection to log server failed.');
-                    updateConnectionStatus('error', 'Connection Failed');
-                });
-            };
+    socket.on('deployment-success', (data) => {
+        showNotification('🎉 Deployment completed successfully!', 'success');
+        addLogRow(data.log, 'success');
+        if (data.deployment) {
+            currentRepo = { ...currentRepo, ...data.deployment };
+        }
+        updateStatusUI('running');
+    });
+
+    socket.on('deployment-failed', (data) => {
+        showNotification(`❌ Deployment failed: ${data.error || data.log}`, 'error');
+        addLogRow(data.log, 'error');
+        updateStatusUI('failed');
+    });
+
+    socket.on('disconnect', () => {
+        console.log('Disconnected from log server.');
+        updateConnectionStatus('disconnected', 'Disconnected');
+    });
+    
+    socket.on('connect_error', () => {
+        console.error('Connection to log server failed.');
+        updateConnectionStatus('error', 'Connection Failed');
+    });
+};
 
             // --- FIX: Updated startDeployment function ---
-            const startDeployment = async (repoUrl, repoName, buildCommand, startCommand, customDomain) => {
-                showTab('deploy-logs-tab');
-                const deployBtn = document.getElementById('deploy-redeploy-btn');
-                deployBtn.disabled = true;
-                deployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
-                
-                addLogRow('🚀 STARTING DEPLOYMENT', 'deployment');
-                updateStatusUI('deploying');
+           // Fixed startDeployment function - connect to Socket.IO FIRST, then start deployment
+const startDeployment = async (repoUrl, repoName, buildCommand, startCommand, customDomain) => {
+    showTab('deploy-logs-tab');
+    const deployBtn = document.getElementById('deploy-redeploy-btn');
+    deployBtn.disabled = true;
+    deployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
+    
+    addLogRow('🚀 STARTING DEPLOYMENT', 'deployment');
+    updateStatusUI('deploying');
 
-                try {
-                    await api.startDeployment({
-                        repoUrl,
-                        repoName,
-                        buildCommand,
-                        startCommand,
-                        customDomain
-                    });
-                    // The rest of the updates will come via Socket.io
-                } catch (error) {
-                    showNotification(`Error starting deployment: ${error.message}`, 'error');
-                    addLogRow(`❌ Error starting deployment: ${error.message}`, 'error');
-                    deployBtn.disabled = false;
-                    deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                    updateStatusUI('failed');
+    // CRITICAL FIX: Connect to Socket.IO BEFORE starting deployment
+    try {
+        // Disconnect any existing socket
+        if (socket) {
+            socket.disconnect();
+        }
+
+        // Create new socket connection
+        socket = io({
+            reconnectionAttempts: 5,
+            reconnectionDelay: 2000,
+        });
+
+        // Wait for connection before proceeding
+        await new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(new Error('Socket connection timeout')), 5000);
+            
+            socket.on('connect', () => {
+                clearTimeout(timeout);
+                console.log('Connected to log server.');
+                updateConnectionStatus('connected', 'Live');
+                socket.emit('join-room', repoName);
+                addLogRow('📡 Connected to deployment logs', 'info');
+                resolve();
+            });
+
+            socket.on('connect_error', (error) => {
+                clearTimeout(timeout);
+                reject(error);
+            });
+        });
+
+        // Set up all socket event listeners
+        socket.on('log', (data) => {
+            addLogRow(data.log, 'info', data.timestamp);
+        });
+
+        socket.on('deployment-success', (data) => {
+            showNotification('🎉 Deployment completed successfully!', 'success');
+            addLogRow(data.log, 'success');
+            
+            // Update current repo data
+            if (data.deployment) {
+                currentRepo = { ...currentRepo, ...data.deployment };
+                
+                // Update deployments list
+                const index = allDeployments.findIndex(d => d._id === currentRepo._id);
+                if (index !== -1) {
+                    allDeployments[index] = currentRepo;
+                } else {
+                    allDeployments.push(currentRepo);
                 }
-            };
+                
+                // Update UI elements
+                updateStatusUI('running');
+                
+                // Update live URLs if they exist
+                const liveUrlContainer = document.getElementById('live-url-container');
+                if (liveUrlContainer && currentRepo.subdomain) {
+                    liveUrlContainer.innerHTML = '';
+                    const previewUrl = `https://${currentRepo.subdomain}.${BASE_DOMAIN}`;
+                    liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Preview URL</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${previewUrl}" readonly class="input-field w-full px-3 py-2 rounded-lg text-sm text-slate-300 bg-slate-900/50"><a href="${previewUrl}" target="_blank" class="flex-shrink-0 bg-slate-700 hover:bg-slate-800/50 text-white px-3 py-2 rounded-lg text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
+                    
+                    if (currentRepo.customDomain) {
+                        const customUrl = `https://${currentRepo.customDomain}`;
+                        liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Custom Domain</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${customUrl}" readonly class="input-field w-full px-3 py-2 rounded-lg text-sm text-slate-300 bg-slate-900/50"><a href="${customUrl}" target="_blank" class="flex-shrink-0 bg-slate-700 hover:bg-slate-800/50 text-white px-3 py-2 rounded-lg text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
+                    }
+                    liveUrlContainer.classList.remove('hidden');
+                }
+            }
+            
+            deployBtn.disabled = false;
+            deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
+        });
+
+        socket.on('deployment-failed', (data) => {
+            showNotification(`❌ Deployment failed: ${data.error || data.log}`, 'error');
+            addLogRow(data.log, 'error');
+            updateStatusUI('failed');
+            deployBtn.disabled = false;
+            deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
+        });
+
+        socket.on('disconnect', () => {
+            console.log('Disconnected from log server.');
+            updateConnectionStatus('disconnected', 'Disconnected');
+        });
+        
+        socket.on('connect_error', () => {
+            console.error('Connection to log server failed.');
+            updateConnectionStatus('error', 'Connection Failed');
+        });
+
+        // NOW start the deployment after socket is connected
+        addLogRow('📋 Starting deployment process...', 'info');
+        
+        const response = await api.startDeployment({
+            repoUrl,
+            repoName, // Make sure to send repoName
+            buildCommand,
+            startCommand,
+            customDomain
+        });
+        
+        addLogRow('✅ Deployment request submitted successfully', 'success');
+        
+    } catch (error) {
+        console.error('Deployment error:', error);
+        showNotification(`Error starting deployment: ${error.message}`, 'error');
+        addLogRow(`❌ Error starting deployment: ${error.message}`, 'error');
+        deployBtn.disabled = false;
+        deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
+        updateStatusUI('failed');
+        
+        // Disconnect socket on error
+        if (socket) {
+            socket.disconnect();
+            socket = null;
+        }
+    }
+};
             
             const showView = (viewName, fromPopState = false) => {
                 if (socket) {
@@ -1390,3 +1496,4 @@
     </script>
 </body>
 </html>
+
