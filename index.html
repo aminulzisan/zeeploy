@@ -283,14 +283,6 @@
         .log-line:hover {
             background: rgba(255, 255, 255, 0.03);
         }
-        
-        /* Install App Button Style */
-        #install-app-button-container {
-            position: fixed;
-            bottom: 1.5rem;
-            right: 1.5rem;
-            z-index: 1000;
-        }
     </style>
 </head>
 
@@ -536,15 +528,6 @@
             </div>
         </main>
     </div>
-    
-    <!-- Install App Button -->
-    <div id="install-app-button-container" class="hidden">
-        <a href="#" id="install-app-link" target="_blank" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold flex items-center space-x-2 group">
-            <i class="fab fa-github"></i>
-            <span>Install App</span>
-        </a>
-    </div>
-
 
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/lib/ansi_to_html.js"></script>
@@ -657,9 +640,6 @@
             const subscriptionModal = document.getElementById('subscription-modal');
             const emailPromptModal = document.getElementById('email-prompt-modal');
             const planDetailsModal = document.getElementById('plan-details-modal');
-            const installAppButtonContainer = document.getElementById('install-app-button-container');
-            const installAppLink = document.getElementById('install-app-link');
-            
             let confirmCallback = null,
                 currentUser = null,
                 currentRepo = null,
@@ -906,9 +886,6 @@
                     socket.disconnect();
                     socket = null;
                 }
-                
-                // Hide install app button by default
-                installAppButtonContainer.classList.add('hidden');
 
                 if (!fromPopState) {
                     const title = `Zeeploy | ${viewName.charAt(0).toUpperCase() + viewName.slice(1)}`;
@@ -957,15 +934,6 @@
                 }
                 if (currentRepo.customDomain) checkDomainStatus(currentRepo.customDomain);
                 else document.getElementById('domain-status-indicator').innerHTML = '';
-                
-                // Show or hide the install app button
-                if (currentRepo && !currentRepo.installation_id && currentRepo.github_repo_id) {
-                    installAppLink.href = `https://github.com/apps/zeeploy-xyz/installations/new/permissions?target_id=${currentRepo.github_repo_id}`;
-                    installAppButtonContainer.classList.remove('hidden');
-                } else {
-                    installAppButtonContainer.classList.add('hidden');
-                }
-
                 showView('details');
                 showTab('deploy-logs-tab');
                 await renderEnvVars();
@@ -1152,13 +1120,13 @@
                 filtered.forEach(repo => {
                     const li = document.createElement('li');
                     li.className = 'px-4 py-4 hover:bg-slate-800/30 transition-colors slideInUp';
-                    li.innerHTML = `<div class="flex items-center justify-between"><span class="font-medium">${repo.name}</span><button class="deploy-repo-btn flex items-center space-x-2 bg-slate-800/50 hover:bg-slate-800/70 text-slate-300 px-3 py-2 rounded-md text-sm" data-url="${repo.clone_url}" data-name="${repo.name}" data-repo-id="${repo.id}"><span>Deploy</span></button></div>`;
+                    li.innerHTML = `<div class="flex items-center justify-between"><span class="font-medium">${repo.name}</span><button class="deploy-repo-btn flex items-center space-x-2 bg-slate-800/50 hover:bg-slate-800/70 text-slate-300 px-3 py-2 rounded-md text-sm" data-url="${repo.clone_url}" data-name="${repo.name}"><span>Deploy</span></button></div>`;
                     list.appendChild(li);
                 });
             };
 
-            const showDeployConfigView = (repoUrl, repoName, repoId) => {
-                currentRepo = { repoUrl, repoName, status: 'new', customDomain: null, subdomain: null, buildCommand: null, startCommand: null, github_repo_id: repoId };
+            const showDeployConfigView = (repoUrl, repoName) => {
+                currentRepo = { repoUrl, repoName, status: 'new', customDomain: null, subdomain: null, buildCommand: null, startCommand: null };
                 document.getElementById('details-repo-name').textContent = repoName;
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${repoName}</h3><p class="text-sm text-slate-400">New Deployment</p>`;
                 ['custom-domain-input', 'build-command-input', 'start-command-input'].forEach(id => document.getElementById(id).value = '');
@@ -1167,11 +1135,6 @@
                 deployBtn.disabled = false;
                 document.getElementById('live-url-container').classList.add('hidden');
                 document.getElementById('domain-status-indicator').innerHTML = '';
-                
-                // Show install app button for new deployments
-                installAppLink.href = `https://github.com/apps/zeeploy-xyz/installations/new/permissions?target_id=${repoId}`;
-                installAppButtonContainer.classList.remove('hidden');
-
                 showView('details');
                 showTab('build-settings-tab');
                 document.getElementById('env-vars-list').innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
@@ -1259,7 +1222,7 @@
             const init = async () => {
                 try {
                     currentUser = await api.getUser();
-                    if (!currentUser) { // Simplified check
+                    if (!currentUser.username) {
                          throw new Error("Not logged in");
                     }
                     if (!currentUser.email) {
@@ -1308,7 +1271,7 @@
                 { id: 'back-to-dashboard-btn', event: 'click', handler: fetchAndRenderDashboard },
                 { id: 'back-to-dashboard-btn-2', event: 'click', handler: fetchAndRenderDashboard },
                 { id: 'nav-brand', event: 'click', handler: (e) => { e.preventDefault(); if (currentUser) fetchAndRenderDashboard(); } },
-                { id: 'repos-list', event: 'click', handler: (e) => { const btn = e.target.closest('.deploy-repo-btn'); if (btn) showDeployConfigView(btn.dataset.url, btn.dataset.name, btn.dataset.repoId); } },
+                { id: 'repos-list', event: 'click', handler: (e) => { const btn = e.target.closest('.deploy-repo-btn'); if (btn) showDeployConfigView(btn.dataset.url, btn.dataset.name); } },
                 { id: 'repo-search-input', event: 'input', handler: (e) => displayFilteredRepos(e.target.value) },
                 { id: 'deploy-redeploy-btn', event: 'click', handler: async () => {
                     if (!currentRepo) return;
