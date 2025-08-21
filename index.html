@@ -684,7 +684,6 @@
                 notification.innerHTML = `<i class="fas ${icons[type]}"></i><span>${message}</span>`;
                 document.getElementById('notification-container').appendChild(notification);
                 
-                // Trigger reflow
                 notification.offsetHeight;
                 
                 notification.classList.add('show');
@@ -695,13 +694,44 @@
                 }, duration);
             };
 
-            const showView = (viewName) => {
+            // MODIFIED: Central function to show a view and manage history
+            const showView = (viewName, fromPopState = false) => {
                 if (logStreamEventSource) { logStreamEventSource.close(); logStreamEventSource = null; }
+
+                // If this function call is not from a back/forward button press, add a new entry to the history.
+                if (!fromPopState) {
+                    const title = `Zeeploy | ${viewName.charAt(0).toUpperCase() + viewName.slice(1)}`;
+                    // Only push a new state if it's different from the current one to avoid duplicate entries.
+                    if (!history.state || history.state.view !== viewName) {
+                        history.pushState({ view: viewName }, title, `#${viewName}`);
+                    }
+                    document.title = title; // Update the document title for clarity
+                }
+
                 Object.keys(views).forEach(key => { if (key !== 'app') views[key].classList.add('hidden'); });
-                if (viewName === 'login') { views.app.classList.add('hidden'); views.login.classList.remove('hidden'); } 
-                else { views.login.classList.add('hidden'); views.app.classList.remove('hidden'); views[viewName].classList.remove('hidden'); }
+                if (viewName === 'login') { 
+                    views.app.classList.add('hidden'); 
+                    views.login.classList.remove('hidden'); 
+                } else { 
+                    views.login.classList.add('hidden'); 
+                    views.app.classList.remove('hidden'); 
+                    if (views[viewName]) {
+                        views[viewName].classList.remove('hidden'); 
+                    } else {
+                        // Fallback to the dashboard if the view from the URL hash is invalid
+                        views.dashboard.classList.remove('hidden');
+                    }
+                }
                 loadingIndicator.classList.add('hidden');
             };
+
+            // NEW: Listen for browser back/forward button clicks
+            window.addEventListener('popstate', (e) => {
+                if (e.state && e.state.view) {
+                    // Show the view from the history state, passing 'true' to prevent a new history entry.
+                    showView(e.state.view, true);
+                }
+            });
 
             const animateModalIn = (modalContent) => {
                 modalContent.parentElement.classList.remove('hidden');
@@ -750,22 +780,19 @@
                         if (contentType && contentType.indexOf("application/json") !== -1) {
                             return res.json();
                         }
-                        return {}; // Handle non-JSON success responses (e.g., 204 No Content)
+                        return {};
                     } else {
-                        // Handle HTTP errors
-                        console.error(`API Error: ${res.status} on ${url}`); // Added logging
+                        console.error(`API Error: ${res.status} on ${url}`);
                         let errorData;
                         try {
                             errorData = await res.json();
                         } catch (e) {
-                            // If the error response is not JSON, create a generic error
                             throw new Error(`HTTP error! Status: ${res.status}`);
                         }
                         throw new Error(errorData.error || `HTTP error! Status: ${res.status}`);
                     }
                 } catch (error) {
-                    // Handle network errors
-                    console.error(`API Fetch Error on ${url}:`, error); // Added logging
+                    console.error(`API Fetch Error on ${url}:`, error);
                     throw error;
                 }
             };
@@ -888,8 +915,7 @@
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
                 
                 const liveUrlContainer = document.getElementById('live-url-container');
-                liveUrlContainer.innerHTML = ''; // Clear previous
-                // Only show URLs if a subdomain exists
+                liveUrlContainer.innerHTML = '';
                 if (currentRepo.subdomain) {
                     const previewUrl = `https://${currentRepo.subdomain}.${BASE_DOMAIN}`;
                     liveUrlContainer.innerHTML += `
@@ -929,42 +955,18 @@
                 connectToLogStream();
             };
 
-            // This function is called to check the DNS status of a custom domain.
             const checkDomainStatus = async (domain) => {
                 const statusIndicator = document.getElementById('domain-status-indicator');
-                // Show a loading state
                 statusIndicator.innerHTML = `<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`;
                 try {
-                    // Use the new API endpoint
                     const { overall } = await api.checkDomainStatus(domain);
-                    let statusText = '';
-                    let statusColor = '';
-                    let statusIcon = '';
+                    let statusText = '', statusColor = '', statusIcon = '';
                     switch(overall) {
-                        case 'live':
-                            statusText = 'Live';
-                            statusColor = 'text-green-400';
-                            statusIcon = 'fa-check-circle';
-                            break;
-                        case 'ssl_pending':
-                            statusText = 'SSL Pending';
-                            statusColor = 'text-yellow-400';
-                            statusIcon = 'fa-exclamation-circle';
-                            break;
-                        case 'dns_pending':
-                            statusText = 'DNS Pending';
-                            statusColor = 'text-yellow-400';
-                            statusIcon = 'fa-exclamation-circle';
-                            break;
-                        case 'not_configured':
-                            statusText = 'Not Configured';
-                            statusColor = 'text-gray-400';
-                            statusIcon = 'fa-circle-question';
-                            break;
-                        default:
-                            statusText = 'Error';
-                            statusColor = 'text-red-400';
-                            statusIcon = 'fa-times-circle';
+                        case 'live': statusText = 'Live'; statusColor = 'text-green-400'; statusIcon = 'fa-check-circle'; break;
+                        case 'ssl_pending': statusText = 'SSL Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
+                        case 'dns_pending': statusText = 'DNS Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
+                        case 'not_configured': statusText = 'Not Configured'; statusColor = 'text-gray-400'; statusIcon = 'fa-circle-question'; break;
+                        default: statusText = 'Error'; statusColor = 'text-red-400'; statusIcon = 'fa-times-circle';
                     }
                     statusIndicator.innerHTML = `<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`;
                 } catch (e) {
@@ -972,7 +974,6 @@
                 }
             };
             
-            // Add a live listener to the custom domain input field
             const customDomainInput = document.getElementById('custom-domain-input');
             let debounceTimeout;
             customDomainInput.addEventListener('input', () => {
@@ -1044,7 +1045,6 @@
                 const row = document.createElement('div');
                 const formattedMessage = ansiConverter ? ansiConverter.toHtml(message) : message;
                 
-                // Add log type detection for styling
                 let logType = 'info';
                 if (message.includes('ERR') || message.includes('Error') || message.includes('error') || message.includes('FAIL')) {
                     logType = 'error';
@@ -1118,15 +1118,16 @@
                 });
             };
 
+            // MODIFIED: Main initialization function
             const init = async () => {
                 try {
                     currentUser = await api.getUser();
 
-                    // Check if user has provided an email
                     if (!currentUser.email) {
-                        loadingIndicator.classList.add('hidden'); // Hide main loader
+                        loadingIndicator.classList.add('hidden');
                         showEmailPromptModal();
-                        // Stop further execution until email is provided
+                        // Set the initial history state for the login page. `replaceState` doesn't create a new entry.
+                        history.replaceState({ view: 'login' }, 'Zeeploy | Login', '#login');
                         return;
                     }
 
@@ -1144,8 +1145,17 @@
                         userStatusBadge.classList.add('text-cyan-400', 'border-slate-700');
                         upgradeBtn.classList.remove('hidden');
                     }
+
+                    // On successful login, always start at the dashboard.
+                    // This replaces the current history entry, so clicking "back" from the dashboard won't go anywhere.
+                    history.replaceState({ view: 'dashboard' }, 'Zeeploy | Dashboard', '#dashboard');
                     await fetchAndRenderDashboard();
-                } catch (e) { showView('login'); }
+
+                } catch (e) { 
+                    // User is not logged in. Set the initial state to the login page.
+                    history.replaceState({ view: 'login' }, 'Zeeploy | Login', '#login');
+                    showView('login', true); // Show the view without pushing a new history state.
+                }
             };
 
             // Event listeners
@@ -1175,7 +1185,6 @@
                     return; 
                 }
 
-                // If the custom domain has changed, save it first before triggering a redeploy.
                 if (customDomain !== currentRepo.customDomain) {
                     try {
                         const result = await api.updateDomain(currentRepo.repoName, customDomain);
@@ -1189,7 +1198,6 @@
                     }
                 }
                 
-                // Now, trigger the deployment
                 startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand);
             });
             document.getElementById('redeploy-quick-btn').addEventListener('click', () => { if (currentRepo) { startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand, currentRepo.startCommand); } });
@@ -1210,7 +1218,6 @@
                 addLogRow('Logs cleared manually');
             });
             
-            // Event listener for the email prompt form
             document.getElementById('email-prompt-form').addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const emailInput = document.getElementById('email-input');
@@ -1224,13 +1231,11 @@
 
                 try {
                     const result = await api.saveEmail(email);
-                    currentUser = result.user; // Update the global user object
+                    currentUser = result.user;
                     showNotification('Welcome! Your email has been saved.', 'success');
                     
-                    // Hide modal first
                     hideModal(emailPromptModal);
 
-                    // Wait for modal animation to finish, then show loader and re-init
                     setTimeout(async () => {
                         loadingIndicator.classList.remove('hidden');
                         await init(); 
