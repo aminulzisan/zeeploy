@@ -1,7 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const passport = require('passport');
-const session = require('express-session');
+const session = 'express-session';
 const MongoStore = require('connect-mongo');
 const GitHubStrategy = require('passport-github2').Strategy;
 const path = require('path');
@@ -664,6 +664,7 @@ app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res
         const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
         
         activeDeployments[repoUrl] = { status: 'deploying' };
+        // **FIX:** Added await to ensure the deployment process completes before the function returns
         await triggerDirectExecutionDeployment(deployment, req.user, envVars, logger, buildCommand, startCommand);
 
     } catch (error) {
@@ -807,8 +808,12 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             if (currentActive && currentActive.process && currentActive.process.pid === newProcess.pid) {
                 delete activeDeployments[repoUrl];
                 releasePort(newPort);
-                await Deployment.updateOne({ _id: deployment._id }, { status: 'failed' });
-                appendToLog(`Deployment status set to 'failed'.`);
+                // **FIX:** Only update status if it's not already successful
+                const latestDeployment = await Deployment.findById(deployment._id);
+                if (latestDeployment && latestDeployment.status !== 'running') {
+                    await Deployment.updateOne({ _id: deployment._id }, { status: 'failed' });
+                    appendToLog(`Deployment status set to 'failed'.`);
+                }
             }
         });
 
@@ -1065,7 +1070,6 @@ app.get('/api/logs/stream/:repoName', ensureAuthenticated, ensureEmailProvided, 
     let heartbeatInterval = null;
     let isStreamClosed = false;
 
-    // Send heartbeat to keep connection alive
     const sendHeartbeat = () => {
         if (!isStreamClosed && !res.writableEnded) {
             try {
@@ -1091,21 +1095,8 @@ app.get('/api/logs/stream/:repoName', ensureAuthenticated, ensureEmailProvided, 
     const cleanup = () => {
         if (isStreamClosed) return;
         isStreamClosed = true;
-
-        if (heartbeatInterval) {
-            clearInterval(heartbeatInterval);
-            heartbeatInterval = null;
-        }
-
-        if (fileWatcher) {
-            try {
-                fileWatcher.close();
-            } catch (err) {
-                console.error('Error closing file watcher:', err);
-            }
-            fileWatcher = null;
-        }
-
+        if (heartbeatInterval) clearInterval(heartbeatInterval);
+        if (fileWatcher) fileWatcher.close();
         if (tail) {
             try {
                 tail.unwatch();
@@ -1113,131 +1104,53 @@ app.get('/api/logs/stream/:repoName', ensureAuthenticated, ensureEmailProvided, 
             } catch (err) {
                 console.error('Error unwatching tail:', err);
             }
-            tail = null;
         }
-
-        if (!res.writableEnded) {
-            try {
-                res.end();
-            } catch (err) {
-                console.error('Error ending response:', err);
-            }
-        }
+        if (!res.writableEnded) res.end();
     };
 
     const startTailing = () => {
         if (isStreamClosed || tail) return;
-
         try {
-            // Check if file exists and is readable
             if (!fs.existsSync(logFilePath)) {
                 sendLog('Log file not found. Waiting for deployment to start...', 'info');
                 return;
             }
-
-            // Read existing logs first
-            try {
-                const existingLogs = fs.readFileSync(logFilePath, 'utf-8');
-                if (existingLogs.trim()) {
-                    existingLogs.split('\n').forEach(line => {
-                        if (line.trim()) sendLog(line);
-                    });
-                }
-            } catch (readErr) {
-                console.error('Error reading existing logs:', readErr);
-            }
-
-            // Start tailing new logs
-            tail = new Tail(logFilePath, { 
-                fromBeginning: false,  // Don't re-read existing logs
-                follow: true,
-                fsWatchOptions: {
-                    persistent: true,
-                    interval: 1007
-                }
-            });
-
-            tail.on('line', (data) => {
-                if (!isStreamClosed) {
-                    sendLog(data);
-                }
-            });
-
+            tail = new Tail(logFilePath, { fromBeginning: true, follow: true });
+            tail.on('line', (data) => sendLog(data));
             tail.on('error', (error) => {
                 console.error(`Tail error for ${repoName}:`, error);
-                if (!isStreamClosed) {
-                    sendLog(`Log streaming error: ${error.message}`, 'error');
-                    // Try to restart tailing after a delay
-                    setTimeout(() => {
-                        if (!isStreamClosed && tail) {
-                            try {
-                                tail.unwatch();
-                                tail = null;
-                                startTailing();
-                            } catch (restartErr) {
-                                console.error('Error restarting tail:', restartErr);
-                            }
-                        }
-                    }, 2000);
-                }
+                sendLog(`Log streaming error: ${error.message}`, 'error');
             });
-
             activeLogTails[repoName] = tail;
             sendLog('Log streaming started successfully.', 'info');
-
         } catch (err) {
             console.error(`Error starting tail for ${repoName}:`, err);
             sendLog(`Error starting log stream: ${err.message}`, 'error');
         }
     };
 
-    // Send initial message
     sendLog('Connecting to log stream...', 'info');
-
-    // Start heartbeat
     heartbeatInterval = setInterval(sendHeartbeat, 15000);
 
-    // Check if log file exists and start tailing
     if (fs.existsSync(logFilePath)) {
-        setTimeout(startTailing, 100); // Small delay to ensure everything is set up
+        startTailing();
     } else {
         sendLog('Waiting for log file to be created...', 'info');
-        
-        // Watch the logs directory for the file to be created
-        try {
-            fileWatcher = fs.watchFile(logFilePath, { interval: 1000 }, (curr, prev) => {
-                if (curr.mtime > prev.mtime || (curr.size > 0 && prev.size === 0)) {
-                    if (fileWatcher) {
-                        fileWatcher.close();
-                        fileWatcher = null;
-                    }
-                    setTimeout(startTailing, 500); // Give file time to be written
-                }
-            });
-        } catch (watchErr) {
-            console.error('Error setting up file watcher:', watchErr);
-            sendLog('Error setting up log file watcher', 'error');
-        }
+        fileWatcher = fs.watch(LOGS_DIR, (eventType, filename) => {
+            if (eventType === 'rename' && filename === `${repoName}.log`) {
+                if (fileWatcher) fileWatcher.close();
+                setTimeout(startTailing, 500);
+            }
+        });
     }
 
-    // Handle client disconnect
     req.on('close', cleanup);
-    req.on('error', cleanup);
     res.on('close', cleanup);
-    res.on('error', cleanup);
-
-    // Timeout after 10 minutes
-    setTimeout(() => {
-        if (!isStreamClosed) {
-            sendLog('Log stream timeout reached. Closing connection.', 'info');
-            cleanup();
-        }
-    }, 10 * 60 * 1000);
 });
+
 
 // --- Improved Log Appending Function ---
 const createLogAppender = (logFilePath, logger = null) => {
-    // Ensure log file exists
     try {
         if (!fs.existsSync(logFilePath)) {
             fs.writeFileSync(logFilePath, '');
@@ -1257,22 +1170,14 @@ const createLogAppender = (logFilePath, logger = null) => {
 
         const timestampedMessage = `[${new Date().toISOString()}] ${plainMessage}`;
         
-        // Send to frontend logger if available
         if (logger) {
             logger({ log: plainMessage, timestamp: Date.now() });
         }
         
-        // Append to log file with error handling
         try {
             fs.appendFileSync(logFilePath, timestampedMessage + '\n');
         } catch (err) {
             console.error('Error writing to log file:', logFilePath, err);
-            // Try to recreate the file
-            try {
-                fs.writeFileSync(logFilePath, timestampedMessage + '\n');
-            } catch (recreateErr) {
-                console.error('Error recreating log file:', logFilePath, recreateErr);
-            }
         }
     };
 };
