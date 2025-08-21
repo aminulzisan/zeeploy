@@ -352,6 +352,32 @@
         </div>
     </div>
 
+    <!-- GITHUB APP INSTALL MODAL -->
+    <div id="github-app-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+        <div class="bg-[#0d1117] rounded-xl p-6 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0 border border-slate-700" id="github-app-modal-content">
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center mx-auto mb-4 border border-slate-600">
+                     <i class="fab fa-github text-4xl text-white"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-white">Install Zeeploy GitHub App</h2>
+                <p class="text-slate-400 mt-2">To deploy projects, you need to install our GitHub App. This allows us to securely access your repositories.</p>
+            </div>
+            <div class="bg-slate-800/50 border border-slate-700 rounded-lg p-4 mb-6">
+                <p class="text-slate-300 text-sm">You'll be asked to grant access to:</p>
+                <ul class="text-xs text-slate-400 mt-2 space-y-1 list-disc list-inside">
+                    <li>Read access to code and metadata.</li>
+                    <li>Read and write access to checks, deployments, and pull requests.</li>
+                </ul>
+            </div>
+            <a href="#" id="install-github-app-btn" class="btn-primary bg-green-600 hover:bg-green-700 w-full text-white text-center py-3 rounded-lg font-semibold flex items-center justify-center space-x-2">
+                <i class="fab fa-github"></i>
+                <span>Install GitHub App</span>
+            </a>
+             <button id="github-app-cancel-btn" class="w-full text-center mt-3 text-slate-400 hover:text-white transition-colors text-sm py-2">Maybe later</button>
+        </div>
+    </div>
+
     <!-- Notification container -->
     <div id="notification-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
 
@@ -640,6 +666,8 @@
             const subscriptionModal = document.getElementById('subscription-modal');
             const emailPromptModal = document.getElementById('email-prompt-modal');
             const planDetailsModal = document.getElementById('plan-details-modal');
+            const githubAppModal = document.getElementById('github-app-modal');
+
             let confirmCallback = null,
                 currentUser = null,
                 currentRepo = null,
@@ -663,7 +691,6 @@
                 notification.innerHTML = `<i class="fas ${icons[type]}"></i><span>${message}</span>`;
                 container.appendChild(notification);
                 
-                // Trigger transition
                 requestAnimationFrame(() => {
                     notification.classList.add('show');
                 });
@@ -723,7 +750,8 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ customDomain })
-                })
+                }),
+                getGithubAppStatus: () => apiFetch('/api/github/app/status'),
             };
 
             // --- ENHANCED LOG STREAMING FUNCTIONALITY ---
@@ -791,7 +819,6 @@
                 }
             };
             
-            // **FIX:** Replaced EventSource with Socket.io
             const connectToLogStream = () => {
                 if (socket) {
                     socket.disconnect();
@@ -1015,6 +1042,7 @@
             };
             const showSubscriptionModal = () => animateModalIn(document.getElementById('subscription-modal-content'));
             const showEmailPromptModal = () => animateModalIn(document.getElementById('email-prompt-modal-content'));
+            const showGithubAppModal = () => animateModalIn(document.getElementById('github-app-modal-content'));
             const showPlanDetailsModal = (status) => {
                 const modalContent = document.getElementById('plan-details-modal-content');
                 const title = document.getElementById('plan-modal-title');
@@ -1049,7 +1077,7 @@
                 grid.innerHTML = '';
                 if (deploymentsToRender.length === 0) {
                     grid.innerHTML = `<div class="card-gradient rounded-xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-4"><i class="fas fa-cloud-upload-alt text-2xl text-slate-400"></i></div><h3 class="text-lg font-semibold text-white mb-2">No Projects Found</h3><p class="text-slate-400 mb-4">You have no projects deployed yet.</p><button id="new-deployment-empty-btn" class="btn-primary text-white px-6 py-2 rounded-lg font-semibold">New Project</button></div>`;
-                    document.getElementById('new-deployment-empty-btn').addEventListener('click', renderRepoSelection);
+                    document.getElementById('new-deployment-empty-btn').addEventListener('click', handleNewProjectClick);
                     return;
                 }
                 deploymentsToRender.forEach((dep, index) => {
@@ -1088,8 +1116,8 @@
                 showView('dashboard');
             };
 
-            const renderRepoSelection = async () => {
-                if (currentUser.subscriptionStatus !== 'active' && allDeployments.length >= 1) {
+            const handleNewProjectClick = async () => {
+                 if (currentUser.subscriptionStatus !== 'active' && allDeployments.length >= 1) {
                     showNotification('Upgrade to deploy more projects.', 'warning');
                     showSubscriptionModal();
                     return;
@@ -1098,6 +1126,21 @@
                     showNotification('You have reached the maximum number of deployments for the Pro plan.', 'warning');
                     return;
                 }
+                try {
+                    const status = await api.getGithubAppStatus();
+                    if (status.installed) {
+                        renderRepoSelection();
+                    } else {
+                        const installBtn = document.getElementById('install-github-app-btn');
+                        installBtn.href = status.installUrl;
+                        showGithubAppModal();
+                    }
+                } catch (error) {
+                    showNotification('Could not verify GitHub App status.', 'error');
+                }
+            };
+
+            const renderRepoSelection = async () => {
                 const list = document.getElementById('repos-list');
                 list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
                 showView('repoSelection');
@@ -1248,6 +1291,14 @@
                         userStatusBadge.classList.add('text-cyan-400', 'border-slate-700');
                         upgradeBtn.classList.remove('hidden');
                     }
+                    
+                    const urlParams = new URLSearchParams(window.location.search);
+                    if (urlParams.has('installation_id')) {
+                        showNotification('GitHub App installed successfully!', 'success');
+                         history.replaceState({ view: 'dashboard' }, 'Zeeploy | Dashboard', '#dashboard');
+                         window.history.pushState({}, document.title, window.location.pathname); // Clean URL
+                    }
+
                     history.replaceState({ view: 'dashboard' }, 'Zeeploy | Dashboard', '#dashboard');
                     await fetchAndRenderDashboard();
                 } catch (e) {
@@ -1263,11 +1314,12 @@
                 { id: 'subscription-cancel-btn', event: 'click', handler: () => hideModal(subscriptionModal) },
                 { id: 'plan-details-close-btn', event: 'click', handler: () => hideModal(planDetailsModal) },
                 { id: 'plan-details-overlay', event: 'click', handler: () => hideModal(planDetailsModal) },
+                { id: 'github-app-cancel-btn', event: 'click', handler: () => hideModal(githubAppModal) },
                 { id: 'user-status-badge', event: 'click', handler: () => showPlanDetailsModal(currentUser.subscriptionStatus) },
                 { id: 'upgrade-btn', event: 'click', handler: () => showSubscriptionModal() },
                 { id: 'subscribe-now-btn', event: 'click', handler: async () => { const { invoiceUrl } = await api.createInvoice(); window.location.href = invoiceUrl; } },
                 { id: 'project-search-input', event: 'input', handler: (e) => renderDeployments(allDeployments.filter(d => d.repoName.toLowerCase().includes(e.target.value.toLowerCase()))) },
-                { id: 'new-deployment-btn', event: 'click', handler: renderRepoSelection },
+                { id: 'new-deployment-btn', event: 'click', handler: handleNewProjectClick },
                 { id: 'back-to-dashboard-btn', event: 'click', handler: fetchAndRenderDashboard },
                 { id: 'back-to-dashboard-btn-2', event: 'click', handler: fetchAndRenderDashboard },
                 { id: 'nav-brand', event: 'click', handler: (e) => { e.preventDefault(); if (currentUser) fetchAndRenderDashboard(); } },
