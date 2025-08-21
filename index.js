@@ -1082,15 +1082,14 @@ app.post('/api/deployments/:repoName/domain', ensureAuthenticated, ensureEmailPr
         }
         
         const trimmedDomain = customDomain ? customDomain.trim() : null;
+        const update = {};
 
-        // --- FIX: Handle empty domain input gracefully ---
+        // --- FINAL FIX: Explicitly handle setting and unsetting the domain ---
         if (trimmedDomain) {
-            // Validate the domain format only if it's not empty
             if (!/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmedDomain)) {
                 return res.status(400).json({ error: 'Invalid domain format provided.' });
             }
 
-            // Check if the domain is already in use by another deployment
             const existingDeployment = await Deployment.findOne({ 
                 customDomain: trimmedDomain,
                 _id: { $ne: deployment._id }
@@ -1098,28 +1097,35 @@ app.post('/api/deployments/:repoName/domain', ensureAuthenticated, ensureEmailPr
             if (existingDeployment) {
                 return res.status(409).json({ error: 'This domain is already in use.' });
             }
+            // If domain is valid and not in use, set it
+            update.$set = { customDomain: trimmedDomain };
+        } else {
+            // If domain is empty, completely remove it from the document
+            update.$unset = { customDomain: "" };
         }
 
         const oldDomain = deployment.customDomain;
-        deployment.customDomain = trimmedDomain || null; // Set to null if empty
-        await deployment.save();
+        // Apply the update to the database
+        await Deployment.updateOne({ _id: deployment._id }, update);
         
+        // Refetch the deployment to get the latest state
+        const updatedDeployment = await Deployment.findById(deployment._id);
+
         if (trimmedDomain && trimmedDomain !== oldDomain && req.user.email) {
-            const { subject, html } = EmailTemplates.domainConnected(req.user.username, deployment.repoName, trimmedDomain);
+            const { subject, html } = EmailTemplates.domainConnected(req.user.username, updatedDeployment.repoName, trimmedDomain);
             await sendEmail({ to: req.user.email, subject, html });
         }
 
         res.json({ 
             message: trimmedDomain ? `Custom domain set to ${trimmedDomain}` : 'Custom domain removed',
             deployment: {
-                ...deployment.toObject(),
-                subdomainUrl: `https://${deployment.subdomain}.${BASE_DOMAIN}`
+                ...updatedDeployment.toObject(),
+                subdomainUrl: `https://${updatedDeployment.subdomain}.${BASE_DOMAIN}`
             }
         });
 
     } catch (error) {
         console.error('Error setting custom domain:', error);
-        // Check for duplicate key error from the database
         if (error.code === 11000) {
              return res.status(409).json({ error: 'This domain is already in use.' });
         }
