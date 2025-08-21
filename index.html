@@ -1144,7 +1144,7 @@
             const subscriptionModal = document.getElementById('subscription-modal');
             const emailPromptModal = document.getElementById('email-prompt-modal');
             const planDetailsModal = document.getElementById('plan-details-modal');
-            let confirmCallback = null, currentUser = null, currentRepo = null, allUserRepos = [], allDeployments = [], deploymentEventSource = null, logStreamEventSource = null, deploymentStatusInterval = null;
+            let confirmCallback = null, currentUser = null, currentRepo = null, allUserRepos = [], allDeployments = [], deploymentEventSource = null, logStreamEventSource = null;
 
             // Enhanced notification system
             const showNotification = (message, type = 'info', duration = 4000) => {
@@ -1153,7 +1153,8 @@
                 const icons = { success: 'fa-check-circle', error: 'fa-exclamation-triangle', warning: 'fa-exclamation-circle', info: 'fa-info-circle' };
                 notification.innerHTML = `<i class="fas ${icons[type]}"></i><span>${message}</span>`;
                 document.getElementById('notification-container').appendChild(notification);
-
+                
+                // Trigger reflow to enable animation
                 notification.offsetHeight;
 
                 notification.classList.add('show');
@@ -1163,18 +1164,17 @@
                     setTimeout(() => notification.remove(), 300);
                 }, duration);
             };
-
-            // MODIFIED: Central function to show a view and manage history
+            
+            // Central function to show a view and manage history
             const showView = (viewName, fromPopState = false) => {
+                // Always close any open event sources when changing views
                 if (logStreamEventSource) {
                     logStreamEventSource.close();
                     logStreamEventSource = null;
                 }
-
-                // Clear any status polling interval when leaving details view
-                if (viewName !== 'details' && deploymentStatusInterval) {
-                    clearInterval(deploymentStatusInterval);
-                    deploymentStatusInterval = null;
+                 if (deploymentEventSource) {
+                    deploymentEventSource.close();
+                    deploymentEventSource = null;
                 }
 
                 // If this function call is not from a back/forward button press, add a new entry to the history.
@@ -1204,7 +1204,7 @@
                 loadingIndicator.classList.add('hidden');
             };
 
-            // NEW: Listen for browser back/forward button clicks
+            // Listen for browser back/forward button clicks
             window.addEventListener('popstate', (e) => {
                 if (e.state && e.state.view) {
                     // Show the view from the history state, passing 'true' to prevent a new history entry.
@@ -1304,7 +1304,7 @@
 
             const getLanguageIcon = (language) => {
                 const lang = (language || 'unknown').toLowerCase();
-                const icons = { nodejs: 'fab fa-node-js text-green-500', python: 'fab fa-python text-blue-500', java: 'fab fa-java text-red-500', go: 'fab fa-golang text-cyan-400', unknown: 'fas fa-code text-gray-400' };
+                const icons = { nodejs: 'fab fa-node-js text-green-500', python: 'fab fa-python text-blue-500', java: 'fab fa-java text-red-500', go: 'fab fa-golang text-cyan-400', static: 'fas fa-file-code text-orange-400', unknown: 'fas fa-code text-gray-400' };
                 return `<i class="${icons[lang] || icons.unknown}"></i>`;
             };
             const formatDate = (dateString) => new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
@@ -1430,11 +1430,9 @@
                 showTab('deploy-logs-tab');
                 await renderEnvVars();
                 await renderLogs();
-                connectToLogStream();
-
-                // Start polling for status updates if deployment is in progress
-                if (currentRepo.status === 'deploying') {
-                    startStatusPolling();
+                // Only connect to live log stream if app is running, not during deployment
+                if(currentRepo.status === 'running') {
+                    connectToLogStream();
                 }
             };
 
@@ -1446,7 +1444,6 @@
                     let statusText = '', statusColor = '', statusIcon = '';
                     switch (overall) {
                         case 'live': statusText = 'Live'; statusColor = 'text-green-400'; statusIcon = 'fa-check-circle'; break;
-                        case 'ssl_pending': statusText = 'SSL Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
                         case 'dns_pending': statusText = 'DNS Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
                         case 'not_configured': statusText = 'Not Configured'; statusColor = 'text-gray-400'; statusIcon = 'fa-circle-question'; break;
                         default: statusText = 'Error'; statusColor = 'text-red-400'; statusIcon = 'fa-times-circle';
@@ -1483,6 +1480,21 @@
                 statusIndicator.innerHTML = `<span class="${statusColorClass} mr-2"><i class="fas ${statusIcon}"></i></span><span class="text-slate-300">${statusMessage}</span>`;
             };
 
+            // --- FIX: Centralized function to update the main deployment list ---
+            const updateLocalDeploymentState = (updatedDeployment) => {
+                if (!updatedDeployment) return;
+                const index = allDeployments.findIndex(d => d._id === updatedDeployment._id);
+                if (index !== -1) {
+                    allDeployments[index] = updatedDeployment;
+                } else {
+                    allDeployments.push(updatedDeployment);
+                }
+                // Re-render the dashboard grid if it's currently visible
+                if (!views.dashboard.classList.contains('hidden')) {
+                    renderDeployments(allDeployments);
+                }
+            };
+
             const startDeployment = (repoUrl, repoName, buildCommand, startCommand) => {
                 showTab('deploy-logs-tab');
                 const logsBody = document.getElementById('logs-body');
@@ -1495,10 +1507,8 @@
                 if (deploymentEventSource) deploymentEventSource.close();
                 if (logStreamEventSource) logStreamEventSource.close();
 
-                // Start status polling for real-time updates
-                startStatusPolling();
-
                 deploymentEventSource = new EventSource(`/api/deploy?repoUrl=${encodeURIComponent(repoUrl)}&buildCommand=${encodeURIComponent(buildCommand || '')}&startCommand=${encodeURIComponent(startCommand || '')}`);
+                
                 deploymentEventSource.onmessage = function (event) {
                     const data = JSON.parse(event.data);
                     if (data.log) addLogRow(data.log);
@@ -1507,33 +1517,29 @@
                         deploymentEventSource = null;
                         deployBtn.disabled = false;
                         deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
+                        
                         if (data.deployment) {
                             showNotification('Deployment completed successfully!', 'success');
-                            const updatedDeployment = data.deployment;
-                            currentRepo = updatedDeployment;
-                            const index = allDeployments.findIndex(d => d._id === updatedDeployment._id);
-                            if (index !== -1) allDeployments[index] = updatedDeployment; else allDeployments.push(updatedDeployment);
-                            showDetailsView(updatedDeployment);
-                        } else { updateStatusUI('failed'); }
-
-                        // Stop polling once deployment is done
-                        if (deploymentStatusInterval) {
-                            clearInterval(deploymentStatusInterval);
-                            deploymentStatusInterval = null;
+                            updateLocalDeploymentState(data.deployment); // Update master list
+                            showDetailsView(data.deployment); // Refresh details view with final data
+                        } else { 
+                            updateStatusUI('failed'); 
+                            // Find the deployment and update its status to 'failed' in the master list
+                            const failedDeployment = allDeployments.find(d => d.repoUrl === repoUrl);
+                            if(failedDeployment) {
+                                failedDeployment.status = 'failed';
+                                updateLocalDeploymentState(failedDeployment);
+                            }
                         }
                     }
                 };
+
                 deploymentEventSource.onerror = function (err) {
                     addLogRow('--- DEPLOYMENT FAILED (Connection Error) ---');
                     updateStatusUI('failed');
                     deployBtn.disabled = false;
                     deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-
-                    // Stop polling on error
-                    if (deploymentStatusInterval) {
-                        clearInterval(deploymentStatusInterval);
-                        deploymentStatusInterval = null;
-                    }
+                    if(deploymentEventSource) deploymentEventSource.close();
                 };
             };
 
@@ -1543,11 +1549,11 @@
                 const formattedMessage = ansiConverter ? ansiConverter.toHtml(message) : message;
 
                 let logType = 'info';
-                if (message.includes('ERR') || message.includes('Error') || message.includes('error') || message.includes('FAIL')) {
+                if (message.toLowerCase().includes('error') || message.toLowerCase().includes('fail')) {
                     logType = 'error';
-                } else if (message.includes('WARN') || message.includes('Warning') || message.includes('warning')) {
+                } else if (message.toLowerCase().includes('warn')) {
                     logType = 'warning';
-                } else if (message.includes('SUCCESS') || message.includes('Success') || message.includes('complete') || message.includes('done')) {
+                } else if (message.toLowerCase().includes('success') || message.toLowerCase().includes('complete')) {
                     logType = 'success';
                 }
 
@@ -1571,7 +1577,7 @@
 
             const connectToLogStream = () => {
                 if (logStreamEventSource) logStreamEventSource.close();
-                if (!currentRepo || !currentRepo.repoName) {
+                if (!currentRepo || !currentRepo.repoName || currentRepo.status !== 'running') {
                     if (currentRepo && currentRepo.status !== 'deploying') addLogRow('--- Application not running. Live logs unavailable. ---');
                     return;
                 }
@@ -1584,42 +1590,9 @@
                 };
                 logStreamEventSource.onerror = function (err) {
                     addLogRow('--- Log stream disconnected. ---');
-                    logStreamEventSource.close();
+                    if(logStreamEventSource) logStreamEventSource.close();
                     logStreamEventSource = null;
                 };
-            };
-
-            // NEW: Function to poll for deployment status updates
-            const startStatusPolling = () => {
-                if (deploymentStatusInterval) {
-                    clearInterval(deploymentStatusInterval);
-                }
-
-                deploymentStatusInterval = setInterval(async () => {
-                    try {
-                        const deployments = await api.getDeployments();
-                        const updatedDeployment = deployments.find(d => d._id === currentRepo._id);
-
-                        if (updatedDeployment && updatedDeployment.status !== currentRepo.status) {
-                            // Status changed, update UI
-                            currentRepo.status = updatedDeployment.status;
-                            updateStatusUI(updatedDeployment.status);
-
-                            // If deployment is no longer in progress, stop polling
-                            if (updatedDeployment.status !== 'deploying') {
-                                clearInterval(deploymentStatusInterval);
-                                deploymentStatusInterval = null;
-
-                                // Refresh the entire deployment list if we're on the dashboard
-                                if (views.dashboard.classList.contains('hidden') === false) {
-                                    fetchAndRenderDashboard();
-                                }
-                            }
-                        }
-                    } catch (error) {
-                        console.error('Error polling deployment status:', error);
-                    }
-                }, 3000); // Poll every 3 seconds
             };
 
             const renderEnvVars = async () => {
@@ -1647,13 +1620,17 @@
 
             const handleDelete = () => {
                 showConfirmationModal('Delete Project?', `This will permanently delete ${currentRepo.repoName}.`, async () => {
-                    await api.deleteDeployment(currentRepo.repoName);
-                    showNotification('Project has been deleted', 'info');
-                    fetchAndRenderDashboard();
+                    try {
+                        await api.deleteDeployment(currentRepo.repoName);
+                        showNotification('Project has been deleted', 'info');
+                        fetchAndRenderDashboard();
+                    } catch(e) {
+                        showNotification(`Error: ${e.message}`, 'error');
+                    }
                 });
             };
 
-            // MODIFIED: Main initialization function
+            // Main initialization function
             const init = async () => {
                 try {
                     currentUser = await api.getUser();
@@ -1661,7 +1638,6 @@
                     if (!currentUser.email) {
                         loadingIndicator.classList.add('hidden');
                         showEmailPromptModal();
-                        // Set the initial history state for the login page. `replaceState` doesn't create a new entry.
                         history.replaceState({ view: 'login' }, 'Zeeploy | Login', '#login');
                         return;
                     }
@@ -1673,23 +1649,20 @@
                     const upgradeBtn = document.getElementById('upgrade-btn');
                     if (currentUser.subscriptionStatus === 'active') {
                         userStatusBadge.textContent = 'Pro';
-                        userStatusBadge.classList.add('text-yellow-400', 'border-yellow-700');
+                        userStatusBadge.className = 'user-status-badge text-xs font-bold uppercase px-3 py-1 rounded-full border cursor-pointer transition-all hover:scale-105 text-yellow-400 border-yellow-700';
                         upgradeBtn.classList.add('hidden');
                     } else {
                         userStatusBadge.textContent = 'Trial';
-                        userStatusBadge.classList.add('text-cyan-400', 'border-slate-700');
+                        userStatusBadge.className = 'user-status-badge text-xs font-bold uppercase px-3 py-1 rounded-full border cursor-pointer transition-all hover:scale-105 text-cyan-400 border-slate-700';
                         upgradeBtn.classList.remove('hidden');
                     }
 
-                    // On successful login, always start at the dashboard.
-                    // This replaces the current history entry, so clicking "back" from the dashboard won't go anywhere.
                     history.replaceState({ view: 'dashboard' }, 'Zeeploy | Dashboard', '#dashboard');
                     await fetchAndRenderDashboard();
 
                 } catch (e) {
-                    // User is not logged in. Set the initial state to the login page.
                     history.replaceState({ view: 'login' }, 'Zeeploy | Login', '#login');
-                    showView('login', true); // Show the view without pushing a new history state.
+                    showView('login', true); 
                 }
             };
 
