@@ -1278,8 +1278,7 @@
                     const urlParams = new URLSearchParams(window.location.search);
                     if (urlParams.has('installation_id')) {
                         showNotification('GitHub App installed successfully!', 'success');
-                        // *** FIX: Re-fetch user data to get the new installation ID ***
-                        currentUser = await api.getUser(); 
+                         // The user object is already fresh from the server session, which was updated in the callback.
                         window.history.pushState({}, document.title, window.location.pathname); // Clean URL
                     }
 
