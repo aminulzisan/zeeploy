@@ -717,32 +717,47 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         // Find or create deployment record
         deployment = await Deployment.findOne({ repoUrl, userId: user._id });
 
-        if (!deployment) {
-            appendToLog('Creating new deployment record...');
-            const subdomain = await generateUniqueSubdomain(repoName);
-            deployment = await Deployment.create({
-                userId: user._id,
-                repoUrl,
-                repoName,
-                subdomain,
-                customDomain: customDomain || null,
-                buildCommand: buildCommand || null,
-                startCommand: startCommand || null,
-                status: 'deploying',
-                port: newPort
-            });
-            appendToLog(`Deployment record created with subdomain: ${subdomain}`);
-        } else {
-            appendToLog('Updating existing deployment record...');
-            deployment.buildCommand = buildCommand || deployment.buildCommand;
-            deployment.startCommand = startCommand || deployment.startCommand;
-            deployment.customDomain = customDomain || deployment.customDomain;
-            deployment.status = 'deploying';
-            deployment.port = newPort;
-            await deployment.save();
-            appendToLog('Deployment record updated.');
-        }
-        
+if (!deployment) {
+    appendToLog('Creating new deployment record...');
+    const subdomain = await generateUniqueSubdomain(repoName);
+
+    // Create a base object for the new deployment
+    const newDeploymentData = {
+        userId: user._id,
+        repoUrl,
+        repoName,
+        subdomain,
+        buildCommand: buildCommand || null,
+        startCommand: startCommand || null,
+        status: 'deploying',
+        port: newPort
+    };
+
+    // Only add customDomain if it's actually provided
+    if (customDomain) {
+        newDeploymentData.customDomain = customDomain;
+    }
+
+    deployment = await Deployment.create(newDeploymentData);
+    appendToLog(`Deployment record created with subdomain: ${subdomain}`);
+} else {
+    appendToLog('Updating existing deployment record...');
+    deployment.buildCommand = buildCommand || deployment.buildCommand;
+    deployment.startCommand = startCommand || deployment.startCommand;
+    deployment.status = 'deploying';
+    deployment.port = newPort;
+
+    // This handles both updating and removing a custom domain
+    if (customDomain) {
+        deployment.customDomain = customDomain;
+    } else {
+        // Setting to undefined removes the field from the document
+        deployment.customDomain = undefined; 
+    }
+
+    await deployment.save();
+    appendToLog('Deployment record updated.');
+}
         // Get environment variables
         const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
         appendToLog(`Found ${envVars.length} environment variables.`);
@@ -1374,4 +1389,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
