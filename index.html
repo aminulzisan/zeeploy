@@ -21,7 +21,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://zeeploy.xyz">
 <meta property="og:title" content="Zeeploy | Next-Gen Cloud Hosting & Deployment Platform">
-<meta property="og:description" content="Deploy, scale, and manage your applications effortlessly with Zeeploy’s next-gen cloud hosting and deployment solutions.">
+<meta property="og:description" content="Deploy, scale, and manage your applications effortlessly with Zeeploy's next-gen cloud hosting and deployment solutions.">
 <meta property="og:image" content="https://i.postimg.cc/B64DK41S/20250821-095911.jpg">
 <meta property="og:image:alt" content="Zeeploy cloud hosting & deployment preview">
 
@@ -674,10 +674,9 @@
             const subscriptionModal = document.getElementById('subscription-modal');
             const emailPromptModal = document.getElementById('email-prompt-modal');
             const planDetailsModal = document.getElementById('plan-details-modal');
-            let confirmCallback = null, currentUser = null, currentRepo = null, allUserRepos = [], allDeployments = [], deploymentEventSource = null, logStreamEventSource = null;
-            
-            let globalEventSource = null;
+            let confirmCallback = null, currentUser = null, currentRepo = null, allUserRepos = [], allDeployments = [], deploymentEventSource = null, logStreamEventSource = null, deploymentStatusInterval = null;
 
+            // Enhanced notification system
             const showNotification = (message, type = 'info', duration = 4000) => {
                 const notification = document.createElement('div');
                 notification.className = `notification ${type}`;
@@ -695,15 +694,27 @@
                 }, duration);
             };
 
+            // MODIFIED: Central function to show a view and manage history
             const showView = (viewName, fromPopState = false) => {
-                if (logStreamEventSource) { logStreamEventSource.close(); logStreamEventSource = null; }
+                if (logStreamEventSource) { 
+                    logStreamEventSource.close(); 
+                    logStreamEventSource = null; 
+                }
+                
+                // Clear any status polling interval when leaving details view
+                if (viewName !== 'details' && deploymentStatusInterval) {
+                    clearInterval(deploymentStatusInterval);
+                    deploymentStatusInterval = null;
+                }
 
+                // If this function call is not from a back/forward button press, add a new entry to the history.
                 if (!fromPopState) {
                     const title = `Zeeploy | ${viewName.charAt(0).toUpperCase() + viewName.slice(1)}`;
+                    // Only push a new state if it's different from the current one to avoid duplicate entries.
                     if (!history.state || history.state.view !== viewName) {
                         history.pushState({ view: viewName }, title, `#${viewName}`);
                     }
-                    document.title = title;
+                    document.title = title; // Update the document title for clarity
                 }
 
                 Object.keys(views).forEach(key => { if (key !== 'app') views[key].classList.add('hidden'); });
@@ -716,14 +727,17 @@
                     if (views[viewName]) {
                         views[viewName].classList.remove('hidden'); 
                     } else {
+                        // Fallback to the dashboard if the view from the URL hash is invalid
                         views.dashboard.classList.remove('hidden');
                     }
                 }
                 loadingIndicator.classList.add('hidden');
             };
 
+            // NEW: Listen for browser back/forward button clicks
             window.addEventListener('popstate', (e) => {
                 if (e.state && e.state.view) {
+                    // Show the view from the history state, passing 'true' to prevent a new history entry.
                     showView(e.state.view, true);
                 }
             });
@@ -766,6 +780,7 @@
                 if (modal.id === 'confirmation-modal') confirmCallback = null;
             };
 
+            // --- ROBUST API FETCHER ---
             const apiFetch = async (url, options = {}) => {
                 try {
                     const res = await fetch(url, options);
@@ -817,7 +832,6 @@
                 })
             };
 
-
             const getLanguageIcon = (language) => {
                 const lang = (language || 'unknown').toLowerCase();
                 const icons = { nodejs: 'fab fa-node-js text-green-500', python: 'fab fa-python text-blue-500', java: 'fab fa-java text-red-500', go: 'fab fa-golang text-cyan-400', unknown: 'fas fa-code text-gray-400' };
@@ -833,7 +847,6 @@
                     document.getElementById('new-deployment-empty-btn').addEventListener('click', renderRepoSelection);
                     return;
                 }
-                deploymentsToRender.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
                 deploymentsToRender.forEach((dep, index) => {
                     const card = document.createElement('div');
                     card.className = `card-gradient rounded-xl p-6 cursor-pointer`;
@@ -846,7 +859,7 @@
                     const previewUrl = dep.subdomain ? `https://${dep.subdomain}.${BASE_DOMAIN}` : '#';
                     const liveUrl = dep.customDomain ? `https://${dep.customDomain}` : previewUrl;
                     const displayUrl = dep.customDomain || `${dep.subdomain}.${BASE_DOMAIN}`;
-                    card.innerHTML = `<div class="h-full flex flex-col"><div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-semibold text-white">${dep.repoName}</h3><a href="${liveUrl}" target="_blank" class="text-xs text-cyan-400 hover:underline break-all">${displayUrl}</a></div><div class="text-xs px-2 py-1 rounded-full ${statusClass} border border-transparent flex-shrink-0"><i class="fas ${statusIcon} mr-1"></i>${status.charAt(0).toUpperCase() + status.slice(1)}</div></div><div class="mt-auto flex justify-between items-center text-xs text-slate-400"><span>${getLanguageIcon(dep.language)} ${dep.language || 'unknown'}</span><span>${formatDate(dep.updatedAt)}</span></div></div>`;
+                    card.innerHTML = `<div class="h-full flex flex-col"><div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-semibold text-white">${dep.repoName}</h3><a href="${liveUrl}" target="_blank" class="text-xs text-cyan-400 hover:underline break-all">${displayUrl}</a></div><div class="text-xs px-2 py-1 rounded-full ${statusClass} border border-transparent flex-shrink-0"><i class="fas ${statusIcon} mr-1"></i>${status.charAt(0).toUpperCase() + status.slice(1)}</div></div><div class="mt-auto flex justify-between items-center text-xs text-slate-400"><span>${getLanguageIcon(dep.language)} ${dep.language || 'unknown'}</span><span>${formatDate(dep.createdAt)}</span></div></div>`;
                     card.addEventListener('click', () => showDetailsView(dep));
                     grid.appendChild(card);
                 });
@@ -905,16 +918,7 @@
                 document.getElementById('build-command-input').value = currentRepo.buildCommand || '';
                 document.getElementById('start-command-input').value = currentRepo.startCommand || '';
                 document.getElementById('custom-domain-input').value = currentRepo.customDomain || '';
-                
-                const deployBtn = document.getElementById('deploy-redeploy-btn');
-                if (currentRepo.status === 'deploying') {
-                    deployBtn.disabled = true;
-                    deployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
-                } else {
-                    deployBtn.disabled = false;
-                    deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                }
-
+                document.getElementById('deploy-redeploy-btn').innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
                 updateStatusUI(deployment.status);
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
                 
@@ -957,6 +961,11 @@
                 await renderEnvVars();
                 await renderLogs();
                 connectToLogStream();
+                
+                // Start polling for status updates if deployment is in progress
+                if (currentRepo.status === 'deploying') {
+                    startStatusPolling();
+                }
             };
 
             const checkDomainStatus = async (domain) => {
@@ -990,7 +999,6 @@
                 }
             });
 
-
             const updateStatusUI = (status) => {
                 const statusIndicator = document.getElementById('deploy-status-indicator');
                 let statusColorClass = '', statusMessage = '', statusIcon = '';
@@ -1008,31 +1016,55 @@
             const startDeployment = (repoUrl, repoName, buildCommand, startCommand) => {
                 showTab('deploy-logs-tab');
                 const logsBody = document.getElementById('logs-body');
+                const deployBtn = document.getElementById('deploy-redeploy-btn');
+                deployBtn.disabled = true;
+                deployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
                 logsBody.innerHTML = '';
                 addLogRow('--- STARTING DEPLOYMENT ---');
-                
+                updateStatusUI('deploying');
                 if (deploymentEventSource) deploymentEventSource.close();
                 if (logStreamEventSource) logStreamEventSource.close();
-
-                deploymentEventSource = new EventSource(`/api/deploy?repoUrl=${encodeURIComponent(repoUrl)}&buildCommand=${encodeURIComponent(buildCommand || '')}&startCommand=${encodeURIComponent(startCommand || '')}`);
                 
+                // Start status polling for real-time updates
+                startStatusPolling();
+                
+                deploymentEventSource = new EventSource(`/api/deploy?repoUrl=${encodeURIComponent(repoUrl)}&buildCommand=${encodeURIComponent(buildCommand || '')}&startCommand=${encodeURIComponent(startCommand || '')}`);
                 deploymentEventSource.onmessage = function (event) {
                     const data = JSON.parse(event.data);
                     if (data.log) addLogRow(data.log);
-                    
-                    // FIX: The log stream is now only responsible for closing itself.
-                    // All status updates are handled by the global event stream.
                     if (data.done) {
                         deploymentEventSource.close();
                         deploymentEventSource = null;
-                        if (!data.log.includes('failed')) {
-                            showNotification('Deployment process finished!', 'success');
+                        deployBtn.disabled = false;
+                        deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
+                        if (data.deployment) {
+                            showNotification('Deployment completed successfully!', 'success');
+                            const updatedDeployment = data.deployment;
+                            currentRepo = updatedDeployment;
+                            const index = allDeployments.findIndex(d => d._id === updatedDeployment._id);
+                            if (index !== -1) allDeployments[index] = updatedDeployment; else allDeployments.push(updatedDeployment);
+                            showDetailsView(updatedDeployment);
+                        } else { updateStatusUI('failed'); }
+                        
+                        // Stop polling once deployment is done
+                        if (deploymentStatusInterval) {
+                            clearInterval(deploymentStatusInterval);
+                            deploymentStatusInterval = null;
                         }
                     }
                 };
                 deploymentEventSource.onerror = function (err) {
                     addLogRow('--- DEPLOYMENT FAILED (Connection Error) ---');
+                    updateStatusUI('failed');
+                    deployBtn.disabled = false;
+                    deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2'></i> Save & Redeploy';
                     deploymentEventSource.close();
+                    
+                    // Stop polling on error
+                    if (deploymentStatusInterval) {
+                        clearInterval(deploymentStatusInterval);
+                        deploymentStatusInterval = null;
+                    }
                 };
             };
 
@@ -1042,11 +1074,11 @@
                 const formattedMessage = ansiConverter ? ansiConverter.toHtml(message) : message;
                 
                 let logType = 'info';
-                if (message.toLowerCase().includes('error') || message.toLowerCase().includes('fail')) {
+                if (message.includes('ERR') || message.includes('Error') || message.includes('error') || message.includes('FAIL')) {
                     logType = 'error';
-                } else if (message.toLowerCase().includes('warn')) {
+                } else if (message.includes('WARN') || message.includes('Warning') || message.includes('warning')) {
                     logType = 'warning';
-                } else if (message.toLowerCase().includes('success') || message.toLowerCase().includes('complete')) {
+                } else if (message.includes('SUCCESS') || message.includes('Success') || message.includes('complete') || message.includes('done')) {
                     logType = 'success';
                 }
                 
@@ -1070,17 +1102,55 @@
 
             const connectToLogStream = () => {
                 if (logStreamEventSource) logStreamEventSource.close();
-                if (!currentRepo || !currentRepo.repoName || currentRepo.status !== 'running') {
-                    if (currentRepo.status !== 'deploying') addLogRow('--- Application not running. Live logs unavailable. ---');
+                if (!currentRepo || !currentRepo.repoName) {
+                    if (currentRepo && currentRepo.status !== 'deploying') addLogRow('--- Application not running. Live logs unavailable. ---');
                     return;
                 }
+                
                 logStreamEventSource = new EventSource(`/api/logs/stream/${currentRepo.repoName}`);
                 addLogRow('--- Connecting to live log stream... ---');
                 logStreamEventSource.onmessage = function (event) {
                     const data = JSON.parse(event.data);
                     if (data.log) addLogRow(data.log);
                 };
-                logStreamEventSource.onerror = function (err) { addLogRow('--- Log stream disconnected. ---'); logStreamEventSource.close(); };
+                logStreamEventSource.onerror = function (err) { 
+                    addLogRow('--- Log stream disconnected. ---'); 
+                    logStreamEventSource.close(); 
+                    logStreamEventSource = null;
+                };
+            };
+
+            // NEW: Function to poll for deployment status updates
+            const startStatusPolling = () => {
+                if (deploymentStatusInterval) {
+                    clearInterval(deploymentStatusInterval);
+                }
+                
+                deploymentStatusInterval = setInterval(async () => {
+                    try {
+                        const deployments = await api.getDeployments();
+                        const updatedDeployment = deployments.find(d => d._id === currentRepo._id);
+                        
+                        if (updatedDeployment && updatedDeployment.status !== currentRepo.status) {
+                            // Status changed, update UI
+                            currentRepo.status = updatedDeployment.status;
+                            updateStatusUI(updatedDeployment.status);
+                            
+                            // If deployment is no longer in progress, stop polling
+                            if (updatedDeployment.status !== 'deploying') {
+                                clearInterval(deploymentStatusInterval);
+                                deploymentStatusInterval = null;
+                                
+                                // Refresh the entire deployment list if we're on the dashboard
+                                if (views.dashboard.classList.contains('hidden') === false) {
+                                    fetchAndRenderDashboard();
+                                }
+                            }
+                        }
+                    } catch (error) {
+                        console.error('Error polling deployment status:', error);
+                    }
+                }, 3000); // Poll every 3 seconds
             };
 
             const renderEnvVars = async () => {
@@ -1114,67 +1184,7 @@
                 });
             };
 
-            // FIX: This function is now the single source of truth for UI updates based on state changes.
-            const handleDeploymentUpdate = (updatedDeployment) => {
-                if (!allDeployments) return;
-                
-                const index = allDeployments.findIndex(d => d._id === updatedDeployment._id);
-                if (index !== -1) {
-                    // Use direct assignment for a cleaner update
-                    allDeployments[index] = updatedDeployment;
-                } else {
-                    allDeployments.push(updatedDeployment);
-                }
-
-                // If on the dashboard, re-render the grid.
-                if (!views.dashboard.classList.contains('hidden')) {
-                    const searchTerm = document.getElementById('project-search-input').value;
-                    const filtered = allDeployments.filter(d => d.repoName.toLowerCase().includes(searchTerm.toLowerCase()));
-                    renderDeployments(filtered);
-                }
-
-                // If on the details view for the updated deployment, update all relevant UI elements.
-                if (!views.details.classList.contains('hidden') && currentRepo && currentRepo._id === updatedDeployment._id) {
-                    currentRepo = updatedDeployment;
-                    updateStatusUI(currentRepo.status);
-                    document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
-                    
-                    // Also update the main deploy button's state and text
-                    const deployBtn = document.getElementById('deploy-redeploy-btn');
-                    if (currentRepo.status === 'deploying') {
-                        deployBtn.disabled = true;
-                        deployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
-                    } else {
-                        deployBtn.disabled = false;
-                        deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                    }
-                }
-            };
-
-            const connectToGlobalEvents = () => {
-                if (globalEventSource) {
-                    globalEventSource.close();
-                }
-                globalEventSource = new EventSource('/api/events');
-
-                globalEventSource.onmessage = (event) => {
-                    if (event.data === ':heartbeat') return;
-                    
-                    try {
-                        const { type, data } = JSON.parse(event.data);
-                        if (type === 'deployment_update') {
-                            handleDeploymentUpdate(data);
-                        }
-                    } catch(e) {
-                        console.error("Error parsing global event:", e);
-                    }
-                };
-
-                globalEventSource.onerror = () => {
-                    console.log("Global event stream disconnected. It will auto-reconnect.");
-                };
-            };
-
+            // MODIFIED: Main initialization function
             const init = async () => {
                 try {
                     currentUser = await api.getUser();
@@ -1182,11 +1192,10 @@
                     if (!currentUser.email) {
                         loadingIndicator.classList.add('hidden');
                         showEmailPromptModal();
+                        // Set the initial history state for the login page. `replaceState` doesn't create a new entry.
                         history.replaceState({ view: 'login' }, 'Zeeploy | Login', '#login');
                         return;
                     }
-
-                    connectToGlobalEvents();
 
                     const username = currentUser.username || 'user';
                     document.getElementById('user-info').querySelector('div').textContent = username.substring(0, 2).toUpperCase();
@@ -1203,12 +1212,15 @@
                         upgradeBtn.classList.remove('hidden');
                     }
 
+                    // On successful login, always start at the dashboard.
+                    // This replaces the current history entry, so clicking "back" from the dashboard won't go anywhere.
                     history.replaceState({ view: 'dashboard' }, 'Zeeploy | Dashboard', '#dashboard');
                     await fetchAndRenderDashboard();
 
                 } catch (e) { 
+                    // User is not logged in. Set the initial state to the login page.
                     history.replaceState({ view: 'login' }, 'Zeeploy | Login', '#login');
-                    showView('login', true);
+                    showView('login', true); // Show the view without pushing a new history state.
                 }
             };
 
