@@ -47,7 +47,6 @@ if (!fs.existsSync(REPOS_DIR)) {
 }
 
 const activeDeployments = {};
-// NEW: In-memory store for live log stream clients
 const logStreamClients = {};
 const portRegistry = new Set();
 
@@ -56,7 +55,7 @@ const portRegistry = new Set();
 const transporter = nodemailer.createTransport({
     host: "REDACTED",
     port: 465,
-    secure: true, // true for 465, false for other ports
+    secure: true, 
     auth: {
         user: "REDACTED",
         pass: "ZISAN#3344",
@@ -69,10 +68,10 @@ async function sendEmail({ to, subject, html, text }) {
     try {
         const info = await transporter.sendMail({
             from: '"Zeeploy Admin" <REDACTED>',
-            to: to, // list of receivers
-            subject: subject, // Subject line
-            text: text, // plain text body
-            html: html, // html body
+            to: to, 
+            subject: subject, 
+            text: text, 
+            html: html, 
         });
         console.log("Message sent: %s", info.messageId);
     } catch (error) {
@@ -236,7 +235,6 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async
                 
                 const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
                 
-                // This logger will just log to the server console for webhook-triggered deploys.
                 const webhookSseLogger = (msg) => {
                     console.log(`[Webhook Deploy Log: ${deployment.repoName}]`, msg.log || msg);
                 };
@@ -245,7 +243,7 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async
                     deployment,
                     user,
                     envVars,
-                    webhookSseLogger, // Pass the console logger
+                    webhookSseLogger, 
                     deployment.buildCommand,
                     deployment.startCommand
                 );
@@ -752,93 +750,64 @@ app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res
     }
 });
 
+// --- FIX: Refactored deployment function for robust status reporting ---
 async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLogger, buildCommand, startCommand) {
     const { repoUrl, repoName } = deployment;
     const cloneDir = path.join(REPOS_DIR, repoName);
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
+    let finalDeploymentState = null;
 
-    // Centralized logging function
     const appendAndBroadcast = (data) => {
         const plainMessage = data.toString().replace(/[\u001b\u009b][[()#;?]*.?[0-9]{1,4}(?:;[0-9]{0,4})*.?[0-9A-ORZcf-nqry=><]/g, '');
-
-        if (sseLogger) {
-            sseLogger({ log: plainMessage });
-        }
-
+        if (sseLogger) sseLogger({ log: plainMessage });
         try {
             fs.appendFileSync(logFilePath, plainMessage.endsWith('\n') ? plainMessage : plainMessage + '\n');
         } catch (err) {
             console.error('Error writing to log file:', err);
         }
-
         if (logStreamClients[repoName]) {
             logStreamClients[repoName].forEach(client => {
                 if (!client.writableEnded) {
                     try {
                         client.write(`data: ${JSON.stringify({ log: plainMessage })}\n\n`);
-                    } catch (e) { /* Client may have disconnected, ignore error */ }
+                    } catch (e) { /* Client may have disconnected */ }
                 }
             });
         }
     };
-    
-    if (activeDeployments[repoUrl] && activeDeployments[repoUrl].process) {
-        appendAndBroadcast('Previous process found. Attempting graceful shutdown...');
-        const oldProcess = activeDeployments[repoUrl].process;
-        const oldPort = activeDeployments[repoUrl].port;
 
-        await new Promise((resolve) => {
-            const timeout = setTimeout(() => {
-                appendAndBroadcast('Graceful shutdown timed out. Forcing kill...');
-                try { process.kill(-oldProcess.pid, 'SIGKILL'); } 
-                catch (killError) { appendAndBroadcast(`Failed to force kill process: ${killError.message}`); }
-                resolve();
-            }, 10000); 
-
-            oldProcess.on('close', (code, signal) => {
-                clearTimeout(timeout);
-                appendAndBroadcast(`Previous process exited with code ${code}, signal ${signal}.`);
-                if (oldPort) releasePort(oldPort);
-                delete activeDeployments[repoUrl];
-                resolve();
-            });
-
-            try { process.kill(-oldProcess.pid, 'SIGTERM'); } 
-            catch (termError) {
-                 clearTimeout(timeout);
-                 appendAndBroadcast(`Could not send SIGTERM, process may already be gone: ${termError.message}`);
-                 if (oldPort) releasePort(oldPort);
-                 delete activeDeployments[repoUrl];
-                 resolve();
-            }
-        });
-        appendAndBroadcast('Shutdown complete. Proceeding with new deployment.');
-    }
-    
     const newPort = generateRandomPort();
     let newProcess = null;
 
     try {
+        // Stop previous process if it exists
+        if (activeDeployments[repoUrl] && activeDeployments[repoUrl].process) {
+            appendAndBroadcast('Previous process found. Attempting graceful shutdown...');
+            const oldProcess = activeDeployments[repoUrl].process;
+            const oldPort = activeDeployments[repoUrl].port;
+            try {
+                process.kill(-oldProcess.pid, 'SIGKILL');
+                appendAndBroadcast('Previous process terminated.');
+            } catch (killError) {
+                appendAndBroadcast(`Could not kill previous process: ${killError.message}`);
+            }
+            if (oldPort) releasePort(oldPort);
+        }
+
         fs.writeFileSync(logFilePath, `--- NEW DEPLOYMENT: ${new Date().toISOString()} ---\n`);
         appendAndBroadcast(`Starting deployment for ${repoName} on port ${newPort}...`);
-
         await Deployment.findByIdAndUpdate(deployment._id, { status: 'deploying', port: newPort });
 
         appendAndBroadcast('Cleaning up previous deployment directory...');
-        try {
-            if (fs.existsSync(cloneDir)) {
-                await execPromise(`rm -rf "${cloneDir}"`, { timeout: 30000 });
-                appendAndBroadcast('Previous directory removed successfully.');
-            }
-        } catch (cleanupError) {
-            appendAndBroadcast(`Cleanup warning: ${cleanupError.message}`);
+        if (fs.existsSync(cloneDir)) {
+            await execPromise(`rm -rf "${cloneDir}"`, { timeout: 30000 });
         }
 
         const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
         appendAndBroadcast(`Cloning repository from ${repoUrl}...`);
         await execPromise(`git clone --depth 1 "${authenticatedUrl}" "${cloneDir}"`, { timeout: 60000 });
         appendAndBroadcast('Repository cloned successfully.');
-        
+
         const detectedLanguage = await detectLanguage(cloneDir);
         appendAndBroadcast(`Detected language: ${detectedLanguage}`);
         
@@ -858,96 +827,37 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLo
         
         if (buildCommand && buildCommand.trim() !== '') {
             appendAndBroadcast(`Running build command: ${buildCommand}`);
-            
-            if (buildCommand.includes('npm') || buildCommand.includes('yarn')) {
-                appendAndBroadcast('Preparing build environment (removing old dependencies)...');
-                try {
-                    const nodeModulesPath = path.join(cloneDir, 'node_modules');
-                    const lockFilePath = path.join(cloneDir, 'package-lock.json');
-                    const yarnLockPath = path.join(cloneDir, 'yarn.lock');
-                    
-                    if (fs.existsSync(nodeModulesPath)) {
-                        await execPromise(`rm -rf "${nodeModulesPath}"`, { timeout: 60000 });
-                    }
-                    if (fs.existsSync(lockFilePath)) {
-                        await fs.promises.unlink(lockFilePath);
-                    }
-                    if (fs.existsSync(yarnLockPath)) {
-                        await fs.promises.unlink(yarnLockPath);
-                    }
-                    appendAndBroadcast('Build environment cleaned.');
-                } catch (cleanError) {
-                    appendAndBroadcast(`Build environment cleanup warning: ${cleanError.message}`);
-                }
-            }
-            
             const [command, ...args] = buildCommand.split(' ');
             const buildProcess = spawn(command, args, { 
                 cwd: cloneDir, 
                 shell: true,
                 env: { ...process.env, NODE_ENV: 'production' }
             });
-            
             buildProcess.stdout.on('data', appendAndBroadcast);
             buildProcess.stderr.on('data', appendAndBroadcast);
-
             await new Promise((resolve, reject) => {
-                buildProcess.on('close', code => {
-                    if (code === 0) {
-                        appendAndBroadcast('Build completed successfully.');
-                        resolve();
-                    } else {
-                        reject(new Error(`Build process failed with exit code ${code}`));
-                    }
-                });
+                buildProcess.on('close', code => code === 0 ? resolve() : reject(new Error(`Build process failed with exit code ${code}`)));
                 buildProcess.on('error', err => reject(new Error(`Build process error: ${err.message}`)));
             });
-        } else {
-            appendAndBroadcast('No build command specified, skipping build phase.');
+            appendAndBroadcast('Build completed successfully.');
         }
 
         appendAndBroadcast(`Starting application with command: ${finalStartCommand}`);
-        const processEnv = { 
-            ...process.env, 
-            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}), 
-            PORT: newPort.toString(), 
-            NODE_ENV: 'production' 
-        };
+        const processEnv = { ...process.env, ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}), PORT: newPort.toString(), NODE_ENV: 'production' };
 
-        newProcess = spawn(finalStartCommand, [], { 
-            cwd: cloneDir, 
-            env: processEnv, 
-            shell: true, 
-            detached: true, 
-            stdio: ['ignore', 'pipe', 'pipe'] 
-        });
-        
+        newProcess = spawn(finalStartCommand, [], { cwd: cloneDir, env: processEnv, shell: true, detached: true, stdio: 'pipe' });
         newProcess.stdout.on('data', appendAndBroadcast);
         newProcess.stderr.on('data', appendAndBroadcast);
 
-        await Deployment.findByIdAndUpdate(deployment._id, {
-            status: 'running',
-            port: newPort,
-            buildCommand: buildCommand || null,
-            startCommand: finalStartCommand
-        });
-        
-        const subdomainUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
-        appendAndBroadcast(`Application started. Checking health on port ${newPort}...`);
-        
-        activeDeployments[repoUrl] = { 
-            process: newProcess, 
-            port: newPort,
-            status: 'running'
-        };
+        activeDeployments[repoUrl] = { process: newProcess, port: newPort, status: 'running' };
 
-        newProcess.on('close', async (code, signal) => {
-            appendAndBroadcast(`Process exited with code ${code}, signal ${signal}`);
+        newProcess.on('close', async (code) => {
+            appendAndBroadcast(`Process exited with code ${code}`);
             const currentActive = activeDeployments[repoUrl];
             if (currentActive && currentActive.process && currentActive.process.pid === newProcess.pid) {
                 delete activeDeployments[repoUrl];
                 releasePort(newPort);
-                await Deployment.updateOne({ _id: deployment._id }, { status: 'failed' });
+                await Deployment.updateOne({ _id: deployment._id, status: 'running' }, { status: 'failed' });
                 appendAndBroadcast(`Deployment status set to 'failed'.`);
             }
         });
@@ -959,45 +869,46 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLo
             releasePort(newPort);
         });
 
+        appendAndBroadcast(`Application started. Checking health on port ${newPort}...`);
         const isHealthy = await performHealthCheck(newPort);
-        
         if (!isHealthy) {
             throw new Error(`Application failed health check on port ${newPort}`);
         }
 
-        appendAndBroadcast('Health check passed successfully!');
+        await Deployment.findByIdAndUpdate(deployment._id, { status: 'running', port: newPort, buildCommand: buildCommand || null, startCommand: finalStartCommand });
+        finalDeploymentState = await Deployment.findById(deployment._id);
+        
+        const subdomainUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
         appendAndBroadcast(`Deployment completed successfully. Application is live at: ${subdomainUrl}`);
         
         if (user.email) {
             const { subject, html } = EmailTemplates.deploymentSuccess(user.username, repoName, subdomainUrl);
             await sendEmail({ to: user.email, subject, html });
         }
-        
-        if (sseLogger) {
-            const updatedDeployment = await Deployment.findById(deployment._id);
-            sseLogger({ 
-                log: `🚀 Deployment successful! Your app is now live at: ${subdomainUrl}`, 
-                done: true, 
-                deployment: {
-                    ...updatedDeployment.toObject(),
-                    subdomainUrl
-                }
-            });
-        }
 
     } catch (error) {
         appendAndBroadcast(`DEPLOYMENT FAILED: ${error.message}`);
-        
         if (newProcess) {
-            try { process.kill(-newProcess.pid, 'SIGTERM'); } 
-            catch (e) { console.error('Error killing failed process:', e); }
+            try { process.kill(-newProcess.pid, 'SIGKILL'); } catch (e) { /* Ignore */ }
         }
-        
         releasePort(newPort);
         await Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' });
-        
-        if (sseLogger) sseLogger({ log: `❌ Deployment failed: ${error.message}`, done: true });
+        finalDeploymentState = await Deployment.findById(deployment._id);
         delete activeDeployments[repoUrl];
+    } finally {
+        // This block ensures the client is always notified that the process is finished.
+        if (sseLogger) {
+            const finalStatus = finalDeploymentState ? finalDeploymentState.status : 'failed';
+            const message = finalStatus === 'running' ? '🚀 Deployment successful!' : '❌ Deployment failed.';
+            sseLogger({ 
+                log: message, 
+                done: true, 
+                deployment: finalDeploymentState ? {
+                    ...finalDeploymentState.toObject(),
+                    subdomainUrl: `https://${finalDeploymentState.subdomain}.${BASE_DOMAIN}`
+                } : null
+            });
+        }
     }
 }
 // --- Domain Management Routes ---
@@ -1197,7 +1108,6 @@ app.get('/api/logs/:repoName', ensureAuthenticated, ensureEmailProvided, async (
     }
 });
 
-// REWORKED: Live log streaming route
 app.get('/api/logs/stream/:repoName', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
@@ -1207,7 +1117,6 @@ app.get('/api/logs/stream/:repoName', ensureAuthenticated, ensureEmailProvided, 
     const { repoName } = req.params;
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
 
-    // Send existing logs first to the newly connected client
     if (fs.existsSync(logFilePath)) {
         try {
             const logs = await fs.promises.readFile(logFilePath, 'utf-8');
@@ -1221,14 +1130,12 @@ app.get('/api/logs/stream/:repoName', ensureAuthenticated, ensureEmailProvided, 
         }
     }
 
-    // Add this client to the list for live updates
     if (!logStreamClients[repoName]) {
         logStreamClients[repoName] = [];
     }
     logStreamClients[repoName].push(res);
     res.write(`data: ${JSON.stringify({ log: '--- Connected to live log stream ---' })}\n\n`);
 
-    // Handle client disconnection
     req.on('close', () => {
         logStreamClients[repoName] = logStreamClients[repoName].filter(client => client !== res);
         if (logStreamClients[repoName].length === 0) {
