@@ -823,26 +823,22 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         }
     };
     
-    // --- FIX: Robustly terminate the previous process before starting a new one ---
     if (activeDeployments[repoUrl] && activeDeployments[repoUrl].process) {
         appendToLog('Previous process found. Attempting graceful shutdown...');
         const oldProcess = activeDeployments[repoUrl].process;
         const oldPort = activeDeployments[repoUrl].port;
 
         await new Promise((resolve) => {
-            // Timeout to forcefully kill if graceful shutdown fails
             const timeout = setTimeout(() => {
                 appendToLog('Graceful shutdown timed out. Forcing kill...');
                 try {
-                    // Use SIGKILL to force termination
                     process.kill(-oldProcess.pid, 'SIGKILL');
                 } catch (killError) {
                     appendToLog(`Failed to force kill process: ${killError.message}`);
                 }
-                resolve(); // Continue deployment even if killing fails
-            }, 10000); // 10-second timeout
+                resolve();
+            }, 10000); 
 
-            // Listen for the 'close' event to confirm the process has exited
             oldProcess.on('close', (code, signal) => {
                 clearTimeout(timeout);
                 appendToLog(`Previous process exited with code ${code}, signal ${signal}.`);
@@ -851,11 +847,9 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
                 resolve();
             });
 
-            // Send the initial termination signal
             try {
                 process.kill(-oldProcess.pid, 'SIGTERM');
             } catch (termError) {
-                 // Process might have already died, which is fine.
                  clearTimeout(timeout);
                  appendToLog(`Could not send SIGTERM, process may already be gone: ${termError.message}`);
                  if (oldPort) releasePort(oldPort);
@@ -878,20 +872,16 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             port: newPort
         });
 
-        // Enhanced cleanup process
         appendToLog('Cleaning up previous deployment directory...');
         try {
-            // Force remove with more aggressive options
             if (fs.existsSync(cloneDir)) {
                 await execPromise(`rm -rf "${cloneDir}"`, { timeout: 30000 });
                 appendToLog('Previous directory removed successfully.');
             }
         } catch (cleanupError) {
             appendToLog(`Cleanup warning: ${cleanupError.message}`);
-            // Continue anyway, sometimes this still works
         }
 
-        // Wait a moment for filesystem to catch up
         await new Promise(resolve => setTimeout(resolve, 1000));
         
         const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
@@ -1090,14 +1080,19 @@ app.post('/api/deployments/:repoName/domain', ensureAuthenticated, ensureEmailPr
         if (!deployment) {
             return res.status(404).json({ error: 'Deployment not found.' });
         }
+        
+        const trimmedDomain = customDomain ? customDomain.trim() : null;
 
-        if (customDomain && !/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(customDomain)) {
-            return res.status(400).json({ error: 'Invalid domain format provided.' });
-        }
+        // --- FIX: Handle empty domain input gracefully ---
+        if (trimmedDomain) {
+            // Validate the domain format only if it's not empty
+            if (!/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmedDomain)) {
+                return res.status(400).json({ error: 'Invalid domain format provided.' });
+            }
 
-        if (customDomain) {
+            // Check if the domain is already in use by another deployment
             const existingDeployment = await Deployment.findOne({ 
-                customDomain,
+                customDomain: trimmedDomain,
                 _id: { $ne: deployment._id }
             });
             if (existingDeployment) {
@@ -1106,16 +1101,16 @@ app.post('/api/deployments/:repoName/domain', ensureAuthenticated, ensureEmailPr
         }
 
         const oldDomain = deployment.customDomain;
-        deployment.customDomain = customDomain || null;
+        deployment.customDomain = trimmedDomain || null; // Set to null if empty
         await deployment.save();
         
-        if (customDomain && customDomain !== oldDomain && req.user.email) {
-            const { subject, html } = EmailTemplates.domainConnected(req.user.username, deployment.repoName, customDomain);
+        if (trimmedDomain && trimmedDomain !== oldDomain && req.user.email) {
+            const { subject, html } = EmailTemplates.domainConnected(req.user.username, deployment.repoName, trimmedDomain);
             await sendEmail({ to: req.user.email, subject, html });
         }
 
         res.json({ 
-            message: customDomain ? `Custom domain set to ${customDomain}` : 'Custom domain removed',
+            message: trimmedDomain ? `Custom domain set to ${trimmedDomain}` : 'Custom domain removed',
             deployment: {
                 ...deployment.toObject(),
                 subdomainUrl: `https://${deployment.subdomain}.${BASE_DOMAIN}`
@@ -1124,6 +1119,10 @@ app.post('/api/deployments/:repoName/domain', ensureAuthenticated, ensureEmailPr
 
     } catch (error) {
         console.error('Error setting custom domain:', error);
+        // Check for duplicate key error from the database
+        if (error.code === 11000) {
+             return res.status(409).json({ error: 'This domain is already in use.' });
+        }
         res.status(500).json({ error: 'Failed to set custom domain.' });
     }
 });
