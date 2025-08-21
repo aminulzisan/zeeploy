@@ -1442,9 +1442,15 @@
                 const statusIndicator = document.getElementById('domain-status-indicator');
                 statusIndicator.innerHTML = `<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`;
                 try {
-                    const { overall } = await api.checkDomainStatus(domain);
+                    const cnameRecords = await api.checkDomainStatus(domain);
+                    
+                    let overallStatus = 'dns_pending';
+                    if (cnameRecords.some(cname => cname.includes(BASE_DOMAIN))) {
+                        overallStatus = 'live';
+                    }
+
                     let statusText = '', statusColor = '', statusIcon = '';
-                    switch (overall) {
+                    switch (overallStatus) {
                         case 'live': statusText = 'Live'; statusColor = 'text-green-400'; statusIcon = 'fa-check-circle'; break;
                         case 'ssl_pending': statusText = 'SSL Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
                         case 'dns_pending': statusText = 'DNS Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
