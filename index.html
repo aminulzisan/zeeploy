@@ -2,56 +2,53 @@
 <html lang="en">
 
 <head>
-   <!-- Core -->
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<title>Zeeploy | Next-Gen Cloud Hosting & Deployment Platform</title>
-<meta name="description" content="Zeeploy is a next-gen PaaS cloud hosting and deployment platform. Deploy apps instantly, scale automatically, and manage your cloud infrastructure with ease.">
-<meta name="keywords" content="zeeploy, cloud hosting, paas platform, cloud deployment, scalable cloud, app deployment, devops tools, ci cd automation, managed hosting, cloud infrastructure, web app hosting, docker deployment">
-<meta name="robots" content="index, follow">
+    <title>Zeeploy | Next-Gen Cloud Hosting & Deployment Platform</title>
+    <meta name="description"
+        content="Zeeploy is a next-gen PaaS cloud hosting and deployment platform. Deploy apps instantly, scale automatically, and manage your cloud infrastructure with ease.">
+    <meta name="keywords"
+        content="zeeploy, cloud hosting, paas platform, cloud deployment, scalable cloud, app deployment, devops tools, ci cd automation, managed hosting, cloud infrastructure, web app hosting, docker deployment">
+    <meta name="robots" content="index, follow">
 
-<!-- Canonical -->
-<link rel="canonical" href="https://zeeploy.xyz">
+    <link rel="canonical" href="https://zeeploy.xyz">
 
-<!-- Favicon -->
-<link rel="icon" href="https://i.postimg.cc/P5Gb84ch/cropped-circle-image.png" type="image/png">
+    <link rel="icon" href="https://i.postimg.cc/P5Gb84ch/cropped-circle-image.png" type="image/png">
 
-<!-- Open Graph -->
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://zeeploy.xyz">
-<meta property="og:title" content="Zeeploy | Next-Gen Cloud Hosting & Deployment Platform">
-<meta property="og:description" content="Deploy, scale, and manage your applications effortlessly with Zeeploy's next-gen cloud hosting and deployment solutions.">
-<meta property="og:image" content="https://i.postimg.cc/B64DK41S/20250821-095911.jpg">
-<meta property="og:image:alt" content="Zeeploy cloud hosting & deployment preview">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://zeeploy.xyz">
+    <meta property="og:title" content="Zeeploy | Next-Gen Cloud Hosting & Deployment Platform">
+    <meta property="og:description"
+        content="Deploy, scale, and manage your applications effortlessly with Zeeploy's next-gen cloud hosting and deployment solutions.">
+    <meta property="og:image" content="https://i.postimg.cc/B64DK41S/20250821-095911.jpg">
+    <meta property="og:image:alt" content="Zeeploy cloud hosting & deployment preview">
 
-<!-- Twitter -->
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Zeeploy | Next-Gen Cloud Hosting & Deployment Platform">
-<meta name="twitter:description" content="Deploy apps faster, scale smarter, and manage infrastructure with Zeeploy Cloud.">
-<meta name="twitter:image" content="https://i.postimg.cc/B64DK41S/20250821-095911.jpg">
-<meta name="twitter:image:alt" content="Zeeploy cloud hosting & deployment preview">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Zeeploy | Next-Gen Cloud Hosting & Deployment Platform">
+    <meta name="twitter:description" content="Deploy apps faster, scale smarter, and manage infrastructure with Zeeploy Cloud.">
+    <meta name="twitter:image" content="https://i.postimg.cc/B64DK41S/20250821-095911.jpg">
+    <meta name="twitter:image:alt" content="Zeeploy cloud hosting & deployment preview">
 
-<!-- Structured Data (no social links, no site-search) -->
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Organization",
-  "name": "Zeeploy",
-  "url": "https://zeeploy.xyz",
-  "logo": "https://i.postimg.cc/P5Gb84ch/cropped-circle-image.png",
-  "description": "Zeeploy is a next-gen cloud hosting and deployment platform."
-}
-</script>
+    <script type="application/ld+json">
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Zeeploy",
+          "url": "https://zeeploy.xyz",
+          "logo": "https://i.postimg.cc/P5Gb84ch/cropped-circle-image.png",
+          "description": "Zeeploy is a next-gen cloud hosting and deployment platform."
+        }
+    </script>
+    <script type="application/ld+json">
+        {
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          "name": "Zeeploy",
+          "url": "https://zeeploy.xyz/"
+        }
+    </script>
 
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  "name": "Zeeploy",
-  "url": "https://zeeploy.xyz/"
-}
-</script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap"
@@ -75,7 +72,8 @@
             --glass-border: rgba(255, 255, 255, 0.08);
         }
 
-        html, body {
+        html,
+        body {
             overflow-x: hidden;
             scroll-behavior: smooth;
         }
@@ -92,24 +90,159 @@
         }
 
         /* Custom scrollbar */
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); border-radius: 10px; }
-        ::-webkit-scrollbar-thumb { background: linear-gradient(to bottom, var(--primary), var(--secondary)); border-radius: 10px; }
-        ::-webkit-scrollbar-thumb:hover { background: linear-gradient(to bottom, var(--primary-light), var(--secondary-light)); }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(to bottom, var(--primary), var(--secondary));
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(to bottom, var(--primary-light), var(--secondary-light));
+        }
 
         /* Animations */
-        @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
-        @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-15px); } 100% { transform: translateY(0px); } }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes slideInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(139, 92, 246, 0); } 100% { box-shadow: 0 0 0 0 rgba(139, 92, 246, 0); } }
-        @keyframes shimmer { 0% { background-position: -1000px 0; } 100% { background-position: 1000px 0; } }
-        @keyframes slideInRight { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: translateX(0); } }
-        @keyframes slideInLeft { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: translateX(0); } }
-        @keyframes scaleIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
-        @keyframes glow { 0%, 100% { box-shadow: 0 0 5px rgba(139, 92, 246, 0.5); } 50% { box-shadow: 0 0 20px rgba(139, 92, 246, 0.8); } }
-        
+        @keyframes gradientBG {
+            0% {
+                background-position: 0% 50%;
+            }
+
+            50% {
+                background-position: 100% 50%;
+            }
+
+            100% {
+                background-position: 0% 50%;
+            }
+        }
+
+        @keyframes float {
+            0% {
+                transform: translateY(0px);
+            }
+
+            50% {
+                transform: translateY(-15px);
+            }
+
+            100% {
+                transform: translateY(0px);
+            }
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes slideInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.4);
+            }
+
+            70% {
+                box-shadow: 0 0 0 10px rgba(139, 92, 246, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(139, 92, 246, 0);
+            }
+        }
+
+        @keyframes shimmer {
+            0% {
+                background-position: -1000px 0;
+            }
+
+            100% {
+                background-position: 1000px 0;
+            }
+        }
+
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        @keyframes slideInLeft {
+            from {
+                opacity: 0;
+                transform: translateX(-30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        @keyframes scaleIn {
+            from {
+                opacity: 0;
+                transform: scale(0.9);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        @keyframes glow {
+            0%,
+            100% {
+                box-shadow: 0 0 5px rgba(139, 92, 246, 0.5);
+            }
+
+            50% {
+                box-shadow: 0 0 20px rgba(139, 92, 246, 0.8);
+            }
+        }
+
         .typewriter-cursor {
             display: inline-block;
             width: 3px;
@@ -121,132 +254,259 @@
         }
 
         @keyframes blink {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0; }
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0;
+            }
         }
 
         /* Utility classes */
-        .glass-panel { 
-            background: var(--glass); 
-            backdrop-filter: blur(16px); 
-            -webkit-backdrop-filter: blur(16px); 
-            border: 1px solid var(--glass-border); 
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.36); 
+        .glass-panel {
+            background: var(--glass);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.36);
             transition: all 0.3s ease;
         }
+
         .glass-panel:hover {
             box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
             transform: translateY(-2px);
         }
-        .card-gradient { 
-            background: linear-gradient(135deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.9) 100%); 
-            border: 1px solid rgba(255, 255, 255, 0.08); 
-            transition: all 0.3s ease; 
+
+        .card-gradient {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.9) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            transition: all 0.3s ease;
         }
-        .card-gradient:hover { 
-            transform: translateY(-5px) scale(1.02); 
-            box-shadow: 0 15px 30px rgba(109, 40, 217, 0.3); 
-            border-color: rgba(109, 40, 217, 0.3); 
+
+        .card-gradient:hover {
+            transform: translateY(-5px) scale(1.02);
+            box-shadow: 0 15px 30px rgba(109, 40, 217, 0.3);
+            border-color: rgba(109, 40, 217, 0.3);
         }
-        .status-running { background: rgba(74, 222, 128, 0.15); color: #4ade80; border-color: rgba(74, 222, 128, 0.3); }
-        .status-paused { background: rgba(250, 204, 21, 0.15); color: #facc15; border-color: rgba(250, 204, 21, 0.3); }
-        .status-failed { background: rgba(248, 113, 113, 0.15); color: #f87171; border-color: rgba(248, 113, 113, 0.3); }
-        .status-deploying { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border-color: rgba(56, 189, 248, 0.3); animation: pulse 2s infinite; }
-        .neon-text { text-shadow: 0 0 8px rgba(139, 92, 246, 0.7); }
-        .btn-primary { 
-            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); 
-            transition: all 0.3s ease; 
-            position: relative; 
-            overflow: hidden; 
+
+        .status-running {
+            background: rgba(74, 222, 128, 0.15);
+            color: #4ade80;
+            border-color: rgba(74, 222, 128, 0.3);
         }
-        .btn-primary::before { 
-            content: ''; 
-            position: absolute; 
-            top: 0; 
-            left: -100%; 
-            width: 100%; 
-            height: 100%; 
-            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent); 
-            transition: 0.5s; 
+
+        .status-paused {
+            background: rgba(250, 204, 21, 0.15);
+            color: #facc15;
+            border-color: rgba(250, 204, 21, 0.3);
         }
-        .btn-primary:hover::before { left: 100%; }
-        .btn-primary:hover { 
-            transform: translateY(-2px) scale(1.05); 
-            box-shadow: 0 8px 20px rgba(109, 40, 217, 0.4); 
+
+        .status-failed {
+            background: rgba(248, 113, 113, 0.15);
+            color: #f87171;
+            border-color: rgba(248, 113, 113, 0.3);
         }
-        .input-field { 
-            background: rgba(2, 6, 23, 0.5); 
-            border: 1px solid rgba(255, 255, 255, 0.08); 
-            transition: all 0.3s ease; 
+
+        .status-deploying {
+            background: rgba(56, 189, 248, 0.15);
+            color: #38bdf8;
+            border-color: rgba(56, 189, 248, 0.3);
+            animation: pulse 2s infinite;
         }
-        .input-field:focus { 
-            border-color: var(--primary-light); 
-            box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.3); 
+
+        .neon-text {
+            text-shadow: 0 0 8px rgba(139, 92, 246, 0.7);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: 0.5s;
+        }
+
+        .btn-primary:hover::before {
+            left: 100%;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 8px 20px rgba(109, 40, 217, 0.4);
+        }
+
+        .input-field {
+            background: rgba(2, 6, 23, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            transition: all 0.3s ease;
+        }
+
+        .input-field:focus {
+            border-color: var(--primary-light);
+            box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.3);
             transform: scale(1.02);
         }
-        
-        .floating-shapes { 
-            position: absolute; 
-            width: 100%; 
-            height: 100%; 
-            top: 0; 
-            left: 0; 
-            overflow: hidden; 
-            z-index: 0; 
-        }
-        .floating-shapes div { 
-            position: absolute; 
-            border-radius: 50%; 
-            opacity: 0.1; 
-            animation: float 20s infinite linear; 
-        }
-        .floating-shapes div:nth-child(1) { width: 80px; height: 80px; background: var(--primary); top: 20%; left: 10%; animation-duration: 25s; }
-        .floating-shapes div:nth-child(2) { width: 120px; height: 120px; background: var(--secondary); top: 60%; left: 80%; animation-duration: 20s; animation-delay: 2s; }
-        .floating-shapes div:nth-child(3) { width: 60px; height: 60px; background: var(--accent); top: 70%; left: 15%; animation-duration: 15s; animation-delay: 1s; }
-        .floating-shapes div:nth-child(4) { width: 100px; height: 100px; background: var(--primary-light); top: 30%; left: 70%; animation-duration: 30s; animation-delay: 3s; }
 
-        .hero-text { 
-            font-size: clamp(2.5rem, 5vw, 4.5rem); 
-            line-height: 1.1; 
-            font-weight: 800; 
-            background: linear-gradient(to right, #f8fafc, #c7d2fe, #a5b4fc, #818cf8, #6366f1); 
-            -webkit-background-clip: text; 
-            background-clip: text; 
-            color: transparent; 
-            animation: gradientBG 8s ease infinite; 
-            background-size: 300% 300%; 
+        .floating-shapes {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            overflow: hidden;
+            z-index: 0;
         }
-        
-        .terminal-effect { 
-            background: #01050f; 
-            border: 1px solid rgba(66, 75, 109, 0.3); 
-            box-shadow: 0 0 20px rgba(66, 75, 109, 0.2); 
-            font-family: 'Fira Code', monospace; 
-            position: relative; 
-            overflow: hidden; 
+
+        .floating-shapes div {
+            position: absolute;
+            border-radius: 50%;
+            opacity: 0.1;
+            animation: float 20s infinite linear;
         }
-        .terminal-header { 
-            background: #1e293b; 
-            padding: 0.75rem 1rem; 
-            display: flex; 
-            align-items: center; 
-            gap: 0.5rem; 
+
+        .floating-shapes div:nth-child(1) {
+            width: 80px;
+            height: 80px;
+            background: var(--primary);
+            top: 20%;
+            left: 10%;
+            animation-duration: 25s;
         }
-        .terminal-dot { width: 12px; height: 12px; border-radius: 50%; }
-        .terminal-body { padding: 1.5rem; height: 300px; overflow-y: auto; }
-        .terminal-line { display: flex; align-items: center; }
-        .terminal-line .prompt { color: #4ade80; margin-right: 0.5rem; }
-        .terminal-line .command { color: #f8fafc; }
-        .terminal-line .output { color: #94a3b8; }
-        .terminal-cursor { display: inline-block; width: 8px; height: 1.2em; background: #f8fafc; animation: blink 1s infinite; vertical-align: middle; }
+
+        .floating-shapes div:nth-child(2) {
+            width: 120px;
+            height: 120px;
+            background: var(--secondary);
+            top: 60%;
+            left: 80%;
+            animation-duration: 20s;
+            animation-delay: 2s;
+        }
+
+        .floating-shapes div:nth-child(3) {
+            width: 60px;
+            height: 60px;
+            background: var(--accent);
+            top: 70%;
+            left: 15%;
+            animation-duration: 15s;
+            animation-delay: 1s;
+        }
+
+        .floating-shapes div:nth-child(4) {
+            width: 100px;
+            height: 100px;
+            background: var(--primary-light);
+            top: 30%;
+            left: 70%;
+            animation-duration: 30s;
+            animation-delay: 3s;
+        }
+
+        .hero-text {
+            font-size: clamp(2.5rem, 5vw, 4.5rem);
+            line-height: 1.1;
+            font-weight: 800;
+            background: linear-gradient(to right, #f8fafc, #c7d2fe, #a5b4fc, #818cf8, #6366f1);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            animation: gradientBG 8s ease infinite;
+            background-size: 300% 300%;
+        }
+
+        .terminal-effect {
+            background: #01050f;
+            border: 1px solid rgba(66, 75, 109, 0.3);
+            box-shadow: 0 0 20px rgba(66, 75, 109, 0.2);
+            font-family: 'Fira Code', monospace;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .terminal-header {
+            background: #1e293b;
+            padding: 0.75rem 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .terminal-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .terminal-body {
+            padding: 1.5rem;
+            height: 300px;
+            overflow-y: auto;
+        }
+
+        .terminal-line {
+            display: flex;
+            align-items: center;
+        }
+
+        .terminal-line .prompt {
+            color: #4ade80;
+            margin-right: 0.5rem;
+        }
+
+        .terminal-line .command {
+            color: #f8fafc;
+        }
+
+        .terminal-line .output {
+            color: #94a3b8;
+        }
+
+        .terminal-cursor {
+            display: inline-block;
+            width: 8px;
+            height: 1.2em;
+            background: #f8fafc;
+            animation: blink 1s infinite;
+            vertical-align: middle;
+        }
 
         /* Enhanced animations */
-        .slideInUp { animation: slideInUp 0.7s ease-out forwards; }
-        .slideInRight { animation: slideInRight 0.7s ease-out forwards; }
-        .slideInLeft { animation: slideInLeft 0.7s ease-out forwards; }
-        .scaleIn { animation: scaleIn 0.7s ease-out forwards; }
-        .fadeIn { animation: fadeIn 0.7s ease-out forwards; }
-        .glow { animation: glow 2s infinite; }
+        .slideInUp {
+            animation: slideInUp 0.7s ease-out forwards;
+        }
+
+        .slideInRight {
+            animation: slideInRight 0.7s ease-out forwards;
+        }
+
+        .slideInLeft {
+            animation: slideInLeft 0.7s ease-out forwards;
+        }
+
+        .scaleIn {
+            animation: scaleIn 0.7s ease-out forwards;
+        }
+
+        .fadeIn {
+            animation: fadeIn 0.7s ease-out forwards;
+        }
+
+        .glow {
+            animation: glow 2s infinite;
+        }
 
         /* Skeleton loading */
         .skeleton {
@@ -272,14 +532,31 @@
             opacity: 0;
             transition: all 0.3s ease;
         }
+
         .notification.show {
             transform: translateY(0);
             opacity: 1;
         }
-        .notification.success { background: rgba(74, 222, 128, 0.9); color: white; }
-        .notification.error { background: rgba(248, 113, 113, 0.9); color: white; }
-        .notification.warning { background: rgba(250, 204, 21, 0.9); color: white; }
-        .notification.info { background: rgba(56, 189, 248, 0.9); color: white; }
+
+        .notification.success {
+            background: rgba(74, 222, 128, 0.9);
+            color: white;
+        }
+
+        .notification.error {
+            background: rgba(248, 113, 113, 0.9);
+            color: white;
+        }
+
+        .notification.warning {
+            background: rgba(250, 204, 21, 0.9);
+            color: white;
+        }
+
+        .notification.info {
+            background: rgba(56, 189, 248, 0.9);
+            color: white;
+        }
 
         /* Enhanced tabs */
         .tabs button.active {
@@ -294,10 +571,23 @@
             border-left: 3px solid transparent;
             transition: all 0.2s ease;
         }
-        .log-line.info { border-left-color: rgba(56, 189, 248, 0.5); }
-        .log-line.success { border-left-color: rgba(74, 222, 128, 0.5); }
-        .log-line.warning { border-left-color: rgba(250, 204, 21, 0.5); }
-        .log-line.error { border-left-color: rgba(248, 113, 113, 0.5); }
+
+        .log-line.info {
+            border-left-color: rgba(56, 189, 248, 0.5);
+        }
+
+        .log-line.success {
+            border-left-color: rgba(74, 222, 128, 0.5);
+        }
+
+        .log-line.warning {
+            border-left-color: rgba(250, 204, 21, 0.5);
+        }
+
+        .log-line.error {
+            border-left-color: rgba(248, 113, 113, 0.5);
+        }
+
         .log-line:hover {
             background: rgba(255, 255, 255, 0.03);
         }
@@ -312,6 +602,7 @@
             margin-right: 0.5rem;
             position: relative;
         }
+
         .live-indicator::after {
             content: '';
             position: absolute;
@@ -328,6 +619,7 @@
         .btn-icon {
             transition: all 0.3s ease;
         }
+
         .btn-icon:hover {
             transform: scale(1.1);
         }
@@ -336,6 +628,7 @@
         .service-card {
             transition: all 0.3s ease;
         }
+
         .service-card:hover {
             transform: translateY(-5px);
             box-shadow: 0 15px 30px rgba(0, 0, 0, 0.2);
@@ -353,6 +646,7 @@
             transform: translateY(-10px);
             transition: all 0.3s ease;
         }
+
         .dropdown.show {
             opacity: 1;
             visibility: visible;
@@ -362,7 +656,6 @@
 </head>
 
 <body class="min-h-screen">
-    <!-- MODALS AND OTHER UI ELEMENTS -->
     <div id="confirmation-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
         <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
         <div class="glass-panel rounded-xl p-6 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
@@ -378,13 +671,13 @@
         </div>
     </div>
 
-    <!-- NEW: Email Prompt Modal -->
     <div id="email-prompt-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
         <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
         <div class="glass-panel rounded-xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
             id="email-prompt-modal-content">
             <h2 class="text-3xl font-bold mb-3 text-center text-white">One Last Step!</h2>
-            <p class="text-slate-300 mb-6 text-center">Please provide your email address to continue. We'll send you important notifications about your deployments.</p>
+            <p class="text-slate-300 mb-6 text-center">Please provide your email address to continue. We'll send you
+                important notifications about your deployments.</p>
             <form id="email-prompt-form">
                 <div class="mb-4">
                     <label for="email-input" class="sr-only">Email Address</label>
@@ -392,7 +685,8 @@
                         class="input-field w-full px-4 py-3 rounded-lg text-lg text-center">
                 </div>
                 <p id="email-error-message" class="text-red-400 text-sm text-center mb-4 h-5"></p>
-                <button type="submit" id="email-submit-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">
+                <button type="submit" id="email-submit-btn"
+                    class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">
                     Continue
                 </button>
             </form>
@@ -406,25 +700,34 @@
             <h2 class="text-3xl font-bold mb-4 text-center text-white">Upgrade to Pro</h2>
             <p class="text-slate-300 mb-8 text-center">Unlock all features and take your projects to the next level.</p>
             <ul class="space-y-4 mb-8">
-                <li class="flex items-center space-x-3"><i class="fas fa-check-circle text-green-400"></i><span>Deploy up to <strong>5 applications</strong></span></li>
-                <li class="flex items-center space-x-3"><i class="fas fa-check-circle text-green-400"></i><span><strong>Unlimited</strong> bandwidth</span></li>
-                <li class="flex items-center space-x-3"><i class="fas fa-check-circle text-green-400"></i><span><strong>No usage limits</strong></span></li>
-                 <li class="flex items-center space-x-3"><i class="fas fa-check-circle text-green-400"></i><span><strong>Pro support</strong> from admin</span></li>
+                <li class="flex items-center space-x-3"><i class="fas fa-check-circle text-green-400"></i><span>Deploy
+                        up to <strong>5 applications</strong></span></li>
+                <li class="flex items-center space-x-3"><i class="fas fa-check-circle text-green-400"></i><span><strong>Unlimited</strong>
+                        bandwidth</span></li>
+                <li class="flex items-center space-x-3"><i class="fas fa-check-circle text-green-400"></i><span><strong>No
+                            usage limits</strong></span></li>
+                <li class="flex items-center space-x-3"><i class="fas fa-check-circle text-green-400"></i><span><strong>Pro
+                            support</strong> from admin</span></li>
             </ul>
-            <div class="text-center mb-6"><span class="text-4xl font-bold">$3</span><span class="text-slate-400">/ month</span></div>
+            <div class="text-center mb-6"><span class="text-4xl font-bold">$3</span><span class="text-slate-400">/
+                    month</span></div>
             <div class="flex flex-col items-center space-y-4">
-                <button id="subscribe-now-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">Subscribe Now</button>
-                <button id="subscription-cancel-btn" class="text-slate-400 hover:text-white transition-colors">Maybe later</button>
+                <button id="subscribe-now-btn"
+                    class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">Subscribe Now</button>
+                <button id="subscription-cancel-btn" class="text-slate-400 hover:text-white transition-colors">Maybe
+                    later</button>
             </div>
         </div>
     </div>
     <div id="plan-details-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
         <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" id="plan-details-overlay"></div>
-        <div class="glass-panel rounded-xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="plan-details-modal-content">
+        <div class="glass-panel rounded-xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
+            id="plan-details-modal-content">
             <h2 id="plan-modal-title" class="text-3xl font-bold mb-4 text-center text-white"></h2>
             <p class="text-slate-300 mb-8 text-center">Here are the features included in your current plan.</p>
             <ul id="plan-modal-features" class="space-y-4 mb-8"></ul>
-            <div class="flex flex-col items-center space-y-4"><button id="plan-details-close-btn" class="text-slate-400 hover:text-white transition-colors">Close</button></div>
+            <div class="flex flex-col items-center space-y-4"><button id="plan-details-close-btn"
+                    class="text-slate-400 hover:text-white transition-colors">Close</button></div>
         </div>
     </div>
     <div id="loading-indicator" class="fixed inset-0 z-50 flex items-center justify-center bg-darker">
@@ -434,53 +737,85 @@
         </div>
     </div>
 
-    <!-- Notification container -->
     <div id="notification-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
 
-    <!-- LOGIN / LANDING VIEW -->
     <div id="login-view" class="relative">
         <div class="floating-shapes">
-            <div></div><div></div><div></div><div></div>
+            <div></div>
+            <div></div>
+            <div></div>
+            <div></div>
         </div>
         <div class="min-h-screen flex items-center justify-center p-6 lg:p-12 relative z-10">
             <div class="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
                 <div class="text-left slideInLeft">
                     <div class="mb-8">
-                        <div class="w-16 h-16 rounded-xl bg-gradient-to-br from-purple-600 to-cyan-500 flex items-center justify-center text-white text-2xl font-bold mb-4 scaleIn">Z</div>
+                        <div
+                            class="w-16 h-16 rounded-xl bg-gradient-to-br from-purple-600 to-cyan-500 flex items-center justify-center text-white text-2xl font-bold mb-4 scaleIn">
+                            Z</div>
                         <h1 class="hero-text mb-4 h-28 md:h-36">
-                            Deploy 
-                            <span id="typewriter-text" class="text-cyan-300" data-words='["with Speed.", "with Ease.", "with Confidence."]'></span>
+                            Deploy
+                            <span id="typewriter-text" class="text-cyan-300"
+                                data-words='["with Speed.", "with Ease.", "with Confidence."]'></span>
                             <span class="typewriter-cursor"></span>
                         </h1>
-                        <p class="text-xl text-slate-300 mb-8">The next-generation cloud deployment platform that makes deploying applications effortless and lightning fast.</p>
+                        <p class="text-xl text-slate-300 mb-8">The next-generation cloud deployment platform that makes
+                            deploying applications effortless and lightning fast.</p>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div class="flex items-start text-slate-300 slideInUp" style="animation-delay: 0.1s"><i class="fas fa-bolt text-purple-400 mt-1 mr-3"></i><div><span class="block text-lg font-semibold text-white">Instant Deployments</span><span class="block text-sm text-slate-400">Get your code live in seconds.</span></div></div>
-                            <div class="flex items-start text-slate-300 slideInUp" style="animation-delay: 0.2s"><i class="fas fa-shield-alt text-cyan-400 mt-1 mr-3"></i><div><span class="block text-lg font-semibold text-white">Secure by Default</span><span class="block text-sm text-slate-400">Automatic SSL and isolated environments.</span></div></div>
-                            <div class="flex items-start text-slate-300 slideInUp" style="animation-delay: 0.3s"><i class="fas fa-infinity text-pink-400 mt-1 mr-3"></i><div><span class="block text-lg font-semibold text-white">Built for Scale</span><span class="block text-sm text-slate-400">Our infrastructure grows with you.</span></div></div>
-                            <div class="flex items-start text-slate-300 slideInUp" style="animation-delay: 0.4s"><i class="fas fa-cog text-orange-400 mt-1 mr-3"></i><div><span class="block text-lg font-semibold text-white">Zero Configuration</span><span class="block text-sm text-slate-400">Deploy from your repo without setup.</span></div></div>
+                            <div class="flex items-start text-slate-300 slideInUp" style="animation-delay: 0.1s"><i
+                                    class="fas fa-bolt text-purple-400 mt-1 mr-3"></i>
+                                <div><span class="block text-lg font-semibold text-white">Instant Deployments</span><span
+                                        class="block text-sm text-slate-400">Get your code live in seconds.</span></div>
+                            </div>
+                            <div class="flex items-start text-slate-300 slideInUp" style="animation-delay: 0.2s"><i
+                                    class="fas fa-shield-alt text-cyan-400 mt-1 mr-3"></i>
+                                <div><span class="block text-lg font-semibold text-white">Secure by Default</span><span
+                                        class="block text-sm text-slate-400">Automatic SSL and isolated
+                                        environments.</span></div>
+                            </div>
+                            <div class="flex items-start text-slate-300 slideInUp" style="animation-delay: 0.3s"><i
+                                    class="fas fa-infinity text-pink-400 mt-1 mr-3"></i>
+                                <div><span class="block text-lg font-semibold text-white">Built for Scale</span><span
+                                        class="block text-sm text-slate-400">Our infrastructure grows with you.</span>
+                                </div>
+                            </div>
+                            <div class="flex items-start text-slate-300 slideInUp" style="animation-delay: 0.4s"><i
+                                    class="fas fa-cog text-orange-400 mt-1 mr-3"></i>
+                                <div><span class="block text-lg font-semibold text-white">Zero Configuration</span><span
+                                        class="block text-sm text-slate-400">Deploy from your repo without
+                                        setup.</span></div>
+                            </div>
                         </div>
                     </div>
                 </div>
                 <div class="glass-panel rounded-2xl p-8 slideInRight">
                     <div class="flex justify-center mb-8">
                         <div class="relative">
-                            <div class="w-24 h-24 rounded-2xl bg-gradient-to-br from-purple-600 to-cyan-500 flex items-center justify-center text-white text-4xl font-bold scaleIn" style="animation-delay: 0.2s">Z</div>
-                            <div class="absolute -inset-2 bg-gradient-to-br from-purple-600 to-cyan-500 rounded-2xl opacity-20 blur-lg"></div>
+                            <div class="w-24 h-24 rounded-2xl bg-gradient-to-br from-purple-600 to-cyan-500 flex items-center justify-center text-white text-4xl font-bold scaleIn"
+                                style="animation-delay: 0.2s">Z</div>
+                            <div class="absolute -inset-2 bg-gradient-to-br from-purple-600 to-cyan-500 rounded-2xl opacity-20 blur-lg">
+                            </div>
                         </div>
                     </div>
-                    <h2 class="text-3xl font-bold text-center text-white mb-2">Welcome to <span class="text-white font-bold">zeeploy</span></h2>
+                    <h2 class="text-3xl font-bold text-center text-white mb-2">Welcome to <span
+                            class="text-white font-bold">zeeploy</span></h2>
                     <p class="text-slate-400 text-center mb-8">Sign in to deploy your applications</p>
-                    <a href="/auth/github" class="group relative overflow-hidden inline-flex items-center justify-center w-full space-x-3 bg-slate-800/50 hover:bg-slate-800/70 text-white py-4 px-6 rounded-xl text-lg font-semibold transition-all border border-slate-700 hover:border-purple-500/30 hover:shadow-lg hover:shadow-purple-500/20 scaleIn" style="animation-delay: 0.3s">
+                    <a href="/auth/github"
+                        class="group relative overflow-hidden inline-flex items-center justify-center w-full space-x-3 bg-slate-800/50 hover:bg-slate-800/70 text-white py-4 px-6 rounded-xl text-lg font-semibold transition-all border border-slate-700 hover:border-purple-500/30 hover:shadow-lg hover:shadow-purple-500/20 scaleIn"
+                        style="animation-delay: 0.3s">
                         <i class="fab fa-github text-2xl"></i><span>Continue with GitHub</span>
                     </a>
-                    <div class="mt-6 text-center text-slate-400 text-sm">By continuing, you agree to our <a href="#" class="text-purple-400 hover:text-purple-300">Terms of Service</a></div>
+                    <div class="mt-6 text-center text-slate-400 text-sm">By continuing, you agree to our <a href="#"
+                            class="text-purple-400 hover:text-purple-300">Terms of Service</a></div>
                 </div>
             </div>
         </div>
         <div class="py-20 px-6 lg:px-12 relative z-10">
             <div class="max-w-5xl mx-auto text-center">
                 <h2 class="text-3xl md:text-4xl font-bold mb-4 slideInUp">A Radically Simple Workflow</h2>
-                <p class="text-lg text-slate-400 mb-12 max-w-2xl mx-auto slideInUp" style="animation-delay: 0.1s">From your repository to a global audience in just three simple steps. We handle the hard parts so you can focus on your code.</p>
+                <p class="text-lg text-slate-400 mb-12 max-w-2xl mx-auto slideInUp" style="animation-delay: 0.1s">From your
+                    repository to a global audience in just three simple steps. We handle the hard parts so you can focus on
+                    your code.</p>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
                     <div class="card-gradient p-8 rounded-xl text-left slideInUp" style="animation-delay: 0.2s">
                         <div class="text-4xl font-bold text-purple-400 mb-4">01</div>
@@ -490,12 +825,14 @@
                     <div class="card-gradient p-8 rounded-xl text-left slideInUp" style="animation-delay: 0.3s">
                         <div class="text-4xl font-bold text-cyan-400 mb-4">02</div>
                         <h3 class="text-xl font-semibold mb-2">Configure Commands</h3>
-                        <p class="text-slate-400">Tell us how to build and start your app. We'll auto-detect the framework.</p>
+                        <p class="text-slate-400">Tell us how to build and start your app. We'll auto-detect the
+                            framework.</p>
                     </div>
                     <div class="card-gradient p-8 rounded-xl text-left slideInUp" style="animation-delay: 0.4s">
                         <div class="text-4xl font-bold text-pink-400 mb-4">03</div>
                         <h3 class="text-xl font-semibold mb-2">Deploy & Scale</h3>
-                        <p class="text-slate-400">Click deploy and watch the magic happen. Your app is live on a global network.</p>
+                        <p class="text-slate-400">Click deploy and watch the magic happen. Your app is live on a global
+                            network.</p>
                     </div>
                 </div>
             </div>
@@ -514,73 +851,129 @@
         </div>
     </div>
 
-    <!-- MAIN APP SHELL -->
     <div id="app-shell" class="hidden min-h-screen flex flex-col">
-        <!-- Navigation -->
-        <nav class="glass-panel border-b border-slate-800/50 px-4 sm:px-6 py-3 flex justify-between items-center sticky top-0 z-40">
+        <nav
+            class="glass-panel border-b border-slate-800/50 px-4 sm:px-6 py-3 flex justify-between items-center sticky top-0 z-40">
             <div class="flex items-center space-x-2 sm:space-x-6">
                 <a href="#" id="nav-brand" class="text-2xl font-bold text-white flex items-center">
                     <span>zeeploy</span>
                 </a>
                 <div class="hidden md:flex items-center space-x-6 text-slate-300">
-                    <a href="#" class="hover:text-white transition-colors flex items-center space-x-1 group"><i class="fas fa-layer-group text-sm opacity-70 group-hover:opacity-100 transition-opacity"></i><span>Templates</span></a>
-                    <a href="#" class="hover:text-white transition-colors flex items-center space-x-1 group"><i class="fas fa-chart-line text-sm opacity-70 group-hover:opacity-100 transition-opacity"></i><span>Analytics</span></a>
+                    <a href="#"
+                        class="hover:text-white transition-colors flex items-center space-x-1 group"><i
+                            class="fas fa-layer-group text-sm opacity-70 group-hover:opacity-100 transition-opacity"></i><span>Templates</span></a>
+                    <a href="#"
+                        class="hover:text-white transition-colors flex items-center space-x-1 group"><i
+                            class="fas fa-chart-line text-sm opacity-70 group-hover:opacity-100 transition-opacity"></i><span>Analytics</span></a>
                 </div>
             </div>
             <div class="flex items-center space-x-2 sm:space-x-4">
-                <button id="upgrade-btn" class="hidden btn-primary text-white px-3 py-2 text-sm sm:px-4 rounded-lg font-semibold items-center space-x-2 animate-pulse"><i class="fas fa-rocket"></i><span class="hidden sm:inline">Upgrade to Pro</span></button>
-                <div id="user-status-badge" class="text-xs font-bold uppercase px-3 py-1 rounded-full bg-slate-800/50 border cursor-pointer transition-all hover:scale-105"></div>
+                <button id="upgrade-btn"
+                    class="hidden btn-primary text-white px-3 py-2 text-sm sm:px-4 rounded-lg font-semibold items-center space-x-2 animate-pulse"><i
+                        class="fas fa-rocket"></i><span class="hidden sm:inline">Upgrade to Pro</span></button>
+                <div id="user-status-badge"
+                    class="text-xs font-bold uppercase px-3 py-1 rounded-full bg-slate-800/50 border cursor-pointer transition-all hover:scale-105">
+                </div>
                 <div id="user-info" class="flex items-center space-x-2 text-slate-300 hover:text-white cursor-pointer transition-colors">
-                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-cyan-400 flex items-center justify-center text-white font-semibold text-sm"></div>
+                    <div
+                        class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-cyan-400 flex items-center justify-center text-white font-semibold text-sm">
+                    </div>
                     <span class="hidden md:inline font-medium"></span>
                 </div>
-                <a href="/api/logout" class="text-slate-400 hover:text-white transition-colors p-2 rounded-full hover:bg-slate-800/50"><i class="fas fa-sign-out-alt text-lg"></i></a>
+                <a href="/api/logout" class="text-slate-400 hover:text-white transition-colors p-2 rounded-full hover:bg-slate-800/50"><i
+                        class="fas fa-sign-out-alt text-lg"></i></a>
             </div>
         </nav>
 
         <main class="flex-1 p-4 sm:p-6 md:p-8">
-            <!-- DASHBOARD VIEW -->
             <div id="dashboard-view" class="max-w-7xl mx-auto hidden">
                 <div class="mb-8 slideInUp">
                     <h1 class="text-3xl md:text-4xl font-bold text-white mb-2">Your Deployments</h1>
                     <p class="text-slate-400">Manage and monitor all your deployed applications</p>
                 </div>
-                <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 slideInUp" style="animation-delay: 0.1s">
-                    <div class="relative w-full md:w-1/3"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="project-search-input" placeholder="Search projects..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30"></div>
+                <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 slideInUp"
+                    style="animation-delay: 0.1s">
+                    <div class="relative w-full md:w-1/3"><i
+                            class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input
+                            type="text" id="project-search-input" placeholder="Search projects..."
+                            class="input-field w-full pl-10 pr-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30">
+                    </div>
                     <div class="flex items-center space-x-3 w-full md:w-auto">
-                        <div class="relative"><button class="flex items-center space-x-2 bg-slate-800/50 hover:bg-slate-800/70 text-slate-300 px-4 py-3 rounded-lg transition-colors border border-slate-700"><i class="fas fa-sort-amount-up text-sm opacity-70"></i><span>Created Time</span><i class="fas fa-chevron-down text-xs opacity-50"></i></button></div>
-                        <button id="new-deployment-btn" class="btn-primary text-white w-full md:w-auto px-6 py-3 rounded-lg font-semibold flex items-center justify-center space-x-2 group"><i class="fas fa-plus group-hover:rotate-90 transition-transform"></i><span>New Project</span></button>
+                        <div class="relative"><button
+                                class="flex items-center space-x-2 bg-slate-800/50 hover:bg-slate-800/70 text-slate-300 px-4 py-3 rounded-lg transition-colors border border-slate-700"><i
+                                    class="fas fa-sort-amount-up text-sm opacity-70"></i><span>Created
+                                    Time</span><i class="fas fa-chevron-down text-xs opacity-50"></i></button></div>
+                        <button id="new-deployment-btn"
+                            class="btn-primary text-white w-full md:w-auto px-6 py-3 rounded-lg font-semibold flex items-center justify-center space-x-2 group"><i
+                                class="fas fa-plus group-hover:rotate-90 transition-transform"></i><span>New
+                                Project</span></button>
                     </div>
                 </div>
                 <div id="deployments-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
             </div>
 
-            <!-- REPO SELECTION VIEW -->
             <div id="repo-selection-view" class="hidden max-w-4xl mx-auto">
-                <div class="mb-8"><button id="back-to-dashboard-btn" class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Projects</span></button></div>
+                <div class="mb-8"><button id="back-to-dashboard-btn"
+                        class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i
+                            class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back
+                            to Projects</span></button></div>
                 <div class="glass-panel rounded-xl p-6 mb-6">
                     <h2 class="text-2xl md:text-3xl font-bold mb-2 text-white">Select a Repository</h2>
                     <p class="text-slate-400 mb-6">Choose a GitHub repository to deploy</p>
-                    <div class="relative mb-6"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="repo-search-input" placeholder="Search repositories..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30"></div>
-                    <div class="glass-panel rounded-lg overflow-hidden"><ul id="repos-list" class="divide-y divide-slate-800/50 max-h-[60vh] overflow-y-auto"></ul></div>
+                    <div class="relative mb-6"><i
+                            class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input
+                            type="text" id="repo-search-input" placeholder="Search repositories..."
+                            class="input-field w-full pl-10 pr-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/30">
+                    </div>
+                    <div class="glass-panel rounded-lg overflow-hidden">
+                        <ul id="repos-list" class="divide-y divide-slate-800/50 max-h-[60vh] overflow-y-auto"></ul>
+                    </div>
                 </div>
             </div>
 
-            <!-- DETAILS VIEW -->
             <div id="details-view" class="hidden max-w-7xl mx-auto">
-                <div class="mb-6"><button id="back-to-dashboard-btn-2" class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Projects</span></button></div>
+                <div class="mb-6"><button id="back-to-dashboard-btn-2"
+                        class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i
+                            class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back
+                            to Projects</span></button></div>
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     <div class="lg:col-span-4 space-y-4">
                         <div id="service-card-container" class="glass-panel rounded-xl p-5 service-card"></div>
                         <div id="live-url-container" class="glass-panel rounded-xl p-5 hidden space-y-4"></div>
-                        <div class="glass-panel rounded-xl p-5"><h3 class="font-semibold text-lg mb-3 flex items-center space-x-2"><i class="fas fa-tachometer-alt text-sm text-cyan-400"></i><span>Quick Actions</span></h3><div class="space-y-2"><button id="redeploy-quick-btn" class="w-full text-left px-3 py-2 rounded-lg bg-slate-800/50 hover:bg-slate-800/70 transition-colors text-slate-300 hover:text-white flex items-center space-x-2 group"><i class="fas fa-code-branch text-xs opacity-70 group-hover:rotate-180 transition-transform"></i><span>Redeploy</span></button></div></div>
+                        <div class="glass-panel rounded-xl p-5">
+                            <h3 class="font-semibold text-lg mb-3 flex items-center space-x-2"><i
+                                    class="fas fa-tachometer-alt text-sm text-cyan-400"></i><span>Quick
+                                    Actions</span></h3>
+                            <div class="space-y-2">
+                                <button id="redeploy-quick-btn"
+                                    class="w-full text-left px-3 py-2 rounded-lg bg-slate-800/50 hover:bg-slate-800/70 transition-colors text-slate-300 hover:text-white flex items-center space-x-2 group"><i
+                                        class="fas fa-code-branch text-xs opacity-70 group-hover:rotate-180 transition-transform"></i><span>Redeploy</span></button>
+                            </div>
+                        </div>
                     </div>
                     <div class="lg:col-span-8 space-y-6">
-                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                            <div><h2 id="details-repo-name" class="text-2xl md:text-3xl font-bold text-white"></h2><div id="deploy-status-indicator" class="flex items-center text-sm mt-1"></div></div>
-                            <button id="deploy-redeploy-btn" class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center space-x-2 group"></button>
+                        <div
+                            class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                            <div>
+                                <h2 id="details-repo-name" class="text-2xl md:text-3xl font-bold text-white"></h2>
+                                <div id="deploy-status-indicator" class="flex items-center text-sm mt-1"></div>
+                            </div>
+                            <button id="deploy-redeploy-btn"
+                                class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center space-x-2 group"></button>
                         </div>
-                        <div class="glass-panel rounded-xl p-1"><div class="tabs flex overflow-x-auto"><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
+                        <div class="glass-panel rounded-xl p-1">
+                            <div class="tabs flex overflow-x-auto">
+                                <button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white active"
+                                    data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button>
+                                <button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white"
+                                    data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build
+                                    Settings</button>
+                                <button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white"
+                                    data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button>
+                                <button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white"
+                                    data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button>
+                            </div>
+                        </div>
                         <div id="deploy-logs-tab" class="tab-content">
                             <div class="terminal-effect rounded-lg overflow-hidden">
                                 <div class="terminal-header flex justify-between items-center">
@@ -598,12 +991,89 @@
                                         </button>
                                     </div>
                                 </div>
-                                <div id="logs-body" class="logs-body divide-y divide-slate-800/50 max-h-[60vh] overflow-y-auto font-mono text-sm p-4"></div>
+                                <div id="logs-body"
+                                    class="logs-body divide-y divide-slate-800/50 max-h-[60vh] overflow-y-auto font-mono text-sm p-4">
+                                </div>
                             </div>
                         </div>
-                        <div id="build-settings-tab" class="tab-content hidden"><div class="glass-panel rounded-xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-cogs text-cyan-400"></i><span>Build & Run Settings</span></h3><div class="space-y-6"><div class="form-group"><label for="custom-domain-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-globe text-xs opacity-70"></i><span>Custom Domain</span></label><div class="flex items-center space-x-2"><input type="text" id="custom-domain-input" placeholder="e.g., app.yourdomain.com" class="input-field w-full px-4 py-3 rounded-lg"><div id="domain-status-indicator" class="flex-shrink-0"></div></div><p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to <strong id="main-app-domain-text"></strong>.</p></div><div class="form-group"><label for="build-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-terminal text-xs opacity-70"></i><span>Build Command</span></label><input type="text" id="build-command-input" placeholder="e.g., npm install && npm run build" class="input-field w-full px-4 py-3 rounded-lg"><p class="mt-1 text-xs text-slate-500">Leave empty if no build step is needed</p></div><div class="form-group"><label for="start-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-play text-xs opacity-70"></i><span>Start Command</span></label><input type="text" id="start-command-input" placeholder="e.g., npm start or node dist/index.js" class="input-field w-full px-4 py-3 rounded-lg"><p class="mt-1 text-xs text-slate-500">Required to start your application</p></div></div></div></div>
-                        <div id="vars-tab" class="tab-content hidden"><div class="glass-panel rounded-xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div><form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3"><div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-2"><button type="submit" class="bg-cyan-600 hover:bg-cyan-700 text-white w-full px-4 py-3 rounded-lg font-semibold"><i class="fas fa-plus mr-1"></i> Add</button></div></form></div></div>
-                        <div id="settings-tab" class="tab-content hidden"><div class="glass-panel rounded-xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2 text-red-400"><i class="fas fa-exclamation-triangle"></i><span>Danger Zone</span></h3><div class="space-y-6"><div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><h4 class="font-semibold text-slate-300">Delete Project</h4><p class="text-sm text-slate-500 mt-1">This will permanently delete the project and all data. This action cannot be undone.</p></div><button id="delete-btn" class="bg-gradient-to-r from-red-600 to-pink-600 text-white px-4 py-2 rounded-lg font-semibold whitespace-nowrap hover:opacity-90 transition-opacity"><i class="fas fa-trash-alt mr-1"></i> Delete Project</button></div></div></div></div></div>
+                        <div id="build-settings-tab" class="tab-content hidden">
+                            <div class="glass-panel rounded-xl p-6">
+                                <h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i
+                                        class="fas fa-cogs text-cyan-400"></i><span>Build & Run Settings</span></h3>
+                                <div class="space-y-6">
+                                    <div class="form-group">
+                                        <label for="custom-domain-input"
+                                            class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i
+                                                class="fas fa-globe text-xs opacity-70"></i><span>Custom
+                                                Domain</span></label>
+                                        <div class="flex items-center space-x-2">
+                                            <input type="text" id="custom-domain-input"
+                                                placeholder="e.g., app.yourdomain.com"
+                                                class="input-field w-full px-4 py-3 rounded-lg">
+                                            <div id="domain-status-indicator" class="flex-shrink-0"></div>
+                                        </div>
+                                        <p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points
+                                            to <strong id="main-app-domain-text"></strong>.</p>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="build-command-input"
+                                            class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i
+                                                class="fas fa-terminal text-xs opacity-70"></i><span>Build
+                                                Command</span></label>
+                                        <input type="text" id="build-command-input"
+                                            placeholder="e.g., npm install && npm run build"
+                                            class="input-field w-full px-4 py-3 rounded-lg">
+                                        <p class="mt-1 text-xs text-slate-500">Leave empty if no build step is needed</p>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="start-command-input"
+                                            class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i
+                                                class="fas fa-play text-xs opacity-70"></i><span>Start
+                                                Command</span></label>
+                                        <input type="text" id="start-command-input"
+                                            placeholder="e.g., npm start or node dist/index.js"
+                                            class="input-field w-full px-4 py-3 rounded-lg">
+                                        <p class="mt-1 text-xs text-slate-500">Required to start your application</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="vars-tab" class="tab-content hidden">
+                            <div class="glass-panel rounded-xl p-6">
+                                <h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i
+                                        class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3>
+                                <div id="env-vars-list" class="mb-6 space-y-2"></div>
+                                <form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3">
+                                    <div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY"
+                                            required class="input-field w-full px-4 py-3 rounded-lg"></div>
+                                    <div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE"
+                                            required class="input-field w-full px-4 py-3 rounded-lg"></div>
+                                    <div class="sm:col-span-2"><button type="submit"
+                                            class="bg-cyan-600 hover:bg-cyan-700 text-white w-full px-4 py-3 rounded-lg font-semibold"><i
+                                                class="fas fa-plus mr-1"></i> Add</button></div>
+                                </form>
+                            </div>
+                        </div>
+                        <div id="settings-tab" class="tab-content hidden">
+                            <div class="glass-panel rounded-xl p-6">
+                                <h3 class="text-xl font-semibold mb-6 flex items-center space-x-2 text-red-400"><i
+                                        class="fas fa-exclamation-triangle"></i><span>Danger Zone</span></h3>
+                                <div class="space-y-6">
+                                    <div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50">
+                                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                            <div>
+                                                <h4 class="font-semibold text-slate-300">Delete Project</h4>
+                                                <p class="text-sm text-slate-500 mt-1">This will permanently delete the
+                                                    project and all data. This action cannot be undone.</p>
+                                            </div>
+                                            <button id="delete-btn"
+                                                class="bg-gradient-to-r from-red-600 to-pink-600 text-white px-4 py-2 rounded-lg font-semibold whitespace-nowrap hover:opacity-90 transition-opacity"><i
+                                                    class="fas fa-trash-alt mr-1"></i> Delete Project</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -624,7 +1094,7 @@
                     typewriterText.textContent = displayText;
                     charIndex = isDeleting ? charIndex - 1 : charIndex + 1;
                     let typeSpeed = isDeleting ? 100 : 200;
-                    if (!isDeleting && charIndex === currentWord.length) { typeSpeed = 2000; isDeleting = true; } 
+                    if (!isDeleting && charIndex === currentWord.length) { typeSpeed = 2000; isDeleting = true; }
                     else if (isDeleting && charIndex === 0) { isDeleting = false; wordIndex = (wordIndex + 1) % words.length; typeSpeed = 500; }
                     setTimeout(type, typeSpeed);
                 }
@@ -653,7 +1123,7 @@
                     const line = lines[lineIndex];
                     const lineEl = document.createElement('div');
                     lineEl.className = 'terminal-line mb-2';
-                    if (line.command) { lineEl.innerHTML = `<span class="prompt">$</span><span class="command">${line.command}</span>`; } 
+                    if (line.command) { lineEl.innerHTML = `<span class="prompt">$</span><span class="command">${line.command}</span>`; }
                     else { lineEl.innerHTML = `<span class="output ${line.color || ''}">${line.output}</span>`; }
                     terminalBody.appendChild(lineEl);
                     terminalBody.scrollTop = terminalBody.scrollHeight;
@@ -683,11 +1153,11 @@
                 const icons = { success: 'fa-check-circle', error: 'fa-exclamation-triangle', warning: 'fa-exclamation-circle', info: 'fa-info-circle' };
                 notification.innerHTML = `<i class="fas ${icons[type]}"></i><span>${message}</span>`;
                 document.getElementById('notification-container').appendChild(notification);
-                
+
                 notification.offsetHeight;
-                
+
                 notification.classList.add('show');
-                
+
                 setTimeout(() => {
                     notification.classList.remove('show');
                     setTimeout(() => notification.remove(), 300);
@@ -696,11 +1166,11 @@
 
             // MODIFIED: Central function to show a view and manage history
             const showView = (viewName, fromPopState = false) => {
-                if (logStreamEventSource) { 
-                    logStreamEventSource.close(); 
-                    logStreamEventSource = null; 
+                if (logStreamEventSource) {
+                    logStreamEventSource.close();
+                    logStreamEventSource = null;
                 }
-                
+
                 // Clear any status polling interval when leaving details view
                 if (viewName !== 'details' && deploymentStatusInterval) {
                     clearInterval(deploymentStatusInterval);
@@ -718,14 +1188,14 @@
                 }
 
                 Object.keys(views).forEach(key => { if (key !== 'app') views[key].classList.add('hidden'); });
-                if (viewName === 'login') { 
-                    views.app.classList.add('hidden'); 
-                    views.login.classList.remove('hidden'); 
-                } else { 
-                    views.login.classList.add('hidden'); 
-                    views.app.classList.remove('hidden'); 
+                if (viewName === 'login') {
+                    views.app.classList.add('hidden');
+                    views.login.classList.remove('hidden');
+                } else {
+                    views.login.classList.add('hidden');
+                    views.app.classList.remove('hidden');
                     if (views[viewName]) {
-                        views[viewName].classList.remove('hidden'); 
+                        views[viewName].classList.remove('hidden');
                     } else {
                         // Fallback to the dashboard if the view from the URL hash is invalid
                         views.dashboard.classList.remove('hidden');
@@ -868,7 +1338,7 @@
             const fetchAndRenderDashboard = async () => {
                 const grid = document.getElementById('deployments-grid');
                 grid.innerHTML = `<div class="col-span-full flex justify-center items-center h-64"><div class="animate-spin rounded-full h-12 w-12 border-4 border-purple-500 border-t-transparent"></div></div>`;
-                try { allDeployments = await api.getDeployments(); renderDeployments(allDeployments); } 
+                try { allDeployments = await api.getDeployments(); renderDeployments(allDeployments); }
                 catch (e) { grid.innerHTML = `<div class="card-gradient rounded-xl p-6 text-center col-span-full"><p class="text-red-400">Could not load deployments.</p></div>`; }
                 showView('dashboard');
             };
@@ -879,7 +1349,7 @@
                 const list = document.getElementById('repos-list');
                 list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
                 showView('repoSelection');
-                try { allUserRepos = await api.getRepos(); displayFilteredRepos(''); } 
+                try { allUserRepos = await api.getRepos(); displayFilteredRepos(''); }
                 catch (e) { list.innerHTML = '<li class="px-4 py-6 text-center text-red-400">Error fetching repositories.</li>'; }
             };
 
@@ -921,7 +1391,7 @@
                 document.getElementById('deploy-redeploy-btn').innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
                 updateStatusUI(deployment.status);
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
-                
+
                 const liveUrlContainer = document.getElementById('live-url-container');
                 liveUrlContainer.innerHTML = '';
                 if (currentRepo.subdomain) {
@@ -936,7 +1406,7 @@
                         </div>
                     `;
 
-                    if(currentRepo.customDomain) {
+                    if (currentRepo.customDomain) {
                         const customUrl = `https://${currentRepo.customDomain}`;
                         liveUrlContainer.innerHTML += `
                             <div>
@@ -953,15 +1423,15 @@
                     liveUrlContainer.classList.add('hidden');
                 }
 
-                if (currentRepo.customDomain) { checkDomainStatus(currentRepo.customDomain); } 
+                if (currentRepo.customDomain) { checkDomainStatus(currentRepo.customDomain); }
                 else { document.getElementById('domain-status-indicator').innerHTML = ''; }
-                
+
                 showView('details');
                 showTab('deploy-logs-tab');
                 await renderEnvVars();
                 await renderLogs();
                 connectToLogStream();
-                
+
                 // Start polling for status updates if deployment is in progress
                 if (currentRepo.status === 'deploying') {
                     startStatusPolling();
@@ -974,7 +1444,7 @@
                 try {
                     const { overall } = await api.checkDomainStatus(domain);
                     let statusText = '', statusColor = '', statusIcon = '';
-                    switch(overall) {
+                    switch (overall) {
                         case 'live': statusText = 'Live'; statusColor = 'text-green-400'; statusIcon = 'fa-check-circle'; break;
                         case 'ssl_pending': statusText = 'SSL Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
                         case 'dns_pending': statusText = 'DNS Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
@@ -983,10 +1453,10 @@
                     }
                     statusIndicator.innerHTML = `<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`;
                 } catch (e) {
-                    statusIndicator.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas fa-times-circle mr-2"></i>Error</span>`; 
+                    statusIndicator.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas fa-times-circle mr-2"></i>Error</span>`;
                 }
             };
-            
+
             const customDomainInput = document.getElementById('custom-domain-input');
             let debounceTimeout;
             customDomainInput.addEventListener('input', () => {
@@ -1024,10 +1494,10 @@
                 updateStatusUI('deploying');
                 if (deploymentEventSource) deploymentEventSource.close();
                 if (logStreamEventSource) logStreamEventSource.close();
-                
+
                 // Start status polling for real-time updates
                 startStatusPolling();
-                
+
                 deploymentEventSource = new EventSource(`/api/deploy?repoUrl=${encodeURIComponent(repoUrl)}&buildCommand=${encodeURIComponent(buildCommand || '')}&startCommand=${encodeURIComponent(startCommand || '')}`);
                 deploymentEventSource.onmessage = function (event) {
                     const data = JSON.parse(event.data);
@@ -1045,7 +1515,7 @@
                             if (index !== -1) allDeployments[index] = updatedDeployment; else allDeployments.push(updatedDeployment);
                             showDetailsView(updatedDeployment);
                         } else { updateStatusUI('failed'); }
-                        
+
                         // Stop polling once deployment is done
                         if (deploymentStatusInterval) {
                             clearInterval(deploymentStatusInterval);
@@ -1057,9 +1527,8 @@
                     addLogRow('--- DEPLOYMENT FAILED (Connection Error) ---');
                     updateStatusUI('failed');
                     deployBtn.disabled = false;
-                    deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2'></i> Save & Redeploy';
-                    deploymentEventSource.close();
-                    
+                    deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
+
                     // Stop polling on error
                     if (deploymentStatusInterval) {
                         clearInterval(deploymentStatusInterval);
@@ -1072,7 +1541,7 @@
                 const logsBody = document.getElementById('logs-body');
                 const row = document.createElement('div');
                 const formattedMessage = ansiConverter ? ansiConverter.toHtml(message) : message;
-                
+
                 let logType = 'info';
                 if (message.includes('ERR') || message.includes('Error') || message.includes('error') || message.includes('FAIL')) {
                     logType = 'error';
@@ -1081,7 +1550,7 @@
                 } else if (message.includes('SUCCESS') || message.includes('Success') || message.includes('complete') || message.includes('done')) {
                     logType = 'success';
                 }
-                
+
                 row.className = `log-line ${logType}`;
                 row.innerHTML = `<div class="break-all">${formattedMessage}</div>`;
                 logsBody.appendChild(row);
@@ -1095,7 +1564,7 @@
                 try {
                     const data = await api.getLogs(currentRepo.repoName);
                     logsBody.innerHTML = '';
-                    if (data.logs && data.logs.trim()) { data.logs.split('\n').forEach(line => { if (line.trim()) addLogRow(line.trim()); }); } 
+                    if (data.logs && data.logs.trim()) { data.logs.split('\n').forEach(line => { if (line.trim()) addLogRow(line.trim()); }); }
                     else { addLogRow('No previous logs found.'); }
                 } catch (e) { addLogRow('Could not load logs.'); }
             };
@@ -1106,16 +1575,16 @@
                     if (currentRepo && currentRepo.status !== 'deploying') addLogRow('--- Application not running. Live logs unavailable. ---');
                     return;
                 }
-                
+
                 logStreamEventSource = new EventSource(`/api/logs/stream/${currentRepo.repoName}`);
                 addLogRow('--- Connecting to live log stream... ---');
                 logStreamEventSource.onmessage = function (event) {
                     const data = JSON.parse(event.data);
                     if (data.log) addLogRow(data.log);
                 };
-                logStreamEventSource.onerror = function (err) { 
-                    addLogRow('--- Log stream disconnected. ---'); 
-                    logStreamEventSource.close(); 
+                logStreamEventSource.onerror = function (err) {
+                    addLogRow('--- Log stream disconnected. ---');
+                    logStreamEventSource.close();
                     logStreamEventSource = null;
                 };
             };
@@ -1125,22 +1594,22 @@
                 if (deploymentStatusInterval) {
                     clearInterval(deploymentStatusInterval);
                 }
-                
+
                 deploymentStatusInterval = setInterval(async () => {
                     try {
                         const deployments = await api.getDeployments();
                         const updatedDeployment = deployments.find(d => d._id === currentRepo._id);
-                        
+
                         if (updatedDeployment && updatedDeployment.status !== currentRepo.status) {
                             // Status changed, update UI
                             currentRepo.status = updatedDeployment.status;
                             updateStatusUI(updatedDeployment.status);
-                            
+
                             // If deployment is no longer in progress, stop polling
                             if (updatedDeployment.status !== 'deploying') {
                                 clearInterval(deploymentStatusInterval);
                                 deploymentStatusInterval = null;
-                                
+
                                 // Refresh the entire deployment list if we're on the dashboard
                                 if (views.dashboard.classList.contains('hidden') === false) {
                                     fetchAndRenderDashboard();
@@ -1217,7 +1686,7 @@
                     history.replaceState({ view: 'dashboard' }, 'Zeeploy | Dashboard', '#dashboard');
                     await fetchAndRenderDashboard();
 
-                } catch (e) { 
+                } catch (e) {
                     // User is not logged in. Set the initial state to the login page.
                     history.replaceState({ view: 'login' }, 'Zeeploy | Login', '#login');
                     showView('login', true); // Show the view without pushing a new history state.
@@ -1246,9 +1715,9 @@
                 const startCommand = document.getElementById('start-command-input').value.trim() || null;
                 const customDomain = document.getElementById('custom-domain-input').value.trim() || null;
 
-                if (!startCommand) { 
-                    showNotification('Start command is required.', 'error'); 
-                    return; 
+                if (!startCommand) {
+                    showNotification('Start command is required.', 'error');
+                    return;
                 }
 
                 if (customDomain !== currentRepo.customDomain) {
@@ -1258,12 +1727,12 @@
                         currentRepo.customDomain = customDomain;
                         if (result.deployment) { currentRepo = { ...currentRepo, ...result.deployment }; }
                         checkDomainStatus(customDomain);
-                    } catch (err) { 
-                        showNotification(`Error: ${err.message}`, 'error'); 
-                        return; 
+                    } catch (err) {
+                        showNotification(`Error: ${err.message}`, 'error');
+                        return;
                     }
                 }
-                
+
                 startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand);
             });
             document.getElementById('redeploy-quick-btn').addEventListener('click', () => { if (currentRepo) { startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand, currentRepo.startCommand); } });
@@ -1283,14 +1752,14 @@
                 document.getElementById('logs-body').innerHTML = '';
                 addLogRow('Logs cleared manually');
             });
-            
+
             document.getElementById('email-prompt-form').addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const emailInput = document.getElementById('email-input');
                 const email = emailInput.value.trim();
                 const errorMsg = document.getElementById('email-error-message');
                 const submitBtn = document.getElementById('email-submit-btn');
-                
+
                 errorMsg.textContent = '';
                 submitBtn.disabled = true;
                 submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
@@ -1299,12 +1768,12 @@
                     const result = await api.saveEmail(email);
                     currentUser = result.user;
                     showNotification('Welcome! Your email has been saved.', 'success');
-                    
+
                     hideModal(emailPromptModal);
 
                     setTimeout(async () => {
                         loadingIndicator.classList.remove('hidden');
-                        await init(); 
+                        await init();
                     }, 300);
 
                 } catch (error) {
