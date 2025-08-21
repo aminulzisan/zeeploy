@@ -173,7 +173,16 @@ const DeploymentSchema = new mongoose.Schema({
     language: { type: String, default: 'unknown' },
     port: { type: Number },
     subdomain: { type: String, unique: true, sparse: true },
-    customDomain: { type: String, unique: true, sparse: true },
+    // *** FIX: Changed the index definition to be more robust.
+    // This ensures that the unique constraint only applies when customDomain is not null.
+    customDomain: { 
+        type: String, 
+        trim: true,
+        index: {
+            unique: true,
+            sparse: true,
+        }
+    },
 }, { timestamps: true });
 const Deployment = mongoose.model('Deployment', DeploymentSchema);
 
@@ -212,7 +221,7 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async
     const payload = JSON.parse(req.body);
 
     // We only care about 'push' events to the main branch
-    if (event === 'push' && payload.ref === 'refs/heads/main' || payload.ref === 'refs/heads/master') {
+    if (event === 'push' && (payload.ref === 'refs/heads/main' || payload.ref === 'refs/heads/master')) {
         const repoUrl = payload.repository.clone_url;
         console.log(`[Webhook] Received push event for repository: ${repoUrl}`);
 
@@ -727,7 +736,8 @@ app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res
                 repoUrl,
                 repoName,
                 subdomain,
-                customDomain: customDomain || null,
+                // *** FIX: Ensure customDomain is undefined if empty, which works better with sparse indexes
+                customDomain: customDomain || undefined,
                 buildCommand: buildCommand || null,
                 startCommand: startCommand || null,
                 status: 'deploying'
