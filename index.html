@@ -676,7 +676,6 @@
             const planDetailsModal = document.getElementById('plan-details-modal');
             let confirmCallback = null, currentUser = null, currentRepo = null, allUserRepos = [], allDeployments = [], deploymentEventSource = null, logStreamEventSource = null;
             
-            // FIX: Add a variable for the global event stream.
             let globalEventSource = null;
 
             const showNotification = (message, type = 'info', duration = 4000) => {
@@ -906,7 +905,16 @@
                 document.getElementById('build-command-input').value = currentRepo.buildCommand || '';
                 document.getElementById('start-command-input').value = currentRepo.startCommand || '';
                 document.getElementById('custom-domain-input').value = currentRepo.customDomain || '';
-                document.getElementById('deploy-redeploy-btn').innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
+                
+                const deployBtn = document.getElementById('deploy-redeploy-btn');
+                if (currentRepo.status === 'deploying') {
+                    deployBtn.disabled = true;
+                    deployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
+                } else {
+                    deployBtn.disabled = false;
+                    deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
+                }
+
                 updateStatusUI(deployment.status);
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
                 
@@ -1000,38 +1008,30 @@
             const startDeployment = (repoUrl, repoName, buildCommand, startCommand) => {
                 showTab('deploy-logs-tab');
                 const logsBody = document.getElementById('logs-body');
-                const deployBtn = document.getElementById('deploy-redeploy-btn');
-                deployBtn.disabled = true;
-                deployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
                 logsBody.innerHTML = '';
                 addLogRow('--- STARTING DEPLOYMENT ---');
-                updateStatusUI('deploying');
+                
                 if (deploymentEventSource) deploymentEventSource.close();
                 if (logStreamEventSource) logStreamEventSource.close();
+
                 deploymentEventSource = new EventSource(`/api/deploy?repoUrl=${encodeURIComponent(repoUrl)}&buildCommand=${encodeURIComponent(buildCommand || '')}&startCommand=${encodeURIComponent(startCommand || '')}`);
+                
                 deploymentEventSource.onmessage = function (event) {
                     const data = JSON.parse(event.data);
                     if (data.log) addLogRow(data.log);
+                    
+                    // FIX: The log stream is now only responsible for closing itself.
+                    // All status updates are handled by the global event stream.
                     if (data.done) {
                         deploymentEventSource.close();
                         deploymentEventSource = null;
-                        deployBtn.disabled = false;
-                        deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                        if (data.deployment) {
-                            showNotification('Deployment completed successfully!', 'success');
-                            const updatedDeployment = data.deployment;
-                            currentRepo = updatedDeployment;
-                            const index = allDeployments.findIndex(d => d._id === updatedDeployment._id);
-                            if (index !== -1) allDeployments[index] = updatedDeployment; else allDeployments.push(updatedDeployment);
-                            showDetailsView(updatedDeployment);
-                        } else { updateStatusUI('failed'); }
+                        if (!data.log.includes('failed')) {
+                            showNotification('Deployment process finished!', 'success');
+                        }
                     }
                 };
                 deploymentEventSource.onerror = function (err) {
                     addLogRow('--- DEPLOYMENT FAILED (Connection Error) ---');
-                    updateStatusUI('failed');
-                    deployBtn.disabled = false;
-                    deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
                     deploymentEventSource.close();
                 };
             };
@@ -1042,11 +1042,11 @@
                 const formattedMessage = ansiConverter ? ansiConverter.toHtml(message) : message;
                 
                 let logType = 'info';
-                if (message.includes('ERR') || message.includes('Error') || message.includes('error') || message.includes('FAIL')) {
+                if (message.toLowerCase().includes('error') || message.toLowerCase().includes('fail')) {
                     logType = 'error';
-                } else if (message.includes('WARN') || message.includes('Warning') || message.includes('warning')) {
+                } else if (message.toLowerCase().includes('warn')) {
                     logType = 'warning';
-                } else if (message.includes('SUCCESS') || message.includes('Success') || message.includes('complete') || message.includes('done')) {
+                } else if (message.toLowerCase().includes('success') || message.toLowerCase().includes('complete')) {
                     logType = 'success';
                 }
                 
@@ -1114,31 +1114,43 @@
                 });
             };
 
-            // FIX: New function to handle incoming deployment updates from the global event stream.
+            // FIX: This function is now the single source of truth for UI updates based on state changes.
             const handleDeploymentUpdate = (updatedDeployment) => {
                 if (!allDeployments) return;
                 
                 const index = allDeployments.findIndex(d => d._id === updatedDeployment._id);
                 if (index !== -1) {
-                    allDeployments[index] = { ...allDeployments[index], ...updatedDeployment };
+                    // Use direct assignment for a cleaner update
+                    allDeployments[index] = updatedDeployment;
                 } else {
                     allDeployments.push(updatedDeployment);
                 }
 
+                // If on the dashboard, re-render the grid.
                 if (!views.dashboard.classList.contains('hidden')) {
                     const searchTerm = document.getElementById('project-search-input').value;
                     const filtered = allDeployments.filter(d => d.repoName.toLowerCase().includes(searchTerm.toLowerCase()));
                     renderDeployments(filtered);
                 }
 
+                // If on the details view for the updated deployment, update all relevant UI elements.
                 if (!views.details.classList.contains('hidden') && currentRepo && currentRepo._id === updatedDeployment._id) {
-                    currentRepo = { ...currentRepo, ...updatedDeployment };
+                    currentRepo = updatedDeployment;
                     updateStatusUI(currentRepo.status);
                     document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
+                    
+                    // Also update the main deploy button's state and text
+                    const deployBtn = document.getElementById('deploy-redeploy-btn');
+                    if (currentRepo.status === 'deploying') {
+                        deployBtn.disabled = true;
+                        deployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
+                    } else {
+                        deployBtn.disabled = false;
+                        deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
+                    }
                 }
             };
 
-            // FIX: New function to connect to the global event stream.
             const connectToGlobalEvents = () => {
                 if (globalEventSource) {
                     globalEventSource.close();
