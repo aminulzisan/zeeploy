@@ -1274,6 +1274,15 @@
                         history.replaceState({ view: 'login' }, 'Zeeploy | Login', '#login');
                         return;
                     }
+                    
+                    const urlParams = new URLSearchParams(window.location.search);
+                    if (urlParams.has('installation_id')) {
+                        showNotification('GitHub App installed successfully!', 'success');
+                        // *** FIX: Re-fetch user data to get the new installation ID ***
+                        currentUser = await api.getUser(); 
+                        window.history.pushState({}, document.title, window.location.pathname); // Clean URL
+                    }
+
                     const username = currentUser.username || 'user';
                     const userInfo = document.getElementById('user-info');
                     if (userInfo) {
@@ -1292,13 +1301,6 @@
                         upgradeBtn.classList.remove('hidden');
                     }
                     
-                    const urlParams = new URLSearchParams(window.location.search);
-                    if (urlParams.has('installation_id')) {
-                        showNotification('GitHub App installed successfully!', 'success');
-                         history.replaceState({ view: 'dashboard' }, 'Zeeploy | Dashboard', '#dashboard');
-                         window.history.pushState({}, document.title, window.location.pathname); // Clean URL
-                    }
-
                     history.replaceState({ view: 'dashboard' }, 'Zeeploy | Dashboard', '#dashboard');
                     await fetchAndRenderDashboard();
                 } catch (e) {
