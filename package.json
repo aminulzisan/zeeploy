@@ -3,6 +3,11 @@
   "version": "1.0.0",
   "description": "A Node.js application.",
   "main": "index.js",
+  // In your package.json
+"engines": {
+  "node": ">=20.0.0",
+  "npm": ">=7.0.0"
+},
   "scripts": {
     "start:app": "node index.js",
     "start:proxy": "node proxy.js",
