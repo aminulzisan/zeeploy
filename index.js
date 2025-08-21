@@ -14,12 +14,17 @@ const Tail = require('tail').Tail;
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const dns = require('dns');
 const nodemailer = require('nodemailer');
+const http = require('http');
+const { Server } = require("socket.io");
 
 // --- Environment & Setup ---
 const execPromise = util.promisify(exec);
 const dnsPromises = dns.promises;
 
 const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
+
 const PORT = process.env.PORT || 3000;
 const MONGODB_URI = 'REDACTED';
 const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
@@ -190,7 +195,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 app.set('trust proxy', 1);
 
-app.use(session({
+const sessionMiddleware = session({
     secret: process.env.SESSION_SECRET || 'a-very-good-secret-key-change-in-production',
     store: MongoStore.create({
         mongoUrl: MONGODB_URI,
@@ -204,10 +209,35 @@ app.use(session({
         maxAge: 30 * 24 * 60 * 60 * 1000,
         domain: process.env.NODE_ENV === 'production' ? '.zeeploy.xyz' : undefined
     }
-}));
+});
+
+app.use(sessionMiddleware);
 
 app.use(passport.initialize());
 app.use(passport.session());
+
+// --- Socket.io Setup ---
+io.use((socket, next) => {
+    sessionMiddleware(socket.request, {}, next);
+});
+
+io.on('connection', (socket) => {
+    console.log('A user connected to Socket.io');
+    
+    socket.on('join-room', (repoName) => {
+        if (socket.request.isAuthenticated()) {
+            console.log(`User ${socket.request.user.username} joined room for ${repoName}`);
+            socket.join(repoName);
+        } else {
+            console.log('Unauthenticated user tried to join room');
+        }
+    });
+
+    socket.on('disconnect', () => {
+        console.log('User disconnected from Socket.io');
+    });
+});
+
 
 // --- Helper Functions ---
 function isSubdomainOfBase(hostname, baseDomain) {
@@ -664,7 +694,6 @@ app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res
         const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
         
         activeDeployments[repoUrl] = { status: 'deploying' };
-        // **FIX:** Added await to ensure the deployment process completes before the function returns
         await triggerDirectExecutionDeployment(deployment, req.user, envVars, logger, buildCommand, startCommand);
 
     } catch (error) {
@@ -808,7 +837,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             if (currentActive && currentActive.process && currentActive.process.pid === newProcess.pid) {
                 delete activeDeployments[repoUrl];
                 releasePort(newPort);
-                // **FIX:** Only update status if it's not already successful
                 const latestDeployment = await Deployment.findById(deployment._id);
                 if (latestDeployment && latestDeployment.status !== 'running') {
                     await Deployment.updateOne({ _id: deployment._id }, { status: 'failed' });
@@ -1056,98 +1084,6 @@ app.get('/api/logs/:repoName', ensureAuthenticated, ensureEmailProvided, async (
     }
 });
 
-app.get('/api/logs/stream/:repoName', ensureAuthenticated, ensureEmailProvided, (req, res) => {
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Connection', 'keep-alive');
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.flushHeaders();
-
-    const { repoName } = req.params;
-    const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
-    let tail = null;
-    let fileWatcher = null;
-    let heartbeatInterval = null;
-    let isStreamClosed = false;
-
-    const sendHeartbeat = () => {
-        if (!isStreamClosed && !res.writableEnded) {
-            try {
-                res.write(`data: ${JSON.stringify({ type: 'heartbeat', timestamp: Date.now() })}\n\n`);
-            } catch (err) {
-                console.error('Error sending heartbeat:', err);
-                cleanup();
-            }
-        }
-    };
-
-    const sendLog = (data, type = 'log') => {
-        if (!isStreamClosed && !res.writableEnded) {
-            try {
-                res.write(`data: ${JSON.stringify({ type, log: data, timestamp: Date.now() })}\n\n`);
-            } catch (err) {
-                console.error('Error sending log:', err);
-                cleanup();
-            }
-        }
-    };
-
-    const cleanup = () => {
-        if (isStreamClosed) return;
-        isStreamClosed = true;
-        if (heartbeatInterval) clearInterval(heartbeatInterval);
-        if (fileWatcher) fileWatcher.close();
-        if (tail) {
-            try {
-                tail.unwatch();
-                delete activeLogTails[repoName];
-            } catch (err) {
-                console.error('Error unwatching tail:', err);
-            }
-        }
-        if (!res.writableEnded) res.end();
-    };
-
-    const startTailing = () => {
-        if (isStreamClosed || tail) return;
-        try {
-            if (!fs.existsSync(logFilePath)) {
-                sendLog('Log file not found. Waiting for deployment to start...', 'info');
-                return;
-            }
-            tail = new Tail(logFilePath, { fromBeginning: true, follow: true });
-            tail.on('line', (data) => sendLog(data));
-            tail.on('error', (error) => {
-                console.error(`Tail error for ${repoName}:`, error);
-                sendLog(`Log streaming error: ${error.message}`, 'error');
-            });
-            activeLogTails[repoName] = tail;
-            sendLog('Log streaming started successfully.', 'info');
-        } catch (err) {
-            console.error(`Error starting tail for ${repoName}:`, err);
-            sendLog(`Error starting log stream: ${err.message}`, 'error');
-        }
-    };
-
-    sendLog('Connecting to log stream...', 'info');
-    heartbeatInterval = setInterval(sendHeartbeat, 15000);
-
-    if (fs.existsSync(logFilePath)) {
-        startTailing();
-    } else {
-        sendLog('Waiting for log file to be created...', 'info');
-        fileWatcher = fs.watch(LOGS_DIR, (eventType, filename) => {
-            if (eventType === 'rename' && filename === `${repoName}.log`) {
-                if (fileWatcher) fileWatcher.close();
-                setTimeout(startTailing, 500);
-            }
-        });
-    }
-
-    req.on('close', cleanup);
-    res.on('close', cleanup);
-});
-
 
 // --- Improved Log Appending Function ---
 const createLogAppender = (logFilePath, logger = null) => {
@@ -1174,6 +1110,10 @@ const createLogAppender = (logFilePath, logger = null) => {
             logger({ log: plainMessage, timestamp: Date.now() });
         }
         
+        // **FIX:** Use Socket.io to emit logs
+        const repoName = path.basename(logFilePath, '.log');
+        io.to(repoName).emit('log', { log: plainMessage, timestamp: Date.now() });
+
         try {
             fs.appendFileSync(logFilePath, timestampedMessage + '\n');
         } catch (err) {
@@ -1350,7 +1290,7 @@ async function startServer() {
             }
         });
 
-        const server = app.listen(PORT, () => {
+        server.listen(PORT, () => {
             console.log(`🚀 Server running on http://localhost:${PORT}`);
             console.log(`📱 Main app: https://${MAIN_APP_DOMAIN}`);
             console.log(`🌐 Subdomains: *.${BASE_DOMAIN}`);
