@@ -217,7 +217,6 @@ app.use(passport.initialize());
 app.use(passport.session());
 
 // --- Socket.io Setup ---
-// **FIX:** Apply all necessary middleware to Socket.io connections
 io.use((socket, next) => {
     sessionMiddleware(socket.request, {}, () => {
         passport.initialize()(socket.request, {}, () => {
@@ -230,7 +229,6 @@ io.on('connection', (socket) => {
     console.log('A user connected to Socket.io');
     
     socket.on('join-room', (repoName) => {
-        // **FIX:** Check for `socket.request.user` which is populated by Passport
         if (socket.request.user) {
             console.log(`User ${socket.request.user.username} joined room for ${repoName}`);
             socket.join(repoName);
@@ -620,132 +618,93 @@ app.get('/api/repos', ensureAuthenticated, ensureEmailProvided, async (req, res)
     }
 });
 
-app.get('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Connection', 'keep-alive');
-    res.flushHeaders();
+// --- FIX: Changed from GET to POST ---
+app.post('/api/deploy', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
+    // This endpoint now just acknowledges the request and starts the background process.
+    // The actual logs will be sent via Socket.io
+    
+    const { repoUrl, buildCommand, startCommand, customDomain } = req.body;
+    
+    console.log(`[${new Date().toISOString()}] Received deployment request for: ${repoUrl}`);
 
-    const logger = (message) => {
-        if (!res.writableEnded) {
-            try {
-                res.write(`data: ${JSON.stringify(message)}\n\n`);
-            } catch (err) {
-                console.error('Logger error:', err);
-            }
-        }
-    };
+    if (!repoUrl) {
+        return res.status(400).json({ error: 'Repository URL is required.' });
+    }
 
-    const heartbeat = setInterval(() => logger({ type: 'heartbeat' }), 15000);
-    req.on('close', () => clearInterval(heartbeat));
+    if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
+        return res.status(409).json({ error: 'A deployment for this repository is already in progress.' });
+    }
+
+    // Acknowledge the request immediately
+    res.status(202).json({ message: 'Deployment process started.' });
+
+    // Start the deployment process in the background
+    triggerDirectExecutionDeployment(req.user, repoUrl, buildCommand, startCommand, customDomain)
+        .catch(err => {
+            console.error(`[FATAL] Unhandled error in deployment trigger for ${repoUrl}:`, err);
+        });
+});
+
+async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain) {
+    const repoName = repoUrl.split('/').pop().replace('.git', '');
+    const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
+    const cloneDir = path.join(REPOS_DIR, repoName);
+
+    const appendToLog = createLogAppender(logFilePath);
+
+    let deployment;
+    let newProcess = null;
+    const newPort = generateRandomPort();
 
     try {
-        if (req.user.subscriptionStatus === 'inactive' || (req.user.subscriptionStatus === 'trial' && new Date() >= new Date(req.user.trialEnds))) {
-            logger({ log: "Your subscription is inactive or your trial has expired. Please upgrade.", done: true });
-            return;
-        }
+        appendToLog(`--- NEW DEPLOYMENT: ${new Date().toISOString()} ---`);
+        appendToLog(`Starting deployment for ${repoName} on port ${newPort}...`);
 
-        const { repoUrl, buildCommand, startCommand, customDomain } = req.query;
-        if (!repoUrl) {
-            logger({ log: 'Error: Repository URL is required.', done: true });
-            return;
+        if (activeDeployments[repoUrl] && activeDeployments[repoUrl].process) {
+            appendToLog('Found an existing process for this deployment. Terminating it...');
+            try {
+                const oldPort = activeDeployments[repoUrl].port;
+                process.kill(-activeDeployments[repoUrl].process.pid, 'SIGTERM');
+                if (oldPort) releasePort(oldPort);
+                await new Promise(resolve => setTimeout(resolve, 2000));
+                appendToLog('Previous process terminated.');
+            } catch (e) {
+                appendToLog(`Could not terminate previous process: ${e.message}`);
+            }
         }
         
-        if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
-            logger({ log: 'A deployment for this repository is already in progress.', done: true });
-            return;
-        }
+        activeDeployments[repoUrl] = { status: 'deploying', port: newPort };
 
-        let deployment = await Deployment.findOne({ repoUrl, userId: req.user._id });
+        deployment = await Deployment.findOne({ repoUrl, userId: user._id });
 
         if (!deployment) {
-            const existingDeployment = await Deployment.findOne({ repoUrl });
-            if (existingDeployment) {
-                logger({ log: `Found an existing deployment for ${repoUrl}. Removing it before proceeding.` });
-                const active = activeDeployments[existingDeployment.repoUrl];
-                if (active && active.process) {
-                    try {
-                        process.kill(-active.process.pid, 'SIGTERM');
-                        if (active.port) releasePort(active.port);
-                    } catch (err) { /* Ignore */ }
-                    delete activeDeployments[existingDeployment.repoUrl];
-                }
-                await EnvironmentVariable.deleteMany({ deploymentId: existingDeployment._id });
-                await Deployment.findByIdAndDelete(existingDeployment._id);
-                logger({ log: `Previous deployment record for ${repoUrl} has been deleted.` });
-            }
-
-            const repoName = repoUrl.split('/').pop().replace('.git', '');
             const subdomain = await generateUniqueSubdomain(repoName);
             deployment = await Deployment.create({
-                userId: req.user._id,
+                userId: user._id,
                 repoUrl,
                 repoName,
                 subdomain,
                 customDomain: customDomain || null,
                 buildCommand: buildCommand || null,
                 startCommand: startCommand || null,
-                status: 'deploying'
+                status: 'deploying',
+                port: newPort
             });
         } else {
-            if (!deployment.subdomain) {
-                deployment.subdomain = await generateUniqueSubdomain(deployment.repoName);
-            }
             deployment.buildCommand = buildCommand || deployment.buildCommand;
             deployment.startCommand = startCommand || deployment.startCommand;
             deployment.status = 'deploying';
+            deployment.port = newPort;
             await deployment.save();
         }
-
-        const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
         
-        activeDeployments[repoUrl] = { status: 'deploying' };
-        await triggerDirectExecutionDeployment(deployment, req.user, envVars, logger, buildCommand, startCommand);
-
-    } catch (error) {
-        logger({ log: `Error starting deployment: ${error.message}`, done: true });
-        if (req.query.repoUrl) delete activeDeployments[req.query.repoUrl];
-    }
-});
-
-async function triggerDirectExecutionDeployment(deployment, user, envVars, logger, buildCommand, startCommand) {
-    const { repoUrl, repoName } = deployment;
-    const cloneDir = path.join(REPOS_DIR, repoName);
-    const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
-    
-    const appendToLog = createLogAppender(logFilePath, logger);
-    
-    if (activeDeployments[repoUrl] && activeDeployments[repoUrl].process) {
-        try {
-            const oldPort = activeDeployments[repoUrl].port;
-            process.kill(-activeDeployments[repoUrl].process.pid, 'SIGTERM');
-            if (oldPort) releasePort(oldPort);
-            appendToLog('Terminated previous process for this deployment.');
-            await new Promise(resolve => setTimeout(resolve, 2000));
-        } catch (e) {
-            appendToLog(`Error terminating previous process: ${e.message}`);
-        }
-        delete activeDeployments[repoUrl];
-    }
-    
-    const newPort = generateRandomPort();
-    let newProcess = null;
-
-    try {
-        fs.writeFileSync(logFilePath, `--- NEW DEPLOYMENT: ${new Date().toISOString()} ---\n`);
-        appendToLog(`Starting deployment for ${repoName} on port ${newPort}...`);
-
-        await Deployment.findByIdAndUpdate(deployment._id, {
-            status: 'deploying',
-            port: newPort
-        });
+        const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
 
         await fs.promises.rm(cloneDir, { recursive: true, force: true }).catch(() => {});
         
         const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
-        appendToLog(`Cloning repository from ${repoUrl}...`);
+        appendToLog(`Cloning repository...`);
         
-        // --- FIX: Replaced exec with spawn for git clone ---
         const cloneProcess = spawn('git', ['clone', '--depth', '1', authenticatedUrl, cloneDir]);
 
         cloneProcess.stdout.on('data', (data) => appendToLog(data.toString()));
@@ -762,7 +721,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             });
             cloneProcess.on('error', err => reject(new Error(`Git clone error: ${err.message}`)));
         });
-        // --- END FIX ---
         
         const detectedLanguage = await detectLanguage(cloneDir);
         appendToLog(`Detected language: ${detectedLanguage}`);
@@ -779,14 +737,15 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
              throw new Error("Start command is required for this project type.");
         }
         
-        await Deployment.findByIdAndUpdate(deployment._id, { language: detectedLanguage, isStatic });
+        deployment.language = detectedLanguage;
+        deployment.isStatic = isStatic;
         
         if (buildCommand && buildCommand.trim() !== '') {
             appendToLog(`Running build command: ${buildCommand}`);
-            const buildProcess = exec(buildCommand, { cwd: cloneDir, timeout: 300000 });
+            const buildProcess = spawn(buildCommand, { cwd: cloneDir, shell: true });
             
-            buildProcess.stdout.on('data', appendToLog);
-            buildProcess.stderr.on('data', appendToLog);
+            buildProcess.stdout.on('data', (data) => appendToLog(data.toString()));
+            buildProcess.stderr.on('data', (data) => appendToLog(data.toString()));
 
             await new Promise((resolve, reject) => {
                 buildProcess.on('close', code => {
@@ -819,15 +778,10 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             stdio: ['ignore', 'pipe', 'pipe'] 
         });
         
-        newProcess.stdout.on('data', appendToLog);
-        newProcess.stderr.on('data', appendToLog);
-
-        await Deployment.findByIdAndUpdate(deployment._id, {
-            status: 'running',
-            port: newPort,
-            buildCommand: buildCommand || null,
-            startCommand: finalStartCommand
-        });
+        newProcess.stdout.on('data', (data) => appendToLog(data.toString()));
+        newProcess.stderr.on('data', (data) => appendToLog(data.toString()));
+        
+        deployment.startCommand = finalStartCommand;
         
         const subdomainUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
         appendToLog(`Application started. Checking health on port ${newPort}...`);
@@ -844,11 +798,8 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             if (currentActive && currentActive.process && currentActive.process.pid === newProcess.pid) {
                 delete activeDeployments[repoUrl];
                 releasePort(newPort);
-                const latestDeployment = await Deployment.findById(deployment._id);
-                if (latestDeployment && latestDeployment.status !== 'running') {
-                    await Deployment.updateOne({ _id: deployment._id }, { status: 'failed' });
-                    appendToLog(`Deployment status set to 'failed'.`);
-                }
+                await Deployment.updateOne({ _id: deployment._id, status: 'running' }, { status: 'failed' });
+                appendToLog(`Deployment status set to 'failed'.`);
             }
         });
 
@@ -864,6 +815,9 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         if (!isHealthy) {
             throw new Error(`Application failed health check on port ${newPort}`);
         }
+        
+        deployment.status = 'running';
+        await deployment.save();
 
         appendToLog('Health check passed successfully!');
         appendToLog(`Deployment completed successfully. Application is live at: ${subdomainUrl}`);
@@ -873,17 +827,13 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             await sendEmail({ to: user.email, subject, html });
         }
         
-        if (logger) {
-            const updatedDeployment = await Deployment.findById(deployment._id);
-            logger({ 
-                log: `🚀 Deployment successful! Your app is now live at: ${subdomainUrl}`, 
-                done: true, 
-                deployment: {
-                    ...updatedDeployment.toObject(),
-                    subdomainUrl
-                }
-            });
-        }
+        io.to(repoName).emit('deployment-success', {
+            log: `🚀 Deployment successful! Your app is now live at: ${subdomainUrl}`,
+            deployment: {
+                ...deployment.toObject(),
+                subdomainUrl
+            }
+        });
 
     } catch (error) {
         appendToLog(`DEPLOYMENT FAILED: ${error.message}`);
@@ -897,9 +847,11 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         }
         
         releasePort(newPort);
-        await Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' });
+        if (deployment) {
+            await Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' });
+        }
         
-        if (logger) logger({ log: `❌ Deployment failed: ${error.message}`, done: true });
+        io.to(repoName).emit('deployment-failed', { log: `❌ Deployment failed: ${error.message}` });
         delete activeDeployments[repoUrl];
     }
 }
@@ -1094,7 +1046,7 @@ app.get('/api/logs/:repoName', ensureAuthenticated, ensureEmailProvided, async (
 
 
 // --- Improved Log Appending Function ---
-const createLogAppender = (logFilePath, logger = null) => {
+const createLogAppender = (logFilePath) => {
     try {
         if (!fs.existsSync(logFilePath)) {
             fs.writeFileSync(logFilePath, '');
@@ -1113,10 +1065,6 @@ const createLogAppender = (logFilePath, logger = null) => {
         if (!plainMessage) return;
 
         const timestampedMessage = `[${new Date().toISOString()}] ${plainMessage}`;
-        
-        if (logger) {
-            logger({ log: plainMessage, timestamp: Date.now() });
-        }
         
         const repoName = path.basename(logFilePath, '.log');
         io.to(repoName).emit('log', { log: plainMessage, timestamp: Date.now() });
@@ -1178,14 +1126,16 @@ async function redeployOnStartup() {
                     await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
                     continue;
                 }
-
-                const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
-                const consoleLogger = (msg) => console.log(`[Startup: ${deployment.repoName}]`, msg.log || msg);
                 
-                await triggerDirectExecutionDeployment(
-                    deployment, user, envVars, consoleLogger, 
-                    deployment.buildCommand, deployment.startCommand
-                );
+                triggerDirectExecutionDeployment(
+                    user,
+                    deployment.repoUrl,
+                    deployment.buildCommand,
+                    deployment.startCommand,
+                    deployment.customDomain
+                ).catch(err => {
+                     console.error(`[FATAL] Unhandled error in startup deployment for ${deployment.repoUrl}:`, err);
+                });
                 
                 await new Promise(resolve => setTimeout(resolve, 2000));
                 
@@ -1315,4 +1265,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
