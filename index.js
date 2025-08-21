@@ -49,7 +49,6 @@ if (!fs.existsSync(REPOS_DIR)) {
 const activeDeployments = {};
 const logStreamClients = {};
 const portRegistry = new Set();
-// FIX: Set to hold all connected clients for global event streaming.
 const eventStreamClients = new Set();
 
 
@@ -197,7 +196,7 @@ const EnvVariableSchema = new mongoose.Schema({
 });
 const EnvironmentVariable = mongoose.model('EnvironmentVariable', EnvVariableSchema);
 
-// FIX: Function to broadcast events to all connected clients.
+// Function to broadcast events to all connected clients.
 function broadcastEvent(type, data) {
     const message = `data: ${JSON.stringify({ type, data })}\n\n`;
     for (const client of eventStreamClients) {
@@ -612,7 +611,7 @@ app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), 
     }
 });
 
-// FIX: New endpoint for global real-time events
+// New endpoint for global real-time events
 app.get('/api/events', ensureAuthenticated, (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
@@ -863,7 +862,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLo
         fs.writeFileSync(logFilePath, `--- NEW DEPLOYMENT: ${new Date().toISOString()} ---\n`);
         appendAndBroadcast(`Starting deployment for ${repoName} on port ${newPort}...`);
 
-        // FIX: Update status, then broadcast the change to all clients.
         let updatedDeployment = await Deployment.findByIdAndUpdate(deployment._id, { status: 'deploying', port: newPort }, { new: true });
         broadcastEvent('deployment_update', updatedDeployment);
 
@@ -968,7 +966,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLo
         newProcess.stdout.on('data', appendAndBroadcast);
         newProcess.stderr.on('data', appendAndBroadcast);
 
-        // FIX: Update status to running and broadcast the change.
         updatedDeployment = await Deployment.findByIdAndUpdate(deployment._id, {
             status: 'running',
             port: newPort,
@@ -992,7 +989,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLo
             if (currentActive && currentActive.process && currentActive.process.pid === newProcess.pid) {
                 delete activeDeployments[repoUrl];
                 releasePort(newPort);
-                // FIX: Update status to failed and broadcast the change.
                 const failedDeployment = await Deployment.findOneAndUpdate({ _id: deployment._id }, { status: 'failed' }, { new: true });
                 if (failedDeployment) broadcastEvent('deployment_update', failedDeployment);
                 appendAndBroadcast(`Deployment status set to 'failed'.`);
@@ -1001,7 +997,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLo
 
         newProcess.on('error', async (err) => {
             appendAndBroadcast(`Process error: ${err.message}`);
-            // FIX: Update status to failed and broadcast the change.
             const failedDeployment = await Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' }, { new: true });
             if (failedDeployment) broadcastEvent('deployment_update', failedDeployment);
             delete activeDeployments[repoUrl];
@@ -1023,14 +1018,11 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLo
         }
         
         if (sseLogger) {
-            const finalDeployment = await Deployment.findById(deployment._id);
+            // FIX: Remove the 'deployment' object from the final log stream message.
+            // The global event stream is now the single source of truth for status updates.
             sseLogger({ 
                 log: `🚀 Deployment successful! Your app is now live at: ${subdomainUrl}`, 
-                done: true, 
-                deployment: {
-                    ...finalDeployment.toObject(),
-                    subdomainUrl
-                }
+                done: true
             });
         }
 
@@ -1043,7 +1035,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLo
         }
         
         releasePort(newPort);
-        // FIX: Update status to failed and broadcast the change.
         const failedDeployment = await Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' }, { new: true });
         if (failedDeployment) broadcastEvent('deployment_update', failedDeployment);
         
