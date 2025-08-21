@@ -812,48 +812,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
     const { repoUrl, repoName } = deployment;
     const cloneDir = path.join(REPOS_DIR, repoName);
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
-    
-    // --- FIX 1: More robustly handle stopping the previous process ---
-    const oldDeployment = activeDeployments[repoUrl];
-    if (oldDeployment && oldDeployment.process) {
-        appendToLog(`Attempting to stop previous process (PID: ${oldDeployment.process.pid})...`);
-        const oldProcess = oldDeployment.process;
-        const oldPort = oldDeployment.port;
-
-        const stopped = new Promise((resolve) => {
-            oldProcess.on('close', (code, signal) => {
-                appendToLog(`Previous process (PID: ${oldProcess.pid}) exited with code ${code}, signal ${signal}.`);
-                resolve(true);
-            });
-
-            setTimeout(() => {
-                appendToLog(`Timeout waiting for previous process (PID: ${oldProcess.pid}) to stop. Forcing kill.`);
-                try {
-                    process.kill(-oldProcess.pid, 'SIGKILL');
-                } catch (killErr) {
-                    // Ignore if process is already gone
-                }
-                resolve(true);
-            }, 5000); // 5-second timeout
-        });
-
-        try {
-            process.kill(-oldProcess.pid, 'SIGTERM');
-        } catch (e) {
-            appendToLog(`Could not send SIGTERM to previous process (PID: ${oldProcess.pid}): ${e.message}. It might already be stopped.`);
-            // If we can't kill it, it's likely already gone, so we resolve.
-            resolve(true); 
-        }
-
-        await stopped;
-
-        if (oldPort) releasePort(oldPort);
-        delete activeDeployments[repoUrl];
-        appendToLog('Previous process stopped successfully.');
-    }
-    
-    const newPort = generateRandomPort();
-    let newProcess = null;
 
     const appendToLog = (data) => {
         const plainMessage = data.toString().replace(/[\u001b\u009b][[()#;?]*.?[0-9]{1,4}(?:;[0-9]{0,4})*.?[0-9A-ORZcf-nqry=><]/g, '');
@@ -864,6 +822,52 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             console.error('Error writing to log file:', err);
         }
     };
+    
+    // --- FIX: Robustly terminate the previous process before starting a new one ---
+    if (activeDeployments[repoUrl] && activeDeployments[repoUrl].process) {
+        appendToLog('Previous process found. Attempting graceful shutdown...');
+        const oldProcess = activeDeployments[repoUrl].process;
+        const oldPort = activeDeployments[repoUrl].port;
+
+        await new Promise((resolve) => {
+            // Timeout to forcefully kill if graceful shutdown fails
+            const timeout = setTimeout(() => {
+                appendToLog('Graceful shutdown timed out. Forcing kill...');
+                try {
+                    // Use SIGKILL to force termination
+                    process.kill(-oldProcess.pid, 'SIGKILL');
+                } catch (killError) {
+                    appendToLog(`Failed to force kill process: ${killError.message}`);
+                }
+                resolve(); // Continue deployment even if killing fails
+            }, 10000); // 10-second timeout
+
+            // Listen for the 'close' event to confirm the process has exited
+            oldProcess.on('close', (code, signal) => {
+                clearTimeout(timeout);
+                appendToLog(`Previous process exited with code ${code}, signal ${signal}.`);
+                if (oldPort) releasePort(oldPort);
+                delete activeDeployments[repoUrl];
+                resolve();
+            });
+
+            // Send the initial termination signal
+            try {
+                process.kill(-oldProcess.pid, 'SIGTERM');
+            } catch (termError) {
+                 // Process might have already died, which is fine.
+                 clearTimeout(timeout);
+                 appendToLog(`Could not send SIGTERM, process may already be gone: ${termError.message}`);
+                 if (oldPort) releasePort(oldPort);
+                 delete activeDeployments[repoUrl];
+                 resolve();
+            }
+        });
+        appendToLog('Shutdown complete. Proceeding with new deployment.');
+    }
+    
+    const newPort = generateRandomPort();
+    let newProcess = null;
 
     try {
         fs.writeFileSync(logFilePath, `--- NEW DEPLOYMENT: ${new Date().toISOString()} ---\n`);
@@ -874,16 +878,20 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             port: newPort
         });
 
+        // Enhanced cleanup process
         appendToLog('Cleaning up previous deployment directory...');
         try {
+            // Force remove with more aggressive options
             if (fs.existsSync(cloneDir)) {
                 await execPromise(`rm -rf "${cloneDir}"`, { timeout: 30000 });
                 appendToLog('Previous directory removed successfully.');
             }
         } catch (cleanupError) {
             appendToLog(`Cleanup warning: ${cleanupError.message}`);
+            // Continue anyway, sometimes this still works
         }
 
+        // Wait a moment for filesystem to catch up
         await new Promise(resolve => setTimeout(resolve, 1000));
         
         const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
@@ -998,6 +1006,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         });
         
         const subdomainUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
+        appendToLog(`Application started. Checking health on port ${newPort}...`);
         
         activeDeployments[repoUrl] = { 
             process: newProcess, 
@@ -1023,11 +1032,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             releasePort(newPort);
         });
 
-        // --- FIX 2: Add a grace period before health checks ---
-        appendToLog(`Application process started. Waiting 5 seconds before starting health checks...`);
-        await new Promise(resolve => setTimeout(resolve, 5000));
-
-        appendToLog(`Starting health checks on port ${newPort}...`);
         const isHealthy = await performHealthCheck(newPort);
         
         if (!isHealthy) {
