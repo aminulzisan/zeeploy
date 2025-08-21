@@ -761,20 +761,16 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLo
     const appendAndBroadcast = (data) => {
         const plainMessage = data.toString().replace(/[\u001b\u009b][[()#;?]*.?[0-9]{1,4}(?:;[0-9]{0,4})*.?[0-9A-ORZcf-nqry=><]/g, '');
 
-        // 1. Send to the initial /api/deploy SSE stream if it exists
         if (sseLogger) {
             sseLogger({ log: plainMessage });
         }
 
-        // 2. Write to the log file
         try {
-            // Ensure message ends with a newline for consistency
             fs.appendFileSync(logFilePath, plainMessage.endsWith('\n') ? plainMessage : plainMessage + '\n');
         } catch (err) {
             console.error('Error writing to log file:', err);
         }
 
-        // 3. Broadcast to all listening /api/logs/stream clients
         if (logStreamClients[repoName]) {
             logStreamClients[repoName].forEach(client => {
                 if (!client.writableEnded) {
@@ -794,11 +790,8 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLo
         await new Promise((resolve) => {
             const timeout = setTimeout(() => {
                 appendAndBroadcast('Graceful shutdown timed out. Forcing kill...');
-                try {
-                    process.kill(-oldProcess.pid, 'SIGKILL');
-                } catch (killError) {
-                    appendAndBroadcast(`Failed to force kill process: ${killError.message}`);
-                }
+                try { process.kill(-oldProcess.pid, 'SIGKILL'); } 
+                catch (killError) { appendAndBroadcast(`Failed to force kill process: ${killError.message}`); }
                 resolve();
             }, 10000); 
 
@@ -810,9 +803,8 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLo
                 resolve();
             });
 
-            try {
-                process.kill(-oldProcess.pid, 'SIGTERM');
-            } catch (termError) {
+            try { process.kill(-oldProcess.pid, 'SIGTERM'); } 
+            catch (termError) {
                  clearTimeout(timeout);
                  appendAndBroadcast(`Could not send SIGTERM, process may already be gone: ${termError.message}`);
                  if (oldPort) releasePort(oldPort);
@@ -830,10 +822,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLo
         fs.writeFileSync(logFilePath, `--- NEW DEPLOYMENT: ${new Date().toISOString()} ---\n`);
         appendAndBroadcast(`Starting deployment for ${repoName} on port ${newPort}...`);
 
-        await Deployment.findByIdAndUpdate(deployment._id, {
-            status: 'deploying',
-            port: newPort
-        });
+        await Deployment.findByIdAndUpdate(deployment._id, { status: 'deploying', port: newPort });
 
         appendAndBroadcast('Cleaning up previous deployment directory...');
         try {
@@ -845,8 +834,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLo
             appendAndBroadcast(`Cleanup warning: ${cleanupError.message}`);
         }
 
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        
         const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
         appendAndBroadcast(`Cloning repository from ${repoUrl}...`);
         await execPromise(`git clone --depth 1 "${authenticatedUrl}" "${cloneDir}"`, { timeout: 60000 });
@@ -873,38 +860,25 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLo
             appendAndBroadcast(`Running build command: ${buildCommand}`);
             
             if (buildCommand.includes('npm') || buildCommand.includes('yarn')) {
-                appendAndBroadcast('Preparing build environment...');
+                appendAndBroadcast('Preparing build environment (removing old dependencies)...');
                 try {
-                    if (buildCommand.includes('npm')) {
-                        appendAndBroadcast('Cleaning npm cache...');
-                        await execPromise('npm cache clean --force', { cwd: cloneDir, timeout: 60000 });
-                        appendAndBroadcast('npm cache cleaned.');
-                    }
-                    
                     const nodeModulesPath = path.join(cloneDir, 'node_modules');
                     const lockFilePath = path.join(cloneDir, 'package-lock.json');
                     const yarnLockPath = path.join(cloneDir, 'yarn.lock');
                     
                     if (fs.existsSync(nodeModulesPath)) {
-                        appendAndBroadcast('Removing existing node_modules directory...');
                         await execPromise(`rm -rf "${nodeModulesPath}"`, { timeout: 60000 });
-                        appendAndBroadcast('Removed existing node_modules directory.');
                     }
-                    
                     if (fs.existsSync(lockFilePath)) {
                         await fs.promises.unlink(lockFilePath);
-                        appendAndBroadcast('Removed package-lock.json for fresh install.');
                     }
-                    
                     if (fs.existsSync(yarnLockPath)) {
                         await fs.promises.unlink(yarnLockPath);
-                        appendAndBroadcast('Removed yarn.lock for fresh install.');
                     }
+                    appendAndBroadcast('Build environment cleaned.');
                 } catch (cleanError) {
                     appendAndBroadcast(`Build environment cleanup warning: ${cleanError.message}`);
                 }
-                
-                await new Promise(resolve => setTimeout(resolve, 1000));
             }
             
             const [command, ...args] = buildCommand.split(' ');
@@ -1015,11 +989,8 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, sseLo
         appendAndBroadcast(`DEPLOYMENT FAILED: ${error.message}`);
         
         if (newProcess) {
-            try { 
-                process.kill(-newProcess.pid, 'SIGTERM'); 
-            } catch (e) { 
-                console.error('Error killing failed process:', e);
-            }
+            try { process.kill(-newProcess.pid, 'SIGTERM'); } 
+            catch (e) { console.error('Error killing failed process:', e); }
         }
         
         releasePort(newPort);
