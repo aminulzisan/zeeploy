@@ -1,7 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const passport = require('passport');
-const session =require('express-session');
+const session = require('express-session');
 const MongoStore = require('connect-mongo');
 const GitHubStrategy = require('passport-github2').Strategy;
 const path = require('path');
@@ -16,8 +16,6 @@ const dns = require('dns');
 const nodemailer = require('nodemailer');
 const http = require('http');
 const { Server } = require("socket.io");
-const { createAppAuth } = require("@octokit/auth-app");
-
 
 // --- Environment & Setup ---
 const execPromise = util.promisify(exec);
@@ -32,20 +30,6 @@ const MONGODB_URI = 'REDACTED';
 const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
 const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
-
-// --- GitHub App Configuration ---
-const GITHUB_APP_ID = process.env.GITHUB_APP_ID || 'YOUR_APP_ID'; // Replace with your App ID
-const GITHUB_APP_CLIENT_ID = process.env.GITHUB_APP_CLIENT_ID || 'YOUR_CLIENT_ID'; // Replace with your Client ID
-const GITHUB_APP_CLIENT_SECRET = process.env.GITHUB_APP_CLIENT_SECRET || 'YOUR_CLIENT_SECRET'; // Replace with your Client Secret
-const GITHUB_APP_PRIVATE_KEY = process.env.GITHUB_APP_PRIVATE_KEY || fs.readFileSync('private-key.pem', 'utf8'); // Replace with your private key path
-
-const auth = createAppAuth({
-  appId: GITHUB_APP_ID,
-  privateKey: GITHUB_APP_PRIVATE_KEY,
-  clientId: GITHUB_APP_CLIENT_ID,
-  clientSecret: GITHUB_APP_CLIENT_SECRET,
-});
-
 
 // --- NOWPayments API Details ---
 const NOWPAYMENTS_API_KEY = 'REDACTED';
@@ -179,8 +163,7 @@ const UserSchema = new mongoose.Schema({
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
     nowPaymentsInvoiceId: { type: String },
-    bandwidthUsed: { type: Number, default: 0 },
-    githubAppInstallationId: { type: Number, default: null }
+    bandwidthUsed: { type: Number, default: 0 }
 });
 const User = mongoose.model('User', UserSchema);
 
@@ -234,6 +217,7 @@ app.use(passport.initialize());
 app.use(passport.session());
 
 // --- Socket.io Setup ---
+// **FIX:** Apply all necessary middleware to Socket.io connections
 io.use((socket, next) => {
     sessionMiddleware(socket.request, {}, () => {
         passport.initialize()(socket.request, {}, () => {
@@ -246,6 +230,7 @@ io.on('connection', (socket) => {
     console.log('A user connected to Socket.io');
     
     socket.on('join-room', (repoName) => {
+        // **FIX:** Check for `socket.request.user` which is populated by Passport
         if (socket.request.user) {
             console.log(`User ${socket.request.user.username} joined room for ${repoName}`);
             socket.join(repoName);
@@ -377,27 +362,23 @@ passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
     callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
-    scope: ['user:email', 'repo']
+    scope: ['repo']
 },
 async (accessToken, refreshToken, profile, done) => {
     try {
         let user = await User.findOne({ githubId: profile.id });
-        const primaryEmail = profile.emails && profile.emails.find(e => e.primary);
 
         if (!user) {
             user = await User.create({
                 githubId: profile.id,
                 username: profile.username,
-                email: primaryEmail ? primaryEmail.value : null,
+                email: null,
                 accessToken,
                 trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
             });
         } else {
             user.username = profile.username;
             user.accessToken = accessToken;
-            if (!user.email && primaryEmail) {
-                user.email = primaryEmail.value;
-            }
             await user.save();
         }
         done(null, user);
@@ -435,64 +416,8 @@ function ensureEmailProvided(req, res, next) {
 // --- Routes ---
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
-app.get('/auth/github', passport.authenticate('github', { scope: ['user:email', 'repo'] }));
+app.get('/auth/github', passport.authenticate('github', { scope: ['repo'] }));
 app.get('/auth/github/callback', passport.authenticate('github', { successRedirect: '/', failureRedirect: '/' }));
-
-// --- GitHub App Routes ---
-app.get('/github/app/callback', ensureAuthenticated, async (req, res, next) => {
-    const { installation_id, setup_action } = req.query;
-    if (setup_action === 'install' && installation_id) {
-        try {
-            const user = await User.findById(req.user.id);
-            if (user) {
-                user.githubAppInstallationId = installation_id;
-                await user.save();
-
-                // *** FIX: Refresh the user in the session with the new data ***
-                req.login(user, (err) => {
-                    if (err) { return next(err); }
-                    console.log(`GitHub App installation ID ${installation_id} saved for user ${user.username} and session updated.`);
-                    return res.redirect(`/?installation_id=${installation_id}`);
-                });
-            } else {
-                 res.redirect('/');
-            }
-        } catch (error) {
-            console.error('Error saving GitHub App installation ID:', error);
-            return res.status(500).send('Error saving installation details.');
-        }
-    } else {
-        res.redirect('/');
-    }
-});
-
-app.get('/api/github/app/status', ensureAuthenticated, async (req, res) => {
-    const installUrl = `https://github.com/apps/zeeploy-xyz/installations/new`;
-
-    if (!req.user.githubAppInstallationId) {
-        return res.json({ installed: false, installUrl });
-    }
-
-    try {
-        const appAuthentication = await auth({ type: "app" });
-        await axios.get(`https://api.github.com/app/installations/${req.user.githubAppInstallationId}`, {
-            headers: {
-                'Authorization': `Bearer ${appAuthentication.token}`,
-                'Accept': 'application/vnd.github.v3+json',
-                'User-Agent': 'Zeeploy-App'
-            }
-        });
-        res.json({ installed: true, installUrl });
-    } catch (error) {
-        console.log(`Stale GitHub App installation ID ${req.user.githubAppInstallationId} for user ${req.user.username}. Clearing it.`);
-        await User.findByIdAndUpdate(req.user.id, {
-            $unset: { githubAppInstallationId: "" } 
-        });
-        req.user.githubAppInstallationId = null;
-        res.json({ installed: false, installUrl });
-    }
-});
-
 
 app.get('/api/user', async (req, res) => {
     try {
@@ -682,27 +607,15 @@ app.get('/api/deployments', ensureAuthenticated, ensureEmailProvided, async (req
 });
 
 app.get('/api/repos', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
-    if (!req.user.githubAppInstallationId) {
-        return res.status(403).json({ error: 'GitHub App not installed.' });
-    }
-
     try {
-        const installationAuthentication = await auth({
-            type: "installation",
-            installationId: req.user.githubAppInstallationId,
-        });
-
-        const response = await axios.get('https://api.github.com/installation/repositories', {
+        const response = await axios.get('https://api.github.com/user/repos?type=all&sort=updated&per_page=100', {
             headers: {
-                'Authorization': `token ${installationAuthentication.token}`,
-                'Accept': 'application/vnd.github.v3+json',
+                'Authorization': `token ${req.user.accessToken}`,
                 'User-Agent': 'Zeeploy-App'
             }
         });
-
-        res.json(response.data.repositories);
+        res.json(response.data);
     } catch (error) {
-        console.error('Failed to fetch repositories from GitHub App:', error.response ? error.response.data : error.message);
         res.status(500).json({ error: 'Failed to fetch repositories from GitHub.' });
     }
 });
@@ -829,17 +742,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
 
         await fs.promises.rm(cloneDir, { recursive: true, force: true }).catch(() => {});
         
-        let authenticatedUrl = repoUrl;
-        if (user.githubAppInstallationId) {
-             const installationAuthentication = await auth({
-                type: "installation",
-                installationId: user.githubAppInstallationId,
-            });
-            authenticatedUrl = repoUrl.replace('https://', `https://x-access-token:${installationAuthentication.token}@`);
-        } else {
-            authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
-        }
-
+        const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
         appendToLog(`Cloning repository from ${repoUrl}...`);
         
         const cloneProcess = exec(`git clone --depth 1 "${authenticatedUrl}" "${cloneDir}"`, { timeout: 120000 });
