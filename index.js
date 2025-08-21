@@ -184,7 +184,88 @@ const EnvVariableSchema = new mongoose.Schema({
 });
 const EnvironmentVariable = mongoose.model('EnvironmentVariable', EnvVariableSchema);
 
+// --- GITHUB WEBHOOK HANDLER ---
+// This endpoint receives notifications from your GitHub App.
+// It uses `express.raw` to get the raw request body, which is necessary for verifying the signature.
+app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+    // 1. Verify the request is genuinely from GitHub
+    const signature = req.headers['x-hub-signature-256'];
+    if (!signature) {
+        return res.status(401).send('No signature provided.');
+    }
+
+    const webhookSecret = process.env.GITHUB_WEBHOOK_SECRET; // Store your secret in environment variables!
+    if (!webhookSecret) {
+        console.error('GITHUB_WEBHOOK_SECRET is not set.');
+        return res.status(500).send('Webhook secret not configured on server.');
+    }
+
+    const hmac = crypto.createHmac('sha256', webhookSecret);
+    const digest = 'sha256=' + hmac.update(req.body).digest('hex');
+
+    if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(digest))) {
+        return res.status(401).send('Invalid signature.');
+    }
+
+    // 2. Process the event payload
+    const event = req.headers['x-github-event'];
+    const payload = JSON.parse(req.body);
+
+    // We only care about 'push' events to the main branch
+    if (event === 'push' && payload.ref === 'refs/heads/main' || payload.ref === 'refs/heads/master') {
+        const repoUrl = payload.repository.clone_url;
+        console.log(`[Webhook] Received push event for repository: ${repoUrl}`);
+
+        try {
+            // Find the deployment associated with this repository
+            const deployment = await Deployment.findOne({ repoUrl }).populate('userId');
+            if (!deployment) {
+                console.log(`[Webhook] No deployment found for ${repoUrl}. Ignoring.`);
+                return res.status(200).send('No deployment configured for this repository.');
+            }
+
+            // Check if a deployment is already in progress
+            if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
+                 console.log(`[Webhook] Deployment for ${repoUrl} is already in progress. Ignoring push event.`);
+                 return res.status(200).send('Deployment already in progress.');
+            }
+
+            console.log(`[Webhook] Triggering redeployment for ${deployment.repoName}...`);
+
+            const user = deployment.userId;
+            if (!user) {
+                 console.log(`[Webhook] User not found for deployment ${deployment.repoName}.`);
+                 return res.status(404).send('User not found for this deployment.');
+            }
+            
+            const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
+            const consoleLogger = (msg) => console.log(`[Redeploy: ${deployment.repoName}]`, msg.log || msg);
+            
+            // Use the existing deployment logic to redeploy the application
+            triggerDirectExecutionDeployment(
+                deployment,
+                user,
+                envVars,
+                consoleLogger,
+                deployment.buildCommand,
+                deployment.startCommand
+            );
+
+            res.status(202).send('Accepted: Deployment process initiated.');
+
+        } catch (error) {
+            console.error(`[Webhook] Error processing push event for ${repoUrl}:`, error);
+            res.status(500).send('Internal Server Error while processing webhook.');
+        }
+    } else {
+        // If it's not a push event we care about, just acknowledge it.
+        res.status(200).send('Event received, but no action taken.');
+    }
+});
+
+
 // --- Middleware ---
+// IMPORTANT: These must come *after* the raw webhook handler
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
