@@ -848,11 +848,25 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             port: newPort
         });
 
-        await fs.promises.rm(cloneDir, { recursive: true, force: true }).catch(() => {});
+        // Enhanced cleanup process
+        appendToLog('Cleaning up previous deployment directory...');
+        try {
+            // Force remove with more aggressive options
+            if (fs.existsSync(cloneDir)) {
+                await execPromise(`rm -rf "${cloneDir}"`, { timeout: 30000 });
+                appendToLog('Previous directory removed successfully.');
+            }
+        } catch (cleanupError) {
+            appendToLog(`Cleanup warning: ${cleanupError.message}`);
+            // Continue anyway, sometimes this still works
+        }
+
+        // Wait a moment for filesystem to catch up
+        await new Promise(resolve => setTimeout(resolve, 1000));
         
         const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
         appendToLog(`Cloning repository from ${repoUrl}...`);
-        await execPromise(`git clone --depth 1 "${authenticatedUrl}" "${cloneDir}"`);
+        await execPromise(`git clone --depth 1 "${authenticatedUrl}" "${cloneDir}"`, { timeout: 60000 });
         appendToLog('Repository cloned successfully.');
         
         const detectedLanguage = await detectLanguage(cloneDir);
@@ -874,7 +888,49 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         
         if (buildCommand && buildCommand.trim() !== '') {
             appendToLog(`Running build command: ${buildCommand}`);
-            const buildProcess = exec(buildCommand, { cwd: cloneDir, timeout: 300000 });
+            
+            // Enhanced build process with better cleanup
+            if (buildCommand.includes('npm') || buildCommand.includes('yarn')) {
+                // Clean npm/yarn cache and node_modules for more reliable builds
+                appendToLog('Cleaning package manager cache...');
+                try {
+                    if (buildCommand.includes('npm')) {
+                        await execPromise('npm cache clean --force', { cwd: cloneDir, timeout: 30000 });
+                    }
+                    
+                    // Remove any existing node_modules and package-lock files
+                    const nodeModulesPath = path.join(cloneDir, 'node_modules');
+                    const lockFilePath = path.join(cloneDir, 'package-lock.json');
+                    const yarnLockPath = path.join(cloneDir, 'yarn.lock');
+                    
+                    if (fs.existsSync(nodeModulesPath)) {
+                        await execPromise(`rm -rf "${nodeModulesPath}"`, { timeout: 30000 });
+                        appendToLog('Removed existing node_modules directory.');
+                    }
+                    
+                    if (fs.existsSync(lockFilePath)) {
+                        await fs.promises.unlink(lockFilePath);
+                        appendToLog('Removed package-lock.json for fresh install.');
+                    }
+                    
+                    if (fs.existsSync(yarnLockPath)) {
+                        await fs.promises.unlink(yarnLockPath);
+                        appendToLog('Removed yarn.lock for fresh install.');
+                    }
+                } catch (cleanError) {
+                    appendToLog(`Cache clean warning: ${cleanError.message}`);
+                }
+                
+                // Wait a moment before starting build
+                await new Promise(resolve => setTimeout(resolve, 2000));
+            }
+            
+            const buildProcess = exec(buildCommand, { 
+                cwd: cloneDir, 
+                timeout: 300000,
+                env: { ...process.env, NODE_ENV: 'production' }
+            });
+            
             buildProcess.stdout.on('data', appendToLog);
             buildProcess.stderr.on('data', appendToLog);
 
@@ -990,7 +1046,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         delete activeDeployments[repoUrl];
     }
 }
-
 // --- Domain Management Routes ---
 app.post('/api/deployments/:repoName/domain', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
@@ -1418,6 +1473,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
