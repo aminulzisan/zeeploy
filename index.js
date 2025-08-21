@@ -891,20 +891,21 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             
             // Enhanced build process with better cleanup
             if (buildCommand.includes('npm') || buildCommand.includes('yarn')) {
-                // Clean npm/yarn cache and node_modules for more reliable builds
-                appendToLog('Cleaning package manager cache...');
+                appendToLog('Preparing build environment...');
                 try {
                     if (buildCommand.includes('npm')) {
-                        await execPromise('npm cache clean --force', { cwd: cloneDir, timeout: 30000 });
+                        appendToLog('Cleaning npm cache...');
+                        await execPromise('npm cache clean --force', { cwd: cloneDir, timeout: 60000 });
+                        appendToLog('npm cache cleaned.');
                     }
                     
-                    // Remove any existing node_modules and package-lock files
                     const nodeModulesPath = path.join(cloneDir, 'node_modules');
                     const lockFilePath = path.join(cloneDir, 'package-lock.json');
                     const yarnLockPath = path.join(cloneDir, 'yarn.lock');
                     
                     if (fs.existsSync(nodeModulesPath)) {
-                        await execPromise(`rm -rf "${nodeModulesPath}"`, { timeout: 30000 });
+                        appendToLog('Removing existing node_modules directory...');
+                        await execPromise(`rm -rf "${nodeModulesPath}"`, { timeout: 60000 });
                         appendToLog('Removed existing node_modules directory.');
                     }
                     
@@ -918,16 +919,17 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
                         appendToLog('Removed yarn.lock for fresh install.');
                     }
                 } catch (cleanError) {
-                    appendToLog(`Cache clean warning: ${cleanError.message}`);
+                    appendToLog(`Build environment cleanup warning: ${cleanError.message}`);
                 }
                 
-                // Wait a moment before starting build
-                await new Promise(resolve => setTimeout(resolve, 2000));
+                await new Promise(resolve => setTimeout(resolve, 1000));
             }
             
-            const buildProcess = exec(buildCommand, { 
+            // --- FIX: Use spawn instead of exec for the build process ---
+            const [command, ...args] = buildCommand.split(' ');
+            const buildProcess = spawn(command, args, { 
                 cwd: cloneDir, 
-                timeout: 300000,
+                shell: true, // Use shell to correctly handle commands like 'npm i'
                 env: { ...process.env, NODE_ENV: 'production' }
             });
             
@@ -1473,7 +1475,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
-
-
