@@ -1,7 +1,7 @@
 {
   "name": "my-node-app",
   "version": "1.0.0",
-  "description": "A Node.js application.",
+  "description": "A c Node.js application.",
   "main": "index.js",
   "scripts": {
     "start:app": "node index.js",
