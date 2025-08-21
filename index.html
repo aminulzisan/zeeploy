@@ -529,6 +529,7 @@
         </main>
     </div>
 
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/lib/ansi_to_html.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
@@ -645,7 +646,7 @@
                 allUserRepos = [],
                 allDeployments = [],
                 deploymentEventSource = null,
-                logStreamEventSource = null;
+                socket = null;
 
             // Enhanced notification system
             const showNotification = (message, type = 'info', duration = 4000) => {
@@ -789,82 +790,42 @@
                     addLogRow('❌ Could not load previous logs.', 'error');
                 }
             };
-
-            let logStreamReconnectAttempts = 0;
-            const MAX_RECONNECT_ATTEMPTS = 5;
-            let logStreamReconnectTimeout = null;
-
+            
+            // **FIX:** Replaced EventSource with Socket.io
             const connectToLogStream = () => {
-                if (logStreamEventSource) logStreamEventSource.close();
-                if (logStreamReconnectTimeout) clearTimeout(logStreamReconnectTimeout);
+                if (socket) {
+                    socket.disconnect();
+                }
 
                 if (!currentRepo || !currentRepo.repoName) {
                     addLogRow('⚠️ No repository selected for log streaming.', 'warning');
                     return;
                 }
-                if (currentRepo.status !== 'running' && currentRepo.status !== 'deploying') {
-                    addLogRow(`ℹ️ Application status: ${currentRepo.status}. Live logs unavailable.`, 'info');
-                    updateConnectionStatus('disconnected', `Status: ${currentRepo.status}`);
-                    return;
-                }
 
-                addLogRow('🔄 Connecting to live log stream...', 'info');
-                updateConnectionStatus('connecting', 'Connecting...');
-                const streamUrl = `/api/logs/stream/${encodeURIComponent(currentRepo.repoName)}`;
-                logStreamEventSource = new EventSource(streamUrl);
-                let connectionEstablished = false;
+                socket = io({
+                    reconnectionAttempts: 5,
+                    reconnectionDelay: 2000,
+                });
 
-                logStreamEventSource.onopen = () => {
-                    console.log('Log stream connection opened');
+                socket.on('connect', () => {
+                    console.log('Connected to log server.');
                     updateConnectionStatus('connected', 'Live');
-                    connectionEstablished = true;
-                    logStreamReconnectAttempts = 0;
-                };
+                    socket.emit('join-room', currentRepo.repoName);
+                });
 
-                logStreamEventSource.onmessage = (event) => {
-                    try {
-                        const data = JSON.parse(event.data);
-                        switch (data.type) {
-                            case 'log': if (data.log && data.log.trim()) addLogRow(data.log, 'info', data.timestamp); break;
-                            case 'info':
-                                addLogRow(`ℹ️ ${data.log}`, 'info', data.timestamp);
-                                if (data.log.includes('Log streaming started successfully')) {
-                                    connectionEstablished = true;
-                                    updateConnectionStatus('connected', 'Live');
-                                }
-                                break;
-                            case 'error': addLogRow(`❌ ${data.log}`, 'error', data.timestamp); break;
-                            case 'heartbeat': console.log('Log stream heartbeat received'); break;
-                            default: if (data.log) addLogRow(data.log, 'info', data.timestamp);
-                        }
-                    } catch (e) {
-                        console.error('Error parsing log stream data:', e);
-                        addLogRow('⚠️ Error parsing log data', 'warning');
-                    }
-                };
+                socket.on('log', (data) => {
+                    addLogRow(data.log, 'info', data.timestamp);
+                });
 
-                logStreamEventSource.onerror = () => {
-                    console.error('Log stream error');
-                    if (logStreamEventSource) logStreamEventSource.close();
-                    if (connectionEstablished) {
-                        addLogRow('⚠️ Live log stream disconnected.', 'warning');
-                        updateConnectionStatus('disconnected', 'Disconnected');
-                    } else {
-                        addLogRow('❌ Failed to establish live log stream connection.', 'error');
-                        updateConnectionStatus('error', 'Connection Failed');
-                    }
-
-                    if (logStreamReconnectAttempts < MAX_RECONNECT_ATTEMPTS && currentRepo && (currentRepo.status === 'running' || currentRepo.status === 'deploying')) {
-                        logStreamReconnectAttempts++;
-                        const delay = Math.min(1000 * Math.pow(2, logStreamReconnectAttempts), 30000);
-                        addLogRow(`🔄 Attempting to reconnect in ${delay/1000}s... (${logStreamReconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})`, 'info');
-                        updateConnectionStatus('connecting', `Reconnecting in ${delay/1000}s`);
-                        logStreamReconnectTimeout = setTimeout(connectToLogStream, delay);
-                    } else if (logStreamReconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-                        addLogRow('❌ Max reconnection attempts reached. Please refresh the page to retry.', 'error');
-                        updateConnectionStatus('error', 'Reconnection Failed');
-                    }
-                };
+                socket.on('disconnect', () => {
+                    console.log('Disconnected from log server.');
+                    updateConnectionStatus('disconnected', 'Disconnected');
+                });
+                
+                socket.on('connect_error', () => {
+                    console.error('Connection to log server failed.');
+                    updateConnectionStatus('error', 'Connection Failed');
+                });
             };
 
             const startDeployment = (repoUrl, repoName, buildCommand, startCommand) => {
@@ -873,9 +834,7 @@
                 deployBtn.disabled = true;
                 deployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
                 
-                logStreamReconnectAttempts = 0;
                 if (deploymentEventSource) deploymentEventSource.close();
-                if (logStreamEventSource) logStreamEventSource.close();
                 addLogRow('🚀 STARTING DEPLOYMENT', 'deployment');
                 updateStatusUI('deploying');
                 const deployUrl = `/api/deploy?repoUrl=${encodeURIComponent(repoUrl)}&buildCommand=${encodeURIComponent(buildCommand || '')}&startCommand=${encodeURIComponent(startCommand || '')}`;
@@ -887,7 +846,6 @@
                         if (data.type === 'heartbeat') return;
                         if (data.log) addLogRow(data.log, 'info', data.timestamp);
                         if (data.done) {
-                            // **FIX:** Delay closing to prevent race condition
                             setTimeout(() => {
                                 if(deploymentEventSource) deploymentEventSource.close();
                             }, 500);
@@ -902,7 +860,6 @@
                                 if (index !== -1) allDeployments[index] = currentRepo;
                                 else allDeployments.push(currentRepo);
                                 updateStatusUI('running');
-                                // **FIX:** Reliably reconnect to log stream
                                 setTimeout(connectToLogStream, 1000);
                             } else {
                                 addLogRow('❌ DEPLOYMENT FAILED', 'error');
@@ -925,13 +882,10 @@
             };
             
             const showView = (viewName, fromPopState = false) => {
-                if (logStreamEventSource) {
-                    console.log('Closing log stream connection due to view change');
-                    logStreamEventSource.close();
-                    logStreamEventSource = null;
+                if (socket) {
+                    socket.disconnect();
+                    socket = null;
                 }
-                if (logStreamReconnectTimeout) clearTimeout(logStreamReconnectTimeout);
-                logStreamReconnectAttempts = 0;
 
                 if (!fromPopState) {
                     const title = `Zeeploy | ${viewName.charAt(0).toUpperCase() + viewName.slice(1)}`;
