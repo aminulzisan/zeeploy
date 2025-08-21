@@ -912,12 +912,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             if (buildCommand.includes('npm') || buildCommand.includes('yarn')) {
                 appendToLog('Preparing build environment...');
                 try {
-                    if (buildCommand.includes('npm')) {
-                        appendToLog('Cleaning npm cache...');
-                        await execPromise('npm cache clean --force', { cwd: cloneDir, timeout: 60000 });
-                        appendToLog('npm cache cleaned.');
-                    }
-                    
+                    // --- FIX: Removed problematic npm cache clean command ---
                     const nodeModulesPath = path.join(cloneDir, 'node_modules');
                     const lockFilePath = path.join(cloneDir, 'package-lock.json');
                     const yarnLockPath = path.join(cloneDir, 'yarn.lock');
@@ -1084,7 +1079,6 @@ app.post('/api/deployments/:repoName/domain', ensureAuthenticated, ensureEmailPr
         const trimmedDomain = customDomain ? customDomain.trim() : null;
         const update = {};
 
-        // --- FINAL FIX: Explicitly handle setting and unsetting the domain ---
         if (trimmedDomain) {
             if (!/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmedDomain)) {
                 return res.status(400).json({ error: 'Invalid domain format provided.' });
@@ -1097,18 +1091,14 @@ app.post('/api/deployments/:repoName/domain', ensureAuthenticated, ensureEmailPr
             if (existingDeployment) {
                 return res.status(409).json({ error: 'This domain is already in use.' });
             }
-            // If domain is valid and not in use, set it
             update.$set = { customDomain: trimmedDomain };
         } else {
-            // If domain is empty, completely remove it from the document
             update.$unset = { customDomain: "" };
         }
 
         const oldDomain = deployment.customDomain;
-        // Apply the update to the database
         await Deployment.updateOne({ _id: deployment._id }, update);
         
-        // Refetch the deployment to get the latest state
         const updatedDeployment = await Deployment.findById(deployment._id);
 
         if (trimmedDomain && trimmedDomain !== oldDomain && req.user.email) {
