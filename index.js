@@ -204,6 +204,7 @@ const EnvironmentVariable = mongoose.model('EnvironmentVariable', EnvVariableSch
 
 // --- GITHUB WEBHOOK HANDLER ---
 // TEMPORARY - Remove signature verification for testing
+// Enhanced webhook handler with better debugging
 app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
     const signature = req.headers['x-hub-signature-256'];
     
@@ -221,51 +222,101 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async
 
     const event = req.headers['x-github-event'];
     const payload = JSON.parse(req.body);
-
-    if (event === 'push' && (payload.ref === 'refs/heads/main' || payload.ref === 'refs/heads/master')) {
+    
+    console.log(`[Webhook] Event: ${event}`);
+    console.log(`[Webhook] Repository: ${payload.repository?.full_name}`);
+    console.log(`[Webhook] Branch ref: ${payload.ref}`);
+    
+    if (event === 'push') {
         const repoUrl = payload.repository.clone_url;
-        console.log(`[Webhook] Received push event for repository: ${repoUrl}`);
-
-        try {
-            const deployment = await Deployment.findOne({ repoUrl }).populate('userId');
-            if (!deployment) {
-                console.log(`[Webhook] No deployment found for ${repoUrl}. Ignoring.`);
-                return res.status(200).send('No deployment configured for this repository.');
-            }
-
-            if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
-                 console.log(`[Webhook] Deployment for ${repoUrl} is already in progress. Ignoring push event.`);
-                 return res.status(200).send('Deployment already in progress.');
-            }
-
-            console.log(`[Webhook] Triggering redeployment for ${deployment.repoName}...`);
-
-            const user = deployment.userId;
-            if (!user) {
-                 console.log(`[Webhook] User not found for deployment ${deployment.repoName}.`);
-                 return res.status(404).send('User not found for this deployment.');
-            }
+        const htmlUrl = payload.repository.html_url + '.git';
+        const sshUrl = payload.repository.ssh_url;
+        
+        console.log(`[Webhook] Clone URL: ${repoUrl}`);
+        console.log(`[Webhook] HTML URL: ${htmlUrl}`);
+        console.log(`[Webhook] SSH URL: ${sshUrl}`);
+        console.log(`[Webhook] Ref: ${payload.ref}`);
+        
+        // Check if it's a push to main or master branch
+        if (payload.ref === 'refs/heads/main' || payload.ref === 'refs/heads/master') {
+            console.log(`[Webhook] Valid push event to ${payload.ref}`);
             
-            const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
-            const consoleLogger = (msg) => console.log(`[Redeploy: ${deployment.repoName}]`, msg.log || msg);
-            
-            triggerDirectExecutionDeployment(
-                deployment,
-                user,
-                envVars,
-                consoleLogger,
-                deployment.buildCommand,
-                deployment.startCommand
-            );
+            try {
+                // Try to find deployment with different URL formats
+                let deployment = await Deployment.findOne({ repoUrl }).populate('userId');
+                
+                if (!deployment) {
+                    console.log(`[Webhook] No deployment found for clone URL: ${repoUrl}`);
+                    deployment = await Deployment.findOne({ repoUrl: htmlUrl }).populate('userId');
+                    console.log(`[Webhook] Trying HTML URL: ${htmlUrl} - Found: ${!!deployment}`);
+                }
+                
+                if (!deployment) {
+                    console.log(`[Webhook] No deployment found for HTML URL: ${htmlUrl}`);
+                    deployment = await Deployment.findOne({ repoUrl: sshUrl }).populate('userId');
+                    console.log(`[Webhook] Trying SSH URL: ${sshUrl} - Found: ${!!deployment}`);
+                }
+                
+                // Also try to find by repository name
+                if (!deployment) {
+                    const repoName = payload.repository.name;
+                    deployment = await Deployment.findOne({ repoName }).populate('userId');
+                    console.log(`[Webhook] Trying repo name: ${repoName} - Found: ${!!deployment}`);
+                }
+                
+                if (!deployment) {
+                    console.log(`[Webhook] No deployment found for repository ${payload.repository.full_name}`);
+                    console.log(`[Webhook] Available deployments:`);
+                    const allDeployments = await Deployment.find({}, 'repoUrl repoName');
+                    allDeployments.forEach(dep => {
+                        console.log(`  - ${dep.repoName}: ${dep.repoUrl}`);
+                    });
+                    return res.status(200).send('No deployment configured for this repository.');
+                }
 
-            res.status(202).send('Accepted: Deployment process initiated.');
+                console.log(`[Webhook] Found deployment: ${deployment.repoName} (${deployment._id})`);
 
-        } catch (error) {
-            console.error(`[Webhook] Error processing push event for ${repoUrl}:`, error);
-            res.status(500).send('Internal Server Error while processing webhook.');
+                if (activeDeployments[deployment.repoUrl] && activeDeployments[deployment.repoUrl].status === 'deploying') {
+                    console.log(`[Webhook] Deployment for ${deployment.repoUrl} is already in progress. Ignoring push event.`);
+                    return res.status(200).send('Deployment already in progress.');
+                }
+
+                console.log(`[Webhook] Triggering redeployment for ${deployment.repoName}...`);
+
+                const user = deployment.userId;
+                if (!user) {
+                    console.log(`[Webhook] User not found for deployment ${deployment.repoName}.`);
+                    return res.status(404).send('User not found for this deployment.');
+                }
+                
+                console.log(`[Webhook] User found: ${user.username} (${user._id})`);
+                
+                const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
+                const consoleLogger = (msg) => console.log(`[Redeploy: ${deployment.repoName}]`, msg.log || msg);
+                
+                // Start the deployment process
+                triggerDirectExecutionDeployment(
+                    deployment,
+                    user,
+                    envVars,
+                    consoleLogger,
+                    deployment.buildCommand,
+                    deployment.startCommand
+                );
+
+                return res.status(202).send('Accepted: Deployment process initiated.');
+
+            } catch (error) {
+                console.error(`[Webhook] Error processing push event for ${repoUrl}:`, error);
+                return res.status(500).send('Internal Server Error while processing webhook.');
+            }
+        } else {
+            console.log(`[Webhook] Push event to non-main/master branch: ${payload.ref}. Ignoring.`);
+            return res.status(200).send(`Event received for ${payload.ref}, but no action taken.`);
         }
     } else {
-        res.status(200).send('Event received, but no action taken.');
+        console.log(`[Webhook] Non-push event: ${event}. Ignoring.`);
+        return res.status(200).send(`${event} event received, but no action taken.`);
     }
 });
 
@@ -1367,5 +1418,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
