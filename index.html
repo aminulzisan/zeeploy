@@ -1154,7 +1154,6 @@
                 notification.innerHTML = `<i class="fas ${icons[type]}"></i><span>${message}</span>`;
                 document.getElementById('notification-container').appendChild(notification);
                 
-                // Trigger reflow to enable animation
                 notification.offsetHeight;
 
                 notification.classList.add('show');
@@ -1165,9 +1164,7 @@
                 }, duration);
             };
             
-            // Central function to show a view and manage history
             const showView = (viewName, fromPopState = false) => {
-                // Always close any open event sources when changing views
                 if (logStreamEventSource) {
                     logStreamEventSource.close();
                     logStreamEventSource = null;
@@ -1177,14 +1174,12 @@
                     deploymentEventSource = null;
                 }
 
-                // If this function call is not from a back/forward button press, add a new entry to the history.
                 if (!fromPopState) {
                     const title = `Zeeploy | ${viewName.charAt(0).toUpperCase() + viewName.slice(1)}`;
-                    // Only push a new state if it's different from the current one to avoid duplicate entries.
                     if (!history.state || history.state.view !== viewName) {
                         history.pushState({ view: viewName }, title, `#${viewName}`);
                     }
-                    document.title = title; // Update the document title for clarity
+                    document.title = title;
                 }
 
                 Object.keys(views).forEach(key => { if (key !== 'app') views[key].classList.add('hidden'); });
@@ -1197,17 +1192,14 @@
                     if (views[viewName]) {
                         views[viewName].classList.remove('hidden');
                     } else {
-                        // Fallback to the dashboard if the view from the URL hash is invalid
                         views.dashboard.classList.remove('hidden');
                     }
                 }
                 loadingIndicator.classList.add('hidden');
             };
 
-            // Listen for browser back/forward button clicks
             window.addEventListener('popstate', (e) => {
                 if (e.state && e.state.view) {
-                    // Show the view from the history state, passing 'true' to prevent a new history entry.
                     showView(e.state.view, true);
                 }
             });
@@ -1250,7 +1242,6 @@
                 if (modal.id === 'confirmation-modal') confirmCallback = null;
             };
 
-            // --- ROBUST API FETCHER ---
             const apiFetch = async (url, options = {}) => {
                 try {
                     const res = await fetch(url, options);
@@ -1430,10 +1421,7 @@
                 showTab('deploy-logs-tab');
                 await renderEnvVars();
                 await renderLogs();
-                // Only connect to live log stream if app is running, not during deployment
-                if(currentRepo.status === 'running') {
-                    connectToLogStream();
-                }
+                connectToLogStream(); // FIX: Always attempt to connect
             };
 
             const checkDomainStatus = async (domain) => {
@@ -1480,7 +1468,6 @@
                 statusIndicator.innerHTML = `<span class="${statusColorClass} mr-2"><i class="fas ${statusIcon}"></i></span><span class="text-slate-300">${statusMessage}</span>`;
             };
 
-            // --- FIX: Centralized function to update the main deployment list ---
             const updateLocalDeploymentState = (updatedDeployment) => {
                 if (!updatedDeployment) return;
                 const index = allDeployments.findIndex(d => d._id === updatedDeployment._id);
@@ -1489,7 +1476,6 @@
                 } else {
                     allDeployments.push(updatedDeployment);
                 }
-                // Re-render the dashboard grid if it's currently visible
                 if (!views.dashboard.classList.contains('hidden')) {
                     renderDeployments(allDeployments);
                 }
@@ -1520,11 +1506,10 @@
                         
                         if (data.deployment) {
                             showNotification('Deployment completed successfully!', 'success');
-                            updateLocalDeploymentState(data.deployment); // Update master list
-                            showDetailsView(data.deployment); // Refresh details view with final data
+                            updateLocalDeploymentState(data.deployment);
+                            showDetailsView(data.deployment);
                         } else { 
                             updateStatusUI('failed'); 
-                            // Find the deployment and update its status to 'failed' in the master list
                             const failedDeployment = allDeployments.find(d => d.repoUrl === repoUrl);
                             if(failedDeployment) {
                                 failedDeployment.status = 'failed';
@@ -1575,23 +1560,31 @@
                 } catch (e) { addLogRow('Could not load logs.'); }
             };
 
+            // --- FIX: More robust log stream connection logic ---
             const connectToLogStream = () => {
-                if (logStreamEventSource) logStreamEventSource.close();
-                if (!currentRepo || !currentRepo.repoName || currentRepo.status !== 'running') {
-                    if (currentRepo && currentRepo.status !== 'deploying') addLogRow('--- Application not running. Live logs unavailable. ---');
+                if (logStreamEventSource) {
+                    logStreamEventSource.close();
+                }
+                if (!currentRepo || !currentRepo.repoName) {
                     return;
                 }
 
                 logStreamEventSource = new EventSource(`/api/logs/stream/${currentRepo.repoName}`);
                 addLogRow('--- Connecting to live log stream... ---');
+                
                 logStreamEventSource.onmessage = function (event) {
                     const data = JSON.parse(event.data);
-                    if (data.log) addLogRow(data.log);
+                    if (data.log) {
+                        addLogRow(data.log);
+                    }
                 };
+
                 logStreamEventSource.onerror = function (err) {
                     addLogRow('--- Log stream disconnected. ---');
-                    if(logStreamEventSource) logStreamEventSource.close();
-                    logStreamEventSource = null;
+                    if (logStreamEventSource) {
+                        logStreamEventSource.close();
+                        logStreamEventSource = null;
+                    }
                 };
             };
 
@@ -1630,7 +1623,6 @@
                 });
             };
 
-            // Main initialization function
             const init = async () => {
                 try {
                     currentUser = await api.getUser();
