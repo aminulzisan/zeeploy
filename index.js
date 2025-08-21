@@ -217,15 +217,21 @@ app.use(passport.initialize());
 app.use(passport.session());
 
 // --- Socket.io Setup ---
+// **FIX:** Apply all necessary middleware to Socket.io connections
 io.use((socket, next) => {
-    sessionMiddleware(socket.request, {}, next);
+    sessionMiddleware(socket.request, {}, () => {
+        passport.initialize()(socket.request, {}, () => {
+            passport.session()(socket.request, {}, next);
+        });
+    });
 });
 
 io.on('connection', (socket) => {
     console.log('A user connected to Socket.io');
     
     socket.on('join-room', (repoName) => {
-        if (socket.request.isAuthenticated()) {
+        // **FIX:** Check for `socket.request.user` which is populated by Passport
+        if (socket.request.user) {
             console.log(`User ${socket.request.user.username} joined room for ${repoName}`);
             socket.join(repoName);
         } else {
@@ -707,7 +713,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
     const cloneDir = path.join(REPOS_DIR, repoName);
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
     
-    // Create improved log appender
     const appendToLog = createLogAppender(logFilePath, logger);
     
     if (activeDeployments[repoUrl] && activeDeployments[repoUrl].process) {
@@ -727,7 +732,6 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
     let newProcess = null;
 
     try {
-        // Initialize log file
         fs.writeFileSync(logFilePath, `--- NEW DEPLOYMENT: ${new Date().toISOString()} ---\n`);
         appendToLog(`Starting deployment for ${repoName} on port ${newPort}...`);
 
@@ -1110,7 +1114,6 @@ const createLogAppender = (logFilePath, logger = null) => {
             logger({ log: plainMessage, timestamp: Date.now() });
         }
         
-        // **FIX:** Use Socket.io to emit logs
         const repoName = path.basename(logFilePath, '.log');
         io.to(repoName).emit('log', { log: plainMessage, timestamp: Date.now() });
 
@@ -1298,10 +1301,6 @@ async function startServer() {
             
             setTimeout(redeployOnStartup, 5000);
         });
-
-        server.timeout = 0;
-        server.keepAliveTimeout = 0;
-        server.headersTimeout = 0;
 
     } catch (err) {
         console.error('Failed to start server:', err);
