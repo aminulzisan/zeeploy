@@ -33,7 +33,6 @@ const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
 const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
 
-// --- GitHub App Configuration ---
 const GITHUB_APP_ID = process.env.GITHUB_APP_ID || '1786166'; // Replace with your App ID
 const GITHUB_APP_CLIENT_ID = process.env.GITHUB_APP_CLIENT_ID || 'Iv23liQi38a1BlM01xHf'; // Replace with your Client ID
 const GITHUB_APP_CLIENT_SECRET = process.env.GITHUB_APP_CLIENT_SECRET || 'd1b78b56755ec3e41782f2b2b6e26fb435e7afba'; // Replace with your Client Secret
@@ -456,7 +455,7 @@ app.get('/github/app/callback', ensureAuthenticated, async (req, res) => {
 });
 
 app.get('/api/github/app/status', ensureAuthenticated, async (req, res) => {
-    const installUrl = `https://github.com/apps/zeeploy/installations/new`; // Replace 'zeeploy' with your app's slug
+    const installUrl = `https://github.com/apps/zeeploy-xyz/installations/new`;
 
     if (!req.user.githubAppInstallationId) {
         return res.json({ installed: false, installUrl });
