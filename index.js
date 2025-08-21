@@ -34,7 +34,7 @@ const GITHUB_OAUTH_CLIENT_ID = 'REDACTED';
 const GITHUB_OAUTH_SECRET = 'f518e0270db1261c35222af6851d16241cef46fc';
 
 // This secret is for the separate GitHub App used to verify webhooks.
-const GITHUB_WEBHOOK_SECRET = '424ed9b84cd6487f31f324c8f3bff57253d029f0';
+const GITHUB_WEBHOOK_SECRET = '1e51a0897b9819044b681fb6c01dbf643776b23e';
 
 
 // --- NOWPayments API Details ---
@@ -1365,3 +1365,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
