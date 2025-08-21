@@ -871,7 +871,10 @@
                 const deployBtn = document.getElementById('deploy-redeploy-btn');
                 deployBtn.disabled = true;
                 deployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
-                document.getElementById('logs-body').innerHTML = '';
+                
+                // **FIX:** Do not clear logs on redeploy
+                // document.getElementById('logs-body').innerHTML = ''; 
+                
                 logStreamReconnectAttempts = 0;
                 if (deploymentEventSource) deploymentEventSource.close();
                 if (logStreamEventSource) logStreamEventSource.close();
