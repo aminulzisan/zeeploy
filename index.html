@@ -1259,7 +1259,7 @@
             const init = async () => {
                 try {
                     currentUser = await api.getUser();
-                    if (!currentUser.username) {
+                    if (!currentUser) { // Simplified check
                          throw new Error("Not logged in");
                     }
                     if (!currentUser.email) {
