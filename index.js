@@ -745,10 +745,12 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
         appendToLog(`Cloning repository from ${repoUrl}...`);
         
-        const cloneProcess = exec(`git clone --depth 1 "${authenticatedUrl}" "${cloneDir}"`, { timeout: 120000 });
-        cloneProcess.stdout.on('data', appendToLog);
-        cloneProcess.stderr.on('data', appendToLog);
-        
+        // --- FIX: Replaced exec with spawn for git clone ---
+        const cloneProcess = spawn('git', ['clone', '--depth', '1', authenticatedUrl, cloneDir]);
+
+        cloneProcess.stdout.on('data', (data) => appendToLog(data.toString()));
+        cloneProcess.stderr.on('data', (data) => appendToLog(data.toString()));
+
         await new Promise((resolve, reject) => {
             cloneProcess.on('close', code => {
                 if (code === 0) {
@@ -760,6 +762,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
             });
             cloneProcess.on('error', err => reject(new Error(`Git clone error: ${err.message}`)));
         });
+        // --- END FIX ---
         
         const detectedLanguage = await detectLanguage(cloneDir);
         appendToLog(`Detected language: ${detectedLanguage}`);
@@ -900,6 +903,7 @@ async function triggerDirectExecutionDeployment(deployment, user, envVars, logge
         delete activeDeployments[repoUrl];
     }
 }
+
 // --- Domain Management Routes ---
 app.post('/api/deployments/:repoName/domain', ensureAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
@@ -1311,3 +1315,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
