@@ -471,21 +471,21 @@ app.get('/dashboard', ensureAuthenticated, (req, res) => {
     res.sendFile(path.join(__dirname, 'dashboard.html'));
 });
 
-app.get('/blogs/:pagename(.html)?', (req, res) => {
-    let { pagename } = req.params;
-
-    // Remove ".html" if present
-    pagename = pagename.replace(/\.html$/, "");
-
-    // Sanitize the pagename
-    const safePageName = path.normalize(pagename).replace(/^(\.\.[\/\\])+/, '');
-
+app.get('/blogs/:pagename', (req, res) => {
+    const { pagename } = req.params;
+    
+    // Sanitize the pagename and remove the .html extension if it exists
+    const safePageName = path.normalize(pagename.replace(/\.html$/, ''))
+                           .replace(/^(\.\.[\/\\])+/, '');
+                           
     const blogPath = path.join(__dirname, 'blogs', `${safePageName}.html`);
 
+    // Check if the file exists before sending
     if (fs.existsSync(blogPath)) {
         res.sendFile(blogPath);
     } else {
-        res.status(404).sendFile(path.join(__dirname, '404.html'));
+        // If the blog post doesn't exist, send a 404 error
+        res.status(404).send('Blog post not found'); 
     }
 });
 
@@ -1724,5 +1724,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
