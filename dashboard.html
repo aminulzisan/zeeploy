@@ -590,8 +590,15 @@
                 });
 
                 socket.on('deployment-failed', (data) => {
-                    showNotification(`❌ Deployment failed: ${data.error || data.log}`, 'error');
-                    addLogRow(data.log, 'error');
+                    // MODIFICATION: Check for specific error message
+                    const errorMessage = data.error || data.log || '';
+                    if (errorMessage.includes("Start command is required")) {
+                        showNotification('Unsupported project or missing start command. Supported: Node.js, Python, Go, Static. For others, provide a start command.', 'warning', 8000);
+                        addLogRow('⚠️ ' + errorMessage, 'warning');
+                    } else {
+                        showNotification(`❌ Deployment failed: ${errorMessage}`, 'error');
+                        addLogRow(errorMessage, 'error');
+                    }
                     updateStatusUI('failed');
                 });
 
@@ -654,8 +661,15 @@
                         deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
                     });
                     socket.on('deployment-failed', (data) => {
-                        showNotification(`❌ Deployment failed: ${data.error || data.log}`, 'error');
-                        addLogRow(data.log, 'error');
+                        // MODIFICATION: Check for specific error message
+                        const errorMessage = data.error || data.log || '';
+                        if (errorMessage.includes("Start command is required")) {
+                            showNotification('Unsupported project or missing start command. Supported: Node.js, Python, Go, Static. For others, provide a start command.', 'warning', 8000);
+                            addLogRow('⚠️ ' + errorMessage, 'warning');
+                        } else {
+                            showNotification(`❌ Deployment failed: ${errorMessage}`, 'error');
+                            addLogRow(errorMessage, 'error');
+                        }
                         updateStatusUI('failed');
                         deployBtn.disabled = false;
                         deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
@@ -821,10 +835,21 @@
                 featuresList.innerHTML = '';
                 if (status === 'trial') {
                     title.textContent = 'Trial Plan Details';
-                    featuresList.innerHTML = `<li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>1 application</strong></span></li><li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>2 GB</strong> bandwidth limit</span></li><li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Community support</span></li>`;
+                    // MODIFICATION: Added supported languages
+                    featuresList.innerHTML = `
+                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, Static</strong></span></li>
+                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>1 application</strong></span></li>
+                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>2 GB</strong> bandwidth limit</span></li>
+                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Community support</span></li>`;
                 } else {
                     title.textContent = 'Pro Plan Details';
-                    featuresList.innerHTML = `<li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>5 applications</strong></span></li><li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Unlimited</strong> bandwidth</span></li><li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>No usage limits</strong></span></li><li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Pro support</strong> from admin</span></li>`;
+                    // MODIFICATION: Added supported languages
+                    featuresList.innerHTML = `
+                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, Static</strong></span></li>
+                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>5 applications</strong></span></li>
+                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Unlimited</strong> bandwidth</span></li>
+                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>No usage limits</strong></span></li>
+                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Pro support</strong> from admin</span></li>`;
                 }
                 animateModalIn(modalContent);
             };
@@ -837,7 +862,7 @@
             
             const getLanguageIcon = (language) => {
                 const lang = (language || 'unknown').toLowerCase();
-                const icons = { nodejs: 'fab fa-node-js text-green-500', python: 'fab fa-python text-blue-500', java: 'fab fa-java text-red-500', go: 'fab fa-golang text-cyan-400', unknown: 'fas fa-code text-gray-400' };
+                const icons = { nodejs: 'fab fa-node-js text-green-500', python: 'fab fa-python text-blue-500', java: 'fab fa-java text-red-500', go: 'fab fa-golang text-cyan-400', unknown: 'fas fa-code text-gray-400', static: 'fas fa-file-code text-indigo-400' };
                 return `<i class="${icons[lang] || icons.unknown}"></i>`;
             };
             const formatDate = (dateString) => new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
