@@ -474,6 +474,13 @@ app.get('/sitemap.xml', (req, res) => {
   res.type('application/xml');
   res.sendFile(path.join(__dirname, 'sitemap.xml'));
 });
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain');
+  res.send(`User-agent: *
+Allow: /
+
+Sitemap: https://www.zeeploy.xyz/sitemap.xml`);
+});
 
 app.get('/blogs/:pagename', (req, res) => {
     const { pagename } = req.params;
@@ -1728,6 +1735,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
