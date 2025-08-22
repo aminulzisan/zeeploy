@@ -19,7 +19,7 @@
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://zeeploy.xyz">
     <meta property="og:title" content="Zeeploy | Next-Gen Cloud Hosting & Deployment Platform">
-    <meta property="og:description" content="Deploy, scale, and manage your applications effortlessly with Zeeploy’s next-gen cloud hosting and deployment solutions.">
+    <meta property="og:description" content="Deploy, scale, and manage your applications effortlessly with Zeeploy's next-gen cloud hosting and deployment solutions.">
     <meta property="og:image" content="https://i.postimg.cc/B64DK41S/20250821-095911.jpg">
     <meta property="og:image:alt" content="Zeeploy cloud hosting & deployment preview">
 
@@ -84,6 +84,43 @@
         
         h1, h2, h3, h4, h5, h6 {
             font-family: 'Prompt', sans-serif;
+        }
+
+        /* Custom Scrollbar Styles */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.8);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #8B5CF6, #EC4899);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, #A78BFA, #F472B6);
+            box-shadow: 0 0 10px rgba(167, 139, 250, 0.3);
+        }
+
+        /* Firefox scrollbar */
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: #8B5CF6 rgba(15, 23, 42, 0.8);
+        }
+
+        /* Hide scrollbar for specific containers if needed */
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
         }
 
         .gradient-text {
@@ -452,16 +489,6 @@
                                 <img class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=1" alt="Avatar">
                                 <div>
                                     <p class="font-bold text-white">Sarah D.</p>
-                                    <p class="text-sm text-slate-400">Frontend Developer</p>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.2s;">
-                             <p class="text-slate-300 mb-6">"The simplicity is unmatched. I've tried other platforms, but Zeeploy's zero-config approach is a game-changer for my side projects."</p>
-                            <div class="flex items-center">
-                                <img class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=2" alt="Avatar">
-                                <div>
-                                    <p class="font-bold text-white">Mike R.</p>
                                     <p class="text-sm text-slate-400">Indie Hacker</p>
                                 </div>
                             </div>
@@ -591,7 +618,6 @@
         </footer>
     </div>
 
-
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             // --- AUTH STATUS CHECK ---
@@ -664,4 +690,3 @@
         });
     </script>
 </body>
-</html>
