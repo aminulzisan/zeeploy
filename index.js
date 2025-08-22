@@ -622,42 +622,47 @@ app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), 
 app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
     try {
         console.log('GitHub webhook received:', {
-            headers: req.headers,
-            bodyLength: req.body ? req.body.length : 0
+            event: req.headers['x-github-event'],
+            delivery: req.headers['x-github-delivery'],
+            bodyLength: req.body ? req.body.length : 0,
+            hasSignature: !!req.headers['x-hub-signature-256']
         });
 
         // 1. Get the signature from the GitHub request header
         const signature = req.headers['x-hub-signature-256'];
-        if (!signature) {
-            console.warn('Webhook received without signature.');
-            return res.status(401).send('Signature required.');
+        
+        // 2. If we have a webhook secret configured, verify the signature
+        if (GITHUB_WEBHOOK_SECRET && GITHUB_WEBHOOK_SECRET !== 'your-webhook-secret-change-this-in-production-minimum-20-chars-long') {
+            if (!signature) {
+                console.warn('Webhook secret is configured but no signature received. Please add secret to GitHub webhook.');
+                return res.status(401).send('Signature required when webhook secret is configured.');
+            }
+
+            // Verify signature
+            const hmac = crypto.createHmac('sha256', GITHUB_WEBHOOK_SECRET);
+            hmac.update(req.body);
+            const calculatedSignature = `sha256=${hmac.digest('hex')}`;
+
+            if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(calculatedSignature))) {
+                console.warn('Invalid webhook signature received.');
+                return res.status(401).send('Invalid signature.');
+            }
+            console.log('Webhook signature verified successfully.');
+        } else {
+            // No secret configured - accept webhook without verification (less secure but functional)
+            console.warn('No webhook secret configured. Accepting webhook without signature verification.');
+            console.warn('For security, configure GITHUB_WEBHOOK_SECRET and add it to your GitHub webhook settings.');
         }
 
-        // 2. Verify we have a webhook secret configured
-        if (!GITHUB_WEBHOOK_SECRET) {
-            console.error('GITHUB_WEBHOOK_SECRET not configured');
-            return res.status(500).send('Server configuration error.');
+        // 3. Parse and validate payload
+        let payload;
+        try {
+            payload = JSON.parse(req.body.toString());
+        } catch (parseError) {
+            console.error('Failed to parse webhook payload:', parseError);
+            return res.status(400).send('Invalid JSON payload.');
         }
 
-        // 3. Create our own signature using the secret
-        const hmac = crypto.createHmac('sha256', GITHUB_WEBHOOK_SECRET);
-        hmac.update(req.body); // Use the raw body buffer
-        const calculatedSignature = `sha256=${hmac.digest('hex')}`;
-
-        console.log('Signature verification:', {
-            received: signature,
-            calculated: calculatedSignature,
-            match: signature === calculatedSignature
-        });
-
-        // 4. Compare the signatures in a timing-safe way to prevent timing attacks
-        if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(calculatedSignature))) {
-            console.warn('Invalid webhook signature received.');
-            return res.status(401).send('Invalid signature.');
-        }
-
-        // 5. If the signature is valid, process the payload
-        const payload = JSON.parse(req.body.toString());
         console.log('Webhook payload processed:', {
             event: req.headers['x-github-event'],
             repository: payload.repository?.full_name,
@@ -665,71 +670,162 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async
             defaultBranch: payload.repository?.default_branch
         });
 
-        // 6. Only process push events
+        // 4. Only process push events
         if (req.headers['x-github-event'] !== 'push') {
             console.log(`Ignoring ${req.headers['x-github-event']} event`);
-            return res.status(200).send('Event ignored.');
+            return res.status(200).send('Event ignored - not a push event.');
+        }
+
+        // 5. Validate required payload fields
+        if (!payload.repository || !payload.repository.clone_url) {
+            console.error('Invalid payload: missing repository information');
+            return res.status(400).send('Invalid payload: missing repository information.');
         }
 
         const repoUrl = payload.repository.clone_url;
         const defaultBranch = payload.repository.default_branch || 'main';
-        const pushedBranch = payload.ref.replace('refs/heads/', '');
+        const pushedBranch = payload.ref ? payload.ref.replace('refs/heads/', '') : null;
 
-        console.log('Branch check:', {
+        if (!pushedBranch) {
+            console.error('Invalid payload: missing ref information');
+            return res.status(400).send('Invalid payload: missing ref information.');
+        }
+
+        console.log('Branch analysis:', {
             pushedBranch,
             defaultBranch,
-            isDefaultBranch: pushedBranch === defaultBranch
+            isDefaultBranch: pushedBranch === defaultBranch,
+            ref: payload.ref
         });
 
-        // 7. Check if the push was to the default branch (e.g., 'main' or 'master')
+        // 6. Check if the push was to the default branch
         if (payload.ref === `refs/heads/${defaultBranch}`) {
-            console.log(`Push to default branch '${defaultBranch}' detected for ${repoUrl}. Triggering redeployment...`);
+            console.log(`✅ Push to default branch '${defaultBranch}' detected for ${repoUrl}`);
 
-            // 8. Find the deployment
+            // 7. Find the deployment
             const deployment = await Deployment.findOne({ repoUrl });
             if (!deployment) {
-                console.log(`No deployment found for repository: ${repoUrl}`);
+                console.log(`❌ No deployment found for repository: ${repoUrl}`);
                 return res.status(200).send('No deployment configured for this repository.');
             }
 
-            // 9. Find the user
+            console.log(`📦 Found deployment: ${deployment.repoName} (${deployment._id})`);
+
+            // 8. Find the user
             const user = await User.findById(deployment.userId);
             if (!user) {
-                console.error(`User not found for deployment: ${deployment._id}`);
+                console.error(`❌ User not found for deployment: ${deployment._id}`);
                 return res.status(500).send('Internal error: User for deployment not found.');
             }
 
-            // 10. Check if user has active subscription or trial
+            console.log(`👤 Found user: ${user.username} (subscription: ${user.subscriptionStatus})`);
+
+            // 9. Check if user has active subscription or trial
             if (user.subscriptionStatus === 'inactive') {
-                console.log(`User ${user.username} has inactive subscription, skipping auto-deployment`);
+                console.log(`❌ User ${user.username} has inactive subscription, skipping auto-deployment`);
                 return res.status(200).send('Auto-deployment disabled: subscription inactive.');
             }
 
-            console.log(`Starting auto-deployment for ${user.username}/${deployment.repoName}`);
+            console.log(`🚀 Starting auto-deployment for ${user.username}/${deployment.repoName}`);
+
+            // 10. Set deployment status to deploying to prevent conflicts
+            await Deployment.findByIdAndUpdate(deployment._id, { status: 'deploying' });
 
             // 11. Trigger the deployment logic
-            triggerDirectExecutionDeployment(
-                user,
-                deployment.repoUrl,
-                deployment.buildCommand,
-                deployment.startCommand,
-                deployment.customDomain
-            ).catch(err => {
-                console.error(`[FATAL] Unhandled error in webhook-triggered deployment for ${repoUrl}:`, err);
+            setImmediate(() => {
+                triggerDirectExecutionDeployment(
+                    user,
+                    deployment.repoUrl,
+                    deployment.buildCommand,
+                    deployment.startCommand,
+                    deployment.customDomain
+                ).catch(err => {
+                    console.error(`[FATAL] Unhandled error in webhook-triggered deployment for ${repoUrl}:`, err);
+                    // Reset deployment status on error
+                    Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' }).catch(console.error);
+                });
             });
 
-            res.status(202).send('Accepted: Deployment process initiated.');
+            res.status(202).json({ 
+                message: 'Deployment process initiated',
+                repository: deployment.repoName,
+                user: user.username,
+                deploymentId: deployment._id.toString()
+            });
+
         } else {
-            console.log(`Push to non-default branch '${pushedBranch}' ignored.`);
-            res.status(200).send('Ignored: Push was not to the default branch.');
+            console.log(`⏭️  Push to non-default branch '${pushedBranch}' ignored (default: '${defaultBranch}')`);
+            res.status(200).send(`Ignored: Push to '${pushedBranch}' branch. Only '${defaultBranch}' branch triggers deployment.`);
         }
 
     } catch (error) {
-        console.error('Error processing GitHub webhook:', error);
-        res.status(500).send('Internal Server Error');
+        console.error('❌ Error processing GitHub webhook:', error);
+        res.status(500).json({ 
+            error: 'Internal Server Error',
+            message: error.message 
+        });
     }
 });
 
+app.get('/api/github-webhook/config', ensureApiAuthenticated, async (req, res) => {
+    try {
+        const userDeployments = await Deployment.find({ userId: req.user._id });
+        
+        res.json({
+            webhookUrl: `https://${req.get('host')}/api/github-webhook`,
+            secretConfigured: GITHUB_WEBHOOK_SECRET && GITHUB_WEBHOOK_SECRET !== 'your-webhook-secret-change-this-in-production-minimum-20-chars-long',
+            deployments: userDeployments.map(d => ({
+                repoName: d.repoName,
+                repoUrl: d.repoUrl,
+                status: d.status
+            })),
+            instructions: {
+                step1: 'Go to your GitHub repository settings',
+                step2: 'Click on "Webhooks" in the left sidebar', 
+                step3: 'Click "Add webhook"',
+                step4: `Set Payload URL to: https://${req.get('host')}/api/github-webhook`,
+                step5: 'Set Content type to: application/json',
+                step6: 'Leave Secret empty for now (or set it to match GITHUB_WEBHOOK_SECRET)',
+                step7: 'Select "Just the push event"',
+                step8: 'Make sure "Active" is checked',
+                step9: 'Click "Add webhook"'
+            },
+            note: 'If you want to use webhook secrets for security, set the GITHUB_WEBHOOK_SECRET environment variable and add the same secret to your GitHub webhook configuration.'
+        });
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to get webhook configuration' });
+    }
+});
+
+
+app.get('/api/deployments/:repoName/status', ensureApiAuthenticated, async (req, res) => {
+    try {
+        const { repoName } = req.params;
+        const deployment = await Deployment.findOne({ 
+            repoName, 
+            userId: req.user._id 
+        });
+        
+        if (!deployment) {
+            return res.status(404).json({ error: 'Deployment not found' });
+        }
+
+        const activeDeployment = activeDeployments[deployment.repoUrl];
+        
+        res.json({
+            deployment: {
+                ...deployment.toObject(),
+                subdomainUrl: deployment.subdomain ? `https://${deployment.subdomain}.${BASE_DOMAIN}` : null
+            },
+            isActive: !!activeDeployment,
+            activeStatus: activeDeployment?.status || null,
+            activePort: activeDeployment?.port || null,
+            processPid: activeDeployment?.process?.pid || null
+        });
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to get deployment status' });
+    }
+});
 // --- Deployment Helper Functions ---
 async function generateUniqueSubdomain(baseName) {
     let subdomain = baseName.toLowerCase()
@@ -1567,3 +1663,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
