@@ -471,6 +471,41 @@ app.get('/dashboard', ensureAuthenticated, (req, res) => {
     res.sendFile(path.join(__dirname, 'dashboard.html'));
 });
 
+app.get('/blog/:pagename', (req, res) => {
+    const { pagename } = req.params;
+    // Sanitize the pagename to prevent directory traversal attacks
+    const safePageName = path.normalize(pagename).replace(/^(\.\.[\/\\])+/, '');
+    const blogPath = path.join(__dirname, 'blogs', `${safePageName}.html`);
+
+    // Check if the file exists before sending
+    if (fs.existsSync(blogPath)) {
+        res.sendFile(blogPath);
+    } else {
+        // If the blog post doesn't exist, send a 404 error
+        res.status(404).sendFile(path.join(__dirname, '404.html')); // Optional: create a custom 404 page
+    }
+});
+
+// --- NEW BLOG LIST API ROUTE ---
+// Fetches the list of available blog posts
+app.get('/api/blogs', (req, res) => {
+    const blogsDir = path.join(__dirname, 'blogs');
+
+    fs.readdir(blogsDir, (err, files) => {
+        if (err) {
+            console.error("Could not list the directory.", err);
+            return res.status(500).json({ error: 'Failed to retrieve blog list.' });
+        }
+
+        // Filter for .html files and remove the extension
+        const blogList = files
+            .filter(file => file.endsWith('.html'))
+            .map(file => file.slice(0, -5)); // Removes '.html'
+
+        res.json(blogList);
+    });
+});
+
 // --- Auth Routes ---
 app.get('/auth/github', passport.authenticate('github', { scope: ['repo'] }));
 
@@ -1686,3 +1721,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
