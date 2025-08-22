@@ -470,6 +470,10 @@ app.get('/', (req, res) => {
 app.get('/dashboard', ensureAuthenticated, (req, res) => {
     res.sendFile(path.join(__dirname, 'dashboard.html'));
 });
+app.get('/sitemap.xml', (req, res) => {
+  res.type('application/xml');
+  res.sendFile(path.join(__dirname, 'sitemap.xml'));
+});
 
 app.get('/blogs/:pagename', (req, res) => {
     const { pagename } = req.params;
@@ -1724,6 +1728,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
