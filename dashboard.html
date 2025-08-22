@@ -336,7 +336,8 @@
                                                 <input type="text" id="custom-domain-input" placeholder="e.g., app.yourdomain.com" class="input-field w-full px-4 py-3 rounded-lg">
                                                 <div id="domain-status-indicator" class="flex-shrink-0"></div>
                                             </div>
-                                            <p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to <strong id="main-app-domain-text">www.zeeploy.xyz</strong>.</p>
+                                            <!-- MODIFIED: The strong tag now has a more specific ID -->
+                                            <p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to <strong id="cname-target-text">www.zeeploy.xyz</strong>.</p>
                                         </div>
                                         <div class="form-group">
                                             <label for="build-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-terminal text-xs opacity-70"></i><span>Build Command</span></label>
@@ -373,9 +374,7 @@
             }) : null;
             const BASE_DOMAIN = 'zeeploy.xyz';
             const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
-            if (document.getElementById('main-app-domain-text')) {
-                document.getElementById('main-app-domain-text').textContent = MAIN_APP_DOMAIN;
-            }
+            // DELETED: No longer need to set this statically.
             const views = {
                 app: document.getElementById('app-shell'),
                 dashboard: document.getElementById('dashboard-view'),
@@ -723,6 +722,15 @@
                 document.getElementById('deploy-redeploy-btn').innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
                 updateStatusUI(deployment.status);
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold text-lg">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
+                
+                // MODIFIED: Dynamically set the CNAME target instruction
+                const cnameTarget = document.getElementById('cname-target-text');
+                if (cnameTarget && currentRepo.subdomain) {
+                    cnameTarget.textContent = `${currentRepo.subdomain}.${BASE_DOMAIN}`;
+                } else if (cnameTarget) {
+                    cnameTarget.textContent = MAIN_APP_DOMAIN; // Fallback
+                }
+
                 renderLiveUrls();
                 if (currentRepo.customDomain) checkDomainStatus(currentRepo.customDomain);
                 else document.getElementById('domain-status-indicator').innerHTML = '';
@@ -914,31 +922,35 @@
             };
 
            const showDeployConfigView = (repoUrl, repoName) => {
-    // Mark this as a new deployment by NOT including _id
-    currentRepo = { 
-        repoUrl, 
-        repoName, 
-        status: 'new', 
-        customDomain: null, 
-        subdomain: null, 
-        buildCommand: null, 
-        startCommand: null 
-        // Note: No _id property means this is a new deployment
-    };
-    
-    document.getElementById('details-repo-name').textContent = repoName;
-    document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${repoName}</h3><p class="text-sm text-slate-400">New Deployment</p>`;
-    ['custom-domain-input', 'build-command-input', 'start-command-input'].forEach(id => document.getElementById(id).value = '');
-    const deployBtn = document.getElementById('deploy-redeploy-btn');
-    deployBtn.innerHTML = '<i class="fas fa-rocket mr-2"></i> Deploy Now';
-    deployBtn.disabled = false;
-    document.getElementById('live-url-container').classList.add('hidden');
-    document.getElementById('domain-status-indicator').innerHTML = '';
-    showView('details');
-    showTab('build-settings-tab');
-    document.getElementById('env-vars-list').innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
-    document.getElementById('logs-body').innerHTML = '<div class="text-sm font-mono text-slate-400 p-2">Ready to deploy. Configure settings and click Deploy Now.</div>';
-};
+                // Mark this as a new deployment by NOT including _id
+                currentRepo = { 
+                    repoUrl, 
+                    repoName, 
+                    status: 'new', 
+                    customDomain: null, 
+                    subdomain: null, 
+                    buildCommand: null, 
+                    startCommand: null 
+                    // Note: No _id property means this is a new deployment
+                };
+                
+                document.getElementById('details-repo-name').textContent = repoName;
+                document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${repoName}</h3><p class="text-sm text-slate-400">New Deployment</p>`;
+                ['custom-domain-input', 'build-command-input', 'start-command-input'].forEach(id => document.getElementById(id).value = '');
+                const deployBtn = document.getElementById('deploy-redeploy-btn');
+                deployBtn.innerHTML = '<i class="fas fa-rocket mr-2"></i> Deploy Now';
+                deployBtn.disabled = false;
+                document.getElementById('live-url-container').classList.add('hidden');
+                document.getElementById('domain-status-indicator').innerHTML = '';
+                
+                // MODIFIED: Set a fallback for new deployments
+                document.getElementById('cname-target-text').textContent = MAIN_APP_DOMAIN;
+
+                showView('details');
+                showTab('build-settings-tab');
+                document.getElementById('env-vars-list').innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
+                document.getElementById('logs-body').innerHTML = '<div class="text-sm font-mono text-slate-400 p-2">Ready to deploy. Configure settings and click Deploy Now.</div>';
+            };
 
             const checkDomainStatus = async (domain) => {
                 const statusIndicator = document.getElementById('domain-status-indicator');
