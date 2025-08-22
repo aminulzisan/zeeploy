@@ -619,12 +619,14 @@ app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), 
 });
 
 // --- GitHub Webhook for Auto-Deployment ---
-app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '10mb' }), async (req, res) => {
     try {
         console.log('GitHub webhook received:', {
             event: req.headers['x-github-event'],
             delivery: req.headers['x-github-delivery'],
             bodyLength: req.body ? req.body.length : 0,
+            bodyType: typeof req.body,
+            isBuffer: Buffer.isBuffer(req.body),
             hasSignature: !!req.headers['x-hub-signature-256']
         });
 
@@ -632,15 +634,30 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async
         const signature = req.headers['x-hub-signature-256'];
         
         // 2. If we have a webhook secret configured, verify the signature
-        if (GITHUB_WEBHOOK_SECRET && GITHUB_WEBHOOK_SECRET !== 'your-webhook-secret-change-this-in-production-minimum-20-chars-long') {
+        if (GITHUB_WEBHOOK_SECRET && 
+            GITHUB_WEBHOOK_SECRET !== 'your-webhook-secret-change-this-in-production-minimum-20-chars-long' && 
+            GITHUB_WEBHOOK_SECRET !== 'your-super-secret-and-long-webhook-secret') {
             if (!signature) {
                 console.warn('Webhook secret is configured but no signature received. Please add secret to GitHub webhook.');
                 return res.status(401).send('Signature required when webhook secret is configured.');
             }
 
+            // Ensure req.body is a Buffer for signature verification
+            let bodyBuffer;
+            if (Buffer.isBuffer(req.body)) {
+                bodyBuffer = req.body;
+            } else if (typeof req.body === 'string') {
+                bodyBuffer = Buffer.from(req.body, 'utf8');
+            } else if (typeof req.body === 'object') {
+                bodyBuffer = Buffer.from(JSON.stringify(req.body), 'utf8');
+            } else {
+                console.error('Unexpected body type for signature verification:', typeof req.body);
+                return res.status(400).send('Invalid request body format.');
+            }
+
             // Verify signature
             const hmac = crypto.createHmac('sha256', GITHUB_WEBHOOK_SECRET);
-            hmac.update(req.body);
+            hmac.update(bodyBuffer);
             const calculatedSignature = `sha256=${hmac.digest('hex')}`;
 
             if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(calculatedSignature))) {
@@ -766,6 +783,7 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async
         });
     }
 });
+
 
 app.get('/api/github-webhook/config', ensureApiAuthenticated, async (req, res) => {
     try {
@@ -1663,5 +1681,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
