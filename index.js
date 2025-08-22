@@ -681,6 +681,23 @@ app.post('/api/deploy', ensureApiAuthenticated, ensureEmailProvided, async (req,
         return res.status(400).json({ error: 'Repository URL is required.' });
     }
 
+    // Validate custom domain format and availability
+    if (customDomain) {
+        if (!/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(customDomain.trim())) {
+            return res.status(400).json({ error: 'Invalid custom domain format.' });
+        }
+
+        // Check if domain is already in use
+        const existingDomainDeployment = await Deployment.findOne({ 
+            customDomain: customDomain.trim(),
+            userId: { $ne: req.user._id }
+        });
+        
+        if (existingDomainDeployment) {
+            return res.status(409).json({ error: 'This custom domain is already in use.' });
+        }
+    }
+
     const repoName = repoUrl.split('/').pop().replace('.git', '');
 
     if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
@@ -690,6 +707,11 @@ app.post('/api/deploy', ensureApiAuthenticated, ensureEmailProvided, async (req,
     res.status(202).json({ 
         message: 'Deployment process started.',
         repoName: repoName 
+    });
+
+    io.to(repoName).emit('log', { 
+        log: 'Deployment request received. Starting process...', 
+        timestamp: Date.now() 
     });
 
     triggerDirectExecutionDeployment(req.user, repoUrl, buildCommand, startCommand, customDomain)
@@ -734,61 +756,51 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         deployment = await Deployment.findOne({ repoUrl, userId: user._id });
 
-        if (!deployment) {
-            appendToLog('Creating new deployment record...');
-
-            // --- START FIX: Check if the custom domain is already in use before creating ---
-            if (customDomain) {
-                const existingDomainDeployment = await Deployment.findOne({ customDomain });
-                if (existingDomainDeployment) {
-                    throw new Error(`Domain '${customDomain}' is already in use. Please choose another.`);
-                }
-            }
-            // --- END FIX ---
-
-            const subdomain = await generateUniqueSubdomain(repoName);
-            const newDeploymentData = {
-                userId: user._id,
-                repoUrl,
-                repoName,
-                subdomain,
-                buildCommand: buildCommand || null,
-                startCommand: startCommand || null,
-                status: 'deploying',
-                port: newPort
-            };
-            if (customDomain) {
-                newDeploymentData.customDomain = customDomain;
-            }
-            deployment = await Deployment.create(newDeploymentData);
-            appendToLog(`Deployment record created with subdomain: ${subdomain}`);
+       if (!deployment) {
+    appendToLog('Creating new deployment record...');
+    const subdomain = await generateUniqueSubdomain(repoName);
+    const newDeploymentData = {
+        userId: user._id,
+        repoUrl,
+        repoName,
+        subdomain,
+        buildCommand: buildCommand || null,
+        startCommand: startCommand || null,
+        status: 'deploying',
+        port: newPort
+    };
+    
+    // Fix: Properly handle custom domain
+    if (customDomain && customDomain.trim() !== '') {
+        newDeploymentData.customDomain = customDomain.trim();
+        appendToLog(`Custom domain will be set to: ${customDomain.trim()}`);
+    }
+    
+    deployment = await Deployment.create(newDeploymentData);
+    appendToLog(`Deployment record created with subdomain: ${subdomain}`);
+} else {
+    appendToLog('Updating existing deployment record...');
+    deployment.buildCommand = buildCommand || deployment.buildCommand;
+    deployment.startCommand = startCommand || deployment.startCommand;
+    deployment.status = 'deploying';
+    deployment.port = newPort;
+    
+    // Fix: Properly handle custom domain updates
+    if (customDomain !== undefined) {
+        if (customDomain && customDomain.trim() !== '') {
+            deployment.customDomain = customDomain.trim();
+            appendToLog(`Custom domain updated to: ${customDomain.trim()}`);
         } else {
-            appendToLog('Updating existing deployment record...');
-            deployment.buildCommand = buildCommand || deployment.buildCommand;
-            deployment.startCommand = startCommand || deployment.startCommand;
-            deployment.status = 'deploying';
-            deployment.port = newPort;
-            
-            // --- START FIX: More robust logic for updating custom domain on redeploy ---
-            if (customDomain === '') {
-                // Explicitly remove domain if an empty string is passed
-                deployment.customDomain = undefined; 
-                appendToLog('Custom domain removed.');
-            } else if (customDomain && customDomain !== deployment.customDomain) {
-                // Check for domain availability only if it's a new, non-empty domain
-                const existingDomainDeployment = await Deployment.findOne({ customDomain });
-                if (existingDomainDeployment) {
-                    throw new Error(`Domain '${customDomain}' is already in use. Please choose another.`);
-                }
-                deployment.customDomain = customDomain;
-                appendToLog(`Custom domain updated to: ${customDomain}`);
-            }
-            // If customDomain is null or undefined, do nothing to preserve the existing domain.
-            // --- END FIX ---
-
-            await deployment.save();
-            appendToLog('Deployment record updated.');
+            // If customDomain is explicitly empty or null, remove it
+            deployment.customDomain = undefined;
+            appendToLog('Custom domain removed');
         }
+    }
+    
+    await deployment.save();
+    appendToLog('Deployment record updated.');
+}
+
 
         const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
         appendToLog(`Found ${envVars.length} environment variables.`);
@@ -1010,17 +1022,17 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensureEmai
         }
 
         if (customDomain) {
-            const existingDeployment = await Deployment.findOne({ 
-                customDomain,
-                _id: { $ne: deployment._id }
-            });
-            if (existingDeployment) {
-                return res.status(409).json({ error: 'This domain is already in use.' });
-            }
-        }
+    const existingDeployment = await Deployment.findOne({ 
+        customDomain: customDomain.trim(),
+        _id: { $ne: deployment._id }
+    });
+    if (existingDeployment) {
+        return res.status(409).json({ error: 'This domain is already in use by another deployment.' });
+    }
+}
 
         const oldDomain = deployment.customDomain;
-        deployment.customDomain = customDomain || undefined;
+        deployment.customDomain = customDomain || null;
         await deployment.save();
         
         if (customDomain && customDomain !== oldDomain && req.user.email) {
