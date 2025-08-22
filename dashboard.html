@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <!-- Core -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
@@ -8,8 +9,10 @@
     <meta name="description" content="Manage your Zeeploy cloud deployments.">
     <meta name="robots" content="noindex, nofollow">
 
+    <!-- Favicon -->
     <link rel="icon" href="https://i.postimg.cc/P5Gb84ch/cropped-circle-image.png" type="image/png">
 
+    <!-- Icons and Fonts -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,6 +20,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
     
+    <!-- Custom Styles -->
     <style>
         body {
             font-family: 'Montserrat', sans-serif;
@@ -154,11 +158,14 @@
 </head>
 
 <body class="min-h-screen">
+    <!-- FIX: This wrapper contains the overflowing elements and prevents horizontal scroll -->
     <div class="relative w-full overflow-x-hidden">
+        <!-- Background Glow Effects -->
         <div class="glow-effect top-[-10%] left-[-15%]"></div>
         <div class="glow-effect top-[30%] right-[-20%] hidden md:block"></div>
         <div class="glow-effect top-[70%] left-[10%]"></div>
 
+        <!-- MODALS AND OTHER UI ELEMENTS -->
         <div id="confirmation-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
             <div class="theme-card rounded-2xl p-6 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="modal-content">
@@ -225,9 +232,12 @@
             </div>
         </div>
 
+        <!-- Notification container -->
         <div id="notification-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
 
+        <!-- MAIN APP SHELL -->
         <div id="app-shell" class="hidden min-h-screen flex flex-col">
+            <!-- Navigation -->
             <nav class="bg-black/50 backdrop-blur-sm border-b border-slate-800 px-4 sm:px-6 py-3 flex justify-between items-center sticky top-0 z-40">
                 <div class="flex items-center space-x-2 sm:space-x-6">
                     <a href="/dashboard" id="nav-brand" class="text-2xl font-bold text-white flex items-center">
@@ -250,6 +260,7 @@
             </nav>
 
             <main class="flex-1 p-4 sm:p-6 md:p-8">
+                <!-- DASHBOARD VIEW -->
                 <div id="dashboard-view" class="max-w-7xl mx-auto hidden">
                     <div class="mb-8 fade-in-up">
                         <h1 class="text-3xl md:text-4xl font-bold text-white mb-2">Your Deployments</h1>
@@ -265,6 +276,7 @@
                     <div id="deployments-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"></div>
                 </div>
 
+                <!-- REPO SELECTION VIEW -->
                 <div id="repo-selection-view" class="hidden max-w-4xl mx-auto">
                     <div class="mb-8"><button id="back-to-dashboard-btn" class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Projects</span></button></div>
                     <div class="theme-card rounded-2xl p-6 mb-6">
@@ -275,6 +287,7 @@
                     </div>
                 </div>
 
+                <!-- DETAILS VIEW -->
                 <div id="details-view" class="hidden max-w-7xl mx-auto">
                     <div class="mb-6"><button id="back-to-dashboard-btn-2" class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Projects</span></button></div>
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -629,7 +642,7 @@
                         addLogRow(data.log, 'success');
                         if (data.deployment) {
                             currentRepo = { ...currentRepo, ...data.deployment };
-                            const index = allDeployments.findIndex(d => d.repoName === currentRepo.repoName);
+                            const index = allDeployments.findIndex(d => d._id === currentRepo._id);
                             if (index !== -1) allDeployments[index] = currentRepo;
                             else allDeployments.push(currentRepo);
                             updateStatusUI('running');
@@ -1078,7 +1091,7 @@
     }
 
     // Check if this is an existing deployment (has an _id) or a new one
-    const isExistingDeployment = !!currentRepo._id;
+    const isExistingDeployment = currentRepo._id;
     
     if (isExistingDeployment) {
         // For existing deployments, update domain separately if it changed
@@ -1095,8 +1108,8 @@
             }
         }
         
-        // Start deployment without domain (already updated above)
-        startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, currentRepo.customDomain);
+        // **FIXED**: Pass the new values from the form fields, not the old ones from currentRepo.
+        startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, customDomain);
     } else {
         // For new deployments, pass the domain directly to the deployment API
         startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, customDomain);
@@ -1104,7 +1117,7 @@
         // Update currentRepo with the domain for UI purposes
         currentRepo.customDomain = customDomain;
     }
-}}
+}},
                 { id: 'redeploy-quick-btn', event: 'click', handler: () => { if (currentRepo) startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand, currentRepo.startCommand, currentRepo.customDomain); } },
                 { id: 'add-env-var-form', event: 'submit', handler: async (e) => {
                     e.preventDefault();
