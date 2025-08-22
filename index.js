@@ -681,21 +681,9 @@ app.post('/api/deploy', ensureApiAuthenticated, ensureEmailProvided, async (req,
         return res.status(400).json({ error: 'Repository URL is required.' });
     }
 
-    // Validate custom domain format and availability
-    if (customDomain) {
-        if (!/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(customDomain.trim())) {
-            return res.status(400).json({ error: 'Invalid custom domain format.' });
-        }
-
-        // Check if domain is already in use
-        const existingDomainDeployment = await Deployment.findOne({ 
-            customDomain: customDomain.trim(),
-            userId: { $ne: req.user._id }
-        });
-        
-        if (existingDomainDeployment) {
-            return res.status(409).json({ error: 'This custom domain is already in use.' });
-        }
+    // Only validate domain format here, not availability
+    if (customDomain && !/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(customDomain.trim())) {
+        return res.status(400).json({ error: 'Invalid custom domain format.' });
     }
 
     const repoName = repoUrl.split('/').pop().replace('.git', '');
@@ -723,6 +711,7 @@ app.post('/api/deploy', ensureApiAuthenticated, ensureEmailProvided, async (req,
             });
         });
 });
+
 
 async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain) {
     const repoName = repoUrl.split('/').pop().replace('.git', '');
@@ -758,6 +747,18 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
        if (!deployment) {
     appendToLog('Creating new deployment record...');
+    
+    // Check for domain conflicts only when creating new deployment
+    if (customDomain && customDomain.trim() !== '') {
+        const existingDomainDeployment = await Deployment.findOne({ 
+            customDomain: customDomain.trim()
+        });
+        
+        if (existingDomainDeployment) {
+            throw new Error(`Custom domain '${customDomain.trim()}' is already in use by another deployment.`);
+        }
+    }
+    
     const subdomain = await generateUniqueSubdomain(repoName);
     const newDeploymentData = {
         userId: user._id,
@@ -770,7 +771,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         port: newPort
     };
     
-    // Fix: Properly handle custom domain
     if (customDomain && customDomain.trim() !== '') {
         newDeploymentData.customDomain = customDomain.trim();
         appendToLog(`Custom domain will be set to: ${customDomain.trim()}`);
@@ -780,18 +780,29 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     appendToLog(`Deployment record created with subdomain: ${subdomain}`);
 } else {
     appendToLog('Updating existing deployment record...');
+    
+    // Check for domain conflicts when updating existing deployment
+    if (customDomain && customDomain.trim() !== '') {
+        const existingDomainDeployment = await Deployment.findOne({ 
+            customDomain: customDomain.trim(),
+            _id: { $ne: deployment._id }
+        });
+        
+        if (existingDomainDeployment) {
+            throw new Error(`Custom domain '${customDomain.trim()}' is already in use by another deployment.`);
+        }
+    }
+    
     deployment.buildCommand = buildCommand || deployment.buildCommand;
     deployment.startCommand = startCommand || deployment.startCommand;
     deployment.status = 'deploying';
     deployment.port = newPort;
     
-    // Fix: Properly handle custom domain updates
     if (customDomain !== undefined) {
         if (customDomain && customDomain.trim() !== '') {
             deployment.customDomain = customDomain.trim();
             appendToLog(`Custom domain updated to: ${customDomain.trim()}`);
         } else {
-            // If customDomain is explicitly empty or null, remove it
             deployment.customDomain = undefined;
             appendToLog('Custom domain removed');
         }
@@ -800,7 +811,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     await deployment.save();
     appendToLog('Deployment record updated.');
 }
-
 
         const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
         appendToLog(`Found ${envVars.length} environment variables.`);
@@ -1411,3 +1421,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
