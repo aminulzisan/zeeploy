@@ -692,11 +692,6 @@ app.post('/api/deploy', ensureApiAuthenticated, ensureEmailProvided, async (req,
         repoName: repoName 
     });
 
-    io.to(repoName).emit('log', { 
-        log: 'Deployment request received. Starting process...', 
-        timestamp: Date.now() 
-    });
-
     triggerDirectExecutionDeployment(req.user, repoUrl, buildCommand, startCommand, customDomain)
         .catch(err => {
             console.error(`[FATAL] Unhandled error in deployment trigger for ${repoUrl}:`, err);
@@ -741,6 +736,16 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         if (!deployment) {
             appendToLog('Creating new deployment record...');
+
+            // --- START FIX: Check if the custom domain is already in use before creating ---
+            if (customDomain) {
+                const existingDomainDeployment = await Deployment.findOne({ customDomain });
+                if (existingDomainDeployment) {
+                    throw new Error(`Domain '${customDomain}' is already in use. Please choose another.`);
+                }
+            }
+            // --- END FIX ---
+
             const subdomain = await generateUniqueSubdomain(repoName);
             const newDeploymentData = {
                 userId: user._id,
@@ -763,7 +768,24 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             deployment.startCommand = startCommand || deployment.startCommand;
             deployment.status = 'deploying';
             deployment.port = newPort;
-            deployment.customDomain = customDomain ? customDomain : undefined; 
+            
+            // --- START FIX: More robust logic for updating custom domain on redeploy ---
+            if (customDomain === '') {
+                // Explicitly remove domain if an empty string is passed
+                deployment.customDomain = undefined; 
+                appendToLog('Custom domain removed.');
+            } else if (customDomain && customDomain !== deployment.customDomain) {
+                // Check for domain availability only if it's a new, non-empty domain
+                const existingDomainDeployment = await Deployment.findOne({ customDomain });
+                if (existingDomainDeployment) {
+                    throw new Error(`Domain '${customDomain}' is already in use. Please choose another.`);
+                }
+                deployment.customDomain = customDomain;
+                appendToLog(`Custom domain updated to: ${customDomain}`);
+            }
+            // If customDomain is null or undefined, do nothing to preserve the existing domain.
+            // --- END FIX ---
+
             await deployment.save();
             appendToLog('Deployment record updated.');
         }
@@ -998,7 +1020,7 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensureEmai
         }
 
         const oldDomain = deployment.customDomain;
-        deployment.customDomain = customDomain || null;
+        deployment.customDomain = customDomain || undefined;
         await deployment.save();
         
         if (customDomain && customDomain !== oldDomain && req.user.email) {
