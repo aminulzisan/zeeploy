@@ -53,6 +53,8 @@ if (!fs.existsSync(REPOS_DIR)) {
 const activeDeployments = {};
 const activeLogTails = {};
 const portRegistry = new Set();
+// --- FIX: Cache for proxy middleware instances ---
+const proxyCache = {};
 
 
 // --- Nodemailer Transport ---
@@ -304,81 +306,90 @@ async function detectLanguage(projectPath) {
     return 'unknown';
 }
 
-// --- Proxy Middleware ---
+// --- REFACTORED Proxy Middleware ---
 app.use(async (req, res, next) => {
     try {
         const hostname = req.hostname;
-        let deployment;
 
+        // Pass through requests for the main application
         if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost') {
             return next();
         }
 
+        // Find the correct deployment based on hostname
+        let deployment;
         if (!hostname.endsWith('.' + BASE_DOMAIN)) {
-            deployment = await Deployment.findOne({ 
-                customDomain: hostname, 
-                status: 'running' 
-            }).populate('userId');
-        } 
-        else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
+            deployment = await Deployment.findOne({ customDomain: hostname, status: 'running' }).populate('userId');
+        } else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
             const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
             if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
-                deployment = await Deployment.findOne({ 
-                    subdomain: subdomain, 
-                    status: 'running' 
-                }).populate('userId');
+                deployment = await Deployment.findOne({ subdomain: subdomain, status: 'running' }).populate('userId');
             }
         }
 
+        // If a running deployment is found, proxy the request
         if (deployment && deployment.port) {
             const user = deployment.userId;
 
+            // Check trial bandwidth limit
             if (user && user.subscriptionStatus === 'trial' && user.bandwidthUsed >= TRIAL_BANDWIDTH_LIMIT) {
                 return res.status(402).send('<h1>402 Payment Required</h1><p>Trial bandwidth limit exceeded. Please upgrade to a Pro plan.</p>');
             }
 
-            const proxy = createProxyMiddleware({
-                target: `http://localhost:${deployment.port}`,
-                changeOrigin: true,
-                ws: true,
-                logLevel: 'warn',
-                timeout: 30000,
-                proxyTimeout: 30000,
-                onError: (err, req, res) => {
-                    if (!res.headersSent) {
-                        res.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable.</p>');
+            // --- CACHING LOGIC ---
+            // Use hostname as the cache key
+            const cacheKey = hostname;
+            let proxy = proxyCache[cacheKey];
+
+            // If proxy is not in cache OR if the port has changed, create a new proxy instance
+            if (!proxy || (proxy.options && proxy.options.target !== `http://localhost:${deployment.port}`)) {
+                console.log(`[Proxy] Creating/updating proxy for ${hostname} -> port ${deployment.port}`);
+                proxy = createProxyMiddleware({
+                    target: `http://localhost:${deployment.port}`,
+                    changeOrigin: true,
+                    ws: true,
+                    logLevel: 'warn',
+                    timeout: 30000,
+                    proxyTimeout: 30000,
+                    onError: (err, req, res) => {
+                        if (!res.headersSent) {
+                            res.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable.</p>');
+                        }
+                    },
+                    onProxyRes: (proxyRes, req, res) => {
+                        // Bandwidth tracking for trial users
+                        if (user && user.subscriptionStatus === 'trial') {
+                            let totalSize = 0;
+                            const originalWrite = res.write;
+                            const originalEnd = res.end;
+                            res.write = function(chunk) {
+                                if (chunk) totalSize += Buffer.byteLength(chunk);
+                                return originalWrite.apply(res, arguments);
+                            };
+                            res.end = function(chunk) {
+                                if (chunk) totalSize += Buffer.byteLength(chunk);
+                                if (totalSize > 0) {
+                                    User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalSize } }).exec().catch(console.error);
+                                }
+                                return originalEnd.apply(res, arguments);
+                            };
+                        }
                     }
-                },
-                onProxyRes: (proxyRes, req, res) => {
-                    if (user && user.subscriptionStatus === 'trial') {
-                        let totalSize = 0;
-                        const originalWrite = res.write;
-                        const originalEnd = res.end;
-                        res.write = function(chunk) {
-                            if (chunk) totalSize += Buffer.byteLength(chunk);
-                            return originalWrite.apply(res, arguments);
-                        };
-                        res.end = function(chunk) {
-                            if (chunk) totalSize += Buffer.byteLength(chunk);
-                            if (totalSize > 0) {
-                                User.findByIdAndUpdate(user._id, { 
-                                    $inc: { bandwidthUsed: totalSize } 
-                                }).exec().catch(console.error);
-                            }
-                            return originalEnd.apply(res, arguments);
-                        };
-                    }
-                }
-            });
+                });
+                proxyCache[cacheKey] = proxy; // Store the new instance in the cache
+            }
 
             return proxy(req, res, next);
         }
+
+        // If no deployment is found, continue to the next middleware (e.g., 404 handler)
         next();
     } catch (error) {
         console.error('[Proxy] Middleware error:', error);
         next();
     }
 });
+
 
 app.use(express.static(__dirname));
 
@@ -610,6 +621,11 @@ app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), 
 // --- GitHub Webhook for Auto-Deployment ---
 app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
     try {
+        console.log('GitHub webhook received:', {
+            headers: req.headers,
+            bodyLength: req.body ? req.body.length : 0
+        });
+
         // 1. Get the signature from the GitHub request header
         const signature = req.headers['x-hub-signature-256'];
         if (!signature) {
@@ -617,39 +633,81 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async
             return res.status(401).send('Signature required.');
         }
 
-        // 2. Create our own signature using the secret
+        // 2. Verify we have a webhook secret configured
+        if (!GITHUB_WEBHOOK_SECRET) {
+            console.error('GITHUB_WEBHOOK_SECRET not configured');
+            return res.status(500).send('Server configuration error.');
+        }
+
+        // 3. Create our own signature using the secret
         const hmac = crypto.createHmac('sha256', GITHUB_WEBHOOK_SECRET);
         hmac.update(req.body); // Use the raw body buffer
         const calculatedSignature = `sha256=${hmac.digest('hex')}`;
 
-        // 3. Compare the signatures in a timing-safe way to prevent timing attacks
+        console.log('Signature verification:', {
+            received: signature,
+            calculated: calculatedSignature,
+            match: signature === calculatedSignature
+        });
+
+        // 4. Compare the signatures in a timing-safe way to prevent timing attacks
         if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(calculatedSignature))) {
             console.warn('Invalid webhook signature received.');
             return res.status(401).send('Invalid signature.');
         }
 
-        // 4. If the signature is valid, process the payload
+        // 5. If the signature is valid, process the payload
         const payload = JSON.parse(req.body.toString());
-        const repoUrl = payload.repository.clone_url;
-        const defaultBranch = payload.repository.default_branch;
+        console.log('Webhook payload processed:', {
+            event: req.headers['x-github-event'],
+            repository: payload.repository?.full_name,
+            ref: payload.ref,
+            defaultBranch: payload.repository?.default_branch
+        });
 
-        // 5. Check if the push was to the default branch (e.g., 'main' or 'master')
+        // 6. Only process push events
+        if (req.headers['x-github-event'] !== 'push') {
+            console.log(`Ignoring ${req.headers['x-github-event']} event`);
+            return res.status(200).send('Event ignored.');
+        }
+
+        const repoUrl = payload.repository.clone_url;
+        const defaultBranch = payload.repository.default_branch || 'main';
+        const pushedBranch = payload.ref.replace('refs/heads/', '');
+
+        console.log('Branch check:', {
+            pushedBranch,
+            defaultBranch,
+            isDefaultBranch: pushedBranch === defaultBranch
+        });
+
+        // 7. Check if the push was to the default branch (e.g., 'main' or 'master')
         if (payload.ref === `refs/heads/${defaultBranch}`) {
             console.log(`Push to default branch '${defaultBranch}' detected for ${repoUrl}. Triggering redeployment...`);
 
+            // 8. Find the deployment
             const deployment = await Deployment.findOne({ repoUrl });
             if (!deployment) {
                 console.log(`No deployment found for repository: ${repoUrl}`);
                 return res.status(200).send('No deployment configured for this repository.');
             }
 
+            // 9. Find the user
             const user = await User.findById(deployment.userId);
             if (!user) {
                 console.error(`User not found for deployment: ${deployment._id}`);
                 return res.status(500).send('Internal error: User for deployment not found.');
             }
 
-            // Trigger the deployment logic
+            // 10. Check if user has active subscription or trial
+            if (user.subscriptionStatus === 'inactive') {
+                console.log(`User ${user.username} has inactive subscription, skipping auto-deployment`);
+                return res.status(200).send('Auto-deployment disabled: subscription inactive.');
+            }
+
+            console.log(`Starting auto-deployment for ${user.username}/${deployment.repoName}`);
+
+            // 11. Trigger the deployment logic
             triggerDirectExecutionDeployment(
                 user,
                 deployment.repoUrl,
@@ -662,6 +720,7 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async
 
             res.status(202).send('Accepted: Deployment process initiated.');
         } else {
+            console.log(`Push to non-default branch '${pushedBranch}' ignored.`);
             res.status(200).send('Ignored: Push was not to the default branch.');
         }
 
@@ -670,7 +729,6 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async
         res.status(500).send('Internal Server Error');
     }
 });
-
 
 // --- Deployment Helper Functions ---
 async function generateUniqueSubdomain(baseName) {
@@ -802,8 +860,20 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 const oldPort = activeDeployments[repoUrl].port;
                 process.kill(-activeDeployments[repoUrl].process.pid, 'SIGTERM');
                 if (oldPort) releasePort(oldPort);
+
+                // --- FIX: Invalidate proxy cache for domains associated with this deployment ---
+                const oldDeployment = await Deployment.findOne({ repoUrl });
+                if (oldDeployment) {
+                    if (oldDeployment.subdomain) {
+                        delete proxyCache[`${oldDeployment.subdomain}.${BASE_DOMAIN}`];
+                    }
+                    if (oldDeployment.customDomain) {
+                        delete proxyCache[oldDeployment.customDomain];
+                    }
+                }
+                
                 await new Promise(resolve => setTimeout(resolve, 2000));
-                appendToLog('Previous process terminated.');
+                appendToLog('Previous process terminated and proxy cache cleared.');
             } catch (e) {
                 appendToLog(`Could not terminate previous process: ${e.message}`);
             }
@@ -1151,6 +1221,14 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                 }
             }
             delete activeDeployments[deployment.repoUrl];
+        }
+
+        // --- FIX: Invalidate proxy cache on deletion ---
+        if (deployment.subdomain) {
+            delete proxyCache[`${deployment.subdomain}.${BASE_DOMAIN}`];
+        }
+        if (deployment.customDomain) {
+            delete proxyCache[deployment.customDomain];
         }
 
         const cloneDir = path.join(REPOS_DIR, repoName);
