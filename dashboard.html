@@ -231,7 +231,8 @@
     <!-- MAIN APP SHELL -->
     <div id="app-shell" class="hidden min-h-screen flex flex-col">
         <!-- Navigation -->
-        <nav class="bg-black/50 backdrop-blur-sm border-b border-slate-800 px-4 sm:px-6 py-3 flex justify-between items-center sticky top-0 z-40">
+        <!-- RESPONSIVE FIX: Added flex-wrap and gap-y-2 to allow items to wrap on small screens -->
+        <nav class="bg-black/50 backdrop-blur-sm border-b border-slate-800 px-4 sm:px-6 py-3 flex justify-between items-center sticky top-0 z-40 flex-wrap gap-y-2">
             <div class="flex items-center space-x-2 sm:space-x-6">
                 <a href="/dashboard" id="nav-brand" class="text-2xl font-bold text-white flex items-center">
                     <span>Zeeploy</span>
@@ -242,7 +243,8 @@
                 </div>
             </div>
             <div class="flex items-center space-x-2 sm:space-x-4">
-                <button id="upgrade-btn" class="hidden btn-primary text-white px-3 py-2 text-sm sm:px-4 rounded-lg font-semibold items-center space-x-2"><i class="fas fa-rocket"></i><span class="hidden sm:inline">Upgrade to Pro</span></button>
+                <!-- RESPONSIVE FIX: Adjusted padding and text visibility for smaller screens -->
+                <button id="upgrade-btn" class="hidden btn-primary text-white px-3 py-2 text-sm rounded-lg font-semibold flex items-center space-x-2"><i class="fas fa-rocket"></i><span class="hidden md:inline">Upgrade to Pro</span></button>
                 <div id="user-status-badge" class="text-xs font-bold uppercase px-3 py-1 rounded-full border cursor-pointer transition-all hover:scale-105"></div>
                 <div id="user-info" class="flex items-center space-x-2 text-slate-300 hover:text-white cursor-pointer transition-colors">
                     <div class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-pink-500 flex items-center justify-center text-white font-semibold text-sm"></div>
@@ -259,9 +261,10 @@
                     <h1 class="text-3xl md:text-4xl font-bold text-white mb-2">Your Deployments</h1>
                     <p class="text-slate-400">Manage and monitor all your deployed applications</p>
                 </div>
-                <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 fade-in-up" style="animation-delay: 0.1s">
-                    <div class="relative w-full md:w-2/3 lg:w-1/3"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="project-search-input" placeholder="Search projects..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg"></div>
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+                <!-- RESPONSIVE FIX: Changed breakpoint from md to lg to give more space before switching to a row layout -->
+                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 gap-4 fade-in-up" style="animation-delay: 0.1s">
+                    <div class="relative w-full lg:max-w-sm"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="project-search-input" placeholder="Search projects..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg"></div>
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
                         <div class="relative"><button class="btn-secondary flex items-center justify-center space-x-2 text-slate-300 px-4 py-3 rounded-lg transition-colors w-full"><i class="fas fa-sort-amount-up text-sm opacity-70"></i><span>Created Time</span><i class="fas fa-chevron-down text-xs opacity-50"></i></button></div>
                         <button id="new-deployment-btn" class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center justify-center space-x-2 group w-full"><i class="fas fa-plus group-hover:rotate-90 transition-transform"></i><span>New Project</span></button>
                     </div>
@@ -292,9 +295,9 @@
                     <div class="lg:col-span-8 space-y-6">
                         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                             <div><h2 id="details-repo-name" class="text-2xl md:text-3xl font-bold text-white"></h2><div id="deploy-status-indicator" class="flex items-center text-sm mt-1"></div></div>
-                            <button id="deploy-redeploy-btn" class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center space-x-2 group"></button>
+                            <button id="deploy-redeploy-btn" class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center space-x-2 group w-full sm:w-auto"></button>
                         </div>
-                        <div class="theme-card rounded-xl p-1"><div class="tabs flex overflow-x-auto"><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
+                        <div class="theme-card rounded-xl p-1"><div class="tabs flex overflow-x-auto space-x-1 sm:space-x-2"><button class="tab-button px-3 sm:px-4 py-3 text-xs sm:text-sm font-medium text-slate-300 hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-3 sm:px-4 py-3 text-xs sm:text-sm font-medium text-slate-300 hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-3 sm:px-4 py-3 text-xs sm:text-sm font-medium text-slate-300 hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-3 sm:px-4 py-3 text-xs sm:text-sm font-medium text-slate-300 hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
                         <div id="deploy-logs-tab" class="tab-content">
                             <div class="terminal-effect rounded-lg overflow-hidden">
                                 <div class="terminal-header flex justify-between items-center p-3">
@@ -344,7 +347,14 @@
                                 </div>
                             </div>
                         </div>
-                        <div id="vars-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div><form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3"><div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-2"><button type="submit" class="btn-secondary text-white w-full px-4 py-3 rounded-lg font-semibold"><i class="fas fa-plus mr-1"></i> Add</button></div></form></div></div>
+                        <div id="vars-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div>
+                        <!-- RESPONSIVE FIX: Changed from grid to flex for better wrapping -->
+                        <form id="add-env-var-form" class="mt-6 flex flex-col sm:flex-row items-center gap-3">
+                            <input type="text" id="env-key" placeholder="KEY" required class="input-field w-full sm:flex-1 px-4 py-3 rounded-lg">
+                            <input type="text" id="env-value" placeholder="VALUE" required class="input-field w-full sm:flex-1 px-4 py-3 rounded-lg">
+                            <button type="submit" class="btn-secondary text-white w-full sm:w-auto px-4 py-3 rounded-lg font-semibold"><i class="fas fa-plus mr-1"></i> Add</button>
+                        </form>
+                        </div></div>
                         <div id="settings-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2 text-red-400"><i class="fas fa-exclamation-triangle"></i><span>Danger Zone</span></h3><div class="space-y-6"><div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><h4 class="font-semibold text-slate-300">Delete Project</h4><p class="text-sm text-slate-500 mt-1">This will permanently delete the project and all data. This action cannot be undone.</p></div><button id="delete-btn" class="bg-gradient-to-r from-red-600 to-pink-600 text-white px-4 py-2 rounded-lg font-semibold whitespace-nowrap hover:opacity-90 transition-opacity"><i class="fas fa-trash-alt mr-1"></i> Delete Project</button></div></div></div></div></div>
                     </div>
                 </div>
@@ -356,7 +366,7 @@
     <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/lib/ansi_to_html.js"></script>
     <script>
         // NOTE: The JavaScript logic from the original dashboard.html has been preserved.
-        // Only the CSS and HTML classes were updated to match the new theme.
+        // Only the HTML structure and CSS classes were updated for responsiveness.
         document.addEventListener('DOMContentLoaded', () => {
             // --- COMPLETE APP LOGIC ---
             const ansiConverter = typeof AnsiToHtml !== 'undefined' ? new AnsiToHtml({
