@@ -31,7 +31,7 @@ const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
 const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
 // IMPORTANT: Replace this with a strong, randomly generated secret in a real environment
-const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET || 'd1b78b56755ec3e41782f2b2b6e26fb435e7afba';
+const GITHUB_WEBHOOK_SECRET = 'REDACTED';
 
 
 // --- NOWPayments API Details ---
@@ -1663,4 +1663,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
