@@ -957,7 +957,7 @@ app.post('/api/deploy', ensureApiAuthenticated, ensureEmailProvided, async (req,
 });
 
 
-async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain) {
+async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, sendSuccessEmail = true) {
     const repoName = repoUrl.split('/').pop().replace('.git', '');
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
     const cloneDir = path.join(REPOS_DIR, repoName);
@@ -1211,7 +1211,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         appendToLog('Health check passed successfully!');
         appendToLog(`Deployment completed successfully. Application is live at: ${subdomainUrl}`);
         
-        if (user.email) {
+        if (sendSuccessEmail && user.email) {
             try {
                 const { subject, html } = EmailTemplates.deploymentSuccess(user.username, repoName, subdomainUrl);
                 await sendEmail({ to: user.email, subject, html });
@@ -1552,7 +1552,8 @@ async function redeployOnStartup() {
                     deployment.repoUrl,
                     deployment.buildCommand,
                     deployment.startCommand,
-                    deployment.customDomain
+                    deployment.customDomain,
+                    false // Do not send email on startup
                 ).catch(err => {
                      console.error(`[FATAL] Unhandled error in startup deployment for ${deployment.repoUrl}:`, err);
                 });
