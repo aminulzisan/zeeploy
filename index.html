@@ -71,6 +71,10 @@
             --border-color: rgba(255, 255, 255, 0.1);
         }
 
+        html, body {
+            height: 100%;
+        }
+
         body {
             font-family: 'Montserrat', sans-serif;
             background-color: rgb(var(--background-start-rgb));
@@ -223,7 +227,7 @@
         }
     </style>
 </head>
-<body class="antialiased">
+<body class="antialiased min-h-screen flex flex-col">
     <!-- Background Aurora Effect -->
     <div class="aurora-background">
         <div class="aurora-shape shape1"></div>
@@ -231,7 +235,7 @@
         <div class="aurora-shape shape3"></div>
     </div>
 
-    <div class="relative w-full overflow-x-hidden">
+    <div class="relative w-full overflow-x-hidden flex flex-col flex-grow">
         <!-- Header -->
         <header id="header" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300">
             <div class="container mx-auto px-6 py-4">
@@ -278,7 +282,7 @@
             </div>
         </header>
 
-        <main class="pt-24">
+        <main class="pt-24 flex-grow">
             <!-- Hero Section -->
             <section class="py-20 md:py-32 text-center">
                 <div class="container mx-auto px-6 relative z-10">
@@ -304,7 +308,6 @@
                             </a>
                         </div>
 
-                        <!-- MODIFIED: Tech Stack Section -->
                         <div class="mt-16 fade-in-up" style="transition-delay: 0.6s;">
                             <p class="text-sm text-slate-500 font-semibold mb-4 tracking-widest">SUPPORTED TECH STACK</p>
                             <div class="logo-scroller">
@@ -325,15 +328,6 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Trusted By Section -->
-            <section class="py-12">
-                <div class="container mx-auto px-6">
-                    <p class="text-center text-slate-500 font-medium mb-8 fade-in-up">POWERING THE NEXT GENERATION OF APPLICATIONS</p>
-                    <div class="logo-scroller fade-in-up" style="transition-delay: 0.2s;">
                     </div>
                 </div>
             </section>
@@ -392,7 +386,6 @@
                                <i class="fas fa-cubes text-2xl text-rose-400"></i>
                             </div>
                             <h3 class="text-xl font-bold text-white mb-2">Broad Language Support</h3>
-                            <!-- MODIFICATION: Updated text to be more specific -->
                             <p class="text-slate-400">We offer first-class support for Node.js, Python, Go, and Static sites. You can also run any other language that works with a start command.</p>
                         </div>
                     </div>
@@ -445,7 +438,7 @@
                 </div>
             </section>
             
-            <!-- NEW: Testimonials Section -->
+            <!-- Testimonials Section -->
             <section id="testimonials" class="py-20">
                 <div class="container mx-auto px-6">
                     <div class="text-center mb-16">
@@ -504,7 +497,6 @@
                                 <span class="text-slate-400">/ forever</span>
                             </div>
                             <ul class="space-y-4 text-slate-300 mb-8 flex-grow">
-                                <!-- MODIFICATION: Added supported languages -->
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Supports <strong>Node.js, Python, Go, Static</strong></li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Deploy 1 Project</li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>GitHub Integration</li>
@@ -524,7 +516,6 @@
                             </div>
                             <ul class="space-y-4 text-slate-300 mb-8 flex-grow">
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Everything in Trial, plus:</li>
-                                <!-- MODIFICATION: Added supported languages explicitly -->
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Supports <strong>Node.js, Python, Go, Static</strong></li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Deploy up to 5 Projects</li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Unlimited Bandwidth</li>
@@ -674,4 +665,3 @@
     </script>
 </body>
 </html>
-
