@@ -618,7 +618,6 @@ app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), 
     }
 });
 
-// --- GitHub Webhook for Auto-Deployment ---
 app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '10mb' }), async (req, res) => {
     try {
         console.log('GitHub webhook received:', {
@@ -637,27 +636,15 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
         if (GITHUB_WEBHOOK_SECRET && 
             GITHUB_WEBHOOK_SECRET !== 'your-webhook-secret-change-this-in-production-minimum-20-chars-long' && 
             GITHUB_WEBHOOK_SECRET !== 'your-super-secret-and-long-webhook-secret') {
+            
             if (!signature) {
                 console.warn('Webhook secret is configured but no signature received. Please add secret to GitHub webhook.');
                 return res.status(401).send('Signature required when webhook secret is configured.');
             }
 
-            // Ensure req.body is a Buffer for signature verification
-            let bodyBuffer;
-            if (Buffer.isBuffer(req.body)) {
-                bodyBuffer = req.body;
-            } else if (typeof req.body === 'string') {
-                bodyBuffer = Buffer.from(req.body, 'utf8');
-            } else if (typeof req.body === 'object') {
-                bodyBuffer = Buffer.from(JSON.stringify(req.body), 'utf8');
-            } else {
-                console.error('Unexpected body type for signature verification:', typeof req.body);
-                return res.status(400).send('Invalid request body format.');
-            }
-
-            // Verify signature
+            // Verify signature using raw buffer
             const hmac = crypto.createHmac('sha256', GITHUB_WEBHOOK_SECRET);
-            hmac.update(bodyBuffer);
+            hmac.update(req.body); // req.body should be a Buffer here
             const calculatedSignature = `sha256=${hmac.digest('hex')}`;
 
             if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(calculatedSignature))) {
@@ -666,12 +653,10 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
             }
             console.log('Webhook signature verified successfully.');
         } else {
-            // No secret configured - accept webhook without verification (less secure but functional)
             console.warn('No webhook secret configured. Accepting webhook without signature verification.');
-            console.warn('For security, configure GITHUB_WEBHOOK_SECRET and add it to your GitHub webhook settings.');
         }
 
-        // 3. Parse and validate payload
+        // 3. Parse payload from raw buffer
         let payload;
         try {
             payload = JSON.parse(req.body.toString());
@@ -743,12 +728,21 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
                 return res.status(200).send('Auto-deployment disabled: subscription inactive.');
             }
 
+            // 10. Check if deployment is already in progress
+            if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
+                console.log(`⏳ Deployment already in progress for ${deployment.repoName}`);
+                return res.status(202).json({ 
+                    message: 'Deployment already in progress',
+                    repository: deployment.repoName
+                });
+            }
+
             console.log(`🚀 Starting auto-deployment for ${user.username}/${deployment.repoName}`);
 
-            // 10. Set deployment status to deploying to prevent conflicts
+            // 11. Set deployment status to deploying to prevent conflicts
             await Deployment.findByIdAndUpdate(deployment._id, { status: 'deploying' });
 
-            // 11. Trigger the deployment logic
+            // 12. Trigger the deployment logic
             setImmediate(() => {
                 triggerDirectExecutionDeployment(
                     user,
@@ -783,6 +777,10 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
         });
     }
 });
+
+// --- NOW add other middleware AFTER the webhook route ---
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 
 app.get('/api/github-webhook/config', ensureApiAuthenticated, async (req, res) => {
@@ -1681,6 +1679,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
