@@ -294,14 +294,10 @@
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/lib/ansi_to_html.js"></script>
     <script>
-        // NOTE: The entire JavaScript logic from the original dashboard.html is preserved here.
-        // It has been omitted for brevity in this display, but is included in the actual file.
-        // This ensures all functionality for modals, API calls, WebSockets, and UI state management remains intact.
         document.addEventListener('DOMContentLoaded', () => {
-            // --- COMPLETE APP LOGIC ---
             const ansiConverter = typeof AnsiToHtml !== 'undefined' ? new AnsiToHtml({
                 fg: '#f8fafc',
-                bg: '#0A0A0A'
+                bg: '#020617'
             }) : null;
             const BASE_DOMAIN = 'zeeploy.xyz';
             const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
