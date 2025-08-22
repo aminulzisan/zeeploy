@@ -30,6 +30,9 @@ const MONGODB_URI = 'REDACTED';
 const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
 const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
+// IMPORTANT: Replace this with a strong, randomly generated secret in a real environment
+const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET || 'd1b78b56755ec3e41782f2b2b6e26fb435e7afba';
+
 
 // --- NOWPayments API Details ---
 const NOWPAYMENTS_API_KEY = 'REDACTED';
@@ -603,6 +606,71 @@ app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), 
         res.status(500).send('Internal Server Error');
     }
 });
+
+// --- GitHub Webhook for Auto-Deployment ---
+app.post('/api/github-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+    try {
+        // 1. Get the signature from the GitHub request header
+        const signature = req.headers['x-hub-signature-256'];
+        if (!signature) {
+            console.warn('Webhook received without signature.');
+            return res.status(401).send('Signature required.');
+        }
+
+        // 2. Create our own signature using the secret
+        const hmac = crypto.createHmac('sha256', GITHUB_WEBHOOK_SECRET);
+        hmac.update(req.body); // Use the raw body buffer
+        const calculatedSignature = `sha256=${hmac.digest('hex')}`;
+
+        // 3. Compare the signatures in a timing-safe way to prevent timing attacks
+        if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(calculatedSignature))) {
+            console.warn('Invalid webhook signature received.');
+            return res.status(401).send('Invalid signature.');
+        }
+
+        // 4. If the signature is valid, process the payload
+        const payload = JSON.parse(req.body.toString());
+        const repoUrl = payload.repository.clone_url;
+        const defaultBranch = payload.repository.default_branch;
+
+        // 5. Check if the push was to the default branch (e.g., 'main' or 'master')
+        if (payload.ref === `refs/heads/${defaultBranch}`) {
+            console.log(`Push to default branch '${defaultBranch}' detected for ${repoUrl}. Triggering redeployment...`);
+
+            const deployment = await Deployment.findOne({ repoUrl });
+            if (!deployment) {
+                console.log(`No deployment found for repository: ${repoUrl}`);
+                return res.status(200).send('No deployment configured for this repository.');
+            }
+
+            const user = await User.findById(deployment.userId);
+            if (!user) {
+                console.error(`User not found for deployment: ${deployment._id}`);
+                return res.status(500).send('Internal error: User for deployment not found.');
+            }
+
+            // Trigger the deployment logic
+            triggerDirectExecutionDeployment(
+                user,
+                deployment.repoUrl,
+                deployment.buildCommand,
+                deployment.startCommand,
+                deployment.customDomain
+            ).catch(err => {
+                console.error(`[FATAL] Unhandled error in webhook-triggered deployment for ${repoUrl}:`, err);
+            });
+
+            res.status(202).send('Accepted: Deployment process initiated.');
+        } else {
+            res.status(200).send('Ignored: Push was not to the default branch.');
+        }
+
+    } catch (error) {
+        console.error('Error processing GitHub webhook:', error);
+        res.status(500).send('Internal Server Error');
+    }
+});
+
 
 // --- Deployment Helper Functions ---
 async function generateUniqueSubdomain(baseName) {
@@ -1421,4 +1489,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
