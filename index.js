@@ -470,9 +470,9 @@ app.get('/', (req, res) => {
 app.get('/dashboard', ensureAuthenticated, (req, res) => {
     res.sendFile(path.join(__dirname, 'dashboard.html'));
 });
-app.get('/sitemap.xml', (req, res) => {
+app.get('/map.xml', (req, res) => {
   res.type('application/xml');
-  res.sendFile(path.join(__dirname, 'sitemap.xml'));
+  res.sendFile(path.join(__dirname, 'map.xml'));
 });
 app.get('/robots.txt', (req, res) => {
   res.type('text/plain');
@@ -1735,6 +1735,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
