@@ -195,9 +195,6 @@ const EnvVariableSchema = new mongoose.Schema({
 const EnvironmentVariable = mongoose.model('EnvironmentVariable', EnvVariableSchema);
 
 // --- Middleware ---
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-
 app.set('trust proxy', 1);
 
 const sessionMiddleware = session({
@@ -484,140 +481,13 @@ app.get('/auth/github/callback', passport.authenticate('github', {
 }));
 
 // --- API Routes ---
-app.get('/api/user', async (req, res) => {
-    try {
-        if (req.isAuthenticated()) {
-            const user = req.user.toObject();
-            if (user.subscriptionStatus === 'trial' && new Date() > new Date(user.trialEnds)) {
-                await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
-                user.subscriptionStatus = 'inactive';
-            }
-            res.json(user);
-        } else {
-            res.status(401).json({ error: 'Not authenticated' });
-        }
-    } catch (error) {
-        res.status(500).json({ error: 'Internal server error' });
-    }
-});
 
-app.post('/api/user/email', ensureApiAuthenticated, async (req, res) => {
-    const { email } = req.body;
-    if (!email || !/\S+@\S+\.\S+/.test(email)) {
-        return res.status(400).json({ error: 'Invalid email format.' });
-    }
+// =================================================================================
+// IMPORTANT FIX: WEBHOOK ROUTES MUST COME *BEFORE* GLOBAL JSON BODY PARSERS
+// =================================================================================
 
-    try {
-        const user = await User.findById(req.user.id);
-        if (!user) {
-            return res.status(404).json({ error: 'User not found.' });
-        }
-        if (user.email) {
-            return res.status(400).json({ error: 'Email has already been set.' });
-        }
-
-        user.email = email;
-        await user.save();
-
-        const { subject, html } = EmailTemplates.welcome(user.username);
-        await sendEmail({ to: user.email, subject, html });
-
-        res.json({ success: true, message: 'Email updated successfully.', user });
-
-    } catch (error) {
-        if (error.code === 11000) {
-            return res.status(409).json({ error: 'This email is already in use.' });
-        }
-        console.error('Error saving email:', error);
-        res.status(500).json({ error: 'Failed to save email.' });
-    }
-});
-
-
-app.get('/api/logout', (req, res, next) => {
-    req.logout(function(err) {
-        if (err) {
-            return next(err);
-        }
-        req.session.destroy((err) => {
-            if (err) {
-                console.error('Session destroy error:', err);
-            }
-            res.clearCookie('connect.sid');
-            // After logout, redirect to the landing page
-            res.redirect('/');
-        });
-    });
-});
-
-// --- Payment Routes ---
-app.post('/api/create-invoice', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
-    try {
-        const orderId = `sub-${req.user.id}-${Date.now()}`;
-        const ipnCallbackUrl = `https://${req.get('host')}/api/nowpayments-webhook`;
-
-        const invoiceData = {
-            price_amount: 3.00,
-            price_currency: 'usd',
-            order_id: orderId,
-            ipn_callback_url: ipnCallbackUrl,
-        };
-
-        const response = await axios.post(`${NOWPAYMENTS_API_URL}/invoice`, invoiceData, {
-            headers: { 'x-api-key': NOWPAYMENTS_API_KEY },
-            timeout: 10000
-        });
-
-        if (response.data && response.data.id) {
-            await User.findByIdAndUpdate(req.user.id, { nowPaymentsInvoiceId: response.data.id });
-            res.json({ invoiceUrl: response.data.invoice_url });
-        } else {
-            throw new Error('Invalid response from NOWPayments API');
-        }
-    } catch (error) {
-        res.status(500).json({ error: 'Failed to create payment invoice.' });
-    }
-});
-
-const sortObject = (obj) => {
-    if (typeof obj !== 'object' || obj === null) return obj;
-    return Object.keys(obj).sort().reduce((result, key) => {
-        result[key] = sortObject(obj[key]);
-        return result;
-    }, {});
-};
-
-app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
-    try {
-        const receivedSignature = req.headers['x-nowpayments-sig'];
-        if (!receivedSignature) {
-            return res.status(401).send('No signature provided.');
-        }
-
-        const body = JSON.parse(req.body.toString());
-        const sortedBody = JSON.stringify(sortObject(body));
-        const hmac = crypto.createHmac('sha512', NOWPAYMENTS_IPN_SECRET_KEY);
-        hmac.update(sortedBody);
-        const calculatedSignature = hmac.digest('hex');
-
-        if (calculatedSignature !== receivedSignature) {
-            return res.status(401).send('Invalid signature.');
-        }
-
-        const { payment_status, invoice_id } = body;
-        if (payment_status === 'finished') {
-            const user = await User.findOne({ nowPaymentsInvoiceId: invoice_id });
-            if (user && user.subscriptionStatus !== 'active') {
-                user.subscriptionStatus = 'active';
-                await user.save();
-            }
-        }
-        res.status(200).send('Webhook processed successfully.');
-    } catch (error) {
-        res.status(500).send('Internal Server Error');
-    }
-});
-
+// This route uses `express.raw` to get the request body as a Buffer,
+// which is necessary for signature verification.
 app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '10mb' }), async (req, res) => {
     try {
         console.log('GitHub webhook received:', {
@@ -633,18 +503,16 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
         const signature = req.headers['x-hub-signature-256'];
         
         // 2. If we have a webhook secret configured, verify the signature
-        if (GITHUB_WEBHOOK_SECRET && 
-            GITHUB_WEBHOOK_SECRET !== 'your-webhook-secret-change-this-in-production-minimum-20-chars-long' && 
-            GITHUB_WEBHOOK_SECRET !== 'your-super-secret-and-long-webhook-secret') {
+        if (GITHUB_WEBHOOK_SECRET) {
             
             if (!signature) {
-                console.warn('Webhook secret is configured but no signature received. Please add secret to GitHub webhook.');
-                return res.status(401).send('Signature required when webhook secret is configured.');
+                console.warn('Webhook secret is configured but no signature received.');
+                return res.status(401).send('Signature required.');
             }
 
-            // Verify signature using raw buffer
+            // Verify signature using the raw buffer from `express.raw`
             const hmac = crypto.createHmac('sha256', GITHUB_WEBHOOK_SECRET);
-            hmac.update(req.body); // req.body should be a Buffer here
+            hmac.update(req.body); // This now works because req.body is a Buffer
             const calculatedSignature = `sha256=${hmac.digest('hex')}`;
 
             if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(calculatedSignature))) {
@@ -656,7 +524,7 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
             console.warn('No webhook secret configured. Accepting webhook without signature verification.');
         }
 
-        // 3. Parse payload from raw buffer
+        // 3. Parse payload from the raw buffer
         let payload;
         try {
             payload = JSON.parse(req.body.toString());
@@ -778,9 +646,147 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
     }
 });
 
-// --- NOW add other middleware AFTER the webhook route ---
+// This route also uses a raw parser for its own signature verification
+app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+    try {
+        const receivedSignature = req.headers['x-nowpayments-sig'];
+        if (!receivedSignature) {
+            return res.status(401).send('No signature provided.');
+        }
+
+        const body = JSON.parse(req.body.toString());
+        const sortObject = (obj) => {
+            if (typeof obj !== 'object' || obj === null) return obj;
+            return Object.keys(obj).sort().reduce((result, key) => {
+                result[key] = sortObject(obj[key]);
+                return result;
+            }, {});
+        };
+        const sortedBody = JSON.stringify(sortObject(body));
+        const hmac = crypto.createHmac('sha512', NOWPAYMENTS_IPN_SECRET_KEY);
+        hmac.update(sortedBody);
+        const calculatedSignature = hmac.digest('hex');
+
+        if (calculatedSignature !== receivedSignature) {
+            return res.status(401).send('Invalid signature.');
+        }
+
+        const { payment_status, invoice_id } = body;
+        if (payment_status === 'finished') {
+            const user = await User.findOne({ nowPaymentsInvoiceId: invoice_id });
+            if (user && user.subscriptionStatus !== 'active') {
+                user.subscriptionStatus = 'active';
+                await user.save();
+            }
+        }
+        res.status(200).send('Webhook processed successfully.');
+    } catch (error) {
+        res.status(500).send('Internal Server Error');
+    }
+});
+
+
+// --- NOW, ADD THE GLOBAL BODY PARSERS ---
+// These will apply to all subsequent routes that need a parsed JSON body.
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+
+// --- Other API Routes ---
+app.get('/api/user', async (req, res) => {
+    try {
+        if (req.isAuthenticated()) {
+            const user = req.user.toObject();
+            if (user.subscriptionStatus === 'trial' && new Date() > new Date(user.trialEnds)) {
+                await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
+                user.subscriptionStatus = 'inactive';
+            }
+            res.json(user);
+        } else {
+            res.status(401).json({ error: 'Not authenticated' });
+        }
+    } catch (error) {
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+app.post('/api/user/email', ensureApiAuthenticated, async (req, res) => {
+    const { email } = req.body;
+    if (!email || !/\S+@\S+\.\S+/.test(email)) {
+        return res.status(400).json({ error: 'Invalid email format.' });
+    }
+
+    try {
+        const user = await User.findById(req.user.id);
+        if (!user) {
+            return res.status(404).json({ error: 'User not found.' });
+        }
+        if (user.email) {
+            return res.status(400).json({ error: 'Email has already been set.' });
+        }
+
+        user.email = email;
+        await user.save();
+
+        const { subject, html } = EmailTemplates.welcome(user.username);
+        await sendEmail({ to: user.email, subject, html });
+
+        res.json({ success: true, message: 'Email updated successfully.', user });
+
+    } catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).json({ error: 'This email is already in use.' });
+        }
+        console.error('Error saving email:', error);
+        res.status(500).json({ error: 'Failed to save email.' });
+    }
+});
+
+
+app.get('/api/logout', (req, res, next) => {
+    req.logout(function(err) {
+        if (err) {
+            return next(err);
+        }
+        req.session.destroy((err) => {
+            if (err) {
+                console.error('Session destroy error:', err);
+            }
+            res.clearCookie('connect.sid');
+            // After logout, redirect to the landing page
+            res.redirect('/');
+        });
+    });
+});
+
+// --- Payment Routes ---
+app.post('/api/create-invoice', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+    try {
+        const orderId = `sub-${req.user.id}-${Date.now()}`;
+        const ipnCallbackUrl = `https://${req.get('host')}/api/nowpayments-webhook`;
+
+        const invoiceData = {
+            price_amount: 3.00,
+            price_currency: 'usd',
+            order_id: orderId,
+            ipn_callback_url: ipnCallbackUrl,
+        };
+
+        const response = await axios.post(`${NOWPAYMENTS_API_URL}/invoice`, invoiceData, {
+            headers: { 'x-api-key': NOWPAYMENTS_API_KEY },
+            timeout: 10000
+        });
+
+        if (response.data && response.data.id) {
+            await User.findByIdAndUpdate(req.user.id, { nowPaymentsInvoiceId: response.data.id });
+            res.json({ invoiceUrl: response.data.invoice_url });
+        } else {
+            throw new Error('Invalid response from NOWPayments API');
+        }
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to create payment invoice.' });
+    }
+});
 
 
 app.get('/api/github-webhook/config', ensureApiAuthenticated, async (req, res) => {
@@ -789,7 +795,7 @@ app.get('/api/github-webhook/config', ensureApiAuthenticated, async (req, res) =
         
         res.json({
             webhookUrl: `https://${req.get('host')}/api/github-webhook`,
-            secretConfigured: GITHUB_WEBHOOK_SECRET && GITHUB_WEBHOOK_SECRET !== 'your-webhook-secret-change-this-in-production-minimum-20-chars-long',
+            secretConfigured: !!GITHUB_WEBHOOK_SECRET,
             deployments: userDeployments.map(d => ({
                 repoName: d.repoName,
                 repoUrl: d.repoUrl,
@@ -1679,7 +1685,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
-
-
