@@ -17,6 +17,8 @@ const dns = require('dns');
 const nodemailer = require('nodemailer');
 const http = require('http');
 const { Server } = require("socket.io");
+const multer = require('multer');
+const AdmZip = require('adm-zip');
 
 // --- Environment & Setup ---
 const execPromise = util.promisify(exec);
@@ -31,7 +33,6 @@ const MONGODB_URI = 'REDACTED';
 const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
 const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
-// IMPORTANT: Replace this with a strong, randomly generated secret in a real environment
 const GITHUB_WEBHOOK_SECRET = 'REDACTED';
 
 
@@ -40,21 +41,21 @@ const NOWPAYMENTS_API_KEY = 'REDACTED';
 const NOWPAYMENTS_IPN_SECRET_KEY = 'REDACTED';
 const NOWPAYMENTS_API_URL = 'https://api.nowpayments.io/v1';
 
-// --- Directory Setup ---
+// --- Directory & Upload Setup ---
 const LOGS_DIR = path.join(__dirname, 'logs');
-if (!fs.existsSync(LOGS_DIR)) {
-    fs.mkdirSync(LOGS_DIR);
-}
+if (!fs.existsSync(LOGS_DIR)) fs.mkdirSync(LOGS_DIR);
 
 const REPOS_DIR = path.join(__dirname, 'repos');
-if (!fs.existsSync(REPOS_DIR)) {
-    fs.mkdirSync(REPOS_DIR);
-}
+if (!fs.existsSync(REPOS_DIR)) fs.mkdirSync(REPOS_DIR);
+
+const UPLOAD_DIR = path.join(__dirname, 'uploads');
+if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR);
+
+const upload = multer({ dest: UPLOAD_DIR });
 
 const activeDeployments = {};
 const activeLogTails = {};
 const portRegistry = new Set();
-// --- FIX: Cache for proxy middleware instances ---
 const proxyCache = {};
 
 
@@ -62,7 +63,7 @@ const proxyCache = {};
 const transporter = nodemailer.createTransport({
     host: "REDACTED",
     port: 465,
-    secure: true, // true for 465, false for other ports
+    secure: true,
     auth: {
         user: "REDACTED",
         pass: "ZISAN#3344",
@@ -75,10 +76,10 @@ async function sendEmail({ to, subject, html, text }) {
     try {
         const info = await transporter.sendMail({
             from: '"Zeeploy Admin" <REDACTED>',
-            to: to, // list of receivers
-            subject: subject, // Subject line
-            text: text, // plain text body
-            html: html, // html body
+            to: to,
+            subject: subject,
+            text: text,
+            html: html,
         });
         console.log("Message sent: %s", info.messageId);
     } catch (error) {
@@ -162,8 +163,8 @@ const EmailTemplates = {
 
 // --- Database Schemas ---
 const UserSchema = new mongoose.Schema({
-    githubId: { type: String, unique: true, sparse: true },
     googleId: { type: String, unique: true, sparse: true },
+    githubId: { type: String, unique: true, sparse: true },
     username: { type: String, required: true },
     email: { type: String, unique: true, sparse: true },
     accessToken: { type: String },
@@ -178,6 +179,7 @@ const DeploymentSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     repoUrl: { type: String, required: true, unique: true },
     repoName: { type: String, required: true },
+    source: { type: String, default: 'github', enum: ['github', 'manual'] },
     buildCommand: { type: String },
     startCommand: { type: String },
     isStatic: { type: Boolean, default: false },
@@ -243,10 +245,8 @@ io.on('connection', (socket) => {
             console.log(`User ${socket.request.user.username} joined room for ${repoName}`);
             socket.join(repoName);
             
-            // Send a confirmation that the user joined the room
             socket.emit('room-joined', { repoName });
             
-            // If there's an active deployment, send its current status
             const activeDeployment = Object.entries(activeDeployments).find(([repoUrl, deployment]) => {
                 return repoUrl.includes(repoName);
             });
@@ -305,17 +305,15 @@ async function detectLanguage(projectPath) {
     return 'unknown';
 }
 
-// --- REFACTORED Proxy Middleware ---
+// --- Proxy Middleware ---
 app.use(async (req, res, next) => {
     try {
         const hostname = req.hostname;
 
-        // Pass through requests for the main application
         if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost') {
             return next();
         }
 
-        // Find the correct deployment based on hostname
         let deployment;
         if (!hostname.endsWith('.' + BASE_DOMAIN)) {
             deployment = await Deployment.findOne({ customDomain: hostname, status: 'running' }).populate('userId');
@@ -326,21 +324,16 @@ app.use(async (req, res, next) => {
             }
         }
 
-        // If a running deployment is found, proxy the request
         if (deployment && deployment.port) {
             const user = deployment.userId;
 
-            // Check trial bandwidth limit
             if (user && user.subscriptionStatus === 'trial' && user.bandwidthUsed >= TRIAL_BANDWIDTH_LIMIT) {
                 return res.status(402).send('<h1>402 Payment Required</h1><p>Trial bandwidth limit exceeded. Please upgrade to a Pro plan.</p>');
             }
 
-            // --- CACHING LOGIC ---
-            // Use hostname as the cache key
             const cacheKey = hostname;
             let proxy = proxyCache[cacheKey];
 
-            // If proxy is not in cache OR if the port has changed, create a new proxy instance
             if (!proxy || (proxy.options && proxy.options.target !== `http://localhost:${deployment.port}`)) {
                 console.log(`[Proxy] Creating/updating proxy for ${hostname} -> port ${deployment.port}`);
                 proxy = createProxyMiddleware({
@@ -356,7 +349,6 @@ app.use(async (req, res, next) => {
                         }
                     },
                     onProxyRes: (proxyRes, req, res) => {
-                        // Bandwidth tracking for trial users
                         if (user && user.subscriptionStatus === 'trial') {
                             let totalSize = 0;
                             const originalWrite = res.write;
@@ -375,13 +367,12 @@ app.use(async (req, res, next) => {
                         }
                     }
                 });
-                proxyCache[cacheKey] = proxy; // Store the new instance in the cache
+                proxyCache[cacheKey] = proxy;
             }
 
             return proxy(req, res, next);
         }
 
-        // If no deployment is found, continue to the next middleware (e.g., 404 handler)
         next();
     } catch (error) {
         console.error('[Proxy] Middleware error:', error);
@@ -407,7 +398,7 @@ async (accessToken, refreshToken, profile, done) => {
             user = await User.create({
                 githubId: profile.id,
                 username: profile.username,
-                email: profile.emails && profile.emails.length > 0 ? profile.emails[0].value : null,
+                email: profile.emails && profile.emails[0] ? profile.emails[0].value : null,
                 accessToken,
                 trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
             });
@@ -436,14 +427,12 @@ async (accessToken, refreshToken, profile, done) => {
             user = await User.create({
                 googleId: profile.id,
                 username: profile.displayName,
-                email: profile.emails && profile.emails.length > 0 ? profile.emails[0].value : null,
+                email: profile.emails[0].value,
                 trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
             });
         } else {
             user.username = profile.displayName;
-            if (!user.email && profile.emails && profile.emails.length > 0) {
-                user.email = profile.emails[0].value;
-            }
+            user.email = profile.emails[0].value;
             await user.save();
         }
         done(null, user);
@@ -452,7 +441,6 @@ async (accessToken, refreshToken, profile, done) => {
         done(err, null);
     }
 }));
-
 
 passport.serializeUser((user, done) => done(null, user.id));
 passport.deserializeUser(async (id, done) => {
@@ -465,7 +453,6 @@ passport.deserializeUser(async (id, done) => {
 });
 
 // --- Authentication Middleware ---
-// Middleware to protect page routes
 function ensureAuthenticated(req, res, next) {
     if (req.isAuthenticated()) {
         return next();
@@ -473,7 +460,6 @@ function ensureAuthenticated(req, res, next) {
     res.redirect('/');
 }
 
-// Middleware to protect API routes
 function ensureApiAuthenticated(req, res, next) {
     if (req.isAuthenticated()) {
         return next();
@@ -490,16 +476,13 @@ function ensureEmailProvided(req, res, next) {
 
 
 // --- Page Routes ---
-// Serves the landing page
 app.get('/', (req, res) => {
-    // If user is already logged in, redirect them to the dashboard
     if (req.isAuthenticated()) {
         return res.redirect('/dashboard');
     }
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-// Serves the main application/dashboard, protected by authentication
 app.get('/dashboard', ensureAuthenticated, (req, res) => {
     res.sendFile(path.join(__dirname, 'dashboard.html'));
 });
@@ -518,23 +501,18 @@ Sitemap: https://www.zeeploy.xyz/sitemap.xml`);
 app.get('/blogs/:pagename', (req, res) => {
     const { pagename } = req.params;
     
-    // Sanitize the pagename and remove the .html extension if it exists
     const safePageName = path.normalize(pagename.replace(/\.html$/, ''))
                            .replace(/^(\.\.[\/\\])+/, '');
                            
     const blogPath = path.join(__dirname, 'blogs', `${safePageName}.html`);
 
-    // Check if the file exists before sending
     if (fs.existsSync(blogPath)) {
         res.sendFile(blogPath);
     } else {
-        // If the blog post doesn't exist, send a 404 error
         res.status(404).send('Blog post not found'); 
     }
 });
 
-// --- NEW BLOG LIST API ROUTE ---
-// Fetches the list of available blog posts
 app.get('/api/blogs', (req, res) => {
     const blogsDir = path.join(__dirname, 'blogs');
 
@@ -544,10 +522,9 @@ app.get('/api/blogs', (req, res) => {
             return res.status(500).json({ error: 'Failed to retrieve blog list.' });
         }
 
-        // Filter for .html files and remove the extension
         const blogList = files
             .filter(file => file.endsWith('.html'))
-            .map(file => file.slice(0, -5)); // Removes '.html'
+            .map(file => file.slice(0, -5));
 
         res.json(blogList);
     });
@@ -556,7 +533,6 @@ app.get('/api/blogs', (req, res) => {
 // --- Auth Routes ---
 app.get('/auth/github', passport.authenticate('github', { scope: ['repo'] }));
 
-// On successful GitHub auth, redirect to the dashboard
 app.get('/auth/github/callback', passport.authenticate('github', { 
     successRedirect: '/dashboard', 
     failureRedirect: '/' 
@@ -564,20 +540,13 @@ app.get('/auth/github/callback', passport.authenticate('github', {
 
 app.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
 
-app.get('/auth/google/callback', passport.authenticate('google', { 
-    successRedirect: '/dashboard', 
-    failureRedirect: '/' 
+app.get('/auth/google/callback', passport.authenticate('google', {
+    successRedirect: '/dashboard',
+    failureRedirect: '/'
 }));
-
 
 // --- API Routes ---
 
-// =================================================================================
-// IMPORTANT FIX: WEBHOOK ROUTES MUST COME *BEFORE* GLOBAL JSON BODY PARSERS
-// =================================================================================
-
-// This route uses `express.raw` to get the request body as a Buffer,
-// which is necessary for signature verification.
 app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '10mb' }), async (req, res) => {
     try {
         console.log('GitHub webhook received:', {
@@ -589,10 +558,8 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
             hasSignature: !!req.headers['x-hub-signature-256']
         });
 
-        // 1. Get the signature from the GitHub request header
         const signature = req.headers['x-hub-signature-256'];
         
-        // 2. If we have a webhook secret configured, verify the signature
         if (GITHUB_WEBHOOK_SECRET) {
             
             if (!signature) {
@@ -600,9 +567,8 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
                 return res.status(401).send('Signature required.');
             }
 
-            // Verify signature using the raw buffer from `express.raw`
             const hmac = crypto.createHmac('sha256', GITHUB_WEBHOOK_SECRET);
-            hmac.update(req.body); // This now works because req.body is a Buffer
+            hmac.update(req.body);
             const calculatedSignature = `sha256=${hmac.digest('hex')}`;
 
             if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(calculatedSignature))) {
@@ -614,7 +580,6 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
             console.warn('No webhook secret configured. Accepting webhook without signature verification.');
         }
 
-        // 3. Parse payload from the raw buffer
         let payload;
         try {
             payload = JSON.parse(req.body.toString());
@@ -630,13 +595,11 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
             defaultBranch: payload.repository?.default_branch
         });
 
-        // 4. Only process push events
         if (req.headers['x-github-event'] !== 'push') {
             console.log(`Ignoring ${req.headers['x-github-event']} event`);
             return res.status(200).send('Event ignored - not a push event.');
         }
 
-        // 5. Validate required payload fields
         if (!payload.repository || !payload.repository.clone_url) {
             console.error('Invalid payload: missing repository information');
             return res.status(400).send('Invalid payload: missing repository information.');
@@ -658,11 +621,9 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
             ref: payload.ref
         });
 
-        // 6. Check if the push was to the default branch
         if (payload.ref === `refs/heads/${defaultBranch}`) {
             console.log(`✅ Push to default branch '${defaultBranch}' detected for ${repoUrl}`);
 
-            // 7. Find the deployment
             const deployment = await Deployment.findOne({ repoUrl });
             if (!deployment) {
                 console.log(`❌ No deployment found for repository: ${repoUrl}`);
@@ -671,7 +632,6 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
 
             console.log(`📦 Found deployment: ${deployment.repoName} (${deployment._id})`);
 
-            // 8. Find the user
             const user = await User.findById(deployment.userId);
             if (!user) {
                 console.error(`❌ User not found for deployment: ${deployment._id}`);
@@ -680,13 +640,11 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
 
             console.log(`👤 Found user: ${user.username} (subscription: ${user.subscriptionStatus})`);
 
-            // 9. Check if user has active subscription or trial
             if (user.subscriptionStatus === 'inactive') {
                 console.log(`❌ User ${user.username} has inactive subscription, skipping auto-deployment`);
                 return res.status(200).send('Auto-deployment disabled: subscription inactive.');
             }
 
-            // 10. Check if deployment is already in progress
             if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
                 console.log(`⏳ Deployment already in progress for ${deployment.repoName}`);
                 return res.status(202).json({ 
@@ -697,10 +655,8 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
 
             console.log(`🚀 Starting auto-deployment for ${user.username}/${deployment.repoName}`);
 
-            // 11. Set deployment status to deploying to prevent conflicts
             await Deployment.findByIdAndUpdate(deployment._id, { status: 'deploying' });
 
-            // 12. Trigger the deployment logic
             setImmediate(() => {
                 triggerDirectExecutionDeployment(
                     user,
@@ -710,7 +666,6 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
                     deployment.customDomain
                 ).catch(err => {
                     console.error(`[FATAL] Unhandled error in webhook-triggered deployment for ${repoUrl}:`, err);
-                    // Reset deployment status on error
                     Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' }).catch(console.error);
                 });
             });
@@ -736,7 +691,6 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
     }
 });
 
-// This route also uses a raw parser for its own signature verification
 app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
     try {
         const receivedSignature = req.headers['x-nowpayments-sig'];
@@ -776,10 +730,60 @@ app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), 
 });
 
 
-// --- NOW, ADD THE GLOBAL BODY PARSERS ---
-// These will apply to all subsequent routes that need a parsed JSON body.
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// --- Manual Upload Route ---
+app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip'), async (req, res) => {
+    const { projectName } = req.body;
+    const user = req.user;
+
+    if (!projectName || !req.file) {
+        return res.status(400).json({ error: 'Project name and zip file are required.' });
+    }
+    if (!/^[a-zA-Z0-9-_]+$/.test(projectName)) {
+        return res.status(400).json({ error: 'Invalid project name. Use letters, numbers, hyphens, and underscores only.' });
+    }
+
+    const repoName = projectName;
+    const repoUrl = `manual:${user._id}:${repoName}`; // Unique identifier for manual uploads
+    const cloneDir = path.join(REPOS_DIR, repoName);
+
+    try {
+        // Check for conflicts
+        const existingDeployment = await Deployment.findOne({ userId: user._id, repoName });
+        if (existingDeployment || fs.existsSync(cloneDir)) {
+            fs.unlinkSync(req.file.path); // Clean up uploaded zip
+            return res.status(409).json({ error: 'A project with this name already exists.' });
+        }
+
+        // Unzip the file
+        fs.mkdirSync(cloneDir, { recursive: true });
+        const zip = new AdmZip(req.file.path);
+        zip.extractAllTo(cloneDir, true);
+        fs.unlinkSync(req.file.path); // Clean up uploaded zip
+
+        // Create deployment record
+        const subdomain = await generateUniqueSubdomain(repoName);
+        const deployment = await Deployment.create({
+            userId: user._id,
+            repoUrl,
+            repoName,
+            subdomain,
+            source: 'manual',
+            status: 'paused', // Start as paused, user will configure and deploy
+        });
+
+        res.status(201).json(deployment);
+
+    } catch (error) {
+        console.error('Manual upload error:', error);
+        if (req.file && fs.existsSync(req.file.path)) {
+            fs.unlinkSync(req.file.path);
+        }
+        res.status(500).json({ error: 'Failed to process project upload.' });
+    }
+});
 
 
 // --- Other API Routes ---
@@ -843,7 +847,6 @@ app.get('/api/logout', (req, res, next) => {
                 console.error('Session destroy error:', err);
             }
             res.clearCookie('connect.sid');
-            // After logout, redirect to the landing page
             res.redirect('/');
         });
     });
@@ -993,9 +996,6 @@ app.get('/api/deployments', ensureApiAuthenticated, ensureEmailProvided, async (
 });
 
 app.get('/api/repos', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
-    if (!req.user.githubId) {
-        return res.status(403).json({ error: 'GitHub account not connected.' });
-    }
     try {
         const response = await axios.get('https://api.github.com/user/repos?type=all&sort=updated&per_page=100', {
             headers: {
@@ -1018,12 +1018,13 @@ app.post('/api/deploy', ensureApiAuthenticated, ensureEmailProvided, async (req,
         return res.status(400).json({ error: 'Repository URL is required.' });
     }
 
-    // Only validate domain format here, not availability
     if (customDomain && !/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(customDomain.trim())) {
         return res.status(400).json({ error: 'Invalid custom domain format.' });
     }
 
-    const repoName = repoUrl.split('/').pop().replace('.git', '');
+    const repoName = repoUrl.startsWith('manual:') 
+        ? repoUrl.split(':')[2] 
+        : repoUrl.split('/').pop().replace('.git', '');
 
     if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
         return res.status(409).json({ error: 'A deployment for this repository is already in progress.' });
@@ -1051,7 +1052,8 @@ app.post('/api/deploy', ensureApiAuthenticated, ensureEmailProvided, async (req,
 
 
 async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, sendSuccessEmail = true) {
-    const repoName = repoUrl.split('/').pop().replace('.git', '');
+    const isManualUpload = repoUrl.startsWith('manual:');
+    const repoName = isManualUpload ? repoUrl.split(':')[2] : repoUrl.split('/').pop().replace('.git', '');
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
     const cloneDir = path.join(REPOS_DIR, repoName);
 
@@ -1072,7 +1074,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 process.kill(-activeDeployments[repoUrl].process.pid, 'SIGTERM');
                 if (oldPort) releasePort(oldPort);
 
-                // --- FIX: Invalidate proxy cache for domains associated with this deployment ---
                 const oldDeployment = await Deployment.findOne({ repoUrl });
                 if (oldDeployment) {
                     if (oldDeployment.subdomain) {
@@ -1095,97 +1096,88 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         deployment = await Deployment.findOne({ repoUrl, userId: user._id });
 
        if (!deployment) {
-    appendToLog('Creating new deployment record...');
-    
-    // Check for domain conflicts only when creating new deployment
-    if (customDomain && customDomain.trim() !== '') {
-        const existingDomainDeployment = await Deployment.findOne({ 
-            customDomain: customDomain.trim()
-        });
-        
-        if (existingDomainDeployment) {
-            throw new Error(`Custom domain '${customDomain.trim()}' is already in use by another deployment.`);
-        }
-    }
-    
-    const subdomain = await generateUniqueSubdomain(repoName);
-    const newDeploymentData = {
-        userId: user._id,
-        repoUrl,
-        repoName,
-        subdomain,
-        buildCommand: buildCommand || null,
-        startCommand: startCommand || null,
-        status: 'deploying',
-        port: newPort
-    };
-    
-    if (customDomain && customDomain.trim() !== '') {
-        newDeploymentData.customDomain = customDomain.trim();
-        appendToLog(`Custom domain will be set to: ${customDomain.trim()}`);
-    }
-    
-    deployment = await Deployment.create(newDeploymentData);
-    appendToLog(`Deployment record created with subdomain: ${subdomain}`);
-} else {
-    appendToLog('Updating existing deployment record...');
-    
-    // Check for domain conflicts when updating existing deployment
-    if (customDomain && customDomain.trim() !== '') {
-        const existingDomainDeployment = await Deployment.findOne({ 
-            customDomain: customDomain.trim(),
-            _id: { $ne: deployment._id }
-        });
-        
-        if (existingDomainDeployment) {
-            throw new Error(`Custom domain '${customDomain.trim()}' is already in use by another deployment.`);
-        }
-    }
-    
-    deployment.buildCommand = buildCommand || deployment.buildCommand;
-    deployment.startCommand = startCommand || deployment.startCommand;
-    deployment.status = 'deploying';
-    deployment.port = newPort;
-    
-    if (customDomain !== undefined) {
-        if (customDomain && customDomain.trim() !== '') {
-            deployment.customDomain = customDomain.trim();
-            appendToLog(`Custom domain updated to: ${customDomain.trim()}`);
+            // This case should not happen for manual uploads as the record is created on upload
+            if (isManualUpload) throw new Error('Manual deployment record not found.');
+            
+            appendToLog('Creating new deployment record...');
+            
+            if (customDomain && customDomain.trim() !== '') {
+                const existingDomainDeployment = await Deployment.findOne({ customDomain: customDomain.trim() });
+                if (existingDomainDeployment) throw new Error(`Custom domain '${customDomain.trim()}' is already in use.`);
+            }
+            
+            const subdomain = await generateUniqueSubdomain(repoName);
+            const newDeploymentData = {
+                userId: user._id,
+                repoUrl,
+                repoName,
+                subdomain,
+                buildCommand: buildCommand || null,
+                startCommand: startCommand || null,
+                status: 'deploying',
+                port: newPort,
+                source: 'github'
+            };
+            
+            if (customDomain && customDomain.trim() !== '') {
+                newDeploymentData.customDomain = customDomain.trim();
+            }
+            
+            deployment = await Deployment.create(newDeploymentData);
+            appendToLog(`Deployment record created with subdomain: ${subdomain}`);
         } else {
-            deployment.customDomain = undefined;
-            appendToLog('Custom domain removed');
+            appendToLog('Updating existing deployment record...');
+            
+            if (customDomain && customDomain.trim() !== '') {
+                const existingDomainDeployment = await Deployment.findOne({ 
+                    customDomain: customDomain.trim(),
+                    _id: { $ne: deployment._id }
+                });
+                if (existingDomainDeployment) throw new Error(`Custom domain '${customDomain.trim()}' is already in use.`);
+            }
+            
+            deployment.buildCommand = buildCommand || deployment.buildCommand;
+            deployment.startCommand = startCommand || deployment.startCommand;
+            deployment.status = 'deploying';
+            deployment.port = newPort;
+            
+            if (customDomain !== undefined) {
+                deployment.customDomain = (customDomain && customDomain.trim() !== '') ? customDomain.trim() : undefined;
+            }
+            
+            await deployment.save();
+            appendToLog('Deployment record updated.');
         }
-    }
-    
-    await deployment.save();
-    appendToLog('Deployment record updated.');
-}
 
         const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
         appendToLog(`Found ${envVars.length} environment variables.`);
 
-        await fs.promises.rm(cloneDir, { recursive: true, force: true }).catch(() => {});
-        appendToLog('Cleaned up existing directory.');
-        
-        const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
-        appendToLog(`Cloning repository from: ${repoUrl}...`);
-        
-        const cloneProcess = spawn('git', ['clone', '--depth', '1', authenticatedUrl, cloneDir]);
+        if (!isManualUpload) {
+            await fs.promises.rm(cloneDir, { recursive: true, force: true }).catch(() => {});
+            appendToLog('Cleaned up existing directory.');
+            
+            const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
+            appendToLog(`Cloning repository from: ${repoUrl}...`);
+            
+            const cloneProcess = spawn('git', ['clone', '--depth', '1', authenticatedUrl, cloneDir]);
 
-        cloneProcess.stdout.on('data', (data) => appendToLog(data.toString()));
-        cloneProcess.stderr.on('data', (data) => appendToLog(data.toString()));
+            cloneProcess.stdout.on('data', (data) => appendToLog(data.toString()));
+            cloneProcess.stderr.on('data', (data) => appendToLog(data.toString()));
 
-        await new Promise((resolve, reject) => {
-            cloneProcess.on('close', code => {
-                if (code === 0) {
-                    appendToLog('Repository cloned successfully.');
-                    resolve();
-                } else {
-                    reject(new Error(`Git clone failed with exit code ${code}`));
-                }
+            await new Promise((resolve, reject) => {
+                cloneProcess.on('close', code => {
+                    if (code === 0) {
+                        appendToLog('Repository cloned successfully.');
+                        resolve();
+                    } else {
+                        reject(new Error(`Git clone failed with exit code ${code}`));
+                    }
+                });
+                cloneProcess.on('error', err => reject(new Error(`Git clone error: ${err.message}`)));
             });
-            cloneProcess.on('error', err => reject(new Error(`Git clone error: ${err.message}`)));
-        });
+        } else {
+            appendToLog('Starting deployment from manually uploaded files.');
+        }
         
         const detectedLanguage = await detectLanguage(cloneDir);
         appendToLog(`Detected language: ${detectedLanguage}`);
@@ -1381,14 +1373,14 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensureEmai
         }
 
         if (customDomain) {
-    const existingDeployment = await Deployment.findOne({ 
-        customDomain: customDomain.trim(),
-        _id: { $ne: deployment._id }
-    });
-    if (existingDeployment) {
-        return res.status(409).json({ error: 'This domain is already in use by another deployment.' });
-    }
-}
+            const existingDeployment = await Deployment.findOne({ 
+                customDomain: customDomain.trim(),
+                _id: { $ne: deployment._id }
+            });
+            if (existingDeployment) {
+                return res.status(409).json({ error: 'This domain is already in use by another deployment.' });
+            }
+        }
 
         const oldDomain = deployment.customDomain;
         deployment.customDomain = customDomain || null;
@@ -1434,7 +1426,6 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
             delete activeDeployments[deployment.repoUrl];
         }
 
-        // --- FIX: Invalidate proxy cache on deletion ---
         if (deployment.subdomain) {
             delete proxyCache[`${deployment.subdomain}.${BASE_DOMAIN}`];
         }
@@ -1572,7 +1563,7 @@ const createLogAppender = (logFilePath) => {
         if (!data) return;
         
         const plainMessage = data.toString()
-            .replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g, '') // Remove ANSI codes
+            .replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g, '')
             .trim();
         
         if (!plainMessage) return;
@@ -1623,6 +1614,81 @@ app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, asy
         res.status(500).json({ error: 'Failed to save environment variable' });
     }
 });
+
+// --- File Editor Routes ---
+app.get('/api/files/:repoName', ensureApiAuthenticated, async (req, res) => {
+    const { repoName } = req.params;
+    const repoPath = path.join(REPOS_DIR, repoName);
+
+    if (!fs.existsSync(repoPath)) {
+        return res.status(404).json({ error: 'Project directory not found.' });
+    }
+
+    const readDir = (dir) => {
+        const entries = fs.readdirSync(dir, { withFileTypes: true });
+        return entries
+            .filter(entry => entry.name !== '.git') // Exclude .git directory
+            .map(entry => {
+                const fullPath = path.join(dir, entry.name);
+                return {
+                    name: entry.name,
+                    path: path.relative(repoPath, fullPath).replace(/\\/g, '/'), // Ensure consistent path separators
+                    isDirectory: entry.isDirectory(),
+                    children: entry.isDirectory() ? readDir(fullPath) : []
+                };
+            });
+    };
+
+    try {
+        const fileTree = readDir(repoPath);
+        res.json(fileTree);
+    } catch (error) {
+        console.error("File tree reading error:", error);
+        res.status(500).json({ error: 'Failed to read project files.' });
+    }
+});
+
+app.get('/api/files/:repoName/*', ensureApiAuthenticated, async (req, res) => {
+    const { repoName } = req.params;
+    const filePath = req.params[0];
+    const fullPath = path.join(REPOS_DIR, repoName, filePath);
+
+    // Security check to prevent path traversal
+    if (path.normalize(fullPath).indexOf(path.join(REPOS_DIR, repoName)) !== 0) {
+        return res.status(403).json({ error: 'Access denied.' });
+    }
+
+    if (!fs.existsSync(fullPath) || fs.lstatSync(fullPath).isDirectory()) {
+        return res.status(404).json({ error: 'File not found.' });
+    }
+
+    try {
+        const content = fs.readFileSync(fullPath, 'utf-8');
+        res.type('text/plain').send(content);
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to read file content.' });
+    }
+});
+
+app.post('/api/files/:repoName/*', ensureApiAuthenticated, express.text({ type: '*/*' }), async (req, res) => {
+    const { repoName } = req.params;
+    const filePath = req.params[0];
+    const fullPath = path.join(REPOS_DIR, repoName, filePath);
+    const content = req.body;
+
+    // Security check
+    if (path.normalize(fullPath).indexOf(path.join(REPOS_DIR, repoName)) !== 0) {
+        return res.status(403).json({ error: 'Access denied.' });
+    }
+
+    try {
+        fs.writeFileSync(fullPath, content, 'utf-8');
+        res.json({ message: 'File saved successfully.' });
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to save file.' });
+    }
+});
+
 
 // --- Startup Redeployment ---
 async function redeployOnStartup() {
