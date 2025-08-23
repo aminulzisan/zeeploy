@@ -1694,6 +1694,100 @@ app.post('/api/files/:repoName/*', ensureApiAuthenticated, express.text({ type: 
     }
 });
 
+// *** NEW: Create File Route ***
+app.post('/api/files/:repoName/new-file', ensureApiAuthenticated, async (req, res) => {
+    const { repoName } = req.params;
+    const { newPath } = req.body;
+
+    if (!newPath) {
+        return res.status(400).json({ error: 'New file path is required.' });
+    }
+
+    const fullPath = path.join(REPOS_DIR, repoName, newPath);
+
+    // Security check
+    if (path.normalize(fullPath).indexOf(path.join(REPOS_DIR, repoName)) !== 0) {
+        return res.status(403).json({ error: 'Access denied.' });
+    }
+    
+    try {
+        if (fs.existsSync(fullPath)) {
+            return res.status(409).json({ error: 'File already exists.' });
+        }
+        // Ensure parent directory exists
+        fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+        // Create an empty file
+        fs.writeFileSync(fullPath, '', 'utf-8');
+        res.status(201).json({ message: 'File created successfully.' });
+    } catch (error) {
+        console.error("Create file error:", error);
+        res.status(500).json({ error: 'Failed to create file.' });
+    }
+});
+
+// *** NEW: Create Folder Route ***
+app.post('/api/files/:repoName/new-folder', ensureApiAuthenticated, async (req, res) => {
+    const { repoName } = req.params;
+    const { newPath } = req.body;
+
+    if (!newPath) {
+        return res.status(400).json({ error: 'New folder path is required.' });
+    }
+
+    const fullPath = path.join(REPOS_DIR, repoName, newPath);
+
+    // Security check
+    if (path.normalize(fullPath).indexOf(path.join(REPOS_DIR, repoName)) !== 0) {
+        return res.status(403).json({ error: 'Access denied.' });
+    }
+
+    try {
+        if (fs.existsSync(fullPath)) {
+            return res.status(409).json({ error: 'Folder already exists.' });
+        }
+        fs.mkdirSync(fullPath, { recursive: true });
+        res.status(201).json({ message: 'Folder created successfully.' });
+    } catch (error) {
+        console.error("Create folder error:", error);
+        res.status(500).json({ error: 'Failed to create folder.' });
+    }
+});
+
+// *** NEW: Delete Item Route ***
+app.post('/api/files/:repoName/delete', ensureApiAuthenticated, async (req, res) => {
+    const { repoName } = req.params;
+    const { path: itemPath } = req.body;
+
+    if (!itemPath) {
+        return res.status(400).json({ error: 'Item path is required.' });
+    }
+
+    const fullPath = path.join(REPOS_DIR, repoName, itemPath);
+
+    // Security check
+    if (path.normalize(fullPath).indexOf(path.join(REPOS_DIR, repoName)) !== 0) {
+        return res.status(403).json({ error: 'Access denied.' });
+    }
+
+    try {
+        if (!fs.existsSync(fullPath)) {
+            return res.status(404).json({ error: 'Item not found.' });
+        }
+        
+        const stats = fs.lstatSync(fullPath);
+        if (stats.isDirectory()) {
+            fs.rmSync(fullPath, { recursive: true, force: true });
+        } else {
+            fs.unlinkSync(fullPath);
+        }
+
+        res.json({ message: 'Item deleted successfully.' });
+    } catch (error) {
+        console.error("Delete item error:", error);
+        res.status(500).json({ error: 'Failed to delete item.' });
+    }
+});
+
 
 // --- Startup Redeployment ---
 async function redeployOnStartup() {
