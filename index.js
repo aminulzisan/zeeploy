@@ -1621,80 +1621,9 @@ app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, asy
 });
 
 // --- File Editor Routes ---
-app.get('/api/files/:repoName', ensureApiAuthenticated, async (req, res) => {
-    const { repoName } = req.params;
-    const repoPath = path.join(REPOS_DIR, repoName);
+// *** FIX: Reordered routes. Specific routes now come BEFORE the wildcard route. ***
 
-    if (!fs.existsSync(repoPath)) {
-        return res.status(404).json({ error: 'Project directory not found.' });
-    }
-
-    const readDir = (dir) => {
-        const entries = fs.readdirSync(dir, { withFileTypes: true });
-        return entries
-            .filter(entry => entry.name !== '.git') // Exclude .git directory
-            .map(entry => {
-                const fullPath = path.join(dir, entry.name);
-                return {
-                    name: entry.name,
-                    path: path.relative(repoPath, fullPath).replace(/\\/g, '/'), // Ensure consistent path separators
-                    isDirectory: entry.isDirectory(),
-                    children: entry.isDirectory() ? readDir(fullPath) : []
-                };
-            });
-    };
-
-    try {
-        const fileTree = readDir(repoPath);
-        res.json(fileTree);
-    } catch (error) {
-        console.error("File tree reading error:", error);
-        res.status(500).json({ error: 'Failed to read project files.' });
-    }
-});
-
-app.get('/api/files/:repoName/*', ensureApiAuthenticated, async (req, res) => {
-    const { repoName } = req.params;
-    const filePath = req.params[0];
-    const fullPath = path.join(REPOS_DIR, repoName, filePath);
-
-    // Security check to prevent path traversal
-    if (path.normalize(fullPath).indexOf(path.join(REPOS_DIR, repoName)) !== 0) {
-        return res.status(403).json({ error: 'Access denied.' });
-    }
-
-    if (!fs.existsSync(fullPath) || fs.lstatSync(fullPath).isDirectory()) {
-        return res.status(404).json({ error: 'File not found.' });
-    }
-
-    try {
-        const content = fs.readFileSync(fullPath, 'utf-8');
-        res.type('text/plain').send(content);
-    } catch (error) {
-        res.status(500).json({ error: 'Failed to read file content.' });
-    }
-});
-
-app.post('/api/files/:repoName/*', ensureApiAuthenticated, express.text({ type: '*/*' }), async (req, res) => {
-    const { repoName } = req.params;
-    const filePath = req.params[0];
-    const fullPath = path.join(REPOS_DIR, repoName, filePath);
-    const content = req.body;
-
-    // Security check
-    if (path.normalize(fullPath).indexOf(path.join(REPOS_DIR, repoName)) !== 0) {
-        return res.status(403).json({ error: 'Access denied.' });
-    }
-
-    try {
-        fs.writeFileSync(fullPath, content, 'utf-8');
-        res.json({ message: 'File saved successfully.' });
-    } catch (error) {
-        res.status(500).json({ error: 'Failed to save file.' });
-    }
-});
-
-// *** NEW: Create File Route ***
+// Create File
 app.post('/api/files/:repoName/new-file', ensureApiAuthenticated, async (req, res) => {
     const { repoName } = req.params;
     const { newPath } = req.body;
@@ -1705,7 +1634,6 @@ app.post('/api/files/:repoName/new-file', ensureApiAuthenticated, async (req, re
 
     const fullPath = path.join(REPOS_DIR, repoName, newPath);
 
-    // Security check
     if (path.normalize(fullPath).indexOf(path.join(REPOS_DIR, repoName)) !== 0) {
         return res.status(403).json({ error: 'Access denied.' });
     }
@@ -1714,9 +1642,7 @@ app.post('/api/files/:repoName/new-file', ensureApiAuthenticated, async (req, re
         if (fs.existsSync(fullPath)) {
             return res.status(409).json({ error: 'File already exists.' });
         }
-        // Ensure parent directory exists
         fs.mkdirSync(path.dirname(fullPath), { recursive: true });
-        // Create an empty file
         fs.writeFileSync(fullPath, '', 'utf-8');
         res.status(201).json({ message: 'File created successfully.' });
     } catch (error) {
@@ -1725,7 +1651,7 @@ app.post('/api/files/:repoName/new-file', ensureApiAuthenticated, async (req, re
     }
 });
 
-// *** NEW: Create Folder Route ***
+// Create Folder
 app.post('/api/files/:repoName/new-folder', ensureApiAuthenticated, async (req, res) => {
     const { repoName } = req.params;
     const { newPath } = req.body;
@@ -1736,7 +1662,6 @@ app.post('/api/files/:repoName/new-folder', ensureApiAuthenticated, async (req, 
 
     const fullPath = path.join(REPOS_DIR, repoName, newPath);
 
-    // Security check
     if (path.normalize(fullPath).indexOf(path.join(REPOS_DIR, repoName)) !== 0) {
         return res.status(403).json({ error: 'Access denied.' });
     }
@@ -1753,7 +1678,7 @@ app.post('/api/files/:repoName/new-folder', ensureApiAuthenticated, async (req, 
     }
 });
 
-// *** NEW: Delete Item Route ***
+// Delete Item
 app.post('/api/files/:repoName/delete', ensureApiAuthenticated, async (req, res) => {
     const { repoName } = req.params;
     const { path: itemPath } = req.body;
@@ -1764,7 +1689,6 @@ app.post('/api/files/:repoName/delete', ensureApiAuthenticated, async (req, res)
 
     const fullPath = path.join(REPOS_DIR, repoName, itemPath);
 
-    // Security check
     if (path.normalize(fullPath).indexOf(path.join(REPOS_DIR, repoName)) !== 0) {
         return res.status(403).json({ error: 'Access denied.' });
     }
@@ -1785,6 +1709,80 @@ app.post('/api/files/:repoName/delete', ensureApiAuthenticated, async (req, res)
     } catch (error) {
         console.error("Delete item error:", error);
         res.status(500).json({ error: 'Failed to delete item.' });
+    }
+});
+
+// Get File Tree
+app.get('/api/files/:repoName', ensureApiAuthenticated, async (req, res) => {
+    const { repoName } = req.params;
+    const repoPath = path.join(REPOS_DIR, repoName);
+
+    if (!fs.existsSync(repoPath)) {
+        return res.status(404).json({ error: 'Project directory not found.' });
+    }
+
+    const readDir = (dir) => {
+        const entries = fs.readdirSync(dir, { withFileTypes: true });
+        return entries
+            .filter(entry => entry.name !== '.git')
+            .map(entry => {
+                const fullPath = path.join(dir, entry.name);
+                return {
+                    name: entry.name,
+                    path: path.relative(repoPath, fullPath).replace(/\\/g, '/'),
+                    isDirectory: entry.isDirectory(),
+                    children: entry.isDirectory() ? readDir(fullPath) : []
+                };
+            });
+    };
+
+    try {
+        const fileTree = readDir(repoPath);
+        res.json(fileTree);
+    } catch (error) {
+        console.error("File tree reading error:", error);
+        res.status(500).json({ error: 'Failed to read project files.' });
+    }
+});
+
+// Get File Content (Wildcard)
+app.get('/api/files/:repoName/*', ensureApiAuthenticated, async (req, res) => {
+    const { repoName } = req.params;
+    const filePath = req.params[0];
+    const fullPath = path.join(REPOS_DIR, repoName, filePath);
+
+    if (path.normalize(fullPath).indexOf(path.join(REPOS_DIR, repoName)) !== 0) {
+        return res.status(403).json({ error: 'Access denied.' });
+    }
+
+    if (!fs.existsSync(fullPath) || fs.lstatSync(fullPath).isDirectory()) {
+        return res.status(404).json({ error: 'File not found.' });
+    }
+
+    try {
+        const content = fs.readFileSync(fullPath, 'utf-8');
+        res.type('text/plain').send(content);
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to read file content.' });
+    }
+});
+
+// Save File Content (Wildcard)
+app.post('/api/files/:repoName/*', ensureApiAuthenticated, express.text({ type: '*/*' }), async (req, res) => {
+    const { repoName } = req.params;
+    const filePath = req.params[0];
+    const fullPath = path.join(REPOS_DIR, repoName, filePath);
+    const content = req.body;
+
+    if (path.normalize(fullPath).indexOf(path.join(REPOS_DIR, repoName)) !== 0) {
+        return res.status(403).json({ error: 'Access denied.' });
+    }
+
+    try {
+        fs.writeFileSync(fullPath, content, 'utf-8');
+        res.json({ message: 'File saved successfully.' });
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to save file.' });
     }
 });
 
