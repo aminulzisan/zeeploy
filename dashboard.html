@@ -618,7 +618,7 @@
                             </div>
                             <div id="domain-tab" class="tab-content hidden">
                                 <div class="theme-card rounded-2xl p-6">
-                                    <h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-globe text-cyan-400"></i><span>Custom Domain</span></h3>
+                                    <h3 class="text-xl font-semibold mb-4 flex items-center space-x-2"><i class="fas fa-globe text-cyan-400"></i><span>Custom Domain</span></h3>
                                     <div class="space-y-6">
                                         <div class="form-group">
                                             <label for="custom-domain-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-globe text-xs opacity-70"></i><span>Domain Name</span></label>
@@ -627,6 +627,13 @@
                                                 <div id="domain-status-indicator" class="flex-shrink-0"></div>
                                             </div>
                                             <p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to <strong id="cname-target-text">www.zeeploy.xyz</strong>.</p>
+                                        </div>
+                                        <div class="mt-6 p-4 rounded-lg bg-slate-900/50 border border-slate-800/50">
+                                            <h4 class="font-semibold text-slate-300 mb-2">How to Connect Your Domain</h4>
+                                            <p class="text-sm text-slate-400 mb-4">
+                                                In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new CNAME record pointing to your preview URL.
+                                            </p>
+                                            <img src="https://i.postimg.cc/dQnTggNS/Screenshot-2025-08-23-162015.png" alt="CNAME record example" class="rounded-md border border-slate-700 w-full">
                                         </div>
                                     </div>
                                     <div class="mt-6 flex justify-end">
@@ -1688,7 +1695,7 @@
                     
                     const initialView = window.location.hash.substring(1) || 'dashboard';
                     
-                    if (initialView === 'details') {
+                    if (initialView.startsWith('details')) {
                         const savedRepoName = sessionStorage.getItem('currentRepoName');
                         if (savedRepoName) {
                             await fetchAndRenderDashboard(); // Fetch all deployments first
@@ -1708,6 +1715,7 @@
                             await fetchAndRenderDashboard();
                         }
                     }
+
 
                 } catch (e) {
                     window.location.href = '/';
@@ -1955,10 +1963,23 @@
             });
 
             window.addEventListener('popstate', (e) => {
-                if (e.state && e.state.view) {
-                    _displayView(e.state.view);
+                const view = e.state?.view || (window.location.hash.substring(1)) || 'dashboard';
+                if (view === 'details') {
+                     const savedRepoName = sessionStorage.getItem('currentRepoName');
+                     if (savedRepoName) {
+                        const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
+                        if (deploymentToLoad) {
+                            showDetailsView(deploymentToLoad);
+                        } else {
+                            fetchAndRenderDashboard();
+                        }
+                     } else {
+                        fetchAndRenderDashboard();
+                     }
+                } else if (view === 'repoSelection') {
+                    renderRepoSelection();
                 } else {
-                    _displayView('dashboard'); // Fallback to dashboard
+                    fetchAndRenderDashboard();
                 }
             });
 
