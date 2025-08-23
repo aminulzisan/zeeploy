@@ -964,19 +964,25 @@ async function generateUniqueSubdomain(baseName) {
     return uniqueSubdomain;
 }
 
-async function performHealthCheck(port, retries = 5, delay = 5000) {
-    for (let i = 0; i < retries; i++) {
+// MODIFIED: More patient health check with logging
+async function performHealthCheck(port, appendToLog, retries = 30, delay = 5000) {
+    for (let i = 1; i <= retries; i++) {
         try {
-            await axios.get(`http://localhost:${port}`, { timeout: 3000 });
-            return true;
+            await axios.get(`http://localhost:${port}`, { timeout: 4000 });
+            appendToLog(`Health check passed on attempt ${i}/${retries}.`);
+            return true; // Success
         } catch (error) {
-            if (i < retries - 1) {
+            if (i < retries) {
+                appendToLog(`Health check attempt ${i}/${retries} failed. Retrying in ${delay / 1000}s...`);
                 await new Promise(resolve => setTimeout(resolve, delay));
+            } else {
+                appendToLog(`Health check failed after ${retries} attempts.`);
             }
         }
     }
-    return false;
+    return false; // Failure
 }
+
 
 // --- Deployment Routes ---
 app.get('/api/deployments', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
@@ -1056,6 +1062,14 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     const repoName = isManualUpload ? repoUrl.split(':')[2] : repoUrl.split('/').pop().replace('.git', '');
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
     let projectRoot = path.join(REPOS_DIR, repoName);
+
+    // FIX: Clear previous logs by overwriting the file, which is safer than deleting.
+    try {
+        fs.writeFileSync(logFilePath, '');
+        console.log(`Cleared previous logs for ${repoName}`);
+    } catch (err) {
+        console.error(`Could not clear log file for ${repoName}:`, err);
+    }
 
     const appendToLog = createLogAppender(logFilePath);
 
@@ -1269,12 +1283,13 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             io.to(repoName).emit('deployment-failed', { log: `Process error: ${err.message}` });
         });
 
-        await new Promise(resolve => setTimeout(resolve, 3000));
-
-        appendToLog(`Application started. Checking health on port ${newPort}...`);
-        const isHealthy = await performHealthCheck(newPort, 10, 2000); 
+        // MODIFIED: More patient health check with logging
+        appendToLog(`Application process started. Waiting for it to bind to port ${newPort}...`);
+        const isHealthy = await performHealthCheck(newPort, appendToLog); 
         
-        if (!isHealthy) throw new Error(`Application failed health check on port ${newPort}. Please check your start command and ensure your app listens on the PORT environment variable.`);
+        if (!isHealthy) {
+            throw new Error(`Application failed health check on port ${newPort}. Please check your start command and ensure your app listens on the PORT environment variable. Review the logs for startup errors.`);
+        }
         
         deployment.status = 'running';
         await deployment.save();
@@ -1560,17 +1575,40 @@ app.get('/api/logs/:repoName', ensureApiAuthenticated, ensureEmailProvided, asyn
     }
 });
 
+// --- NEW: Log Truncation Logic ---
+const MAX_LOG_LINES = 200;
+const logQueue = {}; // Prevents race conditions on the same log file
+
+const truncateLogFile = async (logFilePath) => {
+    if (logQueue[logFilePath]) {
+        return; // Already being processed
+    }
+    logQueue[logFilePath] = true;
+
+    try {
+        const content = await fs.promises.readFile(logFilePath, 'utf-8');
+        const lines = content.split('\n');
+
+        if (lines.length > MAX_LOG_LINES) {
+            const truncatedLines = lines.slice(lines.length - MAX_LOG_LINES);
+            const newContent = truncatedLines.join('\n');
+            await fs.promises.writeFile(logFilePath, newContent, 'utf-8');
+        }
+    } catch (err) {
+        // Ignore errors like file not found, which can happen in race conditions
+        if (err.code !== 'ENOENT') {
+            console.error(`Error truncating log file ${logFilePath}:`, err);
+        }
+    } finally {
+        delete logQueue[logFilePath];
+    }
+};
+
 
 // --- Improved Log Appending Function ---
 const createLogAppender = (logFilePath) => {
-    try {
-        if (!fs.existsSync(logFilePath)) {
-            fs.writeFileSync(logFilePath, '');
-        }
-    } catch (err) {
-        console.error('Error creating log file:', err);
-    }
-
+    // The main deployment function now ensures the file exists and is empty,
+    // so we don't need to check for its existence here.
     return (data) => {
         if (!data) return;
         
@@ -1587,6 +1625,10 @@ const createLogAppender = (logFilePath) => {
 
         try {
             fs.appendFileSync(logFilePath, timestampedMessage + '\n');
+            // Trigger truncation, but don't wait for it to complete
+            truncateLogFile(logFilePath).catch(err => {
+                console.error("Background log truncation failed:", err);
+            });
         } catch (err) {
             console.error('Error writing to log file:', logFilePath, err);
         }
