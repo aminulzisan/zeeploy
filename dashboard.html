@@ -17,11 +17,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
-    
-    <!-- CodeMirror -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/theme/dracula.min.css">
-
+    
     <!-- Custom Styles -->
     <style>
         body {
@@ -34,7 +32,6 @@
             font-family: 'Prompt', sans-serif;
         }
 
-        /* Background Glow Effects from index.html */
         .glow-effect {
             position: absolute;
             width: 500px;
@@ -44,7 +41,6 @@
             pointer-events: none;
         }
 
-        /* Themed card style from index.html's .feature-card */
         .theme-card {
             background: rgba(255, 255, 255, 0.03);
             border: 1px solid rgba(255, 255, 255, 0.1);
@@ -56,7 +52,6 @@
             transform: translateY(-5px);
         }
         
-        /* Themed button styles from index.html */
         .btn-primary {
             background: linear-gradient(90deg, #8B5CF6, #EC4899);
             transition: all 0.3s ease;
@@ -74,14 +69,12 @@
              background-color: rgba(255, 255, 255, 0.15);
         }
 
-        /* Gradient Text for emphasis */
         .gradient-text {
             background: linear-gradient(90deg, #A78BFA, #F472B6);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
         
-        /* Input field styling */
         .input-field { 
             background: rgba(255, 255, 255, 0.05); 
             border: 1px solid rgba(255, 255, 255, 0.1); 
@@ -93,7 +86,6 @@
             background: rgba(255, 255, 255, 0.07);
         }
 
-        /* Animations */
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
         .fade-in-up {
             opacity: 0;
@@ -101,14 +93,12 @@
             animation: fadeIn 0.6s ease-out forwards;
         }
         
-        /* Status indicators */
         .status-badge { border: 1px solid; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.25rem;}
         .status-running { background: rgba(74, 222, 128, 0.1); color: #4ade80; border-color: rgba(74, 222, 128, 0.2); }
         .status-paused { background: rgba(250, 204, 21, 0.1); color: #facc15; border-color: rgba(250, 204, 21, 0.2); }
         .status-failed { background: rgba(248, 113, 113, 0.1); color: #f87171; border-color: rgba(248, 113, 113, 0.2); }
         .status-deploying { background: rgba(56, 189, 248, 0.1); color: #38bdf8; border-color: rgba(56, 189, 248, 0.2); }
 
-        /* Terminal styles */
         .terminal-effect { 
             background: #01050f; 
             border: 1px solid rgba(255, 255, 255, 0.1);
@@ -117,7 +107,6 @@
         .terminal-header { background: rgba(255, 255, 255, 0.05); }
         .terminal-dot { width: 12px; height: 12px; border-radius: 50%; }
 
-        /* Notification styles */
         .notification {
             position: fixed;
             bottom: 1.5rem;
@@ -142,13 +131,11 @@
         .notification.warning { color: #facc15; }
         .notification.info { color: #38bdf8; }
 
-        /* Tabs */
         .tabs button.active {
             color: white;
             border-bottom: 2px solid #A78BFA;
         }
 
-        /* Log styles */
         .log-line { padding: 0.2rem 0.5rem; border-left: 3px solid transparent; transition: background-color 0.2s ease; display: flex; }
         .log-line.info { border-left-color: rgba(56, 189, 248, 0.5); }
         .log-line.success { border-left-color: rgba(74, 222, 128, 0.5); color: #4ade80; }
@@ -157,38 +144,33 @@
         .log-line.deployment { border-left-color: #a78bfa; background-color: rgba(167, 139, 250, 0.1); color: #a78bfa; font-weight: bold; }
         .log-line:hover { background: rgba(255, 255, 255, 0.03); }
 
-        /* File Editor Styles */
         .CodeMirror {
             height: 100%;
+            background: #01050f;
             font-family: 'Fira Code', monospace;
-            background: #01050f;
         }
-        .file-explorer {
-            background: #01050f;
-        }
-        .file-explorer-item {
+        .file-tree-item {
             cursor: pointer;
-            padding: 0.5rem 1rem;
+            padding: 4px 8px;
+            border-radius: 4px;
         }
-        .file-explorer-item:hover {
-            background: rgba(255, 255, 255, 0.05);
+        .file-tree-item:hover {
+            background-color: rgba(255, 255, 255, 0.1);
         }
-        .file-explorer-item.active {
-            background: rgba(167, 139, 250, 0.1);
-            color: #a78bfa;
+        .file-tree-item.active {
+            background-color: rgba(167, 139, 250, 0.2);
         }
     </style>
 </head>
 
 <body class="min-h-screen">
-    <!-- FIX: This wrapper contains the overflowing elements and prevents horizontal scroll -->
     <div class="relative w-full overflow-x-hidden">
         <!-- Background Glow Effects -->
         <div class="glow-effect top-[-10%] left-[-15%]"></div>
         <div class="glow-effect top-[30%] right-[-20%] hidden md:block"></div>
         <div class="glow-effect top-[70%] left-[10%]"></div>
 
-        <!-- MODALS AND OTHER UI ELEMENTS -->
+        <!-- MODALS -->
         <div id="confirmation-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
             <div class="theme-card rounded-2xl p-6 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="modal-content">
@@ -216,23 +198,6 @@
                         Continue
                     </button>
                 </form>
-            </div>
-        </div>
-        
-        <div id="github-connect-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="github-connect-modal-content">
-                <h2 class="text-3xl font-bold mb-3 text-center text-white">Connect to GitHub</h2>
-                <p class="text-slate-300 mb-6 text-center">To deploy from a repository, you need to connect your GitHub account.</p>
-                <div class="flex flex-col space-y-4">
-                    <a href="/auth/github" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg text-center flex items-center justify-center space-x-2">
-                        <i class="fab fa-github"></i>
-                        <span>Connect GitHub Account</span>
-                    </a>
-                    <button id="upload-manual-btn" class="btn-secondary text-white w-full py-3 rounded-lg font-semibold text-lg">
-                        Upload Files Manually
-                    </button>
-                </div>
             </div>
         </div>
 
@@ -265,6 +230,52 @@
             </div>
         </div>
 
+        <div id="create-project-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+            <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="create-project-modal-content">
+                <h2 class="text-3xl font-bold mb-3 text-center text-white">Create New Project</h2>
+                <p class="text-slate-300 mb-6 text-center">Choose how you want to create your new project.</p>
+                <div class="space-y-4">
+                    <button id="connect-github-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg flex items-center justify-center space-x-2">
+                        <i class="fab fa-github"></i>
+                        <span>Connect GitHub</span>
+                    </button>
+                    <button id="upload-manual-btn" class="btn-secondary text-white w-full py-3 rounded-lg font-semibold text-lg flex items-center justify-center space-x-2">
+                        <i class="fas fa-upload"></i>
+                        <span>Upload Manually</span>
+                    </button>
+                </div>
+                <div class="text-center mt-6">
+                    <button id="create-project-cancel-btn" class="text-slate-400 hover:text-white transition-colors">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="manual-upload-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+            <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="manual-upload-modal-content">
+                <h2 class="text-3xl font-bold mb-3 text-center text-white">Upload Project</h2>
+                <p class="text-slate-300 mb-6 text-center">Enter a project name and upload a .zip file of your project's source code.</p>
+                <form id="manual-upload-form">
+                    <div class="mb-4">
+                        <label for="project-name-input" class="block text-sm font-medium text-slate-300 mb-2">Project Name</label>
+                        <input type="text" id="project-name-input" placeholder="my-awesome-app" required class="input-field w-full px-4 py-3 rounded-lg">
+                    </div>
+                    <div class="mb-6">
+                        <label for="zip-file-input" class="block text-sm font-medium text-slate-300 mb-2">Project .zip File</label>
+                        <input type="file" id="zip-file-input" accept=".zip" required class="input-field w-full file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100">
+                    </div>
+                    <p id="upload-error-message" class="text-red-400 text-sm text-center mb-4 h-5"></p>
+                    <div class="flex items-center space-x-4">
+                        <button type="button" id="manual-upload-cancel-btn" class="btn-secondary text-white w-full py-3 rounded-lg font-semibold">Cancel</button>
+                        <button type="submit" id="manual-upload-submit-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">
+                            Upload & Continue
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
         <div id="loading-indicator" class="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0A0A]">
             <div class="flex flex-col items-center">
                 <div class="animate-spin rounded-full h-16 w-16 border-4 border-violet-500 border-t-transparent mb-4"></div>
@@ -272,10 +283,8 @@
             </div>
         </div>
 
-        <!-- Notification container -->
         <div id="notification-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
 
-        <!-- MAIN APP SHELL -->
         <div id="app-shell" class="hidden min-h-screen flex flex-col">
             <!-- Navigation -->
             <nav class="bg-black/50 backdrop-blur-sm border-b border-slate-800 px-4 sm:px-6 py-3 flex justify-between items-center sticky top-0 z-40">
@@ -334,14 +343,14 @@
                         <div class="lg:col-span-4 space-y-6">
                             <div id="service-card-container" class="theme-card rounded-2xl p-5 service-card"></div>
                             <div id="live-url-container" class="theme-card rounded-2xl p-5 hidden space-y-4"></div>
-                            <div class="theme-card rounded-2xl p-5"><h3 class="font-semibold text-lg mb-3 flex items-center space-x-2"><i class="fas fa-tachometer-alt text-sm text-cyan-400"></i><span>Quick Actions</span></h3><div class="space-y-2"><button id="redeploy-quick-btn" class="w-full text-left px-3 py-2 rounded-lg bg-slate-800/50 hover:bg-slate-800/70 transition-colors text-slate-300 hover:text-white flex items-center space-x-2 group"><i class="fas fa-code-branch text-xs opacity-70 group-hover:rotate-180 transition-transform"></i><span>Redeploy</span></button><button id="edit-files-btn" class="w-full text-left px-3 py-2 rounded-lg bg-slate-800/50 hover:bg-slate-800/70 transition-colors text-slate-300 hover:text-white flex items-center space-x-2 group"><i class="fas fa-edit text-xs opacity-70"></i><span>Edit Files</span></button></div></div>
+                            <div class="theme-card rounded-2xl p-5"><h3 class="font-semibold text-lg mb-3 flex items-center space-x-2"><i class="fas fa-tachometer-alt text-sm text-cyan-400"></i><span>Quick Actions</span></h3><div class="space-y-2"><button id="redeploy-quick-btn" class="w-full text-left px-3 py-2 rounded-lg bg-slate-800/50 hover:bg-slate-800/70 transition-colors text-slate-300 hover:text-white flex items-center space-x-2 group"><i class="fas fa-code-branch text-xs opacity-70 group-hover:rotate-180 transition-transform"></i><span>Redeploy</span></button></div></div>
                         </div>
                         <div class="lg:col-span-8 space-y-6">
                             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                                 <div><h2 id="details-repo-name" class="text-2xl md:text-3xl font-bold text-white"></h2><div id="deploy-status-indicator" class="flex items-center text-sm mt-1"></div></div>
                                 <button id="deploy-redeploy-btn" class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center space-x-2 group"></button>
                             </div>
-                            <div class="theme-card rounded-xl p-1"><div class="tabs flex overflow-x-auto"><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
+                            <div class="theme-card rounded-xl p-1"><div class="tabs flex overflow-x-auto"><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="editor-tab"><i class="fas fa-edit mr-2"></i>Editor</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
                             <div id="deploy-logs-tab" class="tab-content">
                                 <div class="terminal-effect rounded-lg overflow-hidden">
                                     <div class="terminal-header flex justify-between items-center p-3">
@@ -376,7 +385,6 @@
                                                 <input type="text" id="custom-domain-input" placeholder="e.g., app.yourdomain.com" class="input-field w-full px-4 py-3 rounded-lg">
                                                 <div id="domain-status-indicator" class="flex-shrink-0"></div>
                                             </div>
-                                            <!-- MODIFIED: The strong tag now has a more specific ID -->
                                             <p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to <strong id="cname-target-text">www.zeeploy.xyz</strong>.</p>
                                         </div>
                                         <div class="form-group">
@@ -393,27 +401,23 @@
                                 </div>
                             </div>
                             <div id="vars-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div><form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3"><div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-2"><button type="submit" class="btn-secondary text-white w-full px-4 py-3 rounded-lg font-semibold"><i class="fas fa-plus mr-1"></i> Add</button></div></form></div></div>
+                            <div id="editor-tab" class="tab-content hidden">
+                                <div class="theme-card rounded-2xl p-6 h-[70vh] flex">
+                                    <div class="w-1/4 pr-4 border-r border-slate-700 overflow-y-auto">
+                                        <h3 class="text-lg font-semibold mb-4">Files</h3>
+                                        <div id="file-tree"></div>
+                                    </div>
+                                    <div class="w-3/4 pl-4 flex flex-col">
+                                        <div class="flex-grow relative">
+                                            <textarea id="code-editor"></textarea>
+                                        </div>
+                                        <div class="mt-4 flex justify-end">
+                                            <button id="save-file-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save Changes</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                             <div id="settings-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2 text-red-400"><i class="fas fa-exclamation-triangle"></i><span>Danger Zone</span></h3><div class="space-y-6"><div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><h4 class="font-semibold text-slate-300">Delete Project</h4><p class="text-sm text-slate-500 mt-1">This will permanently delete the project and all data. This action cannot be undone.</p></div><button id="delete-btn" class="bg-gradient-to-r from-red-600 to-pink-600 text-white px-4 py-2 rounded-lg font-semibold whitespace-nowrap hover:opacity-90 transition-opacity"><i class="fas fa-trash-alt mr-1"></i> Delete Project</button></div></div></div></div></div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- FILE EDITOR VIEW -->
-                <div id="file-editor-view" class="hidden max-w-7xl mx-auto">
-                    <div class="mb-6"><button id="back-to-details-btn" class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Project Details</span></button></div>
-                    <div class="theme-card rounded-2xl overflow-hidden">
-                        <div class="grid grid-cols-12 h-[80vh]">
-                            <div class="col-span-3 border-r border-slate-800/50 file-explorer overflow-y-auto">
-                                <div id="file-explorer-list" class="p-2"></div>
-                            </div>
-                            <div class="col-span-9 flex flex-col">
-                                <div id="editor-container" class="flex-grow relative">
-                                    <textarea id="code-editor"></textarea>
-                                </div>
-                                <div class="p-3 border-t border-slate-800/50 flex justify-end space-x-3 bg-slate-900/50">
-                                    <button id="save-file-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save Changes</button>
-                                </div>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -425,45 +429,40 @@
     <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/lib/ansi_to_html.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/javascript/javascript.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/css/css.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/xml/xml.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/htmlmixed/htmlmixed.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/css/css.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/python/python.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/go/go.min.js"></script>
     <script>
-        // NOTE: The JavaScript logic from the original dashboard.html has been preserved.
-        // Only the CSS and HTML classes were updated to match the new theme.
         document.addEventListener('DOMContentLoaded', () => {
-            // --- COMPLETE APP LOGIC ---
             const ansiConverter = typeof AnsiToHtml !== 'undefined' ? new AnsiToHtml({
                 fg: '#E2E8F0',
                 bg: '#01050f'
             }) : null;
             const BASE_DOMAIN = 'zeeploy.xyz';
             const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
-            // DELETED: No longer need to set this statically.
             const views = {
                 app: document.getElementById('app-shell'),
                 dashboard: document.getElementById('dashboard-view'),
                 repoSelection: document.getElementById('repo-selection-view'),
-                details: document.getElementById('details-view'),
-                fileEditor: document.getElementById('file-editor-view')
+                details: document.getElementById('details-view')
             };
             const loadingIndicator = document.getElementById('loading-indicator');
             const confirmationModal = document.getElementById('confirmation-modal');
             const subscriptionModal = document.getElementById('subscription-modal');
             const emailPromptModal = document.getElementById('email-prompt-modal');
-            const githubConnectModal = document.getElementById('github-connect-modal');
             const planDetailsModal = document.getElementById('plan-details-modal');
+            const createProjectModal = document.getElementById('create-project-modal');
+            const manualUploadModal = document.getElementById('manual-upload-modal');
             let confirmCallback = null,
                 currentUser = null,
                 currentRepo = null,
                 allUserRepos = [],
                 allDeployments = [],
                 socket = null,
-                codeEditor = null;
+                editor = null,
+                currentOpenFile = null;
 
-            // Enhanced notification system
             const showNotification = (message, type = 'info', duration = 4000) => {
                 const container = document.getElementById('notification-container');
                 if (!container) return;
@@ -488,7 +487,6 @@
                 }, duration);
             };
 
-            // --- ROBUST API FETCHER ---
             const apiFetch = async (url, options = {}) => {
                 try {
                     const res = await fetch(url, options);
@@ -501,7 +499,7 @@
                         if (contentType && contentType.indexOf("application/json") !== -1) {
                             return res.json();
                         }
-                        return {};
+                        return res.text();
                     } else {
                         console.error(`API Error: ${res.status} on ${url}`);
                         let errorData;
@@ -546,6 +544,13 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(data)
+                }),
+                getFiles: (repoName) => apiFetch(`/api/files/${repoName}`),
+                getFileContent: (repoName, filePath) => apiFetch(`/api/files/${repoName}/${filePath}`),
+                saveFileContent: (repoName, filePath, content) => apiFetch(`/api/files/${repoName}/${filePath}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain' },
+                    body: content
                 })
             };
 
@@ -657,7 +662,6 @@
                 });
 
                 socket.on('deployment-failed', (data) => {
-                    // MODIFICATION: Check for specific error message
                     const errorMessage = data.error || data.log || '';
                     if (errorMessage.includes("Start command is required")) {
                         showNotification('Unsupported project or missing start command. Supported: Node.js, Python, Go, Static. For others, provide a start command.', 'warning', 8000);
@@ -728,7 +732,6 @@
                         deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
                     });
                     socket.on('deployment-failed', (data) => {
-                        // MODIFICATION: Check for specific error message
                         const errorMessage = data.error || data.log || '';
                         if (errorMessage.includes("Start command is required")) {
                             showNotification('Unsupported project or missing start command. Supported: Node.js, Python, Go, Static. For others, provide a start command.', 'warning', 8000);
@@ -807,12 +810,11 @@
                 updateStatusUI(deployment.status);
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold text-lg">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
                 
-                // MODIFIED: Dynamically set the CNAME target instruction
                 const cnameTarget = document.getElementById('cname-target-text');
                 if (cnameTarget && currentRepo.subdomain) {
                     cnameTarget.textContent = `${currentRepo.subdomain}.${BASE_DOMAIN}`;
                 } else if (cnameTarget) {
-                    cnameTarget.textContent = MAIN_APP_DOMAIN; // Fallback
+                    cnameTarget.textContent = MAIN_APP_DOMAIN;
                 }
 
                 renderLiveUrls();
@@ -823,6 +825,7 @@
                 await renderEnvVars();
                 await renderLogs();
                 setTimeout(connectToLogStream, 1000);
+                loadEditor();
             };
 
             const _showTab = (tabId) => {
@@ -838,6 +841,9 @@
                 _showTab(tabId);
                 if (tabId === 'deploy-logs-tab') {
                     setTimeout(createConnectionStatusIndicator, 100);
+                }
+                if (tabId === 'editor-tab') {
+                    loadEditor();
                 }
             };
 
@@ -895,7 +901,7 @@
             };
             const showSubscriptionModal = () => animateModalIn(document.getElementById('subscription-modal-content'));
             const showEmailPromptModal = () => animateModalIn(document.getElementById('email-prompt-modal-content'));
-            const showGitHubConnectModal = () => animateModalIn(document.getElementById('github-connect-modal-content'));
+            const showCreateProjectModal = () => animateModalIn(document.getElementById('create-project-modal-content'));
             const showPlanDetailsModal = (status) => {
                 const modalContent = document.getElementById('plan-details-modal-content');
                 const title = document.getElementById('plan-modal-title');
@@ -903,7 +909,6 @@
                 featuresList.innerHTML = '';
                 if (status === 'trial') {
                     title.textContent = 'Trial Plan Details';
-                    // MODIFICATION: Added supported languages
                     featuresList.innerHTML = `
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, Static</strong></span></li>
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>1 application</strong></span></li>
@@ -911,7 +916,6 @@
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Community support</span></li>`;
                 } else {
                     title.textContent = 'Pro Plan Details';
-                    // MODIFICATION: Added supported languages
                     featuresList.innerHTML = `
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, Static</strong></span></li>
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>5 applications</strong></span></li>
@@ -980,7 +984,24 @@
                 showView('dashboard');
             };
 
+            const handleNewDeploymentClick = () => {
+                if (currentUser && !currentUser.githubId) {
+                    showCreateProjectModal();
+                } else {
+                    renderRepoSelection();
+                }
+            };
+
             const renderRepoSelection = async () => {
+                if (currentUser.subscriptionStatus !== 'active' && allDeployments.length >= 1) {
+                    showNotification('Upgrade to deploy more projects.', 'warning');
+                    showSubscriptionModal();
+                    return;
+                }
+                if (currentUser.subscriptionStatus === 'active' && allDeployments.length >= 5) {
+                    showNotification('You have reached the maximum number of deployments for the Pro plan.', 'warning');
+                    return;
+                }
                 const list = document.getElementById('repos-list');
                 list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
                 showView('repoSelection');
@@ -988,15 +1009,7 @@
                     allUserRepos = await api.getRepos();
                     displayFilteredRepos('');
                 } catch (e) {
-                    list.innerHTML = `<li class="px-4 py-6 text-center text-red-400">${e.message}</li>`;
-                }
-            };
-            
-            const handleNewDeploymentClick = () => {
-                if (currentUser.githubId) {
-                    renderRepoSelection();
-                } else {
-                    showGitHubConnectModal();
+                    list.innerHTML = '<li class="px-4 py-6 text-center text-red-400">Error fetching repositories.</li>';
                 }
             };
 
@@ -1017,7 +1030,6 @@
             };
 
            const showDeployConfigView = (repoUrl, repoName) => {
-                // Mark this as a new deployment by NOT including _id
                 currentRepo = { 
                     repoUrl, 
                     repoName, 
@@ -1026,7 +1038,6 @@
                     subdomain: null, 
                     buildCommand: null, 
                     startCommand: null 
-                    // Note: No _id property means this is a new deployment
                 };
                 
                 document.getElementById('details-repo-name').textContent = repoName;
@@ -1038,7 +1049,6 @@
                 document.getElementById('live-url-container').classList.add('hidden');
                 document.getElementById('domain-status-indicator').innerHTML = '';
                 
-                // MODIFIED: Set a fallback for new deployments
                 document.getElementById('cname-target-text').textContent = MAIN_APP_DOMAIN;
 
                 showView('details');
@@ -1125,6 +1135,76 @@
                 });
             };
 
+            const loadEditor = async () => {
+                if (!editor) {
+                    editor = CodeMirror.fromTextArea(document.getElementById('code-editor'), {
+                        lineNumbers: true,
+                        theme: 'dracula',
+                        mode: 'javascript'
+                    });
+                }
+                const fileTreeContainer = document.getElementById('file-tree');
+                fileTreeContainer.innerHTML = '<p class="text-slate-400">Loading files...</p>';
+                try {
+                    const files = await api.getFiles(currentRepo.repoName);
+                    renderFileTree(files, fileTreeContainer);
+                } catch (error) {
+                    fileTreeContainer.innerHTML = '<p class="text-red-400">Could not load files.</p>';
+                }
+            };
+
+            const renderFileTree = (nodes, container) => {
+                container.innerHTML = '';
+                const ul = document.createElement('ul');
+                nodes.forEach(node => {
+                    const li = document.createElement('li');
+                    li.className = 'ml-4';
+                    const item = document.createElement('div');
+                    item.className = 'file-tree-item';
+                    item.textContent = `${node.isDirectory ? '📁' : '📄'} ${node.name}`;
+                    item.dataset.path = node.path;
+                    item.dataset.isdir = node.isDirectory;
+                    li.appendChild(item);
+                    if (node.isDirectory && node.children.length > 0) {
+                        const childrenContainer = document.createElement('div');
+                        childrenContainer.className = 'ml-4';
+                        renderFileTree(node.children, childrenContainer);
+                        li.appendChild(childrenContainer);
+                    }
+                    ul.appendChild(li);
+                });
+                container.appendChild(ul);
+            };
+
+            const openFile = async (filePath) => {
+                try {
+                    const content = await api.getFileContent(currentRepo.repoName, filePath);
+                    currentOpenFile = filePath;
+                    editor.setValue(content);
+                    const fileExtension = filePath.split('.').pop();
+                    let mode = 'javascript';
+                    switch (fileExtension) {
+                        case 'html': mode = 'xml'; break;
+                        case 'css': mode = 'css'; break;
+                        case 'py': mode = 'python'; break;
+                        case 'go': mode = 'go'; break;
+                    }
+                    editor.setOption('mode', mode);
+                } catch (error) {
+                    showNotification('Error opening file', 'error');
+                }
+            };
+
+            const saveFile = async () => {
+                if (!currentOpenFile) return;
+                try {
+                    await api.saveFileContent(currentRepo.repoName, currentOpenFile, editor.getValue());
+                    showNotification('File saved successfully!', 'success');
+                } catch (error) {
+                    showNotification('Error saving file', 'error');
+                }
+            };
+
             const init = async () => {
                 try {
                     currentUser = await api.getUser();
@@ -1186,48 +1266,40 @@
                 { id: 'repos-list', event: 'click', handler: (e) => { const btn = e.target.closest('.deploy-repo-btn'); if (btn) showDeployConfigView(btn.dataset.url, btn.dataset.name); } },
                 { id: 'repo-search-input', event: 'input', handler: (e) => displayFilteredRepos(e.target.value) },
                 { id: 'deploy-redeploy-btn', event: 'click', handler: async () => {
-    if (!currentRepo) return;
-    
-    const buildCommand = document.getElementById('build-command-input').value.trim() || null;
-    const startCommand = document.getElementById('start-command-input').value.trim() || null;
-    const customDomain = document.getElementById('custom-domain-input').value.trim() || null;
-    
-    if (!startCommand) {
-        showNotification('Start command is required.', 'error');
-        return;
-    }
+                    if (!currentRepo) return;
+                    
+                    const buildCommand = document.getElementById('build-command-input').value.trim() || null;
+                    const startCommand = document.getElementById('start-command-input').value.trim() || null;
+                    const customDomain = document.getElementById('custom-domain-input').value.trim() || null;
+                    
+                    if (!startCommand) {
+                        showNotification('Start command is required.', 'error');
+                        return;
+                    }
 
-    // Check if this is an existing deployment (has an _id) or a new one
-    const isExistingDeployment = currentRepo._id;
-    
-    if (isExistingDeployment) {
-        // For existing deployments, update domain separately if it changed
-        if (customDomain !== currentRepo.customDomain) {
-            try {
-                const result = await api.updateDomain(currentRepo.repoName, customDomain);
-                showNotification('Custom domain saved!', 'success');
-                currentRepo.customDomain = customDomain;
-                if (result.deployment) currentRepo = { ...currentRepo, ...result.deployment };
-                if (customDomain) checkDomainStatus(customDomain);
-            } catch (err) {
-                showNotification(`Error updating domain: ${err.message}`, 'error');
-                return;
-            }
-        }
-        
-        // **FIXED**: Pass the new values from the form fields, not the old ones from currentRepo.
-        startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, customDomain);
-    } else {
-        // For new deployments, pass the domain directly to the deployment API
-        startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, customDomain);
-        
-        // Update currentRepo with the domain for UI purposes
-        currentRepo.customDomain = customDomain;
-    }
-}},
+                    const isExistingDeployment = currentRepo._id;
+                    
+                    if (isExistingDeployment) {
+                        if (customDomain !== currentRepo.customDomain) {
+                            try {
+                                const result = await api.updateDomain(currentRepo.repoName, customDomain);
+                                showNotification('Custom domain saved!', 'success');
+                                currentRepo.customDomain = customDomain;
+                                if (result.deployment) currentRepo = { ...currentRepo, ...result.deployment };
+                                if (customDomain) checkDomainStatus(customDomain);
+                            } catch (err) {
+                                showNotification(`Error updating domain: ${err.message}`, 'error');
+                                return;
+                            }
+                        }
+                        
+                        startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, customDomain);
+                    } else {
+                        startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, customDomain);
+                        currentRepo.customDomain = customDomain;
+                    }
+                }},
                 { id: 'redeploy-quick-btn', event: 'click', handler: () => { if (currentRepo) startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand, currentRepo.startCommand, currentRepo.customDomain); } },
-                { id: 'edit-files-btn', event: 'click', handler: () => showFileEditorView() },
-                { id: 'back-to-details-btn', event: 'click', handler: () => showDetailsView(currentRepo) },
                 { id: 'add-env-var-form', event: 'submit', handler: async (e) => {
                     e.preventDefault();
                     const keyInput = document.getElementById('env-key');
@@ -1270,7 +1342,66 @@
                         submitBtn.disabled = false;
                         submitBtn.textContent = 'Continue';
                     }
-                }}
+                }},
+                { id: 'connect-github-btn', event: 'click', handler: () => { window.location.href = '/auth/github'; } },
+                { id: 'upload-manual-btn', event: 'click', handler: () => {
+                    hideModal(createProjectModal);
+                    animateModalIn(document.getElementById('manual-upload-modal-content'));
+                }},
+                { id: 'manual-upload-cancel-btn', event: 'click', handler: () => hideModal(manualUploadModal) },
+                { id: 'manual-upload-form', event: 'submit', handler: async (e) => {
+                    e.preventDefault();
+                    const submitBtn = document.getElementById('manual-upload-submit-btn');
+                    const errorMsg = document.getElementById('upload-error-message');
+                    const projectName = document.getElementById('project-name-input').value;
+                    const zipFile = document.getElementById('zip-file-input').files[0];
+
+                    if (!projectName || !zipFile) {
+                        errorMsg.textContent = 'Please provide a project name and a zip file.';
+                        return;
+                    }
+
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Uploading...';
+                    errorMsg.textContent = '';
+
+                    const formData = new FormData();
+                    formData.append('projectName', projectName);
+                    formData.append('projectZip', zipFile);
+
+                    try {
+                        const response = await fetch('/api/upload/manual', {
+                            method: 'POST',
+                            body: formData
+                        });
+
+                        const result = await response.json();
+
+                        if (!response.ok) {
+                            throw new Error(result.error || 'Upload failed');
+                        }
+                        
+                        showNotification('Project uploaded successfully!', 'success');
+                        hideModal(manualUploadModal);
+                        showDeployConfigView(result.repoUrl, result.repoName);
+
+                    } catch (error) {
+                        errorMsg.textContent = error.message;
+                    } finally {
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = 'Upload & Continue';
+                    }
+                }},
+                { id: 'create-project-cancel-btn', event: 'click', handler: () => hideModal(createProjectModal) },
+                { id: 'file-tree', event: 'click', handler: (e) => {
+                    const item = e.target.closest('.file-tree-item');
+                    if (item && item.dataset.isdir === 'false') {
+                        document.querySelectorAll('.file-tree-item.active').forEach(el => el.classList.remove('active'));
+                        item.classList.add('active');
+                        openFile(item.dataset.path);
+                    }
+                }},
+                { id: 'save-file-btn', event: 'click', handler: saveFile }
             ];
 
             eventListeners.forEach(({ id, event, handler }) => {
