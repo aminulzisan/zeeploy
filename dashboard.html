@@ -611,6 +611,9 @@
                                             <p class="mt-1 text-xs text-slate-500">Required to start your application</p>
                                         </div>
                                     </div>
+                                    <div class="mt-6 flex justify-end">
+                                        <button id="save-build-settings-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save & Redeploy</button>
+                                    </div>
                                 </div>
                             </div>
                             <div id="domain-tab" class="tab-content hidden">
@@ -625,6 +628,9 @@
                                             </div>
                                             <p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to <strong id="cname-target-text">www.zeeploy.xyz</strong>.</p>
                                         </div>
+                                    </div>
+                                    <div class="mt-6 flex justify-end">
+                                        <button id="save-domain-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save & Redeploy</button>
                                     </div>
                                 </div>
                             </div>
@@ -1086,6 +1092,7 @@
 
             const showDetailsView = async (deployment) => {
                 currentRepo = deployment;
+                sessionStorage.setItem('currentRepoName', deployment.repoName);
                 navigateTo('details');
                 
                 document.getElementById('details-repo-name').textContent = currentRepo.repoName;
@@ -1680,41 +1687,35 @@
                     document.getElementById('app-shell').classList.remove('hidden');
                     
                     const initialView = window.location.hash.substring(1) || 'dashboard';
-                    if (views[initialView]) {
-                         navigateTo(initialView, true); // Use replaceState for the initial load
-                    } else {
-                         navigateTo('dashboard', true);
-                    }
                     
-                    if (initialView === 'dashboard') {
-                        await fetchAndRenderDashboard();
+                    if (initialView === 'details') {
+                        const savedRepoName = sessionStorage.getItem('currentRepoName');
+                        if (savedRepoName) {
+                            await fetchAndRenderDashboard(); // Fetch all deployments first
+                            const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
+                            if (deploymentToLoad) {
+                                showDetailsView(deploymentToLoad);
+                            } else {
+                                navigateTo('dashboard', true);
+                            }
+                        } else {
+                             navigateTo('dashboard', true);
+                             await fetchAndRenderDashboard();
+                        }
+                    } else {
+                        navigateTo(initialView, true);
+                        if (initialView === 'dashboard') {
+                            await fetchAndRenderDashboard();
+                        }
                     }
-
 
                 } catch (e) {
                     window.location.href = '/';
                 }
             };
 
-            // Event listeners
-            const eventListeners = [
-                { id: 'modal-confirm-btn', event: 'click', handler: () => { if (confirmCallback) confirmCallback(); hideModal(confirmationModal); } },
-                { id: 'modal-cancel-btn', event: 'click', handler: () => hideModal(confirmationModal) },
-                { id: 'subscription-cancel-btn', event: 'click', handler: () => hideModal(subscriptionModal) },
-                { id: 'plan-details-close-btn', event: 'click', handler: () => hideModal(planDetailsModal) },
-                { id: 'plan-details-overlay', event: 'click', handler: () => hideModal(planDetailsModal) },
-                { id: 'user-status-badge', event: 'click', handler: () => showPlanDetailsModal(currentUser.subscriptionStatus) },
-                { id: 'upgrade-btn', event: 'click', handler: () => showSubscriptionModal() },
-                { id: 'subscribe-now-btn', event: 'click', handler: async () => { const { invoiceUrl } = await api.createInvoice(); window.location.href = invoiceUrl; } },
-                { id: 'project-search-input', event: 'input', handler: (e) => renderDeployments(allDeployments.filter(d => d.repoName.toLowerCase().includes(e.target.value.toLowerCase()))) },
-                { id: 'new-deployment-btn', event: 'click', handler: handleNewDeploymentClick },
-                { id: 'back-to-dashboard-btn', event: 'click', handler: fetchAndRenderDashboard },
-                { id: 'back-to-dashboard-btn-2', event: 'click', handler: fetchAndRenderDashboard },
-                { id: 'nav-brand', event: 'click', handler: (e) => { e.preventDefault(); if (currentUser) fetchAndRenderDashboard(); } },
-                { id: 'repos-list', event: 'click', handler: (e) => { const btn = e.target.closest('.deploy-repo-btn'); if (btn) showDeployConfigView(btn.dataset.url, btn.dataset.name); } },
-                { id: 'repo-search-input', event: 'input', handler: (e) => displayFilteredRepos(e.target.value) },
-                { id: 'deploy-redeploy-btn', event: 'click', handler: async () => {
-                    if (!currentRepo) return;
+            const handleMainSaveAndRedeploy = async () => {
+                 if (!currentRepo) return;
                     
                     const buildCommand = document.getElementById('build-command-input').value.trim() || null;
                     const startCommand = document.getElementById('start-command-input').value.trim() || null;
@@ -1746,7 +1747,28 @@
                         startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, customDomain);
                         currentRepo.customDomain = customDomain;
                     }
-                }},
+            };
+
+            // Event listeners
+            const eventListeners = [
+                { id: 'modal-confirm-btn', event: 'click', handler: () => { if (confirmCallback) confirmCallback(); hideModal(confirmationModal); } },
+                { id: 'modal-cancel-btn', event: 'click', handler: () => hideModal(confirmationModal) },
+                { id: 'subscription-cancel-btn', event: 'click', handler: () => hideModal(subscriptionModal) },
+                { id: 'plan-details-close-btn', event: 'click', handler: () => hideModal(planDetailsModal) },
+                { id: 'plan-details-overlay', event: 'click', handler: () => hideModal(planDetailsModal) },
+                { id: 'user-status-badge', event: 'click', handler: () => showPlanDetailsModal(currentUser.subscriptionStatus) },
+                { id: 'upgrade-btn', event: 'click', handler: () => showSubscriptionModal() },
+                { id: 'subscribe-now-btn', event: 'click', handler: async () => { const { invoiceUrl } = await api.createInvoice(); window.location.href = invoiceUrl; } },
+                { id: 'project-search-input', event: 'input', handler: (e) => renderDeployments(allDeployments.filter(d => d.repoName.toLowerCase().includes(e.target.value.toLowerCase()))) },
+                { id: 'new-deployment-btn', event: 'click', handler: handleNewDeploymentClick },
+                { id: 'back-to-dashboard-btn', event: 'click', handler: fetchAndRenderDashboard },
+                { id: 'back-to-dashboard-btn-2', event: 'click', handler: fetchAndRenderDashboard },
+                { id: 'nav-brand', event: 'click', handler: (e) => { e.preventDefault(); if (currentUser) fetchAndRenderDashboard(); } },
+                { id: 'repos-list', event: 'click', handler: (e) => { const btn = e.target.closest('.deploy-repo-btn'); if (btn) showDeployConfigView(btn.dataset.url, btn.dataset.name); } },
+                { id: 'repo-search-input', event: 'input', handler: (e) => displayFilteredRepos(e.target.value) },
+                { id: 'deploy-redeploy-btn', event: 'click', handler: handleMainSaveAndRedeploy},
+                { id: 'save-build-settings-btn', event: 'click', handler: handleMainSaveAndRedeploy},
+                { id: 'save-domain-btn', event: 'click', handler: handleMainSaveAndRedeploy},
                 { id: 'redeploy-quick-btn', event: 'click', handler: () => { if (currentRepo) startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand, currentRepo.startCommand, currentRepo.customDomain); } },
                 { id: 'add-env-var-form', event: 'submit', handler: async (e) => {
                     e.preventDefault();
