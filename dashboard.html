@@ -263,7 +263,12 @@
         .context-menu-item:hover { background-color: rgba(167, 139, 250, 0.2); }
         .context-menu-item.delete { color: #f87171; }
         .context-menu-item.delete:hover { background-color: rgba(248, 113, 113, 0.2); }
-
+        .folder-toggle-icon {
+            transition: transform 0.2s ease;
+        }
+        .folder-item.collapsed .folder-toggle-icon {
+            transform: rotate(-90deg);
+        }
 
         #editor-main-area {
             flex-grow: 1;
@@ -332,11 +337,15 @@
             margin-bottom: 1rem;
         }
 
+        /* FIX for mobile scrolling */
         .CodeMirror {
-            height: 100%;
+            height: 100%; /* Use 100% to fill container */
             background: transparent;
             font-family: 'Fira Code', monospace;
             font-size: 14px;
+        }
+        .CodeMirror-scroll {
+            overflow: auto !important; /* Ensure scrolling is enabled */
         }
         .CodeMirror-gutters {
             background: #1E1E1E !important;
@@ -1423,11 +1432,17 @@
                     item.dataset.path = node.path;
                     item.dataset.isdir = node.isDirectory;
 
-                    const icon = node.isDirectory ? '<i class="fas fa-folder text-yellow-500/50"></i>' : '<i class="fas fa-file text-slate-500"></i>';
+                    let icon;
+                    if (node.isDirectory) {
+                        item.classList.add('folder-item', 'collapsed');
+                        icon = `<i class="fas fa-chevron-right folder-toggle-icon text-xs w-3"></i><i class="fas fa-folder text-yellow-500/50"></i>`;
+                    } else {
+                        icon = `<i class="fas fa-file text-slate-500 w-3"></i>`;
+                    }
                     
                     item.innerHTML = `
                         <div class="file-item-info">
-                           <span class="file-icon">${icon}</span>
+                           <span class="file-icon flex items-center gap-2">${icon}</span>
                            <span>${node.name}</span>
                         </div>
                         <div class="file-item-actions">
@@ -1440,7 +1455,7 @@
                     li.appendChild(item);
                     if (node.isDirectory && node.children.length > 0) {
                         const childrenContainer = document.createElement('div');
-                        childrenContainer.className = 'ml-4 border-l border-slate-700/50 pl-2';
+                        childrenContainer.className = 'ml-4 border-l border-slate-700/50 pl-2 hidden';
                         renderFileTree(node.children, childrenContainer);
                         li.appendChild(childrenContainer);
                     }
@@ -1820,8 +1835,18 @@
                         return;
                     }
                     
-                    if (itemInfo && fileItem.dataset.isdir === 'false') {
-                        handleOpenFile(fileItem.dataset.path);
+                    if (itemInfo && fileItem) {
+                        if (fileItem.dataset.isdir === 'true') {
+                            // Toggle folder
+                            fileItem.classList.toggle('collapsed');
+                            const childrenContainer = fileItem.nextElementSibling;
+                            if (childrenContainer && childrenContainer.tagName === 'DIV') {
+                                childrenContainer.classList.toggle('hidden');
+                            }
+                        } else {
+                            // Open file
+                            handleOpenFile(fileItem.dataset.path);
+                        }
                     }
                 }},
                 { id: 'editor-tabs', event: 'click', handler: (e) => {
