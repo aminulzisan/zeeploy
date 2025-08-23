@@ -887,37 +887,74 @@
                 downloadZip: (repoName) => `/api/download/${repoName}`
             };
 
-            const addLogRow = (message, type = 'info', timestamp = null) => {
+            // --- BATCHED LOG RENDERING ---
+            let logQueue = [];
+            let isProcessingLogs = false;
+            const MAX_LOGS = 1000;
+
+            function processLogQueue() {
+                if (logQueue.length === 0) {
+                    isProcessingLogs = false;
+                    return;
+                }
+                isProcessingLogs = true;
+
                 const logsBody = document.getElementById('logs-body');
-                if (!logsBody) return;
-                const row = document.createElement('div');
-                const isScrolledToBottom = logsBody.scrollHeight - logsBody.clientHeight <= logsBody.scrollTop + 1;
-
-                const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
-                const formattedMessage = ansiConverter ? ansiConverter.toHtml(message) : message;
-
-                if (type === 'info') {
-                    if (message.includes('ERR') || message.includes('Error') || message.includes('error') || message.includes('FAIL') || message.includes('failed')) type = 'error';
-                    else if (message.includes('WARN') || message.includes('Warning') || message.includes('warning')) type = 'warning';
-                    else if (message.includes('SUCCESS') || message.includes('Success') || message.includes('✅') || message.includes('🚀') || message.includes('complete')) type = 'success';
-                    else if (message.includes('---') && message.includes('DEPLOYMENT')) type = 'deployment';
+                if (!logsBody) {
+                    isProcessingLogs = false;
+                    return;
                 }
 
-                row.className = `log-line ${type}`;
-                row.innerHTML = `
-                    <div class="flex items-start space-x-2">
-                        <span class="text-xs text-slate-500 flex-shrink-0 font-mono">[${timeStr}]</span>
-                        <div class="break-all flex-1">${formattedMessage}</div>
-                    </div>
-                `;
-                logsBody.appendChild(row);
+                const isScrolledToBottom = logsBody.scrollHeight - logsBody.clientHeight <= logsBody.scrollTop + 5; // Give a 5px buffer
 
+                const fragment = document.createDocumentFragment();
+                const logsToProcess = logQueue.splice(0, logQueue.length); // Process all pending logs in the current batch
+
+                logsToProcess.forEach(log => {
+                    const row = document.createElement('div');
+                    let type = log.type;
+                    const formattedMessage = ansiConverter ? ansiConverter.toHtml(log.message) : log.message;
+
+                    // Auto-detect type if it's generic 'info'
+                    if (type === 'info') {
+                        if (log.message.includes('ERR') || log.message.includes('Error') || log.message.includes('error') || log.message.includes('FAIL') || log.message.includes('failed')) type = 'error';
+                        else if (log.message.includes('WARN') || log.message.includes('Warning') || log.message.includes('warning')) type = 'warning';
+                        else if (log.message.includes('SUCCESS') || log.message.includes('Success') || log.message.includes('✅') || log.message.includes('🚀') || log.message.includes('complete')) type = 'success';
+                        else if (log.message.includes('---') && log.message.includes('DEPLOYMENT')) type = 'deployment';
+                    }
+                    
+                    row.className = `log-line ${type}`;
+                    row.innerHTML = `
+                        <div class="flex items-start space-x-2">
+                            <span class="text-xs text-slate-500 flex-shrink-0 font-mono">[${log.timeStr}]</span>
+                            <div class="break-all flex-1">${formattedMessage}</div>
+                        </div>
+                    `;
+                    fragment.appendChild(row);
+                });
+
+                logsBody.appendChild(fragment);
+
+                // Trim old logs after adding the new ones
+                while (logsBody.children.length > MAX_LOGS) {
+                    logsBody.removeChild(logsBody.firstChild);
+                }
+                
                 if (isScrolledToBottom) {
                     logsBody.scrollTop = logsBody.scrollHeight;
                 }
 
-                while (logsBody.children.length > 1000) {
-                    logsBody.removeChild(logsBody.firstChild);
+                // Schedule the next frame
+                requestAnimationFrame(processLogQueue);
+            }
+
+            const addLogRow = (message, type = 'info', timestamp = null) => {
+                const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
+                logQueue.push({ message, type, timeStr });
+                
+                // If a processing loop isn't already running, start one.
+                if (!isProcessingLogs) {
+                    requestAnimationFrame(processLogQueue);
                 }
             };
 
@@ -928,7 +965,7 @@
                 addLogRow('📋 Loading previous logs...', 'info');
                 try {
                     const data = await api.getLogs(currentRepo.repoName);
-                    logsBody.innerHTML = '';
+                    logsBody.innerHTML = ''; // Clear "loading" message
                     if (data.logs && data.logs.trim()) {
                         data.logs.split('\n').forEach(line => {
                             if (line.trim()) {
