@@ -842,9 +842,10 @@
             const addLogRow = (message, type = 'info', timestamp = null) => {
                 const logsBody = document.getElementById('logs-body');
                 if (!logsBody) return;
-                const row = document.createElement('div');
+                
                 const isScrolledToBottom = logsBody.scrollHeight - logsBody.clientHeight <= logsBody.scrollTop + 1;
 
+                const row = document.createElement('div');
                 const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
                 const formattedMessage = ansiConverter ? ansiConverter.toHtml(message) : message;
 
@@ -864,12 +865,24 @@
                 `;
                 logsBody.appendChild(row);
 
+                // --- FIX START ---
+                // More efficient log pruning to prevent the browser from crashing with too many DOM elements.
+                const maxLogs = 500; // Reduced the max number of logs for better performance.
+                const logsToRemove = logsBody.children.length - maxLogs;
+                
+                if (logsToRemove > 0) {
+                    // By removing logs in a single loop without re-checking the length
+                    // on each iteration, we make this process more efficient.
+                    for (let i = 0; i < logsToRemove; i++) {
+                        if (logsBody.firstChild) {
+                           logsBody.removeChild(logsBody.firstChild);
+                        }
+                    }
+                }
+                // --- FIX END ---
+
                 if (isScrolledToBottom) {
                     logsBody.scrollTop = logsBody.scrollHeight;
-                }
-
-                while (logsBody.children.length > 1000) {
-                    logsBody.removeChild(logsBody.firstChild);
                 }
             };
 
