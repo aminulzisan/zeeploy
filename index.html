@@ -9,22 +9,18 @@
     <meta name="keywords" content="zeeploy, cloud hosting, paas platform, cloud deployment, scalable cloud, app deployment, devops tools, ci cd automation, managed hosting, cloud infrastructure, web app hosting, docker deployment">
     <meta name="robots" content="index, follow">
 
-    <!-- Canonical -->
     <link rel="canonical" href="https://zeeploy.xyz">
 
-    <!-- Favicon -->
     <link rel="icon" href="https://i.postimg.cc/XvvmSmQY/20250822-164412.png" type="image/png">
 
-    <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-32DRYFQ0YB"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-32DRYFQ0YB"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
 
-  gtag('config', 'G-32DRYFQ0YB');
-</script>
-    <!-- Open Graph -->
+      gtag('config', 'G-32DRYFQ0YB');
+    </script>
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://zeeploy.xyz">
     <meta property="og:title" content="Zeeploy | Next-Gen Cloud Hosting & Deployment Platform">
@@ -32,14 +28,12 @@
     <meta property="og:image" content="https://i.postimg.cc/7Y5tPSkq/20250822-170017.jpg">
     <meta property="og:image:alt" content="Zeeploy cloud hosting & deployment preview">
 
-    <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Zeeploy | Next-Gen Cloud Hosting & Deployment Platform">
     <meta name="twitter:description" content="Deploy apps faster, scale smarter, and manage infrastructure with Zeeploy Cloud.">
     <meta name="twitter:image" content="https://i.postimg.cc/7Y5tPSkq/20250822-170017.jpg">
     <meta name="twitter:image:alt" content="Zeeploy cloud hosting & deployment preview">
 
-    <!-- Structured Data -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -59,18 +53,14 @@
     }
     </script>
 
-    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     
-    <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-    <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet">
 
-    <!-- Custom Styles -->
     <style>
         :root {
             --background-start-rgb: 10, 10, 10;
@@ -95,7 +85,6 @@
             font-family: 'Prompt', sans-serif;
         }
 
-        /* Custom Scrollbar Styles */
         ::-webkit-scrollbar {
             width: 8px;
         }
@@ -116,13 +105,11 @@
             box-shadow: 0 0 10px rgba(167, 139, 250, 0.3);
         }
 
-        /* Firefox scrollbar */
         * {
             scrollbar-width: thin;
             scrollbar-color: #8B5CF6 rgba(15, 23, 42, 0.8);
         }
 
-        /* Hide scrollbar for specific containers if needed */
         .hide-scrollbar {
             -ms-overflow-style: none;
             scrollbar-width: none;
@@ -274,7 +261,6 @@
     </style>
 </head>
 <body class="antialiased min-h-screen flex flex-col">
-    <!-- Background Aurora Effect -->
     <div class="aurora-background">
         <div class="aurora-shape shape1"></div>
         <div class="aurora-shape shape2"></div>
@@ -282,7 +268,6 @@
     </div>
 
     <div class="relative w-full overflow-x-hidden flex flex-col flex-grow">
-        <!-- Header -->
         <header id="header" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-transparent backdrop-blur-md">
             <div class="container mx-auto px-6 py-4">
                 <div class="flex items-center justify-between">
@@ -296,14 +281,19 @@
                         <a href="#testimonials" class="text-slate-300 hover:text-white transition">Testimonials</a>
                     </nav>
                     <div class="hidden md:flex items-center space-x-4" id="header-cta-container">
-                        <a href="/auth/github" class="btn-primary text-white font-semibold px-5 py-2 rounded-lg" id="login-btn-header">
-                            Login with GitHub
-                             <span class="shine"></span>
-                        </a>
+                        <div class="login-buttons">
+                            <a href="/auth/google" class="btn-secondary text-white font-semibold px-5 py-2 rounded-lg">
+                                Login with Google
+                            </a>
+                            <a href="/auth/github" class="btn-primary text-white font-semibold px-5 py-2 rounded-lg">
+                                Login with GitHub
+                                <span class="shine"></span>
+                            </a>
+                        </div>
                         <a href="/dashboard" class="btn-primary text-white font-semibold px-5 py-2 rounded-lg hidden items-center" id="dashboard-btn-header">
                             <span>Go to Dashboard</span>
                             <i class="fas fa-arrow-right ml-2"></i>
-                             <span class="shine"></span>
+                            <span class="shine"></span>
                         </a>
                     </div>
                     <button id="mobile-menu-button" class="md:hidden text-white">
@@ -311,25 +301,26 @@
                     </button>
                 </div>
             </div>
-            <!-- Mobile Menu -->
             <div id="mobile-menu" class="hidden md:hidden bg-slate-900/80 backdrop-blur-sm">
                 <a href="#features" class="block py-3 px-6 text-slate-300 hover:bg-slate-800">Features</a>
                 <a href="#pricing" class="block py-3 px-6 text-slate-300 hover:bg-slate-800">Pricing</a>
                 <a href="#testimonials" class="block py-3 px-6 text-slate-300 hover:bg-slate-800">Testimonials</a>
                 <div class="border-t border-slate-700 my-2"></div>
                 <div class="p-4 flex flex-col space-y-4" id="mobile-cta-container">
-                     <a href="/auth/github" class="btn-primary text-center text-white font-semibold px-5 py-2 rounded-lg" id="login-btn-mobile">Login with GitHub <span class="shine"></span></a>
+                     <div class="login-buttons">
+                        <a href="/auth/google" class="btn-secondary text-center text-white font-semibold px-5 py-2 rounded-lg mb-2">Login with Google</a>
+                        <a href="/auth/github" class="btn-primary text-center text-white font-semibold px-5 py-2 rounded-lg">Login with GitHub <span class="shine"></span></a>
+                     </div>
                      <a href="/dashboard" class="btn-primary text-center text-white font-semibold px-5 py-2 rounded-lg hidden items-center justify-center" id="dashboard-btn-mobile">
                          <span>Go to Dashboard</span>
                          <i class="fas fa-arrow-right ml-2"></i>
-                          <span class="shine"></span>
+                         <span class="shine"></span>
                      </a>
                 </div>
             </div>
         </header>
 
         <main class="pt-24 flex-grow">
-            <!-- Hero Section -->
             <section class="py-20 md:py-32 text-center">
                 <div class="container mx-auto px-6 relative z-10">
                     <div class="max-w-4xl mx-auto">
@@ -340,18 +331,20 @@
                             Zeeploy is the next-gen PaaS for developers. Connect your GitHub, and we'll handle the build, deployment, and scaling. Focus on your code, not on infrastructure.
                         </p>
                         <div class="flex flex-col sm:flex-row justify-center items-center gap-4 fade-in-up" style="transition-delay: 0.4s;" id="hero-cta-container">
-                            <a href="/auth/github" class="btn-primary w-full sm:w-auto text-white font-bold px-6 py-3 sm:px-8 sm:py-4 rounded-xl text-base sm:text-lg" id="login-btn-hero">
-                                Start Deploying for Free
-                                <span class="shine"></span>
-                            </a>
+                            <div class="login-buttons">
+                                <a href="/auth/google" class="btn-secondary w-full sm:w-auto text-white font-bold px-6 py-3 sm:px-8 sm:py-4 rounded-xl text-base sm:text-lg">
+                                    Start with Google
+                                </a>
+                                <a href="/auth/github" class="btn-primary w-full sm:w-auto text-white font-bold px-6 py-3 sm:px-8 sm:py-4 rounded-xl text-base sm:text-lg">
+                                    Start with GitHub
+                                    <span class="shine"></span>
+                                </a>
+                            </div>
                              <a href="/dashboard" class="btn-primary w-full sm:w-auto text-white font-bold px-6 py-3 sm:px-8 sm:py-4 rounded-xl text-base sm:text-lg hidden items-center justify-center" id="dashboard-btn-hero">
                                  <span>Go to Dashboard</span>
                                  <i class="fas fa-arrow-right ml-2"></i>
                                  <span class="shine"></span>
                              </a>
-                            <a href="#features" class="btn-secondary w-full sm:w-auto text-white font-bold px-6 py-3 sm:px-8 sm:py-4 rounded-xl text-base sm:text-lg">
-                                Learn More
-                            </a>
                         </div>
 
                         <div class="mt-16 fade-in-up" style="transition-delay: 0.6s;">
@@ -364,7 +357,6 @@
                                     <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-node-js text-3xl md:text-4xl text-green-500" title="Node.js"></i></div>
                                     <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-python text-3xl md:text-4xl text-blue-400" title="Python"></i></div>
                                     <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-golang text-3xl md:text-4xl text-cyan-400" title="Go"></i></div>
-                                    <!-- Duplicate for seamless scroll -->
                                     <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-html5 text-3xl md:text-4xl text-orange-500" title="HTML5"></i></div>
                                     <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-css3-alt text-3xl md:text-4xl text-blue-500" title="CSS3"></i></div>
                                     <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-js-square text-3xl md:text-4xl text-yellow-400" title="JavaScript"></i></div>
@@ -378,7 +370,6 @@
                 </div>
             </section>
 
-            <!-- Features Section -->
             <section id="features" class="py-20">
                 <div class="container mx-auto px-6">
                     <div class="text-center mb-16">
@@ -386,7 +377,6 @@
                         <p class="text-lg text-slate-400 max-w-2xl mx-auto fade-in-up" style="transition-delay: 0.2s;">Everything you need to build, ship, and scale your applications with zero configuration.</p>
                     </div>
                     <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-                        <!-- Feature 1 -->
                         <div class="glass-card p-8 rounded-2xl fade-in-up">
                             <div class="bg-violet-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6">
                                 <i class="fab fa-github text-2xl text-violet-400"></i>
@@ -394,7 +384,6 @@
                             <h3 class="text-xl font-bold text-white mb-2">Instant GitHub Deploys</h3>
                             <p class="text-slate-400">Connect your repository, and we automatically build and deploy every push. Preview deployments for every branch.</p>
                         </div>
-                        <!-- Feature 2 -->
                         <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.1s;">
                             <div class="bg-pink-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6">
                                 <i class="fas fa-rocket text-2xl text-pink-400"></i>
@@ -402,7 +391,6 @@
                             <h3 class="text-xl font-bold text-white mb-2">Automatic Scaling</h3>
                             <p class="text-slate-400">Our serverless infrastructure scales with your traffic, so you're always ready for production workloads without over-provisioning.</p>
                         </div>
-                        <!-- Feature 3 -->
                         <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.2s;">
                             <div class="bg-sky-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6">
                                 <i class="fas fa-lock text-2xl text-sky-400"></i>
@@ -410,7 +398,6 @@
                             <h3 class="text-xl font-bold text-white mb-2">Custom Domains & SSL</h3>
                             <p class="text-slate-400">Easily add your custom domain. We provide free, automated SSL certificates for every deployment to keep your site secure.</p>
                         </div>
-                        <!-- Feature 4 -->
                         <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.3s;">
                             <div class="bg-emerald-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6">
                                 <i class="fas fa-code text-2xl text-emerald-400"></i>
@@ -418,7 +405,6 @@
                             <h3 class="text-xl font-bold text-white mb-2">Environment Variables</h3>
                             <p class="text-slate-400">Securely manage API keys, tokens, and other secrets. Easily add environment variables through our dashboard.</p>
                         </div>
-                        <!-- Feature 5 -->
                         <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.4s;">
                             <div class="bg-amber-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6">
                                 <i class="fas fa-terminal text-2xl text-amber-400"></i>
@@ -426,7 +412,6 @@
                             <h3 class="text-xl font-bold text-white mb-2">Real-time Logs</h3>
                             <p class="text-slate-400">Stream your application's logs in real-time directly from our dashboard to debug issues and monitor performance.</p>
                         </div>
-                        <!-- Feature 6 -->
                         <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.5s;">
                             <div class="bg-rose-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6">
                                <i class="fas fa-cubes text-2xl text-rose-400"></i>
@@ -438,7 +423,6 @@
                 </div>
             </section>
 
-            <!-- How it works section -->
             <section class="py-20">
                 <div class="container mx-auto px-6">
                     <div class="text-center mb-16">
@@ -446,10 +430,8 @@
                         <p class="text-lg text-slate-400 max-w-2xl mx-auto fade-in-up" style="transition-delay: 0.2s;">Go from repository to a live URL in minutes.</p>
                     </div>
                     <div class="relative">
-                        <!-- Dashed line connector -->
                         <div class="hidden lg:block absolute top-12 left-0 w-full h-0.5 border-t-2 border-dashed border-slate-700"></div>
                         <div class="grid lg:grid-cols-3 gap-16 relative">
-                            <!-- Step 1 -->
                             <div class="text-center fade-in-up">
                                 <div class="relative inline-block mb-6">
                                     <div class="w-24 h-24 rounded-full bg-slate-800 border-2 border-slate-700 flex items-center justify-center z-10 relative">
@@ -459,7 +441,6 @@
                                 <h3 class="text-xl font-bold text-white mb-2">Connect Your Repo</h3>
                                 <p class="text-slate-400">Authorize Zeeploy with your GitHub account and choose the repository you want to deploy.</p>
                             </div>
-                            <!-- Step 2 -->
                             <div class="text-center fade-in-up" style="transition-delay: 0.2s;">
                                 <div class="relative inline-block mb-6">
                                     <div class="w-24 h-24 rounded-full bg-slate-800 border-2 border-slate-700 flex items-center justify-center z-10 relative">
@@ -469,7 +450,6 @@
                                 <h3 class="text-xl font-bold text-white mb-2">Configure Settings</h3>
                                 <p class="text-slate-400">We'll auto-detect your framework. If needed, you can add build commands and environment variables.</p>
                             </div>
-                            <!-- Step 3 -->
                             <div class="text-center fade-in-up" style="transition-delay: 0.4s;">
                                 <div class="relative inline-block mb-6">
                                     <div class="w-24 h-24 rounded-full bg-slate-800 border-2 border-slate-700 flex items-center justify-center z-10 relative">
@@ -484,7 +464,6 @@
                 </div>
             </section>
             
-            <!-- Testimonials Section -->
             <section id="testimonials" class="py-20">
                 <div class="container mx-auto px-6">
                     <div class="text-center mb-16">
@@ -526,7 +505,6 @@
                 </div>
             </section>
 
-            <!-- Pricing Section -->
             <section id="pricing" class="py-20">
                 <div class="container mx-auto px-6">
                     <div class="text-center mb-16">
@@ -534,7 +512,6 @@
                         <p class="text-lg text-slate-400 max-w-2xl mx-auto fade-in-up" style="transition-delay: 0.2s;">Start for free, and scale as you grow. No hidden fees.</p>
                     </div>
                     <div class="max-w-4xl mx-auto grid md:grid-cols-2 gap-8">
-                        <!-- Trial Plan -->
                         <div class="glass-card p-8 rounded-2xl flex flex-col fade-in-up">
                             <h3 class="text-2xl font-bold text-white">Trial</h3>
                             <p class="text-slate-400 mb-6">Perfect for personal projects and experiments.</p>
@@ -551,7 +528,6 @@
                             </ul>
                             <a href="/auth/github" class="btn-secondary w-full text-center text-white font-semibold py-3 rounded-lg">Start for Free</a>
                         </div>
-                        <!-- Pro Plan -->
                         <div class="relative glass-card p-8 rounded-2xl flex flex-col border-violet-500 fade-in-up" style="transition-delay: 0.2s;">
                             <div class="absolute top-0 right-8 -translate-y-1/2 bg-violet-500 text-white text-sm font-bold px-3 py-1 rounded-full">MOST POPULAR</div>
                             <h3 class="text-2xl font-bold text-white">Pro</h3>
@@ -574,7 +550,6 @@
                 </div>
             </section>
 
-            <!-- CTA Section -->
             <section class="py-20">
                 <div class="container mx-auto px-6">
                     <div class="relative rounded-2xl p-12 text-center overflow-hidden fade-in-up">
@@ -582,10 +557,15 @@
                         <h2 class="text-3xl md:text-4xl font-bold text-white mb-4">Ready to Deploy?</h2>
                         <p class="text-lg text-slate-400 max-w-2xl mx-auto mb-8">Join thousands of developers who trust Zeeploy to host their applications. Create an account and deploy your first project in minutes.</p>
                         <div id="final-cta-container">
-                            <a href="/auth/github" class="btn-primary inline-block text-white font-bold px-8 py-4 rounded-xl text-lg" id="login-btn-final">
-                                Start Your Free Trial Today
-                                <span class="shine"></span>
-                            </a>
+                            <div class="login-buttons">
+                                <a href="/auth/google" class="btn-secondary inline-block text-white font-bold px-8 py-4 rounded-xl text-lg">
+                                    Start with Google
+                                </a>
+                                <a href="/auth/github" class="btn-primary inline-block text-white font-bold px-8 py-4 rounded-xl text-lg">
+                                    Start with GitHub
+                                    <span class="shine"></span>
+                                </a>
+                            </div>
                             <a href="/dashboard" class="btn-primary inline-flex text-white font-bold px-8 py-4 rounded-xl text-lg hidden items-center" id="dashboard-btn-final">
                                 <span>Go to Dashboard</span>
                                 <i class="fas fa-arrow-right ml-2"></i>
@@ -598,7 +578,6 @@
 
         </main>
 
-        <!-- Footer -->
         <footer class="bg-transparent border-t border-slate-800">
             <div class="container mx-auto px-6 py-12">
                 <div class="grid md:grid-cols-4 gap-8">
@@ -639,14 +618,12 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            // --- AUTH STATUS CHECK ---
             const checkAuthStatus = async () => {
                 try {
                     const response = await fetch('/api/user');
                     if (response.ok) {
                         const user = await response.json();
                         if (user && user.username) {
-                            // User is logged in
                             updateUIsForLoggedInUser();
                         }
                     }
@@ -656,26 +633,15 @@
             };
 
             const updateUIsForLoggedInUser = () => {
-                const loginBtnIds = ['login-btn-header', 'login-btn-mobile', 'login-btn-hero', 'login-btn-final'];
-                const dashboardBtnIds = ['dashboard-btn-header', 'dashboard-btn-mobile', 'dashboard-btn-hero', 'dashboard-btn-final'];
-
-                loginBtnIds.forEach(id => {
-                    const btn = document.getElementById(id);
-                    if (btn) btn.classList.add('hidden');
-                });
-
-                dashboardBtnIds.forEach(id => {
-                    const btn = document.getElementById(id);
-                    if (btn) {
-                        btn.classList.remove('hidden');
-                        btn.classList.add('inline-flex');
-                    }
-                });
+                document.querySelectorAll('.login-buttons').forEach(el => el.classList.add('hidden'));
+                document.getElementById('dashboard-btn-header').classList.remove('hidden');
+                document.getElementById('dashboard-btn-mobile').classList.remove('hidden');
+                document.getElementById('dashboard-btn-hero').classList.remove('hidden');
+                document.getElementById('dashboard-btn-final').classList.remove('hidden');
             };
             
             checkAuthStatus();
 
-            // --- Mobile Menu ---
             const mobileMenuButton = document.getElementById('mobile-menu-button');
             const mobileMenu = document.getElementById('mobile-menu');
 
@@ -683,7 +649,6 @@
                 mobileMenu.classList.toggle('hidden');
             });
 
-            // --- Header Scroll Effect ---
             const header = document.getElementById('header');
             window.addEventListener('scroll', () => {
                 if (window.scrollY > 10) {
@@ -693,7 +658,6 @@
                 }
             });
 
-            // --- Intersection Observer for Animations ---
             const observer = new IntersectionObserver((entries) => {
                 entries.forEach(entry => {
                     if (entry.isIntersecting) {
@@ -710,11 +674,3 @@
     </script>
 </body>
 </html>
-
-
-
-
-
-
-
-
