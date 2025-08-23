@@ -318,6 +318,7 @@
         #editor-wrapper {
             flex-grow: 1;
             position: relative;
+            overflow: hidden; /* Contain absolute positioned child */
         }
         
         #editor-placeholder {
@@ -339,7 +340,12 @@
 
         /* FIX for mobile scrolling */
         .CodeMirror {
-            height: 100%; /* Use 100% to fill container */
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: auto; /* Let absolute positioning handle height */
             background: transparent;
             font-family: 'Fira Code', monospace;
             font-size: 14px;
@@ -701,6 +707,7 @@
             // --- NEW IDE STATE MANAGEMENT ---
             let openFiles = new Map(); // Using a Map to store file path and its tab element
             let activeFilePath = null;
+            let currentView = 'dashboard';
 
             const showNotification = (message, type = 'info', duration = 4000) => {
                 const container = document.getElementById('notification-container');
@@ -940,7 +947,9 @@
             };
 
             const startDeployment = async (repoUrl, repoName, buildCommand, startCommand, customDomain) => {
-                showTab('deploy-logs-tab');
+                navigateTo('details');
+                _showTab('deploy-logs-tab');
+
                 const deployBtn = document.getElementById('deploy-redeploy-btn');
                 deployBtn.disabled = true;
                 deployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
@@ -1020,7 +1029,7 @@
                 }
             };
             
-            const showView = (viewName) => {
+            const _displayView = (viewName) => {
                 if (socket) {
                     socket.disconnect();
                     socket = null;
@@ -1033,10 +1042,23 @@
                 if (views[viewName]) {
                     views[viewName].classList.remove('hidden');
                 } else {
-                    views.dashboard.classList.remove('hidden');
+                    views.dashboard.classList.remove('hidden'); // Fallback
                 }
                 
+                currentView = viewName;
                 loadingIndicator.classList.add('hidden');
+            };
+
+            const navigateTo = (viewName, replace = false) => {
+                if (currentView === viewName && !replace) return; // Avoid pushing same state
+                _displayView(viewName);
+                const state = { view: viewName };
+                const url = `#${viewName}`;
+                if (replace) {
+                    history.replaceState(state, '', url);
+                } else {
+                    history.pushState(state, '', url);
+                }
             };
 
             const renderLiveUrls = () => {
@@ -1057,6 +1079,8 @@
 
             const showDetailsView = async (deployment) => {
                 currentRepo = deployment;
+                navigateTo('details');
+                
                 document.getElementById('details-repo-name').textContent = currentRepo.repoName;
                 document.getElementById('build-command-input').value = currentRepo.buildCommand || '';
                 document.getElementById('start-command-input').value = currentRepo.startCommand || '';
@@ -1075,13 +1099,12 @@
                 renderLiveUrls();
                 if (currentRepo.customDomain) checkDomainStatus(currentRepo.customDomain);
                 else document.getElementById('domain-status-indicator').innerHTML = '';
-                showView('details');
-                showTab('deploy-logs-tab');
+                
+                _showTab('deploy-logs-tab');
                 await renderEnvVars();
                 await renderLogs();
                 setTimeout(connectToLogStream, 1000);
                 
-                // Reset IDE state for new project
                 resetIde();
                 loadEditor();
             };
@@ -1230,6 +1253,7 @@
             };
 
             const fetchAndRenderDashboard = async () => {
+                navigateTo('dashboard');
                 const grid = document.getElementById('deployments-grid');
                 if (!grid) return;
                 grid.innerHTML = `<div class="col-span-full flex justify-center items-center h-64"><div class="animate-spin rounded-full h-12 w-12 border-4 border-violet-500 border-t-transparent"></div></div>`;
@@ -1239,7 +1263,6 @@
                 } catch (e) {
                     grid.innerHTML = `<div class="theme-card rounded-2xl p-6 text-center col-span-full"><p class="text-red-400">Could not load deployments.</p></div>`;
                 }
-                showView('dashboard');
             };
 
             const handleNewDeploymentClick = () => {
@@ -1260,9 +1283,9 @@
                     showNotification('You have reached the maximum number of deployments for the Pro plan.', 'warning');
                     return;
                 }
+                navigateTo('repoSelection');
                 const list = document.getElementById('repos-list');
                 list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
-                showView('repoSelection');
                 try {
                     allUserRepos = await api.getRepos();
                     displayFilteredRepos('');
@@ -1298,6 +1321,7 @@
                     startCommand: null 
                 };
                 
+                navigateTo('details');
                 document.getElementById('details-repo-name').textContent = repoName;
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${repoName}</h3><p class="text-sm text-slate-400">New Deployment</p>`;
                 ['custom-domain-input', 'build-command-input', 'start-command-input'].forEach(id => document.getElementById(id).value = '');
@@ -1309,8 +1333,7 @@
                 
                 document.getElementById('cname-target-text').textContent = MAIN_APP_DOMAIN;
 
-                showView('details');
-                showTab('build-settings-tab');
+                _showTab('build-settings-tab');
                 document.getElementById('env-vars-list').innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
                 document.getElementById('logs-body').innerHTML = '<div class="text-sm font-mono text-slate-400 p-2">Ready to deploy. Configure settings and click Deploy Now.</div>';
             };
@@ -1648,7 +1671,18 @@
                     }
                     
                     document.getElementById('app-shell').classList.remove('hidden');
-                    await fetchAndRenderDashboard();
+                    
+                    const initialView = window.location.hash.substring(1) || 'dashboard';
+                    if (views[initialView]) {
+                         navigateTo(initialView, true); // Use replaceState for the initial load
+                    } else {
+                         navigateTo('dashboard', true);
+                    }
+                    
+                    if (initialView === 'dashboard') {
+                        await fetchAndRenderDashboard();
+                    }
+
 
                 } catch (e) {
                     window.location.href = '/';
@@ -1839,8 +1873,8 @@
                         if (fileItem.dataset.isdir === 'true') {
                             // Toggle folder
                             fileItem.classList.toggle('collapsed');
-                            const childrenContainer = fileItem.nextElementSibling;
-                            if (childrenContainer && childrenContainer.tagName === 'DIV') {
+                            const childrenContainer = fileItem.parentElement.querySelector('div.ml-4');
+                            if (childrenContainer) {
                                 childrenContainer.classList.toggle('hidden');
                             }
                         } else {
@@ -1888,6 +1922,14 @@
             document.addEventListener('click', (e) => {
                 if (!e.target.closest('.file-item-actions')) {
                     document.querySelectorAll('.context-menu.show').forEach(menu => menu.classList.remove('show'));
+                }
+            });
+
+            window.addEventListener('popstate', (e) => {
+                if (e.state && e.state.view) {
+                    _displayView(e.state.view);
+                } else {
+                    _displayView('dashboard'); // Fallback to dashboard
                 }
             });
 
