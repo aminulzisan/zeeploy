@@ -1063,6 +1063,16 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
     let projectRoot = path.join(REPOS_DIR, repoName);
 
+    // NEW: Clear previous logs on redeploy
+    try {
+        if (fs.existsSync(logFilePath)) {
+            fs.unlinkSync(logFilePath);
+            console.log(`Cleared previous logs for ${repoName}`);
+        }
+    } catch (err) {
+        console.error(`Could not clear log file for ${repoName}:`, err);
+    }
+
     const appendToLog = createLogAppender(logFilePath);
 
     let deployment;
@@ -1567,10 +1577,41 @@ app.get('/api/logs/:repoName', ensureApiAuthenticated, ensureEmailProvided, asyn
     }
 });
 
+// --- NEW: Log Truncation Logic ---
+const MAX_LOG_LINES = 200;
+const logQueue = {}; // Prevents race conditions on the same log file
+
+const truncateLogFile = async (logFilePath) => {
+    if (logQueue[logFilePath]) {
+        return; // Already being processed
+    }
+    logQueue[logFilePath] = true;
+
+    try {
+        const content = await fs.promises.readFile(logFilePath, 'utf-8');
+        const lines = content.split('\n');
+
+        if (lines.length > MAX_LOG_LINES) {
+            const truncatedLines = lines.slice(lines.length - MAX_LOG_LINES);
+            const newContent = truncatedLines.join('\n');
+            await fs.promises.writeFile(logFilePath, newContent, 'utf-8');
+        }
+    } catch (err) {
+        // Ignore errors like file not found, which can happen in race conditions
+        if (err.code !== 'ENOENT') {
+            console.error(`Error truncating log file ${logFilePath}:`, err);
+        }
+    } finally {
+        delete logQueue[logFilePath];
+    }
+};
+
 
 // --- Improved Log Appending Function ---
 const createLogAppender = (logFilePath) => {
     try {
+        // This ensures the file exists for the appender.
+        // The main deployment function handles clearing it.
         if (!fs.existsSync(logFilePath)) {
             fs.writeFileSync(logFilePath, '');
         }
@@ -1594,6 +1635,10 @@ const createLogAppender = (logFilePath) => {
 
         try {
             fs.appendFileSync(logFilePath, timestampedMessage + '\n');
+            // Trigger truncation, but don't wait for it to complete
+            truncateLogFile(logFilePath).catch(err => {
+                console.error("Background log truncation failed:", err);
+            });
         } catch (err) {
             console.error('Error writing to log file:', logFilePath, err);
         }
