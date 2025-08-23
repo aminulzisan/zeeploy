@@ -631,14 +631,13 @@
                                         <div class="mt-6 p-4 rounded-lg bg-slate-900/50 border border-slate-800/50">
                                             <h4 class="font-semibold text-slate-300 mb-2">How to Connect Your Domain</h4>
                                             <p class="text-sm text-slate-400 mb-4">
-                                                In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new 
-                                                <strong>CNAME</strong> record. Use your desired subdomain (e.g., 'app', 'www') as the <strong>Name/Host</strong> and point it to the <strong>Value/Target</strong> URL provided above.
+                                              In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new 
+                                              <strong>CNAME</strong> record with the name <strong>www</strong> pointing to your preview URL <strong id="instructional-preview-url" class="text-cyan-400 break-all"></strong>.
                                             </p>
                                             <img src="https://i.postimg.cc/B6zfKSQV/Screenshot-2025-08-23-162837.png" 
                                                  alt="CNAME record example" 
                                                  class="rounded-md border border-slate-700 w-full">
                                         </div>
-
                                     </div>
                                     <div class="mt-6 flex justify-end">
                                         <button id="save-domain-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save & Redeploy</button>
@@ -1115,10 +1114,23 @@
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold text-lg">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
                 
                 const cnameTarget = document.getElementById('cname-target-text');
-                if (cnameTarget && currentRepo.subdomain) {
-                    cnameTarget.textContent = `${currentRepo.subdomain}.${BASE_DOMAIN}`;
-                } else if (cnameTarget) {
-                    cnameTarget.textContent = MAIN_APP_DOMAIN;
+                const instructionalUrl = document.getElementById('instructional-preview-url');
+
+                if (currentRepo.subdomain) {
+                    const previewUrl = `${currentRepo.subdomain}.${BASE_DOMAIN}`;
+                    if (cnameTarget) {
+                        cnameTarget.textContent = previewUrl;
+                    }
+                    if (instructionalUrl) {
+                        instructionalUrl.textContent = previewUrl;
+                    }
+                } else {
+                    if (cnameTarget) {
+                        cnameTarget.textContent = MAIN_APP_DOMAIN;
+                    }
+                    if (instructionalUrl) {
+                        instructionalUrl.textContent = `your preview URL (e.g., ${MAIN_APP_DOMAIN})`;
+                    }
                 }
 
                 renderLiveUrls();
