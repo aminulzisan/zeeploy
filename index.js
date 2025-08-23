@@ -1055,13 +1055,23 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     const isManualUpload = repoUrl.startsWith('manual:');
     const repoName = isManualUpload ? repoUrl.split(':')[2] : repoUrl.split('/').pop().replace('.git', '');
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
-    let projectRoot = path.join(REPOS_DIR, repoName); // Start with the base directory
+    let projectRoot = path.join(REPOS_DIR, repoName);
 
     const appendToLog = createLogAppender(logFilePath);
 
     let deployment;
     let newProcess = null;
     const newPort = generateRandomPort();
+    
+    // Helper function for cloning, to be used for initial deploy and as a fallback
+    const cloneRepo = async () => {
+        const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
+        appendToLog(`Cloning repository from: ${repoUrl}...`);
+        
+        // Using execPromise for cleaner async/await syntax with git clone
+        await execPromise(`git clone --depth 1 ${authenticatedUrl} "${projectRoot}"`);
+        appendToLog('Repository cloned successfully.');
+    };
 
     try {
         appendToLog(`--- NEW DEPLOYMENT: ${new Date().toISOString()} ---`);
@@ -1076,12 +1086,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
                 const oldDeployment = await Deployment.findOne({ repoUrl });
                 if (oldDeployment) {
-                    if (oldDeployment.subdomain) {
-                        delete proxyCache[`${oldDeployment.subdomain}.${BASE_DOMAIN}`];
-                    }
-                    if (oldDeployment.customDomain) {
-                        delete proxyCache[oldDeployment.customDomain];
-                    }
+                    if (oldDeployment.subdomain) delete proxyCache[`${oldDeployment.subdomain}.${BASE_DOMAIN}`];
+                    if (oldDeployment.customDomain) delete proxyCache[oldDeployment.customDomain];
                 }
                 
                 await new Promise(resolve => setTimeout(resolve, 2000));
@@ -1107,20 +1113,12 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             
             const subdomain = await generateUniqueSubdomain(repoName);
             const newDeploymentData = {
-                userId: user._id,
-                repoUrl,
-                repoName,
-                subdomain,
-                buildCommand: buildCommand || null,
-                startCommand: startCommand || null,
-                status: 'deploying',
-                port: newPort,
-                source: 'github'
+                userId: user._id, repoUrl, repoName, subdomain,
+                buildCommand: buildCommand || null, startCommand: startCommand || null,
+                status: 'deploying', port: newPort, source: 'github'
             };
             
-            if (customDomain && customDomain.trim() !== '') {
-                newDeploymentData.customDomain = customDomain.trim();
-            }
+            if (customDomain && customDomain.trim() !== '') newDeploymentData.customDomain = customDomain.trim();
             
             deployment = await Deployment.create(newDeploymentData);
             appendToLog(`Deployment record created with subdomain: ${subdomain}`);
@@ -1129,8 +1127,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             
             if (customDomain && customDomain.trim() !== '') {
                 const existingDomainDeployment = await Deployment.findOne({ 
-                    customDomain: customDomain.trim(),
-                    _id: { $ne: deployment._id }
+                    customDomain: customDomain.trim(), _id: { $ne: deployment._id }
                 });
                 if (existingDomainDeployment) throw new Error(`Custom domain '${customDomain.trim()}' is already in use.`);
             }
@@ -1151,32 +1148,34 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
         appendToLog(`Found ${envVars.length} environment variables.`);
 
+        // --- MODIFIED: Efficient Git Handling ---
         if (!isManualUpload) {
-            await fs.promises.rm(projectRoot, { recursive: true, force: true }).catch(() => {});
-            appendToLog('Cleaned up existing directory.');
-            
-            const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
-            appendToLog(`Cloning repository from: ${repoUrl}...`);
-            
-            const cloneProcess = spawn('git', ['clone', '--depth', '1', authenticatedUrl, projectRoot]);
+            const projectExists = fs.existsSync(projectRoot);
 
-            cloneProcess.stdout.on('data', (data) => appendToLog(data.toString()));
-            cloneProcess.stderr.on('data', (data) => appendToLog(data.toString()));
+            if (projectExists) {
+                appendToLog('Project directory exists. Pulling latest changes...');
+                try {
+                    // Clean the repo to ensure a pristine state before pulling
+                    await execPromise('git reset --hard HEAD && git clean -fdx', { cwd: projectRoot });
+                    appendToLog('Cleaned local repository.');
+                    
+                    // Pull the latest code
+                    const { stdout, stderr } = await execPromise('git pull', { cwd: projectRoot });
+                    if (stderr) appendToLog(`Git pull stderr: ${stderr}`);
+                    if (stdout) appendToLog(`Git pull stdout: ${stdout}`);
+                    appendToLog('Successfully pulled latest changes.');
 
-            await new Promise((resolve, reject) => {
-                cloneProcess.on('close', code => {
-                    if (code === 0) {
-                        appendToLog('Repository cloned successfully.');
-                        resolve();
-                    } else {
-                        reject(new Error(`Git clone failed with exit code ${code}`));
-                    }
-                });
-                cloneProcess.on('error', err => reject(new Error(`Git clone error: ${err.message}`)));
-            });
+                } catch (gitError) {
+                    appendToLog(`Git operation failed: ${gitError.message}. Deleting directory and re-cloning as a fallback.`);
+                    await fs.promises.rm(projectRoot, { recursive: true, force: true });
+                    await cloneRepo();
+                }
+            } else {
+                appendToLog('Project directory not found. Cloning repository for the first time...');
+                await cloneRepo();
+            }
         } else {
             appendToLog('Starting deployment from manually uploaded files.');
-            // **FIX**: Check if the unzipped files are in a subdirectory
             const topLevelFiles = fs.readdirSync(projectRoot);
             if (topLevelFiles.length === 1 && fs.statSync(path.join(projectRoot, topLevelFiles[0])).isDirectory()) {
                 appendToLog(`Detected single root directory: ${topLevelFiles[0]}. Setting as project root.`);
@@ -1196,13 +1195,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             finalStartCommand = `npx serve -s -l ${newPort} ${serveDir}`;
             isStatic = true;
         } else if (!startCommand) {
-            if (detectedLanguage === 'nodejs') {
-                throw new Error("Start command is required. Try: 'npm start' or 'node server.js'");
-            } else if (detectedLanguage === 'python') {
-                throw new Error("Start command is required. Try: 'python app.py' or 'gunicorn app:app'");
-            } else {
-                throw new Error("Start command is required for this project type.");
-            }
+            if (detectedLanguage === 'nodejs') throw new Error("Start command is required. Try: 'npm start' or 'node server.js'");
+            else if (detectedLanguage === 'python') throw new Error("Start command is required. Try: 'python app.py' or 'gunicorn app:app'");
+            else throw new Error("Start command is required for this project type.");
         }
         
         deployment.language = detectedLanguage;
@@ -1241,27 +1236,18 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         };
 
         newProcess = spawn(finalStartCommand, [], { 
-            cwd: projectRoot, 
-            env: processEnv, 
-            shell: true, 
-            detached: true, 
-            stdio: ['ignore', 'pipe', 'pipe'] 
+            cwd: projectRoot, env: processEnv, shell: true, 
+            detached: true, stdio: ['ignore', 'pipe', 'pipe'] 
         });
         
-        if (!newProcess || !newProcess.pid) {
-            throw new Error('Failed to spawn application process');
-        }
+        if (!newProcess || !newProcess.pid) throw new Error('Failed to spawn application process');
 
         appendToLog(`Process started with PID: ${newProcess.pid}`);
         
         newProcess.stdout.on('data', (data) => appendToLog(data.toString()));
         newProcess.stderr.on('data', (data) => appendToLog(data.toString()));
         
-        activeDeployments[repoUrl] = { 
-            process: newProcess, 
-            port: newPort,
-            status: 'starting'
-        };
+        activeDeployments[repoUrl] = { process: newProcess, port: newPort, status: 'starting' };
 
         newProcess.on('close', async (code, signal) => {
             appendToLog(`Process exited with code ${code}, signal ${signal}`);
@@ -1288,9 +1274,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         appendToLog(`Application started. Checking health on port ${newPort}...`);
         const isHealthy = await performHealthCheck(newPort, 10, 2000); 
         
-        if (!isHealthy) {
-            throw new Error(`Application failed health check on port ${newPort}. Please check your start command and ensure your app listens on the PORT environment variable.`);
-        }
+        if (!isHealthy) throw new Error(`Application failed health check on port ${newPort}. Please check your start command and ensure your app listens on the PORT environment variable.`);
         
         deployment.status = 'running';
         await deployment.save();
@@ -1313,10 +1297,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         
         io.to(repoName).emit('deployment-success', {
             log: `🚀 Deployment successful! Your app is now live at: ${subdomainUrl}`,
-            deployment: {
-                ...deployment.toObject(),
-                subdomainUrl
-            }
+            deployment: { ...deployment.toObject(), subdomainUrl }
         });
 
         appendToLog('Deployment process completed successfully.');
@@ -1357,6 +1338,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         appendToLog('Deployment cleanup completed.');
     }
 }
+
 
 // --- Domain Management Routes ---
 app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
