@@ -571,7 +571,7 @@
                                 <div><h2 id="details-repo-name" class="text-2xl md:text-3xl font-bold text-white"></h2><div id="deploy-status-indicator" class="flex items-center text-sm mt-1"></div></div>
                                 <button id="deploy-redeploy-btn" class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center space-x-2 group"></button>
                             </div>
-                            <div class="theme-card rounded-xl p-1"><div class="tabs flex overflow-x-auto"><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="editor-tab"><i class="fas fa-edit mr-2"></i>Editor</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
+                            <div class="theme-card rounded-xl p-1"><div class="tabs flex overflow-x-auto"><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="domain-tab"><i class="fas fa-globe mr-2"></i>Domain</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="editor-tab"><i class="fas fa-edit mr-2"></i>Editor</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
                             <div id="deploy-logs-tab" class="tab-content">
                                 <div class="terminal-effect rounded-lg overflow-hidden">
                                     <div class="terminal-header flex justify-between items-center p-3">
@@ -601,14 +601,6 @@
                                     <h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-cogs text-cyan-400"></i><span>Build & Run Settings</span></h3>
                                     <div class="space-y-6">
                                         <div class="form-group">
-                                            <label for="custom-domain-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-globe text-xs opacity-70"></i><span>Custom Domain</span></label>
-                                            <div class="flex items-center space-x-2">
-                                                <input type="text" id="custom-domain-input" placeholder="e.g., app.yourdomain.com" class="input-field w-full px-4 py-3 rounded-lg">
-                                                <div id="domain-status-indicator" class="flex-shrink-0"></div>
-                                            </div>
-                                            <p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to <strong id="cname-target-text">www.zeeploy.xyz</strong>.</p>
-                                        </div>
-                                        <div class="form-group">
                                             <label for="build-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-terminal text-xs opacity-70"></i><span>Build Command</span></label>
                                             <input type="text" id="build-command-input" placeholder="e.g., npm install && npm run build" class="input-field w-full px-4 py-3 rounded-lg">
                                             <p class="mt-1 text-xs text-slate-500">Leave empty if no build step is needed</p>
@@ -617,6 +609,21 @@
                                             <label for="start-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-play text-xs opacity-70"></i><span>Start Command</span></label>
                                             <input type="text" id="start-command-input" placeholder="e.g., npm start or node dist/index.js" class="input-field w-full px-4 py-3 rounded-lg">
                                             <p class="mt-1 text-xs text-slate-500">Required to start your application</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="domain-tab" class="tab-content hidden">
+                                <div class="theme-card rounded-2xl p-6">
+                                    <h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-globe text-cyan-400"></i><span>Custom Domain</span></h3>
+                                    <div class="space-y-6">
+                                        <div class="form-group">
+                                            <label for="custom-domain-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-globe text-xs opacity-70"></i><span>Domain Name</span></label>
+                                            <div class="flex items-center space-x-2">
+                                                <input type="text" id="custom-domain-input" placeholder="e.g., app.yourdomain.com" class="input-field w-full px-4 py-3 rounded-lg">
+                                                <div id="domain-status-indicator" class="flex-shrink-0"></div>
+                                            </div>
+                                            <p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to <strong id="cname-target-text">www.zeeploy.xyz</strong>.</p>
                                         </div>
                                     </div>
                                 </div>
