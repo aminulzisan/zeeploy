@@ -964,19 +964,25 @@ async function generateUniqueSubdomain(baseName) {
     return uniqueSubdomain;
 }
 
-async function performHealthCheck(port, retries = 5, delay = 5000) {
-    for (let i = 0; i < retries; i++) {
+// MODIFIED: More patient health check with logging
+async function performHealthCheck(port, appendToLog, retries = 30, delay = 5000) {
+    for (let i = 1; i <= retries; i++) {
         try {
-            await axios.get(`http://localhost:${port}`, { timeout: 3000 });
-            return true;
+            await axios.get(`http://localhost:${port}`, { timeout: 4000 });
+            appendToLog(`Health check passed on attempt ${i}/${retries}.`);
+            return true; // Success
         } catch (error) {
-            if (i < retries - 1) {
+            if (i < retries) {
+                appendToLog(`Health check attempt ${i}/${retries} failed. Retrying in ${delay / 1000}s...`);
                 await new Promise(resolve => setTimeout(resolve, delay));
+            } else {
+                appendToLog(`Health check failed after ${retries} attempts.`);
             }
         }
     }
-    return false;
+    return false; // Failure
 }
+
 
 // --- Deployment Routes ---
 app.get('/api/deployments', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
@@ -1269,12 +1275,13 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             io.to(repoName).emit('deployment-failed', { log: `Process error: ${err.message}` });
         });
 
-        await new Promise(resolve => setTimeout(resolve, 3000));
-
-        appendToLog(`Application started. Checking health on port ${newPort}...`);
-        const isHealthy = await performHealthCheck(newPort, 10, 2000); 
+        // MODIFIED: More patient health check with logging
+        appendToLog(`Application process started. Waiting for it to bind to port ${newPort}...`);
+        const isHealthy = await performHealthCheck(newPort, appendToLog); 
         
-        if (!isHealthy) throw new Error(`Application failed health check on port ${newPort}. Please check your start command and ensure your app listens on the PORT environment variable.`);
+        if (!isHealthy) {
+            throw new Error(`Application failed health check on port ${newPort}. Please check your start command and ensure your app listens on the PORT environment variable. Review the logs for startup errors.`);
+        }
         
         deployment.status = 'running';
         await deployment.save();
