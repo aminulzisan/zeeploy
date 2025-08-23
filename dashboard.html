@@ -12,13 +12,11 @@
     <link rel="icon" href="https://i.postimg.cc/XvvmSmQY/20250822-164412.png" type="image/png">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com"></script> <!-- NOTE: For production, you should build and purge your CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/theme/dracula.min.css">
     
     <!-- Custom Styles -->
     <style>
@@ -144,7 +142,7 @@
         .log-line.deployment { border-left-color: #a78bfa; background-color: rgba(167, 139, 250, 0.1); color: #a78bfa; font-weight: bold; }
         .log-line:hover { background: rgba(255, 255, 255, 0.03); }
 
-        /* --- NEW Modern IDE Editor Styles --- */
+        /* --- Modern IDE Editor Styles --- */
         #ide-container {
             background-color: #1E1E1E;
             border-radius: 0.75rem;
@@ -338,20 +336,20 @@
             margin-bottom: 1rem;
         }
 
-        /* FIX for mobile scrolling */
+        /* Styles for CodeMirror, will be applied when it loads */
         .CodeMirror {
             position: absolute;
             top: 0;
             left: 0;
             right: 0;
             bottom: 0;
-            height: auto; /* Let absolute positioning handle height */
+            height: auto;
             background: transparent;
             font-family: 'Fira Code', monospace;
             font-size: 14px;
         }
         .CodeMirror-scroll {
-            overflow: auto !important; /* Ensure scrolling is enabled */
+            overflow: auto !important;
         }
         .CodeMirror-gutters {
             background: #1E1E1E !important;
@@ -666,7 +664,7 @@
                                         <div id="editor-wrapper">
                                              <div id="editor-placeholder">
                                                 <i class="fas fa-code"></i>
-                                                <p>Select a file from the explorer to begin editing.</p>
+                                                <p>Select a file to begin editing, or click the Editor tab again to load.</p>
                                             </div>
                                             <textarea id="code-editor"></textarea>
                                         </div>
@@ -690,16 +688,67 @@
         </div>
     </div>
 
+    <!-- Core libraries that are always needed -->
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/lib/ansi_to_html.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/javascript/javascript.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/xml/xml.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/css/css.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/python/python.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/go/go.min.js"></script>
+    
     <script>
         document.addEventListener('DOMContentLoaded', () => {
+            // --- LAZY LOADING LOGIC ---
+            let codeMirrorLoaded = false;
+            const editorTabButton = document.querySelector('button[data-tab="editor-tab"]');
+
+            const loadScript = (src) => {
+                return new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = src;
+                    script.onload = resolve;
+                    script.onerror = reject;
+                    document.body.appendChild(script);
+                });
+            };
+
+            const loadCSS = (href) => {
+                 return new Promise((resolve, reject) => {
+                    const link = document.createElement('link');
+                    link.rel = 'stylesheet';
+                    link.href = href;
+                    link.onload = resolve;
+                    link.onerror = reject;
+                    document.head.appendChild(link);
+                });
+            };
+
+            const loadCodeMirror = async () => {
+                if (codeMirrorLoaded) return;
+                
+                const placeholder = document.getElementById('editor-placeholder');
+                placeholder.innerHTML = '<i class="fas fa-spinner fa-spin"></i><p>Loading Editor...</p>';
+
+                try {
+                    await Promise.all([
+                        loadCSS("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.css"),
+                        loadCSS("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/theme/dracula.min.css")
+                    ]);
+
+                    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.js");
+                    
+                    // Load modes sequentially to ensure dependencies are met
+                    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/xml/xml.min.js");
+                    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/javascript/javascript.min.js");
+                    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/css/css.min.js");
+                    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/python/python.min.js");
+                    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/go/go.min.js");
+
+                    codeMirrorLoaded = true;
+                    initializeEditor(); // This function will now be called after loading
+                } catch (error) {
+                    console.error("Failed to load CodeMirror:", error);
+                    placeholder.innerHTML = '<i class="fas fa-exclamation-triangle"></i><p>Failed to load editor.</p>';
+                }
+            };
+
+            // --- MAIN APPLICATION LOGIC ---
             const ansiConverter = typeof AnsiToHtml !== 'undefined' ? new AnsiToHtml({
                 fg: '#E2E8F0',
                 bg: '#01050f'
@@ -727,8 +776,7 @@
                 socket = null,
                 editor = null;
 
-            // --- NEW IDE STATE MANAGEMENT ---
-            let openFiles = new Map(); // Using a Map to store file path and its tab element
+            let openFiles = new Map();
             let activeFilePath = null;
             let currentView = 'dashboard';
 
@@ -1073,7 +1121,7 @@
             };
 
             const navigateTo = (viewName, replace = false) => {
-                if (currentView === viewName && !replace) return; // Avoid pushing same state
+                if (currentView === viewName && !replace) return;
                 _displayView(viewName);
                 const state = { view: viewName };
                 const url = `#${viewName}`;
@@ -1118,19 +1166,11 @@
 
                 if (currentRepo.subdomain) {
                     const previewUrl = `${currentRepo.subdomain}.${BASE_DOMAIN}`;
-                    if (cnameTarget) {
-                        cnameTarget.textContent = previewUrl;
-                    }
-                    if (instructionalUrl) {
-                        instructionalUrl.textContent = previewUrl;
-                    }
+                    if (cnameTarget) cnameTarget.textContent = previewUrl;
+                    if (instructionalUrl) instructionalUrl.textContent = previewUrl;
                 } else {
-                    if (cnameTarget) {
-                        cnameTarget.textContent = MAIN_APP_DOMAIN;
-                    }
-                    if (instructionalUrl) {
-                        instructionalUrl.textContent = `your preview URL (e.g., ${MAIN_APP_DOMAIN})`;
-                    }
+                    if (cnameTarget) cnameTarget.textContent = MAIN_APP_DOMAIN;
+                    if (instructionalUrl) instructionalUrl.textContent = `your preview URL (e.g., ${MAIN_APP_DOMAIN})`;
                 }
 
                 renderLiveUrls();
@@ -1143,7 +1183,6 @@
                 setTimeout(connectToLogStream, 1000);
                 
                 resetIde();
-                loadEditor();
             };
 
             const _showTab = (tabId) => {
@@ -1160,8 +1199,15 @@
                 if (tabId === 'deploy-logs-tab') {
                     setTimeout(createConnectionStatusIndicator, 100);
                 }
-                if (tabId === 'editor-tab') {
-                    loadEditor();
+                if (tabId === 'editor-tab' && !codeMirrorLoaded) {
+                    loadCodeMirror().then(() => {
+                        // This ensures loadEditor logic runs after CM is fully loaded
+                        if (editor) loadEditorFileSystem();
+                    });
+                } else if (tabId === 'editor-tab' && editor) {
+                    // If already loaded, just refresh and load files
+                    setTimeout(() => editor.refresh(), 1);
+                    loadEditorFileSystem();
                 }
             };
 
@@ -1453,23 +1499,35 @@
                 });
             };
 
-            // --- NEW IDE FUNCTIONS ---
+            // --- IDE FUNCTIONS ---
+            const initializeEditor = () => {
+                if (editor) return; // Already initialized
+                editor = CodeMirror.fromTextArea(document.getElementById('code-editor'), {
+                    lineNumbers: true,
+                    theme: 'dracula',
+                    mode: 'javascript'
+                });
+                // After initializing, load the file system for the current view
+                loadEditorFileSystem();
+            };
 
             const resetIde = () => {
                 openFiles.clear();
                 activeFilePath = null;
                 document.getElementById('editor-tabs').innerHTML = '';
-                document.getElementById('editor-placeholder').style.display = 'flex';
+                const placeholder = document.getElementById('editor-placeholder');
+                if (placeholder) {
+                    placeholder.style.display = 'flex';
+                    placeholder.innerHTML = '<i class="fas fa-code"></i><p>Select a file from the explorer to begin editing.</p>';
+                }
                 if(editor) editor.setValue('');
             }
 
-            const loadEditor = async () => {
+            const loadEditorFileSystem = async () => {
                 if (!editor) {
-                    editor = CodeMirror.fromTextArea(document.getElementById('code-editor'), {
-                        lineNumbers: true,
-                        theme: 'dracula',
-                        mode: 'javascript'
-                    });
+                    // This can happen if the tab is switched before CM is loaded.
+                    // The `showTab` function will handle calling this again after load.
+                    return;
                 }
                 const fileTreeContainer = document.getElementById('file-tree-container');
                 fileTreeContainer.innerHTML = '<p class="text-slate-400 p-2">Loading files...</p>';
@@ -1534,12 +1592,10 @@
 
                 document.getElementById('editor-placeholder').style.display = 'none';
 
-                // Update active state in tabs
                 document.querySelectorAll('.editor-tab').forEach(t => t.classList.remove('active'));
                 const activeTab = openFiles.get(filePath);
                 if (activeTab) activeTab.classList.add('active');
 
-                // Update active state in file tree
                 document.querySelectorAll('.file-tree-item.active').forEach(el => el.classList.remove('active'));
                 const activeTreeItem = document.querySelector(`.file-tree-item[data-path="${filePath}"]`);
                 if (activeTreeItem) activeTreeItem.classList.add('active');
@@ -1581,8 +1637,7 @@
                     setActiveFile(filePath);
                 }
                 
-                // Auto-hide sidebar on smaller screens
-                if (window.innerWidth < 768) { // Tailwind's `md` breakpoint
+                if (window.innerWidth < 768) {
                     document.getElementById('ide-container').classList.add('sidebar-hidden');
                 }
             };
@@ -1603,13 +1658,10 @@
             const handleCreateItem = async (type) => {
                 if (!currentRepo) return;
 
-                const parentPath = ''; // For now, create in root.
-
+                const parentPath = '';
                 const itemName = prompt(`Enter the name for the new ${type}:`);
 
-                if (!itemName || itemName.trim() === '') {
-                    return; // User cancelled or entered empty name
-                }
+                if (!itemName || itemName.trim() === '') return;
 
                 if (/[<>:"/\\|?*]/.test(itemName)) {
                     showNotification(`Invalid characters in ${type} name.`, 'error');
@@ -1626,8 +1678,7 @@
                         await api.createFolder(currentRepo.repoName, newPath);
                         showNotification('Folder created successfully!', 'success');
                     }
-                    // Refresh the file tree to show the new item
-                    loadEditor();
+                    loadEditorFileSystem();
                 } catch (error) {
                     showNotification(`Error creating ${type}: ${error.message}`, 'error');
                 }
@@ -1643,12 +1694,11 @@
                             await api.deleteItem(currentRepo.repoName, itemPath);
                             showNotification(`${itemType} deleted successfully!`, 'success');
                             
-                            // If the deleted item was an open file, close its tab
                             if (openFiles.has(itemPath)) {
                                 handleCloseFile(itemPath);
                             }
 
-                            loadEditor(); // Refresh file tree
+                            loadEditorFileSystem();
                         } catch (error) {
                             showNotification(`Error deleting ${itemType}: ${error.message}`, 'error');
                         }
@@ -1657,7 +1707,7 @@
             };
 
             const saveFile = async () => {
-                if (!activeFilePath) return;
+                if (!activeFilePath || !editor) return;
                 const saveBtn = document.getElementById('save-file-btn');
                 saveBtn.disabled = true;
                 saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Saving...';
@@ -1714,7 +1764,7 @@
                     if (initialView.startsWith('details')) {
                         const savedRepoName = sessionStorage.getItem('currentRepoName');
                         if (savedRepoName) {
-                            await fetchAndRenderDashboard(); // Fetch all deployments first
+                            await fetchAndRenderDashboard();
                             const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
                             if (deploymentToLoad) {
                                 showDetailsView(deploymentToLoad);
@@ -1731,8 +1781,6 @@
                             await fetchAndRenderDashboard();
                         }
                     }
-
-
                 } catch (e) {
                     window.location.href = '/';
                 }
@@ -1894,7 +1942,7 @@
                 }},
                 { id: 'create-project-cancel-btn', event: 'click', handler: () => hideModal(createProjectModal) },
                 
-                // --- NEW IDE EVENT LISTENERS ---
+                // IDE EVENT LISTENERS
                 { id: 'file-tree-container', event: 'click', handler: (e) => {
                     const itemInfo = e.target.closest('.file-item-info');
                     const menuBtn = e.target.closest('.context-menu-btn');
@@ -1924,14 +1972,10 @@
                     
                     if (itemInfo && fileItem) {
                         if (fileItem.dataset.isdir === 'true') {
-                            // Toggle folder
                             fileItem.classList.toggle('collapsed');
                             const childrenContainer = fileItem.parentElement.querySelector('div.ml-4');
-                            if (childrenContainer) {
-                                childrenContainer.classList.toggle('hidden');
-                            }
+                            if (childrenContainer) childrenContainer.classList.toggle('hidden');
                         } else {
-                            // Open file
                             handleOpenFile(fileItem.dataset.path);
                         }
                     }
@@ -1941,22 +1985,18 @@
                     if (closeBtn) {
                         const tab = closeBtn.parentElement;
                         handleCloseFile(tab.dataset.path);
-                        e.stopPropagation(); // Prevent tab selection when closing
+                        e.stopPropagation();
                         return;
                     }
                     const tab = e.target.closest('.editor-tab');
-                    if (tab) {
-                        setActiveFile(tab.dataset.path);
-                    }
+                    if (tab) setActiveFile(tab.dataset.path);
                 }},
                 { id: 'toggle-sidebar-btn', event: 'click', handler: () => {
                     document.getElementById('ide-container').classList.toggle('sidebar-hidden');
                 }},
                 { id: 'save-file-btn', event: 'click', handler: saveFile },
                 { id: 'download-zip-btn', event: 'click', handler: () => {
-                    if (currentRepo) {
-                        window.location.href = api.downloadZip(currentRepo.repoName);
-                    }
+                    if (currentRepo) window.location.href = api.downloadZip(currentRepo.repoName);
                 }},
                 { id: 'new-file-btn', event: 'click', handler: () => handleCreateItem('file') },
                 { id: 'new-folder-btn', event: 'click', handler: () => handleCreateItem('folder') },
@@ -1964,14 +2004,11 @@
 
             eventListeners.forEach(({ id, event, handler }) => {
                 const element = document.getElementById(id);
-                if (element) {
-                    element.addEventListener(event, handler);
-                }
+                if (element) element.addEventListener(event, handler);
             });
             
             document.querySelectorAll('.tab-button').forEach(tab => tab.addEventListener('click', () => showTab(tab.dataset.tab)));
             
-            // Close context menu when clicking elsewhere
             document.addEventListener('click', (e) => {
                 if (!e.target.closest('.file-item-actions')) {
                     document.querySelectorAll('.context-menu.show').forEach(menu => menu.classList.remove('show'));
