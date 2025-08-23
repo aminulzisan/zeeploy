@@ -144,22 +144,59 @@
         .log-line.deployment { border-left-color: #a78bfa; background-color: rgba(167, 139, 250, 0.1); color: #a78bfa; font-weight: bold; }
         .log-line:hover { background: rgba(255, 255, 255, 0.03); }
 
-        .CodeMirror {
-            height: 100%;
-            background: #01050f;
-            font-family: 'Fira Code', monospace;
+        /* --- NEW IDE STYLES --- */
+        .ide-container {
+            background: #1e1e1e; /* Darker IDE background */
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            height: 75vh;
+        }
+        .file-explorer {
+            background: #161616;
+        }
+        .file-explorer-header, .editor-header {
+            background: #2a2a2a;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         }
         .file-tree-item {
             cursor: pointer;
-            padding: 4px 8px;
+            padding: 6px 12px;
             border-radius: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
         }
         .file-tree-item:hover {
-            background-color: rgba(255, 255, 255, 0.1);
+            background-color: rgba(255, 255, 255, 0.05);
         }
         .file-tree-item.active {
             background-color: rgba(167, 139, 250, 0.2);
+            color: #fff;
         }
+        .file-tree-item .fa-folder, .file-tree-item .fa-folder-open {
+            color: #a78bfa;
+        }
+        .file-tree-item .fa-file-code { color: #60a5fa; }
+        .file-tree-item .fa-file-alt { color: #a3a3a3; }
+        .file-tree-item .fa-file-image { color: #f472b6; }
+        .file-tree-item .fa-python { color: #34d399; }
+        .folder-content {
+            display: none;
+            padding-left: 1rem;
+        }
+        .folder-item.open > .folder-content {
+            display: block;
+        }
+        .folder-item > .file-tree-item .fa-folder-open { display: none; }
+        .folder-item.open > .file-tree-item .fa-folder { display: none; }
+        .folder-item.open > .file-tree-item .fa-folder-open { display: inline-block; }
+
+        .CodeMirror {
+            height: 100%;
+            background: #1e1e1e;
+            font-family: 'Fira Code', monospace;
+        }
+        /* --- END IDE STYLES --- */
     </style>
 </head>
 
@@ -402,17 +439,25 @@
                             </div>
                             <div id="vars-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div><form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3"><div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-2"><button type="submit" class="btn-secondary text-white w-full px-4 py-3 rounded-lg font-semibold"><i class="fas fa-plus mr-1"></i> Add</button></div></form></div></div>
                             <div id="editor-tab" class="tab-content hidden">
-                                <div class="theme-card rounded-2xl p-6 h-[70vh] flex">
-                                    <div class="w-1/4 pr-4 border-r border-slate-700 overflow-y-auto">
-                                        <h3 class="text-lg font-semibold mb-4">Files</h3>
-                                        <div id="file-tree"></div>
-                                    </div>
-                                    <div class="w-3/4 pl-4 flex flex-col">
-                                        <div class="flex-grow relative">
-                                            <textarea id="code-editor"></textarea>
+                                <div class="ide-container rounded-2xl overflow-hidden flex flex-col">
+                                    <div class="flex-grow flex min-h-0">
+                                        <div class="w-1/4 lg:w-1/5 file-explorer flex flex-col">
+                                            <div class="file-explorer-header p-3 font-semibold text-lg">
+                                                Files
+                                            </div>
+                                            <div id="file-tree" class="flex-grow overflow-y-auto p-2"></div>
                                         </div>
-                                        <div class="mt-4 flex justify-end">
-                                            <button id="save-file-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save Changes</button>
+                                        <div class="w-3/4 lg:w-4/5 flex flex-col">
+                                            <div class="editor-header p-3 flex justify-between items-center">
+                                                <div id="editor-file-info" class="flex items-center gap-2 text-slate-300">
+                                                    <i class="fas fa-file"></i>
+                                                    <span>Select a file to begin editing</span>
+                                                </div>
+                                                <button id="save-file-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold text-sm">Save Changes</button>
+                                            </div>
+                                            <div class="flex-grow relative">
+                                                <textarea id="code-editor"></textarea>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -1142,7 +1187,14 @@
                         theme: 'dracula',
                         mode: 'javascript'
                     });
+                } else {
+                    editor.setValue(''); // Clear previous content
                 }
+
+                const fileInfo = document.getElementById('editor-file-info');
+                fileInfo.innerHTML = '<i class="fas fa-file"></i><span>Select a file to begin editing</span>';
+                currentOpenFile = null;
+
                 const fileTreeContainer = document.getElementById('file-tree');
                 fileTreeContainer.innerHTML = '<p class="text-slate-400">Loading files...</p>';
                 try {
@@ -1153,21 +1205,51 @@
                 }
             };
 
+            const getFileIcon = (filename) => {
+                const ext = filename.split('.').pop().toLowerCase();
+                switch (ext) {
+                    case 'py': return 'fab fa-python';
+                    case 'js': return 'fab fa-js-square';
+                    case 'html': return 'fab fa-html5';
+                    case 'css': return 'fab fa-css3-alt';
+                    case 'json': return 'fas fa-file-code';
+                    case 'md': return 'fab fa-markdown';
+                    case 'txt':
+                    case 'log': return 'fas fa-file-alt';
+                    case 'png':
+                    case 'jpg':
+                    case 'jpeg':
+                    case 'gif':
+                    case 'svg': return 'fas fa-file-image';
+                    default: return 'fas fa-file';
+                }
+            };
+
             const renderFileTree = (nodes, container) => {
                 container.innerHTML = '';
                 const ul = document.createElement('ul');
                 nodes.forEach(node => {
                     const li = document.createElement('li');
-                    li.className = 'ml-4';
+                    li.className = node.isDirectory ? 'folder-item' : 'file-item';
+                    
                     const item = document.createElement('div');
                     item.className = 'file-tree-item';
-                    item.textContent = `${node.isDirectory ? '📁' : '📄'} ${node.name}`;
                     item.dataset.path = node.path;
                     item.dataset.isdir = node.isDirectory;
+                    
+                    let iconClass = '';
+                    if (node.isDirectory) {
+                        iconClass = 'fas fa-folder';
+                    } else {
+                        iconClass = getFileIcon(node.name);
+                    }
+                    
+                    item.innerHTML = `<i class="${iconClass}"></i><i class="fas fa-folder-open"></i><span>${node.name}</span>`;
                     li.appendChild(item);
+
                     if (node.isDirectory && node.children.length > 0) {
                         const childrenContainer = document.createElement('div');
-                        childrenContainer.className = 'ml-4';
+                        childrenContainer.className = 'folder-content';
                         renderFileTree(node.children, childrenContainer);
                         li.appendChild(childrenContainer);
                     }
@@ -1176,7 +1258,7 @@
                 container.appendChild(ul);
             };
 
-            const openFile = async (filePath) => {
+            const openFile = async (filePath, fileName) => {
                 try {
                     const content = await api.getFileContent(currentRepo.repoName, filePath);
                     currentOpenFile = filePath;
@@ -1190,6 +1272,10 @@
                         case 'go': mode = 'go'; break;
                     }
                     editor.setOption('mode', mode);
+                    
+                    const fileInfo = document.getElementById('editor-file-info');
+                    fileInfo.innerHTML = `<i class="${getFileIcon(fileName)}"></i><span>${fileName}</span>`;
+
                 } catch (error) {
                     showNotification('Error opening file', 'error');
                 }
@@ -1401,10 +1487,18 @@
                 { id: 'create-project-cancel-btn', event: 'click', handler: () => hideModal(createProjectModal) },
                 { id: 'file-tree', event: 'click', handler: (e) => {
                     const item = e.target.closest('.file-tree-item');
-                    if (item && item.dataset.isdir === 'false') {
+                    if (!item) return;
+
+                    const isDir = item.dataset.isdir === 'true';
+                    const path = item.dataset.path;
+                    const name = item.querySelector('span').textContent;
+                    
+                    if (isDir) {
+                        item.parentElement.classList.toggle('open');
+                    } else {
                         document.querySelectorAll('.file-tree-item.active').forEach(el => el.classList.remove('active'));
                         item.classList.add('active');
-                        openFile(item.dataset.path);
+                        openFile(path, name);
                     }
                 }},
                 { id: 'save-file-btn', event: 'click', handler: saveFile }
