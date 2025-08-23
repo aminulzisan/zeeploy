@@ -415,8 +415,8 @@ async (accessToken, refreshToken, profile, done) => {
 }));
 
 passport.use(new GoogleStrategy({
-    clientID: process.env.GOOGLE_CLIENT_ID || 'REDACTED',
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'REDACTED',
+    clientID: process.env.GOOGLE_CLIENT_ID || 'YOUR_GOOGLE_CLIENT_ID',
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'YOUR_GOOGLE_CLIENT_SECRET',
     callbackURL: `https://${MAIN_APP_DOMAIN}/auth/google/callback`
 },
 async (accessToken, refreshToken, profile, done) => {
@@ -1055,7 +1055,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     const isManualUpload = repoUrl.startsWith('manual:');
     const repoName = isManualUpload ? repoUrl.split(':')[2] : repoUrl.split('/').pop().replace('.git', '');
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
-    const cloneDir = path.join(REPOS_DIR, repoName);
+    let projectRoot = path.join(REPOS_DIR, repoName); // Start with the base directory
 
     const appendToLog = createLogAppender(logFilePath);
 
@@ -1152,13 +1152,13 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         appendToLog(`Found ${envVars.length} environment variables.`);
 
         if (!isManualUpload) {
-            await fs.promises.rm(cloneDir, { recursive: true, force: true }).catch(() => {});
+            await fs.promises.rm(projectRoot, { recursive: true, force: true }).catch(() => {});
             appendToLog('Cleaned up existing directory.');
             
             const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
             appendToLog(`Cloning repository from: ${repoUrl}...`);
             
-            const cloneProcess = spawn('git', ['clone', '--depth', '1', authenticatedUrl, cloneDir]);
+            const cloneProcess = spawn('git', ['clone', '--depth', '1', authenticatedUrl, projectRoot]);
 
             cloneProcess.stdout.on('data', (data) => appendToLog(data.toString()));
             cloneProcess.stderr.on('data', (data) => appendToLog(data.toString()));
@@ -1176,9 +1176,15 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             });
         } else {
             appendToLog('Starting deployment from manually uploaded files.');
+            // **FIX**: Check if the unzipped files are in a subdirectory
+            const topLevelFiles = fs.readdirSync(projectRoot);
+            if (topLevelFiles.length === 1 && fs.statSync(path.join(projectRoot, topLevelFiles[0])).isDirectory()) {
+                appendToLog(`Detected single root directory: ${topLevelFiles[0]}. Setting as project root.`);
+                projectRoot = path.join(projectRoot, topLevelFiles[0]);
+            }
         }
         
-        const detectedLanguage = await detectLanguage(cloneDir);
+        const detectedLanguage = await detectLanguage(projectRoot);
         appendToLog(`Detected language: ${detectedLanguage}`);
         
         let finalStartCommand = startCommand;
@@ -1206,7 +1212,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         
         if (buildCommand && buildCommand.trim() !== '') {
             appendToLog(`Running build command: ${buildCommand}`);
-            const buildProcess = spawn(buildCommand, { cwd: cloneDir, shell: true });
+            const buildProcess = spawn(buildCommand, { cwd: projectRoot, shell: true });
             
             buildProcess.stdout.on('data', (data) => appendToLog(data.toString()));
             buildProcess.stderr.on('data', (data) => appendToLog(data.toString()));
@@ -1235,7 +1241,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         };
 
         newProcess = spawn(finalStartCommand, [], { 
-            cwd: cloneDir, 
+            cwd: projectRoot, 
             env: processEnv, 
             shell: true, 
             detached: true, 
