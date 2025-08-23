@@ -411,8 +411,8 @@ async (accessToken, refreshToken, profile, done) => {
 }));
 
 passport.use(new GoogleStrategy({
-    clientID: process.env.GOOGLE_CLIENT_ID || 'YOUR_GOOGLE_CLIENT_ID',
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'YOUR_GOOGLE_CLIENT_SECRET',
+    clientID: process.env.GOOGLE_CLIENT_ID || 'REDACTED',
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'REDACTED',
     callbackURL: `https://${MAIN_APP_DOMAIN}/auth/google/callback`
 },
 async (accessToken, refreshToken, profile, done) => {
@@ -1779,3 +1779,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
