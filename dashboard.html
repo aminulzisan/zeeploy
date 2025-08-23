@@ -1375,11 +1375,17 @@
                             body: formData
                         });
 
-                        const result = await response.json();
-
                         if (!response.ok) {
-                            throw new Error(result.error || 'Upload failed');
+                            let errorResult;
+                            try {
+                                errorResult = await response.json();
+                            } catch (jsonError) {
+                                throw new Error(`Upload failed with status: ${response.status}`);
+                            }
+                            throw new Error(errorResult.error || 'Upload failed');
                         }
+
+                        const result = await response.json();
                         
                         showNotification('Project uploaded successfully!', 'success');
                         hideModal(manualUploadModal);
