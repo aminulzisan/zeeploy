@@ -629,12 +629,16 @@
                                             <p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to <strong id="cname-target-text">www.zeeploy.xyz</strong>.</p>
                                         </div>
                                         <div class="mt-6 p-4 rounded-lg bg-slate-900/50 border border-slate-800/50">
-                                            <h4 class="font-semibold text-slate-300 mb-2">How to Connect Your Domain</h4>
-                                            <p class="text-sm text-slate-400 mb-4">
-                                                In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new CNAME record pointing to your preview URL.
-                                            </p>
-                                            <img src="https://i.postimg.cc/dQnTggNS/Screenshot-2025-08-23-162015.png" alt="CNAME record example" class="rounded-md border border-slate-700 w-full">
-                                        </div>
+  <h4 class="font-semibold text-slate-300 mb-2">How to Connect Your Domain</h4>
+  <p class="text-sm text-slate-400 mb-4">
+    In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new 
+    <strong>CNAME</strong> record with the name <code>www</code> pointing to your preview URL.
+  </p>
+  <img src="https://i.postimg.cc/B6zfKSQV/Screenshot-2025-08-23-162837.png" 
+       alt="CNAME record example" 
+       class="rounded-md border border-slate-700 w-full">
+</div>
+
                                     </div>
                                     <div class="mt-6 flex justify-end">
                                         <button id="save-domain-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save & Redeploy</button>
