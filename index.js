@@ -1096,8 +1096,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         deployment = await Deployment.findOne({ repoUrl, userId: user._id });
 
        if (!deployment) {
-            // This case should not happen for manual uploads as the record is created on upload
-            if (isManualUpload) throw new Error('Manual deployment record not found.');
+            if (isManualUpload) throw new Error('Manual deployment record not found. This should not happen.');
             
             appendToLog('Creating new deployment record...');
             
