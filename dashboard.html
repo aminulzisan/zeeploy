@@ -184,6 +184,20 @@
             font-weight: 600;
         }
 
+        .sidebar-action-btn {
+            background: none;
+            border: none;
+            color: #A0AEC0;
+            cursor: pointer;
+            padding: 0.3rem;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+        .sidebar-action-btn:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+
         #file-tree-container {
             padding: 0.5rem;
             overflow-y: auto;
@@ -559,6 +573,14 @@
                                     <aside id="file-sidebar">
                                         <div class="sidebar-header">
                                             <h3>Explorer</h3>
+                                             <div class="space-x-1">
+                                                <button id="new-file-btn" title="New File" class="sidebar-action-btn">
+                                                    <i class="fas fa-file-plus"></i>
+                                                </button>
+                                                <button id="new-folder-btn" title="New Folder" class="sidebar-action-btn">
+                                                    <i class="fas fa-folder-plus"></i>
+                                                </button>
+                                            </div>
                                         </div>
                                         <div id="file-tree-container"></div>
                                     </aside>
@@ -675,7 +697,7 @@
                         try {
                             errorData = await res.json();
                         } catch (e) {
-                            throw new Error(`HTTP error! Status: ${res.status}`);
+                           errorData = { error: `HTTP error! Status: ${res.status}` };
                         }
                         throw new Error(errorData.error || `HTTP error! Status: ${res.status}`);
                     }
@@ -721,7 +743,16 @@
                     headers: { 'Content-Type': 'text/plain' },
                     body: content
                 }),
-                // The backend should handle creating and serving the zip file at this endpoint.
+                createFile: (repoName, newPath) => apiFetch(`/api/files/${repoName}/new-file`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ newPath })
+                }),
+                createFolder: (repoName, newPath) => apiFetch(`/api/files/${repoName}/new-folder`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ newPath })
+                }),
                 downloadZip: (repoName) => `/api/download/${repoName}`
             };
 
@@ -1437,6 +1468,39 @@
                 }
             };
 
+            const handleCreateItem = async (type) => {
+                if (!currentRepo) return;
+
+                const parentPath = ''; // For now, create in root.
+
+                const itemName = prompt(`Enter the name for the new ${type}:`);
+
+                if (!itemName || itemName.trim() === '') {
+                    return; // User cancelled or entered empty name
+                }
+
+                if (/[<>:"/\\|?*]/.test(itemName)) {
+                    showNotification(`Invalid characters in ${type} name.`, 'error');
+                    return;
+                }
+
+                const newPath = parentPath ? `${parentPath}/${itemName}` : itemName;
+
+                try {
+                    if (type === 'file') {
+                        await api.createFile(currentRepo.repoName, newPath);
+                        showNotification('File created successfully!', 'success');
+                    } else {
+                        await api.createFolder(currentRepo.repoName, newPath);
+                        showNotification('Folder created successfully!', 'success');
+                    }
+                    // Refresh the file tree to show the new item
+                    loadEditor();
+                } catch (error) {
+                    showNotification(`Error creating ${type}: ${error.message}`, 'error');
+                }
+            };
+
             const saveFile = async () => {
                 if (!activeFilePath) return;
                 const saveBtn = document.getElementById('save-file-btn');
@@ -1676,7 +1740,9 @@
                     if (currentRepo) {
                         window.location.href = api.downloadZip(currentRepo.repoName);
                     }
-                }}
+                }},
+                { id: 'new-file-btn', event: 'click', handler: () => handleCreateItem('file') },
+                { id: 'new-folder-btn', event: 'click', handler: () => handleCreateItem('folder') },
             ];
 
             eventListeners.forEach(({ id, event, handler }) => {
