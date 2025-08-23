@@ -1372,43 +1372,68 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensureEmai
         if (!deployment) {
             return res.status(404).json({ error: 'Deployment not found.' });
         }
+        
+        const previewUrl = `${deployment.subdomain}.${BASE_DOMAIN}`;
 
-        if (customDomain && !/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(customDomain)) {
-            return res.status(400).json({ error: 'Invalid domain format provided.' });
-        }
+        if (customDomain && customDomain.trim() !== '') {
+            const trimmedDomain = customDomain.trim();
+            if (!/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmedDomain)) {
+                return res.status(400).json({ error: 'Invalid domain format provided.' });
+            }
 
-        if (customDomain) {
             const existingDeployment = await Deployment.findOne({ 
-                customDomain: customDomain.trim(),
+                customDomain: trimmedDomain,
                 _id: { $ne: deployment._id }
             });
             if (existingDeployment) {
                 return res.status(409).json({ error: 'This domain is already in use by another deployment.' });
             }
-        }
-
-        const oldDomain = deployment.customDomain;
-        deployment.customDomain = customDomain || null;
-        await deployment.save();
-        
-        if (customDomain && customDomain !== oldDomain && req.user.email) {
-            const { subject, html } = EmailTemplates.domainConnected(req.user.username, deployment.repoName, customDomain);
-            await sendEmail({ to: req.user.email, subject, html });
-        }
-
-        res.json({ 
-            message: customDomain ? `Custom domain set to ${customDomain}` : 'Custom domain removed',
-            deployment: {
-                ...deployment.toObject(),
-                subdomainUrl: `https://${deployment.subdomain}.${BASE_DOMAIN}`
+            
+            // *** NEW: CNAME Validation Logic ***
+            try {
+                const cnameRecords = await dnsPromises.resolveCname(trimmedDomain);
+                if (!cnameRecords.includes(previewUrl) && !cnameRecords.includes(MAIN_APP_DOMAIN)) {
+                     return res.status(400).json({ error: `CNAME record for ${trimmedDomain} does not point to ${previewUrl}.` });
+                }
+            } catch (error) {
+                 return res.status(400).json({ error: `Could not verify CNAME record for ${trimmedDomain}. Please ensure it is set up correctly.` });
             }
-        });
+            
+            const oldDomain = deployment.customDomain;
+            deployment.customDomain = trimmedDomain;
+            await deployment.save();
+            
+            if (trimmedDomain !== oldDomain && req.user.email) {
+                const { subject, html } = EmailTemplates.domainConnected(req.user.username, deployment.repoName, trimmedDomain);
+                await sendEmail({ to: req.user.email, subject, html });
+            }
+            
+            res.json({ 
+                message: `Custom domain set to ${trimmedDomain}`,
+                deployment: {
+                    ...deployment.toObject(),
+                    subdomainUrl: `https://${deployment.subdomain}.${BASE_DOMAIN}`
+                }
+            });
+
+        } else { // Removing domain
+            deployment.customDomain = null;
+            await deployment.save();
+            res.json({ 
+                message: 'Custom domain removed',
+                deployment: {
+                    ...deployment.toObject(),
+                    subdomainUrl: `https://${deployment.subdomain}.${BASE_DOMAIN}`
+                }
+            });
+        }
 
     } catch (error) {
         console.error('Error setting custom domain:', error);
         res.status(500).json({ error: 'Failed to set custom domain.' });
     }
 });
+
 
 app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
