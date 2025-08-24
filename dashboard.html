@@ -434,6 +434,8 @@
                 <div class="text-center mb-6"><span class="text-4xl font-bold">$3</span><span class="text-slate-400">/ month</span></div>
                 <div class="flex flex-col items-center space-y-4">
                     <button id="subscribe-now-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">Subscribe Now</button>
+                    <!-- ADDED MANUAL UPGRADE BUTTON -->
+                    <a href="https://t.me/aminulzisan" target="_blank" class="btn-secondary text-white w-full py-3 rounded-lg font-semibold text-lg text-center">Upgrade Manually</a>
                     <button id="subscription-cancel-btn" class="text-slate-400 hover:text-white transition-colors">Maybe later</button>
                 </div>
             </div>
@@ -687,6 +689,11 @@
             </main>
         </div>
     </div>
+
+    <!-- ADDED SUPPORT ICON -->
+    <a id="support-icon" href="https://t.me/aminulzisan" target="_blank" class="hidden fixed bottom-6 right-6 bg-gradient-to-r from-cyan-500 to-blue-500 text-white w-14 h-14 rounded-full flex items-center justify-center shadow-lg transform hover:scale-110 transition-transform z-40" title="Contact Support">
+        <i class="fas fa-headset text-2xl"></i>
+    </a>
 
     <!-- Core libraries that are always needed -->
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
@@ -1153,6 +1160,16 @@
                     views.dashboard.classList.remove('hidden'); // Fallback
                 }
                 
+                // ADDED: Logic to show/hide support icon
+                const supportIcon = document.getElementById('support-icon');
+                if (supportIcon) {
+                    if (viewName === 'dashboard') {
+                        supportIcon.classList.remove('hidden');
+                    } else {
+                        supportIcon.classList.add('hidden');
+                    }
+                }
+
                 currentView = viewName;
                 loadingIndicator.classList.add('hidden');
             };
