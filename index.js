@@ -486,6 +486,12 @@ app.get('/', (req, res) => {
 app.get('/dashboard', ensureAuthenticated, (req, res) => {
     res.sendFile(path.join(__dirname, 'dashboard.html'));
 });
+
+// ADDED: Confirmation page route
+app.get('/confirmation', ensureAuthenticated, (req, res) => {
+    res.sendFile(path.join(__dirname, 'confirmation.html'));
+});
+
 app.get('/map.xml', (req, res) => {
   res.type('application/xml');
   res.sendFile(path.join(__dirname, 'map.xml'));
@@ -857,12 +863,15 @@ app.post('/api/create-invoice', ensureApiAuthenticated, ensureEmailProvided, asy
     try {
         const orderId = `sub-${req.user.id}-${Date.now()}`;
         const ipnCallbackUrl = `https://${req.get('host')}/api/nowpayments-webhook`;
+        // MODIFIED: Added success_url
+        const successUrl = `https://${req.get('host')}/confirmation`;
 
         const invoiceData = {
             price_amount: 3.00,
             price_currency: 'usd',
             order_id: orderId,
             ipn_callback_url: ipnCallbackUrl,
+            success_url: successUrl, // Redirect here on successful payment
         };
 
         const response = await axios.post(`${NOWPAYMENTS_API_URL}/invoice`, invoiceData, {
