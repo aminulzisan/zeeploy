@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Subscription Confirmed | Zeeploy</title>
+    <meta name="description" content="Your subscription to Zeeploy Pro has been successfully confirmed. Welcome aboard!">
+    <meta name="robots" content="noindex, nofollow">
+
+    <link rel="icon" href="https://i.postimg.cc/XvvmSmQY/20250822-164412.png" type="image/png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --background-start-rgb: 10, 10, 10;
+            --background-end-rgb: 23, 21, 35;
+            --glow-color-1: rgba(167, 139, 250, 0.15);
+            --glow-color-2: rgba(244, 114, 182, 0.15);
+            --border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        html, body {
+            height: 100%;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: rgb(var(--background-start-rgb));
+            background-image: linear-gradient(180deg, rgb(var(--background-start-rgb)) 0%, rgb(var(--background-end-rgb)) 100%);
+            color: #E2E8F0;
+        }
+        
+        h1, h2, h3, h4, h5, h6 {
+            font-family: 'Prompt', sans-serif;
+        }
+
+        .gradient-text {
+            background: linear-gradient(90deg, #A78BFA, #F472B6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .aurora-background {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            overflow: hidden;
+            z-index: -1;
+        }
+
+        .aurora-shape {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.3;
+        }
+
+        .shape1 {
+            width: 600px;
+            height: 600px;
+            background: var(--glow-color-1);
+            top: -20%;
+            left: -10%;
+            animation: move-aurora 20s infinite alternate;
+        }
+
+        .shape2 {
+            width: 500px;
+            height: 500px;
+            background: var(--glow-color-2);
+            top: 20%;
+            right: -15%;
+            animation: move-aurora 25s infinite alternate-reverse;
+        }
+        
+        @keyframes move-aurora {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            100% { transform: translate(100px, 150px) rotate(30deg); }
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.02);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-primary {
+            background: linear-gradient(90deg, #8B5CF6, #EC4899);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn-primary .shine {
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: rgba(255, 255, 255, 0.2);
+            transform: rotate(45deg);
+            transition: all 0.5s ease;
+            opacity: 0;
+        }
+        
+        .btn-primary:hover .shine {
+            left: 100%;
+            opacity: 1;
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 0 25px rgba(139, 92, 246, 0.6);
+            transform: scale(1.05);
+        }
+
+        .fade-in-up {
+            opacity: 0;
+            transform: translateY(30px);
+            animation: fadeInUp 0.8s ease-out forwards;
+        }
+
+        @keyframes fadeInUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col items-center justify-center p-6">
+    <div class="aurora-background">
+        <div class="aurora-shape shape1"></div>
+        <div class="aurora-shape shape2"></div>
+    </div>
+
+    <main class="text-center relative z-10">
+        <div class="glass-card p-8 md:p-12 rounded-2xl max-w-2xl mx-auto">
+            <div class="fade-in-up">
+                <div class="w-24 h-24 mx-auto mb-6 rounded-full bg-emerald-500/10 flex items-center justify-center border-2 border-emerald-500">
+                    <i class="fas fa-check text-5xl text-emerald-400"></i>
+                </div>
+            </div>
+            <h1 class="text-3xl md:text-5xl font-extrabold text-white leading-tight mb-4 fade-in-up" style="animation-delay: 0.2s;">
+                <span class="gradient-text">Payment Successful!</span>
+            </h1>
+            <p class="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto mb-8 fade-in-up" style="animation-delay: 0.4s;">
+                Welcome to Zeeploy Pro! Your subscription is now active. You can now access all the premium features.
+            </p>
+            <div class="fade-in-up" style="animation-delay: 0.6s;">
+                <a href="/dashboard" class="btn-primary text-white font-bold px-8 py-4 rounded-xl text-lg inline-flex items-center justify-center">
+                    <span>Go to Your Dashboard</span>
+                    <i class="fas fa-arrow-right ml-3"></i>
+                    <span class="shine"></span>
+                </a>
+            </div>
+        </div>
+        <div class="mt-8 text-slate-500 fade-in-up" style="animation-delay: 0.8s;">
+            <p>&copy; 2025 Zeeploy. All rights reserved.</p>
+        </div>
+    </main>
+
+</body>
+</html>
