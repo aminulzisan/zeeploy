@@ -1008,9 +1008,16 @@ async function generateUniqueSubdomain(baseName) {
     return uniqueSubdomain;
 }
 
-// MODIFIED: More patient health check with logging
-async function performHealthCheck(port, appendToLog, retries = 30, delay = 5000) {
+// *** MODIFICATION START: Health check now includes a cancellation mechanism ***
+async function performHealthCheck(port, appendToLog, repoUrl, expectedAttemptId, retries = 30, delay = 5000) {
     for (let i = 1; i <= retries; i++) {
+        // Cancellation Check: Before each attempt, verify if this deployment is still the active one.
+        const currentDeployment = activeDeployments[repoUrl];
+        if (!currentDeployment || currentDeployment.attemptId !== expectedAttemptId) {
+            appendToLog(`Health check cancelled by a newer deployment.`);
+            return false; // Stop this health check loop
+        }
+
         try {
             await axios.get(`http://localhost:${port}`, { timeout: 4000 });
             appendToLog(`Health check passed on attempt ${i}/${retries}.`);
@@ -1026,6 +1033,7 @@ async function performHealthCheck(port, appendToLog, retries = 30, delay = 5000)
     }
     return false; // Failure
 }
+// *** MODIFICATION END ***
 
 
 // --- Deployment Routes ---
@@ -1121,6 +1129,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     let newProcess = null;
     const newPort = generateRandomPort();
     
+    // *** MODIFICATION START: Add a unique ID for this deployment attempt ***
+    const deploymentAttemptId = Date.now();
+    // *** MODIFICATION END ***
+    
     // Helper function for cloning, to be used for initial deploy and as a fallback
     const cloneRepo = async () => {
         const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
@@ -1155,7 +1167,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             }
         }
         
-        activeDeployments[repoUrl] = { status: 'deploying', port: newPort };
+        // *** MODIFICATION START: Store the attemptId in the active deployment record ***
+        activeDeployments[repoUrl] = { status: 'deploying', port: newPort, attemptId: deploymentAttemptId };
+        // *** MODIFICATION END ***
 
         deployment = await Deployment.findOne({ repoUrl, userId: user._id });
 
@@ -1329,7 +1343,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         newProcess.stdout.on('data', (data) => appendToLog(data.toString()));
         newProcess.stderr.on('data', (data) => appendToLog(data.toString()));
         
-        activeDeployments[repoUrl] = { process: newProcess, port: newPort, status: 'starting' };
+        activeDeployments[repoUrl] = { process: newProcess, port: newPort, status: 'starting', attemptId: deploymentAttemptId };
 
         newProcess.on('close', async (code, signal) => {
             appendToLog(`Process exited with code ${code}, signal ${signal}`);
@@ -1351,12 +1365,23 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             io.to(repoName).emit('deployment-failed', { log: `Process error: ${err.message}` });
         });
 
-        // MODIFIED: More patient health check with logging
         appendToLog(`Application process started. Waiting for it to bind to port ${newPort}...`);
-        const isHealthy = await performHealthCheck(newPort, appendToLog); 
+        
+        // *** MODIFICATION START: Pass the repoUrl and attemptId to the health check ***
+        const isHealthy = await performHealthCheck(newPort, appendToLog, repoUrl, deploymentAttemptId); 
+        // *** MODIFICATION END ***
         
         if (!isHealthy) {
-            throw new Error(`Application failed health check on port ${newPort}. Please check your start command and ensure your app listens on the PORT environment variable. Review the logs for startup errors.`);
+            // Check if the health check was cancelled or if it genuinely failed.
+            const currentDeployment = activeDeployments[repoUrl];
+            if (currentDeployment && currentDeployment.attemptId === deploymentAttemptId) {
+                 throw new Error(`Application failed health check on port ${newPort}. Please check your start command and ensure your app listens on the PORT environment variable. Review the logs for startup errors.`);
+            } else {
+                // The health check was cancelled, which is not an error for this deployment attempt.
+                // The function will simply exit, and the new deployment will take over.
+                appendToLog('This deployment attempt was superseded. Halting execution.');
+                return; 
+            }
         }
         
         deployment.status = 'running';
