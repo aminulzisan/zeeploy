@@ -442,7 +442,7 @@ async (accessToken, refreshToken, profile, done) => {
 // Dynamically set the callback URL based on the environment
 const GOOGLE_CALLBACK_URL = process.env.NODE_ENV === 'production'
     ? `https://${MAIN_APP_DOMAIN}/auth/google/callback`
-    : `http://localhost:${PORT}/auth/google/callback`;
+    : `http://${MAIN_APP_DOMAIN}/auth/google/callback`;
 
 passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID || 'REDACTED',
@@ -2082,3 +2082,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
