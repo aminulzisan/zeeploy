@@ -1251,32 +1251,40 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         }
 
         appendToLog(`Starting application with command: ${finalStartCommand}`);
-        // Construct the full preview URL
-const previewUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
+        
+        // *** MODIFICATION START ***
+        // Construct the full preview URL. This will be either the custom domain or the generated subdomain.
+        const finalUrl = deployment.customDomain 
+            ? `https://${deployment.customDomain}`
+            : `https://${deployment.subdomain}.${BASE_DOMAIN}`;
 
-const processEnv = {
-    ...process.env,
-    ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
-    PORT: newPort.toString(),
-    NODE_ENV: 'production',
+        const processEnv = {
+            ...process.env,
+            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
+            PORT: newPort.toString(),
+            NODE_ENV: 'production',
 
-    // --- Comprehensive URL Environment Variables ---
-    
-    // Generic / Common
-    URL: previewUrl,
-    HOST: previewUrl,
-    HOSTNAME: previewUrl,
-    APP_URL: previewUrl,
-    PUBLIC_URL: previewUrl,
-    WEBSITE_URL: previewUrl,
-    PREVIEW_URL: previewUrl, // Your custom one
+            // --- Comprehensive URL Environment Variables ---
+            
+            // Your platform-specific, guaranteed variable
+            ZEEPLOY_URL: finalUrl,
 
-    // Platform-Specific
-    VERCEL_URL: previewUrl,           // Vercel
-    RENDER_EXTERNAL_URL: previewUrl,  // Render
-    DEPLOY_URL: previewUrl,           // Netlify
-    RAILWAY_STATIC_URL: previewUrl    // Railway
-};
+            // Generic / Common variables for framework compatibility
+            URL: finalUrl,
+            HOST: finalUrl,
+            HOSTNAME: finalUrl,
+            APP_URL: finalUrl,
+            PUBLIC_URL: finalUrl,
+            WEBSITE_URL: finalUrl,
+            PREVIEW_URL: finalUrl,
+
+            // Platform-Specific variables for maximum compatibility
+            VERCEL_URL: finalUrl,
+            RENDER_EXTERNAL_URL: finalUrl,
+            DEPLOY_URL: finalUrl,
+            RAILWAY_STATIC_URL: finalUrl
+        };
+        // *** MODIFICATION END ***
 
         newProcess = spawn(finalStartCommand, [], { 
             cwd: projectRoot, env: processEnv, shell: true, 
@@ -1327,11 +1335,11 @@ const processEnv = {
 
         const subdomainUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
         appendToLog('Health check passed successfully!');
-        appendToLog(`Deployment completed successfully. Application is live at: ${subdomainUrl}`);
+        appendToLog(`Deployment completed successfully. Application is live at: ${finalUrl}`);
         
         if (sendSuccessEmail && user.email) {
             try {
-                const { subject, html } = EmailTemplates.deploymentSuccess(user.username, repoName, subdomainUrl);
+                const { subject, html } = EmailTemplates.deploymentSuccess(user.username, repoName, finalUrl);
                 await sendEmail({ to: user.email, subject, html });
                 appendToLog('Success email sent.');
             } catch (emailError) {
@@ -1340,7 +1348,7 @@ const processEnv = {
         }
         
         io.to(repoName).emit('deployment-success', {
-            log: `🚀 Deployment successful! Your app is now live at: ${subdomainUrl}`,
+            log: `🚀 Deployment successful! Your app is now live at: ${finalUrl}`,
             deployment: { ...deployment.toObject(), subdomainUrl }
         });
 
@@ -2020,5 +2028,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
