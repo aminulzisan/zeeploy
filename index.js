@@ -1252,24 +1252,19 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         appendToLog(`Starting application with command: ${finalStartCommand}`);
         
-        // *** MODIFICATION START ***
         // Construct the full preview URL. This will be either the custom domain or the generated subdomain.
         const finalUrl = deployment.customDomain 
             ? `https://${deployment.customDomain}`
             : `https://${deployment.subdomain}.${BASE_DOMAIN}`;
 
+        // *** MODIFICATION START: User variables now have priority ***
         const processEnv = {
             ...process.env,
-            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
             PORT: newPort.toString(),
             NODE_ENV: 'production',
 
-            // --- Comprehensive URL Environment Variables ---
-            
-            // Your platform-specific, guaranteed variable
+            // --- Comprehensive URL Environment Variables (Defaults) ---
             ZEEPLOY_URL: finalUrl,
-
-            // Generic / Common variables for framework compatibility
             URL: finalUrl,
             HOST: finalUrl,
             HOSTNAME: finalUrl,
@@ -1277,12 +1272,13 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             PUBLIC_URL: finalUrl,
             WEBSITE_URL: finalUrl,
             PREVIEW_URL: finalUrl,
-
-            // Platform-Specific variables for maximum compatibility
             VERCEL_URL: finalUrl,
             RENDER_EXTERNAL_URL: finalUrl,
             DEPLOY_URL: finalUrl,
-            RAILWAY_STATIC_URL: finalUrl
+            RAILWAY_STATIC_URL: finalUrl,
+            
+            // --- User-defined variables (overwrites the defaults) ---
+            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
         };
         // *** MODIFICATION END ***
 
