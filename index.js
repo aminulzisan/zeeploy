@@ -27,10 +27,12 @@ const dnsPromises = dns.promises;
 const app = express();
 const server = http.createServer(app);
 
-// By providing a unique 'path', we ensure the platform's internal Socket.IO server
-// does not conflict with deployed user applications that also use Socket.IO.
 const io = new Server(server, {
-    path: '/zeeploy-internal-socket/'
+    cors: {
+        origin: "*", // For production, you should restrict this to your actual frontend domain, e.g., "https://www.your-app-domain.com"
+        methods: ["GET", "POST"],
+        credentials: true
+    }
 });
 
 
@@ -62,6 +64,7 @@ const upload = multer({ dest: UPLOAD_DIR });
 const activeDeployments = {};
 const activeLogTails = {};
 const portRegistry = new Set();
+const proxyCache = {};
 
 
 // --- Nodemailer Transport ---
@@ -243,11 +246,16 @@ io.use((socket, next) => {
 });
 
 io.on('connection', (socket) => {
-    console.log('A user connected to the internal Zeeploy socket.');
+    console.log('A user connected to the platform dashboard via Socket.io');
     
+    // --- FIX: REMOVED ALL APPLICATION-SPECIFIC EVENT LISTENERS ---
+    // This server's Socket.IO instance is ONLY for platform events, like sending logs.
+    // It should NOT listen for events from the user's deployed applications.
+    // The proxy middleware will handle the WebSocket connection transparently.
+
     socket.on('join-room', (repoName) => {
         if (socket.request.user) {
-            console.log(`User ${socket.request.user.username} joined room for ${repoName}`);
+            console.log(`User ${socket.request.user.username} joined room for ${repoName} to view logs/status.`);
             socket.join(repoName);
             
             socket.emit('room-joined', { repoName });
@@ -265,13 +273,13 @@ io.on('connection', (socket) => {
                 });
             }
         } else {
-            console.log('Unauthenticated user tried to join room');
+            console.log('Unauthenticated user tried to join a room.');
             socket.emit('auth-required');
         }
     });
 
     socket.on('disconnect', () => {
-        console.log('User disconnected from the internal Zeeploy socket.');
+        console.log('User disconnected from the platform dashboard.');
     });
 });
 
@@ -310,100 +318,95 @@ async function detectLanguage(projectPath) {
     return 'unknown';
 }
 
-// ==================================================================================
-// ============================ PROXY MIDDLEWARE FIX ================================
-// ==================================================================================
-
-// This function dynamically determines the target for the proxy.
-// It now includes logic to explicitly ignore requests for the main platform domain.
-const resolveProxyTarget = async (req) => {
+// --- Proxy Middleware ---
+app.use(async (req, res, next) => {
     try {
-        const hostname = req.hostname || (req.headers.host ? req.headers.host.split(':')[0] : undefined);
+        const hostname = req.hostname;
 
-        // **CRITICAL FIX**: Explicitly ignore requests for the main platform to prevent the proxy
-        // from trying to handle them, which was causing the "Missing target" crash.
-        if (!hostname || hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost') {
-            return undefined; // Returning undefined tells the proxy to skip this request.
+        // Pass through requests for the main application
+        if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost') {
+            return next();
         }
 
+        // Find the correct deployment based on custom domain or subdomain
         let deployment;
-        // Check for custom domain first
         if (!hostname.endsWith('.' + BASE_DOMAIN)) {
             deployment = await Deployment.findOne({ customDomain: hostname, status: 'running' }).populate('userId');
-        } 
-        // Then check for subdomain
-        else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
+        } else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
             const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
             if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
                 deployment = await Deployment.findOne({ subdomain: subdomain, status: 'running' }).populate('userId');
             }
         }
 
+        // If a running deployment with a port is found, proxy the request
         if (deployment && deployment.port) {
             const user = deployment.userId;
-            req.proxyDeployment = deployment;
-            req.proxyUser = user;
-            return `http://localhost:${deployment.port}`;
+
+            // Check for trial bandwidth limits
+            if (user && user.subscriptionStatus === 'trial' && user.bandwidthUsed >= TRIAL_BANDWIDTH_LIMIT) {
+                return res.status(402).send('<h1>402 Payment Required</h1><p>Trial bandwidth limit exceeded. Please upgrade to a Pro plan.</p>');
+            }
+
+            const cacheKey = hostname;
+            const cachedProxy = proxyCache[cacheKey];
+
+            // If there's no cached proxy, or if the deployment port has changed, create a new one.
+            if (!cachedProxy || cachedProxy.port !== deployment.port) {
+                console.log(`[Proxy] Creating/updating proxy for ${hostname} -> port ${deployment.port}`);
+                
+                const newProxy = createProxyMiddleware({
+                    target: `http://localhost:${deployment.port}`,
+                    changeOrigin: true,
+                    ws: true,
+                    logLevel: 'warn',
+                    timeout: 30000,
+                    proxyTimeout: 30000,
+                    onError: (err, req, res) => {
+                        if (res && !res.headersSent) {
+                            res.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable.</p>');
+                        }
+                    },
+                    onProxyRes: (proxyRes, req, res) => {
+                        if (user && user.subscriptionStatus === 'trial') {
+                            let totalSize = 0;
+                            const originalWrite = res.write;
+                            const originalEnd = res.end;
+                            res.write = function(chunk) {
+                                if (chunk) totalSize += Buffer.byteLength(chunk);
+                                return originalWrite.apply(res, arguments);
+                            };
+                            res.end = function(chunk) {
+                                if (chunk) totalSize += Buffer.byteLength(chunk);
+                                if (totalSize > 0) {
+                                    User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalSize } }).exec().catch(console.error);
+                                }
+                                return originalEnd.apply(res, arguments);
+                            };
+                        }
+                    }
+                });
+                
+                // Store the new proxy instance AND its port in the cache.
+                proxyCache[cacheKey] = {
+                    proxy: newProxy,
+                    port: deployment.port
+                };
+                
+                return newProxy(req, res, next);
+            }
+
+            // If cache is valid, use the cached proxy.
+            return cachedProxy.proxy(req, res, next);
         }
 
+        // If no deployment is found, continue to the next middleware
+        next();
     } catch (error) {
-        console.error('[Proxy Router] Error resolving target:', error);
-    }
-    
-    return undefined;
-};
-
-// Create a single, powerful proxy middleware instance.
-// We removed the separate 'proxyFilter' and now rely solely on the router logic.
-const proxy = createProxyMiddleware({
-    router: resolveProxyTarget,
-    changeOrigin: true,
-    ws: true,
-    logLevel: 'info',
-    onError: (err, req, res) => {
-        console.error('[Proxy Error]', err);
-        if (res && !res.headersSent) {
-            res.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable or has crashed.</p>');
-        }
-    },
-    onProxyRes: (proxyRes, req, res) => {
-        const user = req.proxyUser;
-        if (user && user.subscriptionStatus === 'trial') {
-            let totalSize = 0;
-            const originalWrite = res.write;
-            const originalEnd = res.end;
-
-            res.write = function(chunk) {
-                if (chunk) totalSize += Buffer.byteLength(chunk);
-                return originalWrite.apply(res, arguments);
-            };
-
-            res.end = function(chunk) {
-                if (chunk) totalSize += Buffer.byteLength(chunk);
-                if (totalSize > 0) {
-                    User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalSize } }).exec().catch(console.error);
-                }
-                return originalEnd.apply(res, arguments);
-            };
-        }
-    },
-    onProxyReq: (proxyReq, req, res) => {
-        const user = req.proxyUser;
-        const deployment = req.proxyDeployment;
-
-        if (user && user.subscriptionStatus === 'trial' && user.bandwidthUsed >= TRIAL_BANDWIDTH_LIMIT) {
-            console.log(`[Proxy] Bandwidth limit exceeded for user ${user.username} on deployment ${deployment.repoName}`);
-            res.status(402).send('<h1>402 Payment Required</h1><p>Trial bandwidth limit exceeded. Please upgrade to a Pro plan.</p>');
-            proxyReq.abort();
-        }
+        console.error('[Proxy] Middleware error:', error);
+        next(error); // Pass error to the error handler
     }
 });
-
-// Apply the proxy middleware to the app. It will now correctly ignore main domain traffic.
-app.use(proxy);
-
-// ==================================================================================
-// ==================================================================================
 
 
 app.use(express.static(__dirname));
@@ -1133,9 +1136,15 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 const oldPort = activeDeployments[repoUrl].port;
                 process.kill(-activeDeployments[repoUrl].process.pid, 'SIGTERM');
                 if (oldPort) releasePort(oldPort);
+
+                const oldDeployment = await Deployment.findOne({ repoUrl });
+                if (oldDeployment) {
+                    if (oldDeployment.subdomain) delete proxyCache[`${oldDeployment.subdomain}.${BASE_DOMAIN}`];
+                    if (oldDeployment.customDomain) delete proxyCache[oldDeployment.customDomain];
+                }
                 
                 await new Promise(resolve => setTimeout(resolve, 2000));
-                appendToLog('Previous process terminated.');
+                appendToLog('Previous process terminated and proxy cache cleared.');
             } catch (e) {
                 appendToLog(`Could not terminate previous process: ${e.message}`);
             }
@@ -1505,6 +1514,13 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                 }
             }
             delete activeDeployments[deployment.repoUrl];
+        }
+
+        if (deployment.subdomain) {
+            delete proxyCache[`${deployment.subdomain}.${BASE_DOMAIN}`];
+        }
+        if (deployment.customDomain) {
+            delete proxyCache[deployment.customDomain];
         }
 
         const cloneDir = path.join(REPOS_DIR, repoName);
@@ -2019,10 +2035,6 @@ async function startServer() {
                 console.log("📧 SMTP Server is ready to take our messages");
             }
         });
-        
-        // The 'upgrade' event is handled automatically by the http-proxy-middleware
-        // when the `ws: true` option is used. A separate listener is not required
-        // now that the path conflict with the main socket.io server is resolved.
 
         server.listen(PORT, () => {
             console.log(`🚀 Server running on http://localhost:${PORT}`);
