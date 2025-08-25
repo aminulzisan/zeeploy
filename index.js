@@ -341,14 +341,8 @@ app.use(async (req, res, next) => {
                     changeOrigin: true,
                     ws: true,
                     logLevel: 'warn',
-                    // *** THIS IS THE FIX ***
-                    // Increased timeout from 30 seconds to 3 minutes
-                    timeout: 180000,
-                    proxyTimeout: 180000,
-                    onProxyReq: (proxyReq, req, res) => {
-                        proxyReq.setHeader('X-Forwarded-Host', req.get('host'));
-                        proxyReq.setHeader('X-Forwarded-Proto', req.protocol);
-                    },
+                    timeout: 30000,
+                    proxyTimeout: 30000,
                     onError: (err, req, res) => {
                         if (!res.headersSent) {
                             res.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable.</p>');
@@ -1257,19 +1251,32 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         }
 
         appendToLog(`Starting application with command: ${finalStartCommand}`);
-        
-        // Also provide the public URL as an environment variable for maximum compatibility
-        const previewUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
-        
-        const processEnv = { 
-            ...process.env, 
-            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}), 
-            PORT: newPort.toString(), 
-            NODE_ENV: 'production',
-            URL: previewUrl,
-            HOST: previewUrl,
-            PREVIEW_URL: previewUrl
-        };
+        // Construct the full preview URL
+const previewUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
+
+const processEnv = {
+    ...process.env,
+    ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
+    PORT: newPort.toString(),
+    NODE_ENV: 'production',
+
+    // --- Comprehensive URL Environment Variables ---
+    
+    // Generic / Common
+    URL: previewUrl,
+    HOST: previewUrl,
+    HOSTNAME: previewUrl,
+    APP_URL: previewUrl,
+    PUBLIC_URL: previewUrl,
+    WEBSITE_URL: previewUrl,
+    PREVIEW_URL: previewUrl, // Your custom one
+
+    // Platform-Specific
+    VERCEL_URL: previewUrl,           // Vercel
+    RENDER_EXTERNAL_URL: previewUrl,  // Render
+    DEPLOY_URL: previewUrl,           // Netlify
+    RAILWAY_STATIC_URL: previewUrl    // Railway
+};
 
         newProcess = spawn(finalStartCommand, [], { 
             cwd: projectRoot, env: processEnv, shell: true, 
@@ -2013,3 +2020,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
+
