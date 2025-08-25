@@ -1251,12 +1251,16 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         }
 
         appendToLog(`Starting application with command: ${finalStartCommand}`);
-        const processEnv = { 
-            ...process.env, 
-            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}), 
-            PORT: newPort.toString(), 
-            NODE_ENV: 'production' 
-        };
+        // Construct the full preview URL
+const previewUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
+
+const processEnv = {
+    ...process.env,
+    ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
+    PORT: newPort.toString(),
+    NODE_ENV: 'production',
+    PREVIEW_URL: previewUrl // <-- Add this line
+};
 
         newProcess = spawn(finalStartCommand, [], { 
             cwd: projectRoot, env: processEnv, shell: true, 
@@ -2000,4 +2004,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
