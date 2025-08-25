@@ -25,8 +25,8 @@ const execPromise = util.promisify(exec);
 const dnsPromises = dns.promises;
 
 const app = express();
-const server = http.createServer(app);
-const io = new Server(server);
+const server = http.createServer(app); // Create the HTTP server
+const io = new Server(server); // Attach Socket.IO to the server
 
 const PORT = process.env.PORT || 3000;
 const MONGODB_URI = 'REDACTED';
@@ -2008,6 +2008,52 @@ async function startServer() {
             }
         });
 
+        // =================================================================
+        // =========== FIX FOR WEBSOCKET PROXYING STARTS HERE ==============
+        // =================================================================
+        // This listener explicitly handles WebSocket upgrade requests for
+        // all deployed applications.
+        server.on('upgrade', async (req, socket, head) => {
+            try {
+                const hostname = req.headers.host;
+                let deployment;
+        
+                // Find the correct deployment based on the request's hostname.
+                // This logic mirrors the HTTP proxy middleware.
+                if (!hostname.endsWith('.' + BASE_DOMAIN)) {
+                    deployment = await Deployment.findOne({ customDomain: hostname, status: 'running' });
+                } else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
+                    const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
+                    if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
+                        deployment = await Deployment.findOne({ subdomain: subdomain, status: 'running' });
+                    }
+                }
+        
+                if (deployment && deployment.port) {
+                    // Retrieve the cached proxy instance for this host.
+                    const proxy = proxyCache[hostname];
+        
+                    // If a proxy exists and has the 'upgrade' method, use it.
+                    if (proxy && proxy.upgrade) {
+                        console.log(`[Proxy] Upgrading WebSocket for ${hostname} -> port ${deployment.port}`);
+                        proxy.upgrade(req, socket, head);
+                    } else {
+                        console.warn(`[Proxy] No cached proxy found for WebSocket upgrade: ${hostname}`);
+                        socket.destroy();
+                    }
+                } else {
+                    // If no running deployment is found for this host, close the connection.
+                    socket.destroy();
+                }
+            } catch (error) {
+                console.error('[Proxy] WebSocket upgrade error:', error);
+                socket.destroy();
+            }
+        });
+        // =================================================================
+        // ============ FIX FOR WEBSOCKET PROXYING ENDS HERE ===============
+        // =================================================================
+
         server.listen(PORT, () => {
             console.log(`🚀 Server running on http://localhost:${PORT}`);
             console.log(`📱 Main app: https://${MAIN_APP_DOMAIN}`);
@@ -2026,4 +2072,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
