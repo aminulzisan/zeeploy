@@ -343,6 +343,12 @@ app.use(async (req, res, next) => {
                     logLevel: 'warn',
                     timeout: 30000,
                     proxyTimeout: 30000,
+                    // *** THIS IS THE FIX ***
+                    // Add standard headers to tell the app its public address
+                    onProxyReq: (proxyReq, req, res) => {
+                        proxyReq.setHeader('X-Forwarded-Host', req.get('host'));
+                        proxyReq.setHeader('X-Forwarded-Proto', req.protocol);
+                    },
                     onError: (err, req, res) => {
                         if (!res.headersSent) {
                             res.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable.</p>');
@@ -1251,32 +1257,19 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         }
 
         appendToLog(`Starting application with command: ${finalStartCommand}`);
-        // Construct the full preview URL
-const previewUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
-
-const processEnv = {
-    ...process.env,
-    ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
-    PORT: newPort.toString(),
-    NODE_ENV: 'production',
-
-    // --- Comprehensive URL Environment Variables ---
-    
-    // Generic / Common
-    URL: previewUrl,
-    HOST: previewUrl,
-    HOSTNAME: previewUrl,
-    APP_URL: previewUrl,
-    PUBLIC_URL: previewUrl,
-    WEBSITE_URL: previewUrl,
-    PREVIEW_URL: previewUrl, // Your custom one
-
-    // Platform-Specific
-    VERCEL_URL: previewUrl,           // Vercel
-    RENDER_EXTERNAL_URL: previewUrl,  // Render
-    DEPLOY_URL: previewUrl,           // Netlify
-    RAILWAY_STATIC_URL: previewUrl    // Railway
-};
+        
+        // Also provide the public URL as an environment variable for maximum compatibility
+        const previewUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
+        
+        const processEnv = { 
+            ...process.env, 
+            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}), 
+            PORT: newPort.toString(), 
+            NODE_ENV: 'production',
+            URL: previewUrl,
+            HOST: previewUrl,
+            PREVIEW_URL: previewUrl
+        };
 
         newProcess = spawn(finalStartCommand, [], { 
             cwd: projectRoot, env: processEnv, shell: true, 
@@ -2020,6 +2013,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
-
