@@ -25,8 +25,22 @@ const execPromise = util.promisify(exec);
 const dnsPromises = dns.promises;
 
 const app = express();
-const server = http.createServer(app); // Create the HTTP server
-const io = new Server(server); // Attach Socket.IO to the server
+const server = http.createServer(app);
+
+// --- FIX STARTS HERE ---
+// We assign a unique path to the platform's internal Socket.IO server.
+// This prevents it from conflicting with the default '/socket.io/' path
+// used by the applications your users deploy.
+const io = new Server(server, {
+    path: "/platform-socket/", // Use a dedicated path for the platform's dashboard communication
+    cors: {
+        origin: "*",
+        methods: ["GET", "POST"],
+        credentials: true
+    }
+});
+// --- FIX ENDS HERE ---
+
 
 const PORT = process.env.PORT || 3000;
 const MONGODB_URI = 'REDACTED';
@@ -238,11 +252,15 @@ io.use((socket, next) => {
 });
 
 io.on('connection', (socket) => {
-    console.log('A user connected to Socket.io');
+    console.log('A user connected to the platform dashboard via Socket.io');
     
+    // This server's Socket.IO instance is ONLY for platform events, like sending logs.
+    // It should NOT listen for events from the user's deployed applications.
+    // The proxy middleware will handle the WebSocket connection transparently.
+
     socket.on('join-room', (repoName) => {
         if (socket.request.user) {
-            console.log(`User ${socket.request.user.username} joined room for ${repoName}`);
+            console.log(`User ${socket.request.user.username} joined room for ${repoName} to view logs/status.`);
             socket.join(repoName);
             
             socket.emit('room-joined', { repoName });
@@ -260,13 +278,13 @@ io.on('connection', (socket) => {
                 });
             }
         } else {
-            console.log('Unauthenticated user tried to join room');
+            console.log('Unauthenticated user tried to join a room.');
             socket.emit('auth-required');
         }
     });
 
     socket.on('disconnect', () => {
-        console.log('User disconnected from Socket.io');
+        console.log('User disconnected from the platform dashboard.');
     });
 });
 
@@ -310,50 +328,47 @@ app.use(async (req, res, next) => {
     try {
         const hostname = req.hostname;
 
+        // Pass through requests for the main application
         if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost') {
             return next();
         }
 
+        // Find the correct deployment based on custom domain or subdomain
         let deployment;
-        // =================================================================
-        // =================== FIX FOR PROVISIONING ========================
-        // =================================================================
-        // The proxy now looks for apps that are 'running' OR 'deploying'.
-        // This prevents race conditions where a request arrives before the
-        // app's status has been updated to 'running' in the database.
-        const queryStatus = { $in: ['running', 'deploying'] };
-
         if (!hostname.endsWith('.' + BASE_DOMAIN)) {
-            deployment = await Deployment.findOne({ customDomain: hostname, status: queryStatus }).populate('userId');
+            deployment = await Deployment.findOne({ customDomain: hostname, status: 'running' }).populate('userId');
         } else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
             const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
             if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
-                deployment = await Deployment.findOne({ subdomain: subdomain, status: queryStatus }).populate('userId');
+                deployment = await Deployment.findOne({ subdomain: subdomain, status: 'running' }).populate('userId');
             }
         }
-        // =================================================================
-        // =================================================================
 
+        // If a running deployment with a port is found, proxy the request
         if (deployment && deployment.port) {
             const user = deployment.userId;
 
+            // Check for trial bandwidth limits
             if (user && user.subscriptionStatus === 'trial' && user.bandwidthUsed >= TRIAL_BANDWIDTH_LIMIT) {
                 return res.status(402).send('<h1>402 Payment Required</h1><p>Trial bandwidth limit exceeded. Please upgrade to a Pro plan.</p>');
             }
 
             const cacheKey = hostname;
-            let proxy = proxyCache[cacheKey];
+            const cachedProxy = proxyCache[cacheKey];
 
-            if (!proxy || (proxy.options && proxy.options.target !== `http://localhost:${deployment.port}`)) {
+            // If there's no cached proxy, or if the deployment port has changed, create a new one.
+            if (!cachedProxy || cachedProxy.port !== deployment.port) {
                 console.log(`[Proxy] Creating/updating proxy for ${hostname} -> port ${deployment.port}`);
-                proxy = createProxyMiddleware({
+                
+                const newProxy = createProxyMiddleware({
                     target: `http://localhost:${deployment.port}`,
                     changeOrigin: true,
                     ws: true,
                     logLevel: 'warn',
-                    proxyTimeout: 300000, 
+                    timeout: 30000,
+                    proxyTimeout: 30000,
                     onError: (err, req, res) => {
-                        if (!res.headersSent) {
+                        if (res && !res.headersSent) {
                             res.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable.</p>');
                         }
                     },
@@ -376,16 +391,25 @@ app.use(async (req, res, next) => {
                         }
                     }
                 });
-                proxyCache[cacheKey] = proxy;
+                
+                // Store the new proxy instance AND its port in the cache.
+                proxyCache[cacheKey] = {
+                    proxy: newProxy,
+                    port: deployment.port
+                };
+                
+                return newProxy(req, res, next);
             }
 
-            return proxy(req, res, next);
+            // If cache is valid, use the cached proxy.
+            return cachedProxy.proxy(req, res, next);
         }
 
+        // If no deployment is found, continue to the next middleware
         next();
     } catch (error) {
         console.error('[Proxy] Middleware error:', error);
-        next();
+        next(error); // Pass error to the error handler
     }
 });
 
@@ -2016,62 +2040,6 @@ async function startServer() {
                 console.log("📧 SMTP Server is ready to take our messages");
             }
         });
-
-        // =================================================================
-        // =========== FIX FOR WEBSOCKET PROXYING STARTS HERE ==============
-        // =================================================================
-        server.on('upgrade', async (req, socket, head) => {
-            try {
-                const hostname = req.headers.host;
-                let deployment;
-        
-                // =================================================================
-                // =================== FIX FOR PROVISIONING ========================
-                // =================================================================
-                // The proxy now looks for apps that are 'running' OR 'deploying'.
-                const queryStatus = { $in: ['running', 'deploying'] };
-                if (!hostname.endsWith('.' + BASE_DOMAIN)) {
-                    deployment = await Deployment.findOne({ customDomain: hostname, status: queryStatus }).populate('userId');
-                } else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
-                    const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
-                    if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
-                        deployment = await Deployment.findOne({ subdomain: subdomain, status: queryStatus }).populate('userId');
-                    }
-                }
-                // =================================================================
-                // =================================================================
-        
-                if (deployment && deployment.port) {
-                    let proxy = proxyCache[hostname];
-        
-                    if (!proxy) {
-                        console.log(`[Proxy] Creating proxy on-the-fly for WebSocket upgrade: ${hostname} -> port ${deployment.port}`);
-                        proxy = createProxyMiddleware({
-                            target: `http://localhost:${deployment.port}`,
-                            changeOrigin: true,
-                            ws: true,
-                            logLevel: 'warn',
-                        });
-                        proxyCache[hostname] = proxy;
-                    }
-        
-                    if (proxy && proxy.upgrade) {
-                        console.log(`[Proxy] Upgrading WebSocket for ${hostname} -> port ${deployment.port}`);
-                        proxy.upgrade(req, socket, head);
-                    } else {
-                        socket.destroy();
-                    }
-                } else {
-                    socket.destroy();
-                }
-            } catch (error) {
-                console.error('[Proxy] WebSocket upgrade error:', error);
-                socket.destroy();
-            }
-        });
-        // =================================================================
-        // ============ FIX FOR WEBSOCKET PROXYING ENDS HERE ===============
-        // =================================================================
 
         server.listen(PORT, () => {
             console.log(`🚀 Server running on http://localhost:${PORT}`);
