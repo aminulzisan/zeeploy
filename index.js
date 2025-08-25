@@ -27,10 +27,6 @@ const dnsPromises = dns.promises;
 const app = express();
 const server = http.createServer(app);
 
-// --- FIX STARTS HERE ---
-// We assign a unique path to the platform's internal Socket.IO server.
-// This prevents it from conflicting with the default '/socket.io/' path
-// used by the applications your users deploy.
 const io = new Server(server, {
     path: "/platform-socket/", // Use a dedicated path for the platform's dashboard communication
     cors: {
@@ -39,7 +35,6 @@ const io = new Server(server, {
         credentials: true
     }
 });
-// --- FIX ENDS HERE ---
 
 
 const PORT = process.env.PORT || 3000;
@@ -254,10 +249,6 @@ io.use((socket, next) => {
 io.on('connection', (socket) => {
     console.log('A user connected to the platform dashboard via Socket.io');
     
-    // This server's Socket.IO instance is ONLY for platform events, like sending logs.
-    // It should NOT listen for events from the user's deployed applications.
-    // The proxy middleware will handle the WebSocket connection transparently.
-
     socket.on('join-room', (repoName) => {
         if (socket.request.user) {
             console.log(`User ${socket.request.user.username} joined room for ${repoName} to view logs/status.`);
@@ -447,11 +438,18 @@ async (accessToken, refreshToken, profile, done) => {
     }
 }));
 
+// --- FIX STARTS HERE ---
+// Dynamically set the callback URL based on the environment
+const GOOGLE_CALLBACK_URL = process.env.NODE_ENV === 'production'
+    ? `https://${MAIN_APP_DOMAIN}/auth/google/callback`
+    : `http://localhost:${PORT}/auth/google/callback`;
+
 passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'REDACTED',
-    callbackURL: `https://${MAIN_APP_DOMAIN}/auth/google/callback`
+    callbackURL: GOOGLE_CALLBACK_URL
 },
+// --- FIX ENDS HERE ---
 async (accessToken, refreshToken, profile, done) => {
     try {
         let user = await User.findOne({ googleId: profile.id });
