@@ -1259,7 +1259,23 @@ const processEnv = {
     ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
     PORT: newPort.toString(),
     NODE_ENV: 'production',
-    PREVIEW_URL: previewUrl // <-- Add this line
+
+    // --- Comprehensive URL Environment Variables ---
+    
+    // Generic / Common
+    URL: previewUrl,
+    HOST: previewUrl,
+    HOSTNAME: previewUrl,
+    APP_URL: previewUrl,
+    PUBLIC_URL: previewUrl,
+    WEBSITE_URL: previewUrl,
+    PREVIEW_URL: previewUrl, // Your custom one
+
+    // Platform-Specific
+    VERCEL_URL: previewUrl,           // Vercel
+    RENDER_EXTERNAL_URL: previewUrl,  // Render
+    DEPLOY_URL: previewUrl,           // Netlify
+    RAILWAY_STATIC_URL: previewUrl    // Railway
 };
 
         newProcess = spawn(finalStartCommand, [], { 
@@ -2004,5 +2020,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
