@@ -27,6 +27,9 @@ const dnsPromises = dns.promises;
 const app = express();
 const server = http.createServer(app);
 
+// We assign a unique path to the platform's internal Socket.IO server.
+// This prevents it from conflicting with the default '/socket.io/' path
+// used by the applications your users deploy.
 const io = new Server(server, {
     path: "/platform-socket/", // Use a dedicated path for the platform's dashboard communication
     cors: {
@@ -176,7 +179,7 @@ const UserSchema = new mongoose.Schema({
     githubId: { type: String, unique: true, sparse: true },
     username: { type: String, required: true },
     email: { type: String, unique: true, sparse: true },
-    accessToken: { type: String },
+    accessToken: { type: String }, // Specific to GitHub for API calls
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
     nowPaymentsInvoiceId: { type: String },
@@ -319,12 +322,10 @@ app.use(async (req, res, next) => {
     try {
         const hostname = req.hostname;
 
-        // Pass through requests for the main application
         if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost') {
             return next();
         }
 
-        // Find the correct deployment based on custom domain or subdomain
         let deployment;
         if (!hostname.endsWith('.' + BASE_DOMAIN)) {
             deployment = await Deployment.findOne({ customDomain: hostname, status: 'running' }).populate('userId');
@@ -335,11 +336,9 @@ app.use(async (req, res, next) => {
             }
         }
 
-        // If a running deployment with a port is found, proxy the request
         if (deployment && deployment.port) {
             const user = deployment.userId;
 
-            // Check for trial bandwidth limits
             if (user && user.subscriptionStatus === 'trial' && user.bandwidthUsed >= TRIAL_BANDWIDTH_LIMIT) {
                 return res.status(402).send('<h1>402 Payment Required</h1><p>Trial bandwidth limit exceeded. Please upgrade to a Pro plan.</p>');
             }
@@ -347,7 +346,6 @@ app.use(async (req, res, next) => {
             const cacheKey = hostname;
             const cachedProxy = proxyCache[cacheKey];
 
-            // If there's no cached proxy, or if the deployment port has changed, create a new one.
             if (!cachedProxy || cachedProxy.port !== deployment.port) {
                 console.log(`[Proxy] Creating/updating proxy for ${hostname} -> port ${deployment.port}`);
                 
@@ -383,7 +381,6 @@ app.use(async (req, res, next) => {
                     }
                 });
                 
-                // Store the new proxy instance AND its port in the cache.
                 proxyCache[cacheKey] = {
                     proxy: newProxy,
                     port: deployment.port
@@ -392,15 +389,13 @@ app.use(async (req, res, next) => {
                 return newProxy(req, res, next);
             }
 
-            // If cache is valid, use the cached proxy.
             return cachedProxy.proxy(req, res, next);
         }
 
-        // If no deployment is found, continue to the next middleware
         next();
     } catch (error) {
         console.error('[Proxy] Middleware error:', error);
-        next(error); // Pass error to the error handler
+        next(error);
     }
 });
 
@@ -408,70 +403,113 @@ app.use(async (req, res, next) => {
 app.use(express.static(__dirname));
 
 // --- Passport Configuration ---
+
+// --- FIX STARTS HERE: Robust GitHub Authentication Logic ---
 passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
     callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
-    scope: ['repo']
+    scope: ['repo', 'user:email'] // Ensure email scope is requested
 },
 async (accessToken, refreshToken, profile, done) => {
     try {
-        let user = await User.findOne({ githubId: profile.id });
+        const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
 
-        if (!user) {
-            user = await User.create({
-                githubId: profile.id,
-                username: profile.username,
-                email: profile.emails && profile.emails[0] ? profile.emails[0].value : null,
-                accessToken,
-                trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
-            });
-        } else {
+        // 1. Find user by their unique GitHub ID
+        let user = await User.findOne({ githubId: profile.id });
+        if (user) {
+            // User exists, update their details and access token
             user.username = profile.username;
             user.accessToken = accessToken;
+            if (email) user.email = email; // Update email if it's available
             await user.save();
+            return done(null, user);
         }
-        done(null, user);
+
+        // 2. If no user with that GitHub ID, check if an account with that email already exists
+        if (email) {
+            user = await User.findOne({ email: email });
+            if (user) {
+                // User found with the same email (likely from Google login)
+                // Link the GitHub ID to this existing account
+                user.githubId = profile.id;
+                user.username = profile.username; // Prefer GitHub username
+                user.accessToken = accessToken;
+                await user.save();
+                return done(null, user);
+            }
+        }
+
+        // 3. If no user is found by GitHub ID or email, create a new user
+        const newUser = await User.create({
+            githubId: profile.id,
+            username: profile.username,
+            email: email,
+            accessToken,
+            trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
+        });
+        return done(null, newUser);
+
     } catch (err) {
         console.error('GitHub auth error:', err);
-        done(err, null);
+        return done(err, null);
     }
 }));
+// --- FIX ENDS HERE ---
 
-// --- FIX STARTS HERE ---
-// Dynamically set the callback URL based on the environment
-const GOOGLE_CALLBACK_URL = process.env.NODE_ENV === 'production'
-    ? `https://${MAIN_APP_DOMAIN}/auth/google/callback`
-    : `http://${MAIN_APP_DOMAIN}/auth/google/callback`;
-
+// --- FIX STARTS HERE: Robust Google Authentication Logic ---
 passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'REDACTED',
-    callbackURL: GOOGLE_CALLBACK_URL
+    callbackURL: `https://${MAIN_APP_DOMAIN}/auth/google/callback`
 },
-// --- FIX ENDS HERE ---
 async (accessToken, refreshToken, profile, done) => {
     try {
+        const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
+        if (!email) {
+            // A user must have an email to sign up.
+            return done(new Error('No email found in your Google profile.'), null);
+        }
+
+        // 1. Try to find the user by their unique Google ID
         let user = await User.findOne({ googleId: profile.id });
 
-        if (!user) {
-            user = await User.create({
-                googleId: profile.id,
-                username: profile.displayName,
-                email: profile.emails[0].value,
-                trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
-            });
-        } else {
+        if (user) {
+            // User found with Google ID, update their info if needed and proceed
             user.username = profile.displayName;
-            user.email = profile.emails[0].value;
+            user.email = email; // Update email just in case it changed
             await user.save();
+            return done(null, user);
         }
-        done(null, user);
+
+        // 2. If no user with that Google ID, check if an account with that email already exists
+        user = await User.findOne({ email: email });
+
+        if (user) {
+            // User found with the same email (likely from another provider like GitHub)
+            // Link the Google ID to this existing account
+            user.googleId = profile.id;
+            user.username = profile.displayName; // Update username to Google's display name
+            await user.save();
+            return done(null, user);
+        }
+
+        // 3. If no user is found by Google ID or email, it's a new user. Create one.
+        const newUser = await User.create({
+            googleId: profile.id,
+            username: profile.displayName,
+            email: email,
+            trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
+        });
+        return done(null, newUser);
+
     } catch (err) {
         console.error('Google auth error:', err);
-        done(err, null);
+        // This will now only catch unexpected errors, not duplicate key errors.
+        return done(err, null);
     }
 }));
+// --- FIX ENDS HERE ---
 
 passport.serializeUser((user, done) => done(null, user.id));
 passport.deserializeUser(async (id, done) => {
@@ -518,7 +556,6 @@ app.get('/dashboard', ensureAuthenticated, (req, res) => {
     res.sendFile(path.join(__dirname, 'dashboard.html'));
 });
 
-// ADDED: Confirmation page route
 app.get('/confirmation', ensureAuthenticated, (req, res) => {
     res.sendFile(path.join(__dirname, 'confirmation.html'));
 });
@@ -570,7 +607,7 @@ app.get('/api/blogs', (req, res) => {
 });
 
 // --- Auth Routes ---
-app.get('/auth/github', passport.authenticate('github', { scope: ['repo'] }));
+app.get('/auth/github', passport.authenticate('github', { scope: ['repo', 'user:email'] }));
 
 app.get('/auth/github/callback', passport.authenticate('github', { 
     successRedirect: '/dashboard', 
@@ -896,7 +933,6 @@ app.post('/api/create-invoice', ensureApiAuthenticated, ensureEmailProvided, asy
     try {
         const orderId = `sub-${req.user.id}-${Date.now()}`;
         const ipnCallbackUrl = `https://${req.get('host')}/api/nowpayments-webhook`;
-        // MODIFIED: Added success_url
         const successUrl = `https://${req.get('host')}/confirmation`;
 
         const invoiceData = {
@@ -904,7 +940,7 @@ app.post('/api/create-invoice', ensureApiAuthenticated, ensureEmailProvided, asy
             price_currency: 'usd',
             order_id: orderId,
             ipn_callback_url: ipnCallbackUrl,
-            success_url: successUrl, // Redirect here on successful payment
+            success_url: successUrl,
         };
 
         const response = await axios.post(`${NOWPAYMENTS_API_URL}/invoice`, invoiceData, {
@@ -1006,20 +1042,18 @@ async function generateUniqueSubdomain(baseName) {
     return uniqueSubdomain;
 }
 
-// *** MODIFICATION START: Health check now includes a cancellation mechanism ***
 async function performHealthCheck(port, appendToLog, repoUrl, expectedAttemptId, retries = 30, delay = 5000) {
     for (let i = 1; i <= retries; i++) {
-        // Cancellation Check: Before each attempt, verify if this deployment is still the active one.
         const currentDeployment = activeDeployments[repoUrl];
         if (!currentDeployment || currentDeployment.attemptId !== expectedAttemptId) {
             appendToLog(`Health check cancelled by a newer deployment.`);
-            return false; // Stop this health check loop
+            return false;
         }
 
         try {
             await axios.get(`http://localhost:${port}`, { timeout: 4000 });
             appendToLog(`Health check passed on attempt ${i}/${retries}.`);
-            return true; // Success
+            return true;
         } catch (error) {
             if (i < retries) {
                 appendToLog(`Health check attempt ${i}/${retries} failed. Retrying in ${delay / 1000}s...`);
@@ -1029,9 +1063,8 @@ async function performHealthCheck(port, appendToLog, repoUrl, expectedAttemptId,
             }
         }
     }
-    return false; // Failure
+    return false;
 }
-// *** MODIFICATION END ***
 
 
 // --- Deployment Routes ---
@@ -1113,7 +1146,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     const logFilePath = path.join(LOGS_DIR, `${repoName}.log`);
     let projectRoot = path.join(REPOS_DIR, repoName);
 
-    // FIX: Clear previous logs by overwriting the file, which is safer than deleting.
     try {
         fs.writeFileSync(logFilePath, '');
         console.log(`Cleared previous logs for ${repoName}`);
@@ -1127,16 +1159,12 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     let newProcess = null;
     const newPort = generateRandomPort();
     
-    // *** MODIFICATION START: Add a unique ID for this deployment attempt ***
     const deploymentAttemptId = Date.now();
-    // *** MODIFICATION END ***
     
-    // Helper function for cloning, to be used for initial deploy and as a fallback
     const cloneRepo = async () => {
         const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
         appendToLog(`Cloning repository from: ${repoUrl}...`);
         
-        // Using execPromise for cleaner async/await syntax with git clone
         await execPromise(`git clone --depth 1 ${authenticatedUrl} "${projectRoot}"`);
         appendToLog('Repository cloned successfully.');
     };
@@ -1165,9 +1193,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             }
         }
         
-        // *** MODIFICATION START: Store the attemptId in the active deployment record ***
         activeDeployments[repoUrl] = { status: 'deploying', port: newPort, attemptId: deploymentAttemptId };
-        // *** MODIFICATION END ***
 
         deployment = await Deployment.findOne({ repoUrl, userId: user._id });
 
@@ -1218,18 +1244,15 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
         appendToLog(`Found ${envVars.length} environment variables.`);
 
-        // --- MODIFIED: Efficient Git Handling ---
         if (!isManualUpload) {
             const projectExists = fs.existsSync(projectRoot);
 
             if (projectExists) {
                 appendToLog('Project directory exists. Pulling latest changes...');
                 try {
-                    // Clean the repo to ensure a pristine state before pulling
                     await execPromise('git reset --hard HEAD && git clean -fdx', { cwd: projectRoot });
                     appendToLog('Cleaned local repository.');
                     
-                    // Pull the latest code
                     const { stdout, stderr } = await execPromise('git pull', { cwd: projectRoot });
                     if (stderr) appendToLog(`Git pull stderr: ${stderr}`);
                     if (stdout) appendToLog(`Git pull stdout: ${stdout}`);
@@ -1299,18 +1322,15 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         appendToLog(`Starting application with command: ${finalStartCommand}`);
         
-        // Construct the full preview URL. This will be either the custom domain or the generated subdomain.
         const finalUrl = deployment.customDomain 
             ? `https://${deployment.customDomain}`
             : `https://${deployment.subdomain}.${BASE_DOMAIN}`;
 
-        // *** MODIFICATION START: User variables now have priority ***
         const processEnv = {
             ...process.env,
             PORT: newPort.toString(),
             NODE_ENV: 'production',
 
-            // --- Comprehensive URL Environment Variables (Defaults) ---
             ZEEPLOY_URL: finalUrl,
             URL: finalUrl,
             HOST: finalUrl,
@@ -1324,10 +1344,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             DEPLOY_URL: finalUrl,
             RAILWAY_STATIC_URL: finalUrl,
             
-            // --- User-defined variables (overwrites the defaults) ---
             ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
         };
-        // *** MODIFICATION END ***
 
         newProcess = spawn(finalStartCommand, [], { 
             cwd: projectRoot, env: processEnv, shell: true, 
@@ -1365,18 +1383,13 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         appendToLog(`Application process started. Waiting for it to bind to port ${newPort}...`);
         
-        // *** MODIFICATION START: Pass the repoUrl and attemptId to the health check ***
         const isHealthy = await performHealthCheck(newPort, appendToLog, repoUrl, deploymentAttemptId); 
-        // *** MODIFICATION END ***
         
         if (!isHealthy) {
-            // Check if the health check was cancelled or if it genuinely failed.
             const currentDeployment = activeDeployments[repoUrl];
             if (currentDeployment && currentDeployment.attemptId === deploymentAttemptId) {
                  throw new Error(`Application failed health check on port ${newPort}. Please check your start command and ensure your app listens on the PORT environment variable. Review the logs for startup errors.`);
             } else {
-                // The health check was cancelled, which is not an error for this deployment attempt.
-                // The function will simply exit, and the new deployment will take over.
                 appendToLog('This deployment attempt was superseded. Halting execution.');
                 return; 
             }
@@ -1477,7 +1490,6 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensureEmai
                 return res.status(409).json({ error: 'This domain is already in use by another deployment.' });
             }
             
-            // *** NEW: CNAME Validation Logic ***
             try {
                 const cnameRecords = await dnsPromises.resolveCname(trimmedDomain);
                 if (!cnameRecords.includes(previewUrl) && !cnameRecords.includes(MAIN_APP_DOMAIN)) {
@@ -1666,13 +1678,12 @@ app.get('/api/logs/:repoName', ensureApiAuthenticated, ensureEmailProvided, asyn
     }
 });
 
-// --- NEW: Log Truncation Logic ---
 const MAX_LOG_LINES = 200;
-const logQueue = {}; // Prevents race conditions on the same log file
+const logQueue = {};
 
 const truncateLogFile = async (logFilePath) => {
     if (logQueue[logFilePath]) {
-        return; // Already being processed
+        return;
     }
     logQueue[logFilePath] = true;
 
@@ -1686,7 +1697,6 @@ const truncateLogFile = async (logFilePath) => {
             await fs.promises.writeFile(logFilePath, newContent, 'utf-8');
         }
     } catch (err) {
-        // Ignore errors like file not found, which can happen in race conditions
         if (err.code !== 'ENOENT') {
             console.error(`Error truncating log file ${logFilePath}:`, err);
         }
@@ -1696,10 +1706,7 @@ const truncateLogFile = async (logFilePath) => {
 };
 
 
-// --- Improved Log Appending Function ---
 const createLogAppender = (logFilePath) => {
-    // The main deployment function now ensures the file exists and is empty,
-    // so we don't need to check for its existence here.
     return (data) => {
         if (!data) return;
         
@@ -1716,7 +1723,6 @@ const createLogAppender = (logFilePath) => {
 
         try {
             fs.appendFileSync(logFilePath, timestampedMessage + '\n');
-            // Trigger truncation, but don't wait for it to complete
             truncateLogFile(logFilePath).catch(err => {
                 console.error("Background log truncation failed:", err);
             });
@@ -1761,9 +1767,6 @@ app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, asy
 });
 
 // --- File Editor Routes ---
-// *** FIX: Reordered routes. Specific routes now come BEFORE the wildcard route. ***
-
-// Create File
 app.post('/api/files/:repoName/new-file', ensureApiAuthenticated, async (req, res) => {
     const { repoName } = req.params;
     const { newPath } = req.body;
@@ -1791,7 +1794,6 @@ app.post('/api/files/:repoName/new-file', ensureApiAuthenticated, async (req, re
     }
 });
 
-// Create Folder
 app.post('/api/files/:repoName/new-folder', ensureApiAuthenticated, async (req, res) => {
     const { repoName } = req.params;
     const { newPath } = req.body;
@@ -1818,7 +1820,6 @@ app.post('/api/files/:repoName/new-folder', ensureApiAuthenticated, async (req, 
     }
 });
 
-// Delete Item
 app.post('/api/files/:repoName/delete', ensureApiAuthenticated, async (req, res) => {
     const { repoName } = req.params;
     const { path: itemPath } = req.body;
@@ -1852,7 +1853,6 @@ app.post('/api/files/:repoName/delete', ensureApiAuthenticated, async (req, res)
     }
 });
 
-// Get File Tree
 app.get('/api/files/:repoName', ensureApiAuthenticated, async (req, res) => {
     const { repoName } = req.params;
     const repoPath = path.join(REPOS_DIR, repoName);
@@ -1885,7 +1885,6 @@ app.get('/api/files/:repoName', ensureApiAuthenticated, async (req, res) => {
     }
 });
 
-// Get File Content (Wildcard)
 app.get('/api/files/:repoName/*', ensureApiAuthenticated, async (req, res) => {
     const { repoName } = req.params;
     const filePath = req.params[0];
@@ -1907,7 +1906,6 @@ app.get('/api/files/:repoName/*', ensureApiAuthenticated, async (req, res) => {
     }
 });
 
-// Save File Content (Wildcard)
 app.post('/api/files/:repoName/*', ensureApiAuthenticated, express.text({ type: '*/*' }), async (req, res) => {
     const { repoName } = req.params;
     const filePath = req.params[0];
@@ -2082,4 +2080,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
