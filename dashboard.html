@@ -1051,6 +1051,7 @@
                 }
             };
             
+            // --- FIX STARTS HERE ---
             const connectToLogStream = () => {
                 if (socket) {
                     socket.disconnect();
@@ -1061,7 +1062,10 @@
                     return;
                 }
 
+                // This is the crucial fix: ensure all connections from the dashboard
+                // use the dedicated path for platform communications.
                 socket = io({
+                    path: "/platform-socket/",
                     reconnectionAttempts: 5,
                     reconnectionDelay: 2000,
                 });
@@ -1131,7 +1135,13 @@
                 try {
                     if (socket) socket.disconnect();
 
-                    socket = io({ reconnectionAttempts: 5, reconnectionDelay: 2000 });
+                    // This is the second crucial fix, ensuring the socket connection
+                    // for a new deployment also uses the correct, dedicated path.
+                    socket = io({ 
+                        path: "/platform-socket/",
+                        reconnectionAttempts: 5, 
+                        reconnectionDelay: 2000 
+                    });
 
                     await new Promise((resolve, reject) => {
                         const timeout = setTimeout(() => reject(new Error('Socket connection timeout')), 5000);
@@ -1199,6 +1209,7 @@
                     }
                 }
             };
+            // --- FIX ENDS HERE ---
             
             const _displayView = (viewName) => {
                 if (socket) {
