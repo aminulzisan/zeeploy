@@ -341,10 +341,10 @@ app.use(async (req, res, next) => {
                     changeOrigin: true,
                     ws: true,
                     logLevel: 'warn',
-                    timeout: 30000,
-                    proxyTimeout: 30000,
                     // *** THIS IS THE FIX ***
-                    // Add standard headers to tell the app its public address
+                    // Increased timeout from 30 seconds to 3 minutes
+                    timeout: 180000,
+                    proxyTimeout: 180000,
                     onProxyReq: (proxyReq, req, res) => {
                         proxyReq.setHeader('X-Forwarded-Host', req.get('host'));
                         proxyReq.setHeader('X-Forwarded-Proto', req.protocol);
