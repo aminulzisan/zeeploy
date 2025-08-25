@@ -382,7 +382,19 @@
 
         /* Floating Action Button Styles */
         .fab-option {
-            width: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 0.75rem; /* 12px */
+            color: #cbd5e1; /* slate-300 */
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+        .fab-option:hover {
+            color: white;
+        }
+        .fab-option .icon-bg {
+             width: 48px;
             height: 48px;
             border-radius: 50%;
             display: flex;
@@ -391,12 +403,12 @@
             color: white;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
             transition: transform 0.2s ease, box-shadow 0.2s ease;
-            text-decoration: none;
         }
-        .fab-option:hover {
+         .fab-option:hover .icon-bg {
             transform: scale(1.1);
             box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
         }
+
 
         #fab-menu-container.open .fab-options {
             opacity: 1;
@@ -716,14 +728,20 @@
 
     <!-- New Floating Action Button Menu -->
     <div id="fab-menu-container" class="hidden fixed bottom-6 right-8 z-40">
-        <div class="fab-options absolute bottom-full right-0 mb-4 space-y-2 opacity-0 transform translate-y-2 transition-all duration-300 pointer-events-none">
-            <!-- Docs Icon -->
-            <a href="docs" class="fab-option bg-gradient-to-r from-purple-500 to-indigo-500" title="Docs">
-                <i class="fas fa-file-alt"></i>
+        <div class="fab-options absolute bottom-full right-0 mb-4 flex flex-col items-end space-y-4 opacity-0 transform translate-y-2 transition-all duration-300 pointer-events-none">
+            <!-- Docs Link -->
+            <a href="docs" class="fab-option" title="Docs">
+                <span class="font-semibold mr-3">Docs</span>
+                <div class="icon-bg bg-gradient-to-r from-purple-500 to-indigo-500">
+                    <i class="fas fa-file-alt"></i>
+                </div>
             </a>
-            <!-- Support Icon -->
-            <a href="https://t.me/aminulzisan" target="_blank" class="fab-option bg-gradient-to-r from-cyan-500 to-blue-500" title="Support">
-                <i class="fas fa-headset"></i>
+            <!-- Support Link -->
+            <a href="https://t.me/aminulzisan" target="_blank" class="fab-option" title="Support">
+                 <span class="font-semibold mr-3">Support</span>
+                <div class="icon-bg bg-gradient-to-r from-cyan-500 to-blue-500">
+                    <i class="fas fa-headset"></i>
+                </div>
             </a>
         </div>
         <button id="fab-main-btn" class="bg-gradient-to-r from-pink-500 to-orange-500 text-white w-14 h-14 rounded-full flex items-center justify-center shadow-lg transform hover:scale-110 transition-transform focus:outline-none">
