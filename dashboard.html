@@ -379,6 +379,34 @@
             font-size: 0.8rem;
             padding: 0.4rem 0.8rem;
         }
+
+        /* Floating Action Button Styles */
+        .fab-option {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            text-decoration: none;
+        }
+        .fab-option:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+        }
+
+        #fab-menu-container.open .fab-options {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        #fab-menu-container.open #fab-main-btn svg {
+            transform: rotate(-180deg);
+        }
     </style>
 </head>
 
@@ -686,20 +714,22 @@
         </div>
     </div>
 
-    <!-- SUPPORT MENU -->
-    <div id="support-menu-container" class="hidden fixed bottom-6 right-6 z-40">
-        <!-- Popup Menu -->
-        <div id="support-popup" class="absolute bottom-full right-0 mb-3 flex flex-col items-center space-y-3 opacity-0 pointer-events-none transform translate-y-2 transition-all duration-300 ease-in-out">
-            <a href="docs" target="_blank" class="bg-slate-700 hover:bg-slate-600 text-white w-12 h-12 rounded-full flex items-center justify-center shadow-lg" title="Docs">
-                <i class="fas fa-file-alt text-xl"></i>
+    <!-- New Floating Action Button Menu -->
+    <div id="fab-menu-container" class="hidden fixed bottom-6 right-8 z-40">
+        <div class="fab-options absolute bottom-full right-0 mb-4 space-y-2 opacity-0 transform translate-y-2 transition-all duration-300 pointer-events-none">
+            <!-- Docs Icon -->
+            <a href="docs" class="fab-option bg-gradient-to-r from-purple-500 to-indigo-500" title="Docs">
+                <i class="fas fa-file-alt"></i>
             </a>
-            <a href="https://t.me/aminulzisan" target="_blank" class="bg-slate-700 hover:bg-slate-600 text-white w-12 h-12 rounded-full flex items-center justify-center shadow-lg" title="Contact Support">
-                <i class="fas fa-headset text-xl"></i>
+            <!-- Support Icon -->
+            <a href="https://t.me/aminulzisan" target="_blank" class="fab-option bg-gradient-to-r from-cyan-500 to-blue-500" title="Support">
+                <i class="fas fa-headset"></i>
             </a>
         </div>
-        <!-- Main Icon -->
-        <button id="support-icon-trigger" class="bg-gradient-to-r from-purple-500 to-indigo-500 text-white w-14 h-14 rounded-full flex items-center justify-center shadow-lg transform hover:scale-110 transition-transform" title="Help & Support">
-            <i class="fas fa-question-circle text-2xl"></i>
+        <button id="fab-main-btn" class="bg-gradient-to-r from-pink-500 to-orange-500 text-white w-14 h-14 rounded-full flex items-center justify-center shadow-lg transform hover:scale-110 transition-transform focus:outline-none">
+            <svg class="w-6 h-6 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path>
+            </svg>
         </button>
     </div>
 
@@ -1168,13 +1198,14 @@
                     views.dashboard.classList.remove('hidden'); // Fallback
                 }
                 
-                // Logic to show/hide support menu
-                const supportMenu = document.getElementById('support-menu-container');
-                if (supportMenu) {
+                // Logic to show/hide floating action button
+                const fabMenu = document.getElementById('fab-menu-container');
+                if (fabMenu) {
                     if (viewName === 'dashboard') {
-                        supportMenu.classList.remove('hidden');
+                        fabMenu.classList.remove('hidden');
                     } else {
-                        supportMenu.classList.add('hidden');
+                        fabMenu.classList.add('hidden');
+                        fabMenu.classList.remove('open'); // Close menu when leaving dashboard
                     }
                 }
 
@@ -2062,6 +2093,9 @@
                 }},
                 { id: 'new-file-btn', event: 'click', handler: () => handleCreateItem('file') },
                 { id: 'new-folder-btn', event: 'click', handler: () => handleCreateItem('folder') },
+                { id: 'fab-main-btn', event: 'click', handler: () => {
+                    document.getElementById('fab-menu-container').classList.toggle('open');
+                }},
             ];
 
             eventListeners.forEach(({ id, event, handler }) => {
@@ -2069,37 +2103,14 @@
                 if (element) element.addEventListener(event, handler);
             });
             
-            // Support Menu Logic
-            const supportIconTrigger = document.getElementById('support-icon-trigger');
-            const supportPopup = document.getElementById('support-popup');
-            const supportMenuContainer = document.getElementById('support-menu-container');
-
-            if (supportIconTrigger && supportPopup && supportMenuContainer) {
-                supportIconTrigger.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    const isHidden = supportPopup.classList.contains('opacity-0');
-                    if (isHidden) {
-                        supportPopup.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-2');
-                        supportPopup.classList.add('opacity-100', 'translate-y-0');
-                    } else {
-                        supportPopup.classList.remove('opacity-100', 'translate-y-0');
-                        supportPopup.classList.add('opacity-0', 'pointer-events-none', 'translate-y-2');
-                    }
-                });
-
-                document.addEventListener('click', (event) => {
-                    if (!supportMenuContainer.contains(event.target)) {
-                         supportPopup.classList.remove('opacity-100', 'translate-y-0');
-                         supportPopup.classList.add('opacity-0', 'pointer-events-none', 'translate-y-2');
-                    }
-                });
-            }
-
             document.querySelectorAll('.tab-button').forEach(tab => tab.addEventListener('click', () => showTab(tab.dataset.tab)));
             
             document.addEventListener('click', (e) => {
                 if (!e.target.closest('.file-item-actions')) {
                     document.querySelectorAll('.context-menu.show').forEach(menu => menu.classList.remove('show'));
+                }
+                if (!e.target.closest('#fab-menu-container')) {
+                    document.getElementById('fab-menu-container').classList.remove('open');
                 }
             });
 
