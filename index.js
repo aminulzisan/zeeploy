@@ -179,7 +179,7 @@ const UserSchema = new mongoose.Schema({
     githubId: { type: String, unique: true, sparse: true },
     username: { type: String, required: true },
     email: { type: String, unique: true, sparse: true },
-    accessToken: { type: String }, // Specific to GitHub for API calls
+    accessToken: { type: String, }, // Specific to GitHub for API calls
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
     nowPaymentsInvoiceId: { type: String },
@@ -404,7 +404,7 @@ app.use(express.static(__dirname));
 
 // --- Passport Configuration ---
 
-// --- FIX STARTS HERE: Robust GitHub Authentication Logic ---
+// --- ROBUST GITHUB AUTHENTICATION ---
 passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
@@ -455,9 +455,9 @@ async (accessToken, refreshToken, profile, done) => {
         return done(err, null);
     }
 }));
-// --- FIX ENDS HERE ---
+// --- END GITHUB FIX ---
 
-// --- FIX STARTS HERE: Robust Google Authentication Logic ---
+// --- ROBUST GOOGLE AUTHENTICATION ---
 passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'REDACTED',
@@ -509,7 +509,7 @@ async (accessToken, refreshToken, profile, done) => {
         return done(err, null);
     }
 }));
-// --- FIX ENDS HERE ---
+// --- END GOOGLE FIX ---
 
 passport.serializeUser((user, done) => done(null, user.id));
 passport.deserializeUser(async (id, done) => {
