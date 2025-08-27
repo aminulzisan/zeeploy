@@ -461,27 +461,27 @@
         </div>
 
        <div id="subscription-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-    <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-    <div class="theme-card rounded-2xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0 
-                backdrop-blur-lg bg-white/10">
-        <h2 class="text-3xl font-bold mb-4 text-center text-white">Upgrade to <span class="gradient-text">Pro</span></h2>
-        <p class="text-slate-300 mb-8 text-center">Unlock all features and take your projects to the next level.</p>
-        <ul class="space-y-4 mb-8 text-slate-300">
-            <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Deploy up to&nbsp; <strong>5 applications</strong></li>
-            <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><strong>Unlimited&nbsp;</strong> bandwidth</li>
-            <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><strong>No usage limits&nbsp;</strong></li>
-            <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><strong>Pro support&nbsp;</strong> from admin</li>
-            <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><strong>Custom&nbsp;Domain</strong></li>
-            <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><strong>Code&nbsp;Editor</strong></li>
-        </ul>
-        <div class="text-center mb-6"><span class="text-4xl font-bold">$3</span><span class="text-slate-400">/ month</span></div>
-        <div class="flex flex-col items-center space-y-4">
-            <button id="subscribe-now-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">Subscribe Now</button>
-            <a href="https://t.me/aminulzisan" target="_blank" class="btn-secondary text-white w-full py-3 rounded-lg font-semibold text-lg text-center">Upgrade Manually</a>
-            <button id="subscription-cancel-btn" class="text-slate-400 hover:text-white transition-colors">Maybe later</button>
+            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+            <div class="theme-card rounded-2xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="subscription-modal-content">
+                <h2 class="text-3xl font-bold mb-4 text-center text-white">Upgrade to <span class="gradient-text">Pro</span></h2>
+                <p class="text-slate-300 mb-8 text-center">Unlock all features and take your projects to the next level.</p>
+                <ul class="space-y-4 mb-8 text-slate-300">
+                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Deploy up to&nbsp; <strong>5 applications</strong></li>
+                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><strong>Unlimited&nbsp;</strong> bandwidth</li>
+                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><strong>No usage limits&nbsp;</strong></li>
+                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><strong>Pro support&nbsp;</strong> from admin</li>
+                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><strong>Custom&nbsp;Domain</strong></li>
+                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><strong>Code&nbsp;Editor</strong></li>
+                </ul>
+                <div class="text-center mb-6"><span class="text-4xl font-bold">$3</span><span class="text-slate-400">/ month</span></div>
+                <div class="flex flex-col items-center space-y-4">
+                    <button id="subscribe-now-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">Subscribe Now</button>
+                    <!-- ADDED MANUAL UPGRADE BUTTON -->
+                    <a href="https://t.me/aminulzisan" target="_blank" class="btn-secondary text-white w-full py-3 rounded-lg font-semibold text-lg text-center">Upgrade Manually</a>
+                    <button id="subscription-cancel-btn" class="text-slate-400 hover:text-white transition-colors">Maybe later</button>
+                </div>
+            </div>
         </div>
-    </div>
-</div>
 
         
         <div id="plan-details-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
