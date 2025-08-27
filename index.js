@@ -1250,15 +1250,13 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             if (projectExists) {
                 appendToLog('Project directory exists. Pulling latest changes...');
                 try {
-                    await execPromise('git reset --hard HEAD && git clean -fdx', { cwd: projectRoot });
-                    appendToLog('Cleaned local repository.');
-                    
-                    const { stdout, stderr } = await execPromise('git pull', { cwd: projectRoot });
-                    if (stderr) appendToLog(`Git pull stderr: ${stderr}`);
-                    if (stdout) appendToLog(`Git pull stdout: ${stdout}`);
+                    // Pull the latest code first to have the full commit history
+                    const { stdout: pullStdout, stderr: pullStderr } = await execPromise('git pull', { cwd: projectRoot });
+                    if (pullStderr) appendToLog(`Git pull stderr: ${pullStderr}`);
+                    if (pullStdout) appendToLog(`Git pull stdout: ${pullStdout}`);
                     appendToLog('Successfully pulled latest changes.');
 
-                    // --- START: CONDITIONAL BUILD LOGIC ---
+                    // Now, determine if a rebuild is needed based on the last commit
                     try {
                         const { stdout: diffOutput } = await execPromise('git diff --name-only HEAD~1 HEAD', { cwd: projectRoot });
                         const changedFiles = diffOutput.split('\n').filter(Boolean);
@@ -1271,20 +1269,24 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                             go: ['go.mod', 'go.sum']
                         };
 
-                        if (dependencyFiles[detectedLanguage]) {
-                            for (const file of changedFiles) {
-                                if (dependencyFiles[detectedLanguage].includes(path.basename(file))) {
-                                    needsRebuild = true;
-                                    appendToLog(`Dependency file changed: "${file}". A rebuild is required.`);
-                                    break;
-                                }
-                            }
+                        if (dependencyFiles[detectedLanguage] && changedFiles.some(file => dependencyFiles[detectedLanguage].includes(path.basename(file)))) {
+                            needsRebuild = true;
+                            appendToLog(`Dependency file changed. A full clean and rebuild is required.`);
                         }
                     } catch (diffError) {
                         appendToLog(`Could not determine file changes: ${diffError.message}. Defaulting to rebuild.`);
                         needsRebuild = true;
                     }
-                    // --- END: CONDITIONAL BUILD LOGIC ---
+
+                    // Clean the directory based on the rebuild decision
+                    if (needsRebuild) {
+                        appendToLog('Cleaning workspace for rebuild...');
+                        await execPromise('git reset --hard HEAD && git clean -fdx', { cwd: projectRoot });
+                        appendToLog('Workspace cleaned.');
+                    } else {
+                        appendToLog('No dependency changes. Resetting tracked files only.');
+                        await execPromise('git reset --hard HEAD', { cwd: projectRoot });
+                    }
 
                 } catch (gitError) {
                     appendToLog(`Git operation failed: ${gitError.message}. Deleting directory and re-cloning as a fallback.`);
