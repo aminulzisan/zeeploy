@@ -566,6 +566,10 @@ app.get('/map.xml', (req, res) => {
   res.type('application/xml');
   res.sendFile(path.join(__dirname, 'map.xml'));
 });
+app.get('/ads.txt', (req, res) => {
+  res.type('text/plain');
+  res.sendFile(path.join(__dirname, 'ads.txt'));
+});
 app.get('/robots.txt', (req, res) => {
   res.type('text/plain');
   res.send(`User-agent: *
@@ -2080,3 +2084,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
