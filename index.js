@@ -725,7 +725,14 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
                 return res.status(200).send('Auto-deployment disabled: subscription inactive.');
             }
 
-            // The cancellation logic is now inside triggerDirectExecutionDeployment
+            if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
+                console.log(`⏳ Deployment already in progress for ${deployment.repoName}`);
+                return res.status(202).json({ 
+                    message: 'Deployment already in progress',
+                    repository: deployment.repoName
+                });
+            }
+
             console.log(`🚀 Starting auto-deployment for ${user.username}/${deployment.repoName}`);
 
             await Deployment.findByIdAndUpdate(deployment._id, { status: 'deploying' });
@@ -1112,9 +1119,10 @@ app.post('/api/deploy', ensureApiAuthenticated, ensureEmailProvided, async (req,
         ? repoUrl.split(':')[2] 
         : repoUrl.split('/').pop().replace('.git', '');
 
-    // The cancellation logic is now inside triggerDirectExecutionDeployment,
-    // so we can remove the check from here.
-    
+    if (activeDeployments[repoUrl] && activeDeployments[repoUrl].status === 'deploying') {
+        return res.status(409).json({ error: 'A deployment for this repository is already in progress.' });
+    }
+
     res.status(202).json({ 
         message: 'Deployment process started.',
         repoName: repoName 
@@ -1169,27 +1177,25 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         appendToLog(`--- NEW DEPLOYMENT: ${new Date().toISOString()} ---`);
         appendToLog(`Starting deployment for ${repoName} on port ${newPort}...`);
 
-        // --- START: CANCEL PREVIOUS DEPLOYMENT ---
         if (activeDeployments[repoUrl] && activeDeployments[repoUrl].process) {
-            appendToLog(`A new deployment has been triggered. Terminating the previous process (PID: ${activeDeployments[repoUrl].process.pid})...`);
+            appendToLog('Found an existing process for this deployment. Terminating it...');
             try {
-                const oldDeployment = activeDeployments[repoUrl];
-                // Kill the entire process group to ensure all child processes are terminated
-                process.kill(-oldDeployment.process.pid, 'SIGTERM');
-                if (oldDeployment.port) {
-                    releasePort(oldDeployment.port);
-                    appendToLog(`Released old port: ${oldDeployment.port}`);
+                const oldPort = activeDeployments[repoUrl].port;
+                process.kill(-activeDeployments[repoUrl].process.pid, 'SIGTERM');
+                if (oldPort) releasePort(oldPort);
+
+                const oldDeployment = await Deployment.findOne({ repoUrl });
+                if (oldDeployment) {
+                    if (oldDeployment.subdomain) delete proxyCache[`${oldDeployment.subdomain}.${BASE_DOMAIN}`];
+                    if (oldDeployment.customDomain) delete proxyCache[oldDeployment.customDomain];
                 }
-                // Give it a moment to terminate
+                
                 await new Promise(resolve => setTimeout(resolve, 2000));
-                appendToLog('Previous process terminated.');
+                appendToLog('Previous process terminated and proxy cache cleared.');
             } catch (e) {
-                appendToLog(`Could not terminate the previous process: ${e.message}. It might have already finished.`);
+                appendToLog(`Could not terminate previous process: ${e.message}`);
             }
-            // Clear the active deployment entry to allow the new one to proceed
-            delete activeDeployments[repoUrl];
         }
-        // --- END: CANCEL PREVIOUS DEPLOYMENT ---
         
         activeDeployments[repoUrl] = { status: 'deploying', port: newPort, attemptId: deploymentAttemptId };
 
@@ -1242,62 +1248,36 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
         appendToLog(`Found ${envVars.length} environment variables.`);
 
-        let needsRebuild = false;
-
         if (!isManualUpload) {
             const projectExists = fs.existsSync(projectRoot);
 
             if (projectExists) {
-                appendToLog('Project directory exists. Pulling latest changes...');
+                appendToLog('Project directory exists. Force-updating with latest changes...');
                 try {
-                    // Pull the latest code first to have the full commit history
-                    const { stdout: pullStdout, stderr: pullStderr } = await execPromise('git pull', { cwd: projectRoot });
-                    if (pullStderr) appendToLog(`Git pull stderr: ${pullStderr}`);
-                    if (pullStdout) appendToLog(`Git pull stdout: ${pullStdout}`);
-                    appendToLog('Successfully pulled latest changes.');
-
-                    // Now, determine if a rebuild is needed based on the last commit
-                    try {
-                        const { stdout: diffOutput } = await execPromise('git diff --name-only HEAD~1 HEAD', { cwd: projectRoot });
-                        const changedFiles = diffOutput.split('\n').filter(Boolean);
-                        appendToLog(`Files changed in last commit: ${changedFiles.join(', ')}`);
-
-                        const detectedLanguage = await detectLanguage(projectRoot);
-                        const dependencyFiles = {
-                            nodejs: ['package.json', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml'],
-                            python: ['requirements.txt', 'Pipfile', 'Pipfile.lock', 'pyproject.toml'],
-                            go: ['go.mod', 'go.sum']
-                        };
-
-                        if (dependencyFiles[detectedLanguage] && changedFiles.some(file => dependencyFiles[detectedLanguage].includes(path.basename(file)))) {
-                            needsRebuild = true;
-                            appendToLog(`Dependency file changed. A full clean and rebuild is required.`);
-                        }
-                    } catch (diffError) {
-                        appendToLog(`Could not determine file changes: ${diffError.message}. Defaulting to rebuild.`);
-                        needsRebuild = true;
-                    }
-
-                    // Clean the directory based on the rebuild decision
-                    if (needsRebuild) {
-                        appendToLog('Cleaning workspace for rebuild...');
-                        await execPromise('git reset --hard HEAD && git clean -fdx', { cwd: projectRoot });
-                        appendToLog('Workspace cleaned.');
-                    } else {
-                        appendToLog('No dependency changes. Resetting tracked files only.');
-                        await execPromise('git reset --hard HEAD', { cwd: projectRoot });
-                    }
-
+                    // Fetch the latest changes from the remote without trying to merge or rebase
+                    await execPromise('git fetch origin', { cwd: projectRoot });
+                    appendToLog('Fetched latest updates from origin.');
+            
+                    // Force reset the local main branch to match the remote main branch
+                    // This discards any local changes or commits, preventing merge conflicts.
+                    // Assuming 'main' is the default branch.
+                    await execPromise('git reset --hard origin/main', { cwd: projectRoot });
+                    appendToLog('Local repository has been hard reset to match the remote.');
+            
+                    // Clean up any untracked files that might have been created
+                    await execPromise('git clean -fdx', { cwd: projectRoot });
+                    appendToLog('Cleaned untracked files from repository.');
+            
+                    appendToLog('Successfully updated local repository.');
+            
                 } catch (gitError) {
-                    appendToLog(`Git operation failed: ${gitError.message}. Deleting directory and re-cloning as a fallback.`);
+                    appendToLog(`Git force-update failed: ${gitError.message}. Deleting directory and re-cloning as a fallback.`);
                     await fs.promises.rm(projectRoot, { recursive: true, force: true });
                     await cloneRepo();
-                    needsRebuild = true; // Force rebuild after a fresh clone
                 }
             } else {
                 appendToLog('Project directory not found. Cloning repository for the first time...');
                 await cloneRepo();
-                needsRebuild = true; // Force rebuild after a fresh clone
             }
         } else {
             appendToLog('Starting deployment from manually uploaded files.');
@@ -1306,7 +1286,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 appendToLog(`Detected single root directory: ${topLevelFiles[0]}. Setting as project root.`);
                 projectRoot = path.join(projectRoot, topLevelFiles[0]);
             }
-            needsRebuild = true; // Always build manual uploads
         }
         
         const detectedLanguage = await detectLanguage(projectRoot);
@@ -1332,27 +1311,23 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         await deployment.save();
         
         if (buildCommand && buildCommand.trim() !== '') {
-            if (needsRebuild) {
-                appendToLog(`Running build command: ${buildCommand}`);
-                const buildProcess = spawn(buildCommand, { cwd: projectRoot, shell: true });
-                
-                buildProcess.stdout.on('data', (data) => appendToLog(data.toString()));
-                buildProcess.stderr.on('data', (data) => appendToLog(data.toString()));
+            appendToLog(`Running build command: ${buildCommand}`);
+            const buildProcess = spawn(buildCommand, { cwd: projectRoot, shell: true });
+            
+            buildProcess.stdout.on('data', (data) => appendToLog(data.toString()));
+            buildProcess.stderr.on('data', (data) => appendToLog(data.toString()));
 
-                await new Promise((resolve, reject) => {
-                    buildProcess.on('close', code => {
-                        if (code === 0) {
-                            appendToLog('Build completed successfully.');
-                            resolve();
-                        } else {
-                            reject(new Error(`Build process failed with exit code ${code}`));
-                        }
-                    });
-                    buildProcess.on('error', err => reject(new Error(`Build process error: ${err.message}`)));
+            await new Promise((resolve, reject) => {
+                buildProcess.on('close', code => {
+                    if (code === 0) {
+                        appendToLog('Build completed successfully.');
+                        resolve();
+                    } else {
+                        reject(new Error(`Build process failed with exit code ${code}`));
+                    }
                 });
-            } else {
-                appendToLog('No dependency changes detected. Skipping build command.');
-            }
+                buildProcess.on('error', err => reject(new Error(`Build process error: ${err.message}`)));
+            });
         } else {
             appendToLog('No build command specified, skipping build phase.');
         }
