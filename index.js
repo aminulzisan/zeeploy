@@ -1248,24 +1248,42 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             const projectExists = fs.existsSync(projectRoot);
 
             if (projectExists) {
-                appendToLog('Project directory exists. Forcibly syncing with the remote repository...');
+                appendToLog('Project directory exists. Pulling latest changes...');
                 try {
-                    // Step 1: Discard all local changes (committed or not).
-                    await execPromise('git reset --hard HEAD', { cwd: projectRoot });
+                    // Get the commit hash before pulling
+                    const { stdout: oldHash } = await execPromise('git rev-parse HEAD', { cwd: projectRoot });
 
-                    // Step 2: Remove all untracked files and directories.
-                    await execPromise('git clean -fdx', { cwd: projectRoot });
+                    // Clean the directory and pull
+                    await execPromise('git reset --hard HEAD && git clean -fdx', { cwd: projectRoot });
+                    await execPromise('git pull', { cwd: projectRoot });
 
-                    // Step 3: Pull the latest changes from the remote.
-                    const { stdout: pullStdout, stderr: pullStderr } = await execPromise('git pull', { cwd: projectRoot });
-                    if (pullStderr) appendToLog(`Git pull stderr: ${pullStderr}`);
-                    if (pullStdout) appendToLog(`Git pull stdout: ${pullStdout}`);
-                    
-                    appendToLog('Successfully synced with the remote repository.');
-                    needsRebuild = true; // Assume a rebuild is needed after a sync.
+                    // Get the commit hash after pulling
+                    const { stdout: newHash } = await execPromise('git rev-parse HEAD', { cwd: projectRoot });
 
+                    if (oldHash.trim() !== newHash.trim()) {
+                        appendToLog('New commits detected. Checking for dependency changes...');
+                        const { stdout: diffOutput } = await execPromise(`git diff --name-only ${oldHash.trim()} ${newHash.trim()}`, { cwd: projectRoot });
+                        const changedFiles = diffOutput.split('\n').filter(Boolean);
+                        appendToLog(`Files changed: ${changedFiles.join(', ')}`);
+
+                        const detectedLanguage = await detectLanguage(projectRoot);
+                        const dependencyFiles = {
+                            nodejs: ['package.json', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml'],
+                            python: ['requirements.txt', 'Pipfile', 'Pipfile.lock', 'pyproject.toml'],
+                            go: ['go.mod', 'go.sum']
+                        };
+
+                        if (dependencyFiles[detectedLanguage] && changedFiles.some(file => dependencyFiles[detectedLanguage].includes(path.basename(file)))) {
+                            needsRebuild = true;
+                            appendToLog(`Dependency file changed. A full rebuild is required.`);
+                        } else {
+                            appendToLog('No dependency changes detected. Skipping build.');
+                        }
+                    } else {
+                        appendToLog('No new commits. Skipping build.');
+                    }
                 } catch (gitError) {
-                    appendToLog(`Git sync operation failed: ${gitError.message}. Deleting directory and re-cloning as a fallback.`);
+                    appendToLog(`Git operation failed: ${gitError.message}. Deleting directory and re-cloning as a fallback.`);
                     await fs.promises.rm(projectRoot, { recursive: true, force: true });
                     await cloneRepo();
                     needsRebuild = true; // Force rebuild after a fresh clone
@@ -1307,28 +1325,26 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         deployment.startCommand = finalStartCommand;
         await deployment.save();
         
-        if (buildCommand && buildCommand.trim() !== '') {
-            if (needsRebuild) {
-                appendToLog(`Running build command: ${buildCommand}`);
-                const buildProcess = spawn(buildCommand, { cwd: projectRoot, shell: true });
-                
-                buildProcess.stdout.on('data', (data) => appendToLog(data.toString()));
-                buildProcess.stderr.on('data', (data) => appendToLog(data.toString()));
+        if (buildCommand && buildCommand.trim() !== '' && needsRebuild) {
+            appendToLog(`Running build command: ${buildCommand}`);
+            const buildProcess = spawn(buildCommand, { cwd: projectRoot, shell: true });
+            
+            buildProcess.stdout.on('data', (data) => appendToLog(data.toString()));
+            buildProcess.stderr.on('data', (data) => appendToLog(data.toString()));
 
-                await new Promise((resolve, reject) => {
-                    buildProcess.on('close', code => {
-                        if (code === 0) {
-                            appendToLog('Build completed successfully.');
-                            resolve();
-                        } else {
-                            reject(new Error(`Build process failed with exit code ${code}`));
-                        }
-                    });
-                    buildProcess.on('error', err => reject(new Error(`Build process error: ${err.message}`)));
+            await new Promise((resolve, reject) => {
+                buildProcess.on('close', code => {
+                    if (code === 0) {
+                        appendToLog('Build completed successfully.');
+                        resolve();
+                    } else {
+                        reject(new Error(`Build process failed with exit code ${code}`));
+                    }
                 });
-            } else {
-                appendToLog('No dependency changes detected. Skipping build command.');
-            }
+                buildProcess.on('error', err => reject(new Error(`Build process error: ${err.message}`)));
+            });
+        } else if (buildCommand && buildCommand.trim() !== '') {
+            appendToLog('Build command specified, but no dependency changes detected. Skipping build phase.');
         } else {
             appendToLog('No build command specified, skipping build phase.');
         }
