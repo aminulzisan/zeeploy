@@ -1250,21 +1250,18 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             if (projectExists) {
                 appendToLog('Project directory exists. Pulling latest changes...');
                 try {
-                    // Get the commit hash before pulling
-                    const { stdout: oldHash } = await execPromise('git rev-parse HEAD', { cwd: projectRoot });
+                    // Stash local changes to avoid conflicts, then pull
+                    await execPromise('git stash', { cwd: projectRoot });
+                    const { stdout: pullStdout, stderr: pullStderr } = await execPromise('git pull', { cwd: projectRoot });
+                    if (pullStderr) appendToLog(`Git pull stderr: ${pullStderr}`);
+                    if (pullStdout) appendToLog(`Git pull stdout: ${pullStdout}`);
+                    appendToLog('Successfully pulled latest changes.');
 
-                    // Clean the directory and pull
-                    await execPromise('git reset --hard HEAD && git clean -fdx', { cwd: projectRoot });
-                    await execPromise('git pull', { cwd: projectRoot });
-
-                    // Get the commit hash after pulling
-                    const { stdout: newHash } = await execPromise('git rev-parse HEAD', { cwd: projectRoot });
-
-                    if (oldHash.trim() !== newHash.trim()) {
-                        appendToLog('New commits detected. Checking for dependency changes...');
-                        const { stdout: diffOutput } = await execPromise(`git diff --name-only ${oldHash.trim()} ${newHash.trim()}`, { cwd: projectRoot });
+                    // Now, determine if a rebuild is needed based on the last commit
+                    try {
+                        const { stdout: diffOutput } = await execPromise('git diff --name-only HEAD~1 HEAD', { cwd: projectRoot });
                         const changedFiles = diffOutput.split('\n').filter(Boolean);
-                        appendToLog(`Files changed: ${changedFiles.join(', ')}`);
+                        appendToLog(`Files changed in last commit: ${changedFiles.join(', ')}`);
 
                         const detectedLanguage = await detectLanguage(projectRoot);
                         const dependencyFiles = {
@@ -1275,13 +1272,23 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
                         if (dependencyFiles[detectedLanguage] && changedFiles.some(file => dependencyFiles[detectedLanguage].includes(path.basename(file)))) {
                             needsRebuild = true;
-                            appendToLog(`Dependency file changed. A full rebuild is required.`);
-                        } else {
-                            appendToLog('No dependency changes detected. Skipping build.');
+                            appendToLog(`Dependency file changed. A full clean and rebuild is required.`);
                         }
-                    } else {
-                        appendToLog('No new commits. Skipping build.');
+                    } catch (diffError) {
+                        appendToLog(`Could not determine file changes: ${diffError.message}. Defaulting to rebuild.`);
+                        needsRebuild = true;
                     }
+
+                    // Clean the directory ONLY if a rebuild is needed
+                    if (needsRebuild) {
+                        appendToLog('Cleaning workspace for rebuild...');
+                        await execPromise('git clean -fdx', { cwd: projectRoot });
+                        appendToLog('Workspace cleaned.');
+                    } else {
+                        appendToLog('No dependency changes. Resetting tracked files only.');
+                        await execPromise('git reset --hard HEAD', { cwd: projectRoot });
+                    }
+
                 } catch (gitError) {
                     appendToLog(`Git operation failed: ${gitError.message}. Deleting directory and re-cloning as a fallback.`);
                     await fs.promises.rm(projectRoot, { recursive: true, force: true });
