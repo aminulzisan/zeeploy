@@ -233,7 +233,11 @@ app.use(sessionMiddleware);
 
 app.use(passport.initialize());
 app.use(passport.session());
+const wrap = middleware => (socket, next) => middleware(socket.request, {}, next);
 
+io.use(wrap(sessionMiddleware));
+io.use(wrap(passport.initialize()));
+io.use(wrap(passport.session()));
 // --- Socket.io Setup ---
 io.use((socket, next) => {
     sessionMiddleware(socket.request, {}, () => {
@@ -249,36 +253,62 @@ io.use((socket, next) => {
     });
 });
 
+io.use((socket, next) => {
+    if (socket.request.user) {
+        console.log(`Socket authenticated for user: ${socket.request.user.username}`);
+        next();
+    } else {
+        console.log('Socket connection without authentication');
+        // Allow connection but track auth state
+        next();
+    }
+});
 io.on('connection', (socket) => {
-    console.log('A user connected to the platform dashboard via Socket.io');
+    console.log(`Socket connected: ${socket.id} for user: ${socket.request.user?.username || 'anonymous'}`);
+    
+    // Set connection timeout
+    socket.setTimeout(30000);
     
     socket.on('join-room', (repoName) => {
-        if (socket.request.user) {
-            console.log(`User ${socket.request.user.username} joined room for ${repoName} to view logs/status.`);
-            socket.join(repoName);
-            
-            socket.emit('room-joined', { repoName });
-            
-            const activeDeployment = Object.entries(activeDeployments).find(([repoUrl, deployment]) => {
-                return repoUrl.includes(repoName);
-            });
-            
-            if (activeDeployment) {
-                const [repoUrl, deployment] = activeDeployment;
-                socket.emit('deployment-status', {
-                    repoName,
-                    status: deployment.status,
-                    port: deployment.port
-                });
-            }
-        } else {
+        if (!socket.request.user) {
             console.log('Unauthenticated user tried to join a room.');
             socket.emit('auth-required');
+            return;
+        }
+        
+        console.log(`User ${socket.request.user.username} joining room for ${repoName}`);
+        
+        // Leave any previous rooms first
+        socket.rooms.forEach(room => {
+            if (room !== socket.id) {
+                socket.leave(room);
+            }
+        });
+        
+        socket.join(repoName);
+        socket.emit('room-joined', { repoName });
+        
+        // Send current deployment status
+        const activeDeployment = Object.entries(activeDeployments).find(([repoUrl, deployment]) => {
+            return repoUrl.includes(repoName);
+        });
+        
+        if (activeDeployment) {
+            const [repoUrl, deployment] = activeDeployment;
+            socket.emit('deployment-status', {
+                repoName,
+                status: deployment.status,
+                port: deployment.port
+            });
         }
     });
 
-    socket.on('disconnect', () => {
-        console.log('User disconnected from the platform dashboard.');
+    socket.on('disconnect', (reason) => {
+        console.log(`Socket ${socket.id} disconnected: ${reason}`);
+    });
+    
+    socket.on('error', (error) => {
+        console.error(`Socket ${socket.id} error:`, error);
     });
 });
 
@@ -2116,3 +2146,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
