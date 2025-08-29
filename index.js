@@ -649,6 +649,9 @@ app.get('/confirmation', ensureAuthenticated, (req, res) => {
 app.get('/docs', ensureAuthenticated, (req, res) => {
     res.sendFile(path.join(__dirname, 'docs.html'));
 });
+app.get('/about', ensureAuthenticated, (req, res) => {
+    res.sendFile(path.join(__dirname, 'about.html'));
+});
 app.get('/map.xml', (req, res) => {
   res.type('application/xml');
   res.sendFile(path.join(__dirname, 'map.xml'));
@@ -2239,3 +2242,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
