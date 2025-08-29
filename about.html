@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>About Zeeploy | Secure, Fast, and Developer-First Hosting</title>
+    <meta name="description" content="Learn why Zeeploy's security-first architecture and seamless developer experience make it the superior choice over Heroku, Render, and Railway for modern web applications.">
+    <meta name="keywords" content="about zeeploy, secure hosting, heroku alternative, render alternative, railway alternative, developer platform, secure paas, cloud security">
+    <meta name="robots" content="index, follow">
+
+    <link rel="canonical" href="https://zeeploy.xyz/about">
+
+    <link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png">
+
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-32DRYFQ0YB"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'G-32DRYFQ0YB');
+    </script>
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://zeeploy.xyz/about">
+    <meta property="og:title" content="About Zeeploy | Secure, Fast, and Developer-First Hosting">
+    <meta property="og:description" content="Discover Zeeploy's commitment to security and a frictionless developer workflow.">
+    <meta property="og:image" content="https://iili.io/Kdjx4iQ.md.png">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="About Zeeploy | Secure, Fast, and Developer-First Hosting">
+    <meta name="twitter:description" content="Learn why developers choose Zeeploy for its robust security and ease of use.">
+    <meta name="twitter:image" content="https://iili.io/Kdjx4iQ.md.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --background-start-rgb: 10, 10, 10;
+            --background-end-rgb: 23, 21, 35;
+            --glow-color-1: rgba(167, 139, 250, 0.15);
+            --glow-color-2: rgba(244, 114, 182, 0.15);
+            --border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        html, body {
+            height: 100%;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: rgb(var(--background-start-rgb));
+            background-image: linear-gradient(180deg, rgb(var(--background-start-rgb)) 0%, rgb(var(--background-end-rgb)) 100%);
+            color: #E2E8F0;
+        }
+        
+        h1, h2, h3, h4, h5, h6 {
+            font-family: 'Prompt', sans-serif;
+        }
+
+        .gradient-text {
+            background: linear-gradient(90deg, #A78BFA, #F472B6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .aurora-background {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            overflow: hidden;
+            z-index: -1;
+        }
+
+        .aurora-shape {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.3;
+        }
+
+        .shape1 {
+            width: 600px;
+            height: 600px;
+            background: var(--glow-color-1);
+            top: -20%;
+            left: -10%;
+            animation: move-aurora 20s infinite alternate;
+        }
+
+        .shape2 {
+            width: 500px;
+            height: 500px;
+            background: var(--glow-color-2);
+            top: 20%;
+            right: -15%;
+            animation: move-aurora 25s infinite alternate-reverse;
+        }
+        
+        .shape3 {
+            width: 400px;
+            height: 400px;
+            background: rgba(56, 189, 248, 0.15);
+            bottom: -10%;
+            left: 20%;
+            animation: move-aurora 18s infinite alternate;
+        }
+
+        @keyframes move-aurora {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            100% { transform: translate(100px, 150px) rotate(30deg); }
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.02);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--border-color);
+            transition: all 0.3s ease;
+        }
+
+        .glass-card:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(167, 139, 250, 0.5);
+            transform: translateY(-8px);
+        }
+
+        .btn-primary {
+            background: linear-gradient(90deg, #8B5CF6, #EC4899);
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 0 25px rgba(139, 92, 246, 0.6);
+            transform: scale(1.05);
+        }
+        
+        .btn-secondary {
+            background-color: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            transition: all 0.3s ease;
+        }
+
+        .btn-secondary:hover {
+             background-color: rgba(255, 255, 255, 0.1);
+             border-color: #A78BFA;
+             color: #fff;
+        }
+
+        .fade-in-up {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+
+        .fade-in-up.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Traditional Table Styles */
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .comparison-table th, .comparison-table td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .comparison-table thead th {
+            background-color: rgba(255, 255, 255, 0.05);
+            font-weight: bold;
+        }
+        .comparison-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* Mobile Styles for the Table - NO SCROLL */
+        @media (max-width: 767px) {
+            .comparison-table th, .comparison-table td {
+                padding: 0.75rem 0.25rem; /* Drastically reduce padding */
+                font-size: 0.8rem; /* Make font smaller */
+                text-align: center; /* Center text to save space */
+            }
+            .comparison-table th {
+                font-size: 0.85rem;
+            }
+            .comparison-table td:first-child, .comparison-table th:first-child {
+                text-align: left; /* Keep first column left-aligned */
+                padding-left: 0.5rem;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col">
+    <div class="aurora-background">
+        <div class="aurora-shape shape1"></div>
+        <div class="aurora-shape shape2"></div>
+        <div class="aurora-shape shape3"></div>
+    </div>
+
+    <div class="relative w-full overflow-x-hidden flex flex-col flex-grow">
+        <header id="header" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-transparent backdrop-blur-md">
+            <div class="container mx-auto px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <a href="/" class="flex items-center space-x-2">
+                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto">
+                        <span class="text-2xl font-bold text-white">Zeeploy</span>
+                    </a>
+                    <nav class="hidden md:flex items-center space-x-8">
+                        <a href="/#features" class="text-slate-300 hover:text-white transition">Features</a>
+                        <a href="/#pricing" class="text-slate-300 hover:text-white transition">Pricing</a>
+                        <a href="/about.html" class="text-white font-semibold transition">About Us</a>
+                    </nav>
+                    <div class="hidden md:flex items-center space-x-4">
+                         <a href="/dashboard" class="btn-primary text-white font-semibold px-5 py-2 rounded-lg flex items-center">
+                            <span>Go to Dashboard</span>
+                            <i class="fas fa-arrow-right ml-2"></i>
+                        </a>
+                    </div>
+                    <button id="mobile-menu-button" class="md:hidden text-white focus:outline-none">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+                    </button>
+                </div>
+            </div>
+            <!-- Mobile Menu -->
+            <div id="mobile-menu" class="hidden md:hidden bg-slate-900/90 backdrop-blur-sm">
+                <a href="/#features" class="block py-3 px-6 text-slate-300 hover:bg-slate-800">Features</a>
+                <a href="/#pricing" class="block py-3 px-6 text-slate-300 hover:bg-slate-800">Pricing</a>
+                <a href="/about.html" class="block py-3 px-6 text-white font-semibold bg-slate-800">About Us</a>
+                <div class="border-t border-slate-700 my-2"></div>
+                <div class="p-4">
+                    <a href="/dashboard" class="btn-primary w-full text-center text-white font-semibold px-5 py-3 rounded-lg flex items-center justify-center">
+                        <span>Go to Dashboard</span>
+                        <i class="fas fa-arrow-right ml-2"></i>
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <main class="pt-24 flex-grow">
+            <section class="py-20 md:py-28 text-center">
+                <div class="container mx-auto px-6 relative z-10">
+                    <div class="max-w-4xl mx-auto">
+                        <h1 class="text-4xl md:text-6xl font-extrabold text-white leading-tight mb-6 fade-in-up">
+                            <span class="gradient-text">Security-First</span>, Developer-Focused.
+                        </h1>
+                        <p class="text-lg md:text-xl text-slate-400 max-w-3xl mx-auto mb-10 fade-in-up" style="transition-delay: 0.2s;">
+                            At Zeeploy, we're not just building another deployment platform. We're crafting a secure, reliable, and intuitive ecosystem where developers can thrive without worrying about the underlying infrastructure or security vulnerabilities.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="security" class="py-20">
+                <div class="container mx-auto px-6">
+                    <div class="text-center mb-16">
+                        <h2 class="text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">Our Multi-Layered Security Architecture</h2>
+                        <p class="text-lg text-slate-400 max-w-2xl mx-auto fade-in-up" style="transition-delay: 0.2s;">Security isn't an afterthought; it's our foundation. We protect your applications from every angle.</p>
+                    </div>
+                    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                        <!-- Foundational Security -->
+                        <div class="glass-card p-8 rounded-2xl fade-in-up">
+                            <div class="bg-violet-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6">
+                                <i class="fas fa-folder-tree text-2xl text-violet-400"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">User Data Sandboxing</h3>
+                            <p class="text-slate-400">Every user's projects are isolated in a secure, sandboxed file system, making it impossible for applications to access data outside their designated directory.</p>
+                        </div>
+                        <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.1s;">
+                            <div class="bg-sky-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6">
+                                <i class="fas fa-lock text-2xl text-sky-400"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">Automatic SSL/TLS</h3>
+                            <p class="text-slate-400">We automatically provision and renew free SSL certificates for all custom domains. All data in transit is encrypted with industry-standard TLS 1.2/1.3.</p>
+                        </div>
+                        <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.2s;">
+                             <div class="bg-rose-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6">
+                               <i class="fas fa-user-lock text-2xl text-rose-400"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">Secure Authentication</h3>
+                            <p class="text-slate-400">We rely on trusted OAuth providers like GitHub and Google, ensuring your account is protected by their robust security measures, including 2FA.</p>
+                        </div>
+                        <!-- Proactive Threat Defense -->
+                        <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.3s;">
+                            <div class="bg-pink-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6">
+                                <i class="fas fa-shield-halved text-2xl text-pink-400"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">Web Application Firewall (WAF)</h3>
+                            <p class="text-slate-400">Our edge network includes a WAF that helps block common web exploits like SQL injection and Cross-Site Scripting (XSS) before they can reach your application.</p>
+                        </div>
+                        <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.4s;">
+                            <div class="bg-emerald-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6">
+                                <i class="fas fa-ban text-2xl text-emerald-400"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">DDoS Mitigation</h3>
+                            <p class="text-slate-400">All sites on Zeeploy are protected by an automated DDoS mitigation system that absorbs malicious traffic, ensuring your application stays online during attacks.</p>
+                        </div>
+                        <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.5s;">
+                            <div class="bg-amber-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6">
+                                <i class="fas fa-hourglass-half text-2xl text-amber-400"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">Brute-Force Protection</h3>
+                            <p class="text-slate-400">Our API and dashboard are protected with strict rate limiting, preventing attackers from using automated tools to guess passwords or abuse services.</p>
+                        </div>
+                         <!-- Application & Data Security -->
+                        <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.6s;">
+                            <div class="bg-indigo-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6">
+                                <i class="fas fa-key text-2xl text-indigo-400"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">Secure Secret Management</h3>
+                            <p class="text-slate-400">Environment variables are encrypted at rest and only injected into your application's environment at runtime, preventing sensitive keys from being exposed in your code.</p>
+                        </div>
+                        <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.7s;">
+                            <div class="bg-teal-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6">
+                                <i class="fas fa-box-open text-2xl text-teal-400"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">Process Isolation</h3>
+                            <p class="text-slate-400">Each deployment runs as a detached, isolated process. This containment ensures that even if one application is compromised, it cannot interfere with or access other applications on the platform.</p>
+                        </div>
+                        <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.8s;">
+                            <div class="bg-fuchsia-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6">
+                                <i class="fas fa-code-branch text-2xl text-fuchsia-400"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">Secure Webhook Validation</h3>
+                            <p class="text-slate-400">We use cryptographic signature verification for all GitHub webhooks, ensuring that deployment triggers only come from authorized sources and not malicious actors.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="comparison" class="py-20">
+                <div class="container mx-auto px-6">
+                    <div class="text-center mb-16">
+                        <h2 class="text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">How Zeeploy Compares</h2>
+                        <p class="text-lg text-slate-400 max-w-3xl mx-auto fade-in-up" style="transition-delay: 0.2s;">We designed Zeeploy to be the platform we always wanted to use. Here's a quick look at how we stack up.</p>
+                    </div>
+
+                    <div class="glass-card rounded-2xl overflow-hidden fade-in-up p-4 sm:p-8" style="transition-delay: 0.4s;">
+                        <table class="comparison-table">
+                            <thead>
+                                <tr>
+                                    <th class="w-1/3">Feature</th>
+                                    <th class="w-1/3"><span class="gradient-text font-bold">Zeeploy</span></th>
+                                    <th class="w-1/3 text-slate-400">Heroku / Render / Railway</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="font-semibold">Core Philosophy</td>
+                                    <td>Simplicity & Security First</td>
+                                    <td class="text-slate-400">Flexibility & Extensibility</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-semibold">Security Model</td>
+                                    <td>Built-in hardened security, user sandboxing by default</td>
+                                    <td class="text-slate-400">Relies on user configuration and add-ons</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-semibold">Developer Experience</td>
+                                    <td>Zero-config, auto-detection, seamless Git workflow</td>
+                                    <td class="text-slate-400">Often requires config files (e.g., `Procfile`)</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-semibold">Pricing</td>
+                                    <td>Simple, predictable, and affordable flat-rate</td>
+                                    <td class="text-slate-400">Complex, usage-based pricing that can be unpredictable</td>
+                                </tr>
+                                 <tr>
+                                    <td class="font-semibold">On-Platform Code Editor</td>
+                                    <td><i class="fas fa-check-circle text-emerald-400"></i> Yes</td>
+                                    <td class="text-slate-400"><i class="fas fa-times-circle text-rose-400"></i> No</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-semibold">Target Audience</td>
+                                    <td>Indie developers, startups, and teams who want to move fast</td>
+                                    <td class="text-slate-400">Enterprises with dedicated DevOps resources</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="advantage" class="py-20">
+                <div class="container mx-auto px-6">
+                    <div class="text-center mb-16">
+                        <h2 class="text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">The Zeeploy Advantage</h2>
+                        <p class="text-lg text-slate-400 max-w-3xl mx-auto fade-in-up" style="transition-delay: 0.2s;">We built Zeeploy to solve the frustrations we faced with other platforms. Here's a deeper dive into what makes us different.</p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                        <div class="glass-card rounded-2xl p-8 fade-in-up">
+                            <h3 class="text-xl font-bold text-white mb-4">Zero-Config Experience</h3>
+                            <p class="text-slate-400 mb-4"><strong class="text-white">Other Platforms:</strong> Often require you to learn and maintain platform-specific configuration files like `Procfile` or `railway.json`. This adds another layer of complexity to your workflow.</p>
+                            <p class="text-violet-300"><strong class="gradient-text">The Zeeploy Way:</strong> We intelligently auto-detect your project's language and framework. For 95% of projects, no configuration is needed. Just connect your repo and deploy. Simple.</p>
+                        </div>
+                        <div class="glass-card rounded-2xl p-8 fade-in-up" style="transition-delay: 0.2s;">
+                            <h3 class="text-xl font-bold text-white mb-4">Security by Default</h3>
+                            <p class="text-slate-400 mb-4"><strong class="text-white">Other Platforms:</strong> Security is often a shared responsibility, relying on you to configure network rules and add security features. It's powerful but complex.</p>
+                            <p class="text-violet-300"><strong class="gradient-text">The Zeeploy Way:</strong> Advanced security isn't an add-on; it's our foundation. From user data sandboxing to automatic HTTPS, we handle the hardening so you can code with confidence.</p>
+                        </div>
+                        <div class="glass-card rounded-2xl p-8 fade-in-up" style="transition-delay: 0.4s;">
+                            <h3 class="text-xl font-bold text-white mb-4">Integrated Tooling</h3>
+                            <p class="text-slate-400 mb-4"><strong class="text-white">Other Platforms:</strong> Focus solely on deployment, requiring you to use external tools for tasks like code editing or database management, leading to a fragmented workflow.</p>
+                            <p class="text-violet-300"><strong class="gradient-text">The Zeeploy Way:</strong> We provide an integrated on-platform code editor. Make quick edits, fix bugs, and redeploy without ever leaving your dashboard, streamlining your entire development cycle.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="pricing-advantage" class="py-20">
+                <div class="container mx-auto px-6">
+                    <div class="text-center mb-16">
+                        <h2 class="text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">A Radically Fair Pricing Model</h2>
+                        <p class="text-lg text-slate-400 max-w-3xl mx-auto fade-in-up" style="transition-delay: 0.2s;">Stop guessing your monthly bill. We believe in simple, predictable pricing that lets you scale without fear.</p>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+                        <div class="glass-card p-8 rounded-2xl fade-in-up">
+                            <h3 class="text-2xl font-bold text-rose-400 mb-4">The Problem with Usage-Based Pricing</h3>
+                             <p class="text-slate-300">Platforms like Render and Railway charge you for every minute of CPU usage, every gigabyte of RAM, and every bit of bandwidth. This leads to:</p>
+                             <ul class="space-y-3 mt-4 text-slate-400 list-disc list-inside">
+                                 <li><strong class="text-white">Unpredictable Bills:</strong> A sudden traffic spike can lead to a shockingly high invoice.</li>
+                                 <li><strong class="text-white">Complexity:</strong> You become a cloud accountant, constantly monitoring usage meters.</li>
+                                 <li><strong class="text-white">Punishing Scale:</strong> Your success is penalized with exponentially higher costs.</li>
+                             </ul>
+                        </div>
+                         <div class="glass-card p-8 rounded-2xl border-violet-500 fade-in-up" style="transition-delay: 0.2s;">
+                            <h3 class="text-2xl font-bold gradient-text mb-4">The Zeeploy Solution: Flat-Rate Peace of Mind</h3>
+                             <p class="text-slate-300">Our Pro plan is a simple, flat monthly fee. That's it. For one low price, you get:</p>
+                             <ul class="space-y-3 mt-4 text-slate-400 list-disc list-inside">
+                                 <li><strong class="text-white">Unlimited Bandwidth:</strong> Never worry about traffic spikes again.</li>
+                                 <li><strong class="text-white">Generous Allowances:</strong> Deploy multiple projects with all the resources you need.</li>
+                                 <li><strong class="text-white">Predictable Costs:</strong> Your bill is the same every month. Budget with confidence.</li>
+                                 <li><strong class="text-white">All Features Included:</strong> No hidden fees or expensive add-ons for core features like custom domains.</li>
+                             </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <footer class="bg-transparent border-t border-slate-800">
+            <div class="container mx-auto px-6 py-12">
+                 <div class="mt-12 pt-8 text-center text-slate-500">
+                    <p>&copy; 2025 Zeeploy. All rights reserved.</p>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const mobileMenuButton = document.getElementById('mobile-menu-button');
+            const mobileMenu = document.getElementById('mobile-menu');
+
+            mobileMenuButton.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+            });
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                    }
+                });
+            }, {
+                threshold: 0.1
+            });
+
+            const fadeUpElements = document.querySelectorAll('.fade-in-up');
+            fadeUpElements.forEach(el => observer.observe(el));
+        });
+    </script>
+</body>
+</html>
