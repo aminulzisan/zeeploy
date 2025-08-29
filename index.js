@@ -2200,8 +2200,11 @@ process.on('SIGINT', cleanup);
 async function startServer() {
     try {
         console.log('Connecting to MongoDB...');
+        // FIX: Added more robust connection options to handle timeouts better.
         await mongoose.connect(MONGODB_URI, {
-            serverSelectionTimeoutMS: 30000,
+            connectTimeoutMS: 30000, // Keep trying to connect for this long
+            socketTimeoutMS: 45000, // Time out operations on the socket
+            serverSelectionTimeoutMS: 45000, // How long to wait for a server to be selected
         });
         console.log('MongoDB connected successfully.');
 
