@@ -41,7 +41,10 @@ const io = new Server(server, {
         origin: "*",
         methods: ["GET", "POST"],
         credentials: true
-    }
+    },
+    // FIX: Add robust connection handling to detect and close zombie connections.
+    pingInterval: 25000,
+    pingTimeout: 20000,
 });
 
 
@@ -260,76 +263,58 @@ const sessionMiddleware = session({
 });
 
 app.use(sessionMiddleware);
-
 app.use(passport.initialize());
 app.use(passport.session());
-const wrap = middleware => (socket, next) => middleware(socket.request, {}, next);
 
+// --- Socket.io Setup ---
+// FIX: Streamlined and corrected middleware setup for Socket.IO.
+// This single, clean block prevents the race conditions and session errors
+// that were likely causing the connect/disconnect loop.
+const wrap = middleware => (socket, next) => middleware(socket.request, {}, next);
 io.use(wrap(sessionMiddleware));
 io.use(wrap(passport.initialize()));
 io.use(wrap(passport.session()));
-// --- Socket.io Setup ---
-io.use((socket, next) => {
-    sessionMiddleware(socket.request, {}, () => {
-        passport.initialize()(socket.request, {}, () => {
-            passport.session()(socket.request, {}, (err) => {
-                if (err) {
-                    console.error('Socket.IO session error:', err);
-                    return next(err);
-                }
-                next();
-            });
-        });
-    });
-});
 
+// FIX: Add a strict authentication check.
+// This rejects unauthorized socket connections immediately, preventing the client
+// from entering a reconnect loop.
 io.use((socket, next) => {
     if (socket.request.user) {
-        console.log(`Socket authenticated for user: ${socket.request.user.username}`);
         next();
     } else {
-        console.log('Socket connection without authentication');
-        // Allow connection but track auth state
-        next();
+        console.log(`Socket connection rejected: unauthorized.`);
+        next(new Error("unauthorized"));
     }
 });
-io.on('connection', (socket) => {
-    console.log(`Socket connected: ${socket.id} for user: ${socket.request.user?.username || 'anonymous'}`);
 
-    // Set connection timeout
-    socket.setTimeout(30000);
+io.on('connection', (socket) => {
+    // We can be sure socket.request.user exists here because of the middleware above.
+    console.log(`Socket connected: ${socket.id} for user: ${socket.request.user.username}`);
 
     socket.on('join-room', (repoName) => {
-        if (!socket.request.user) {
-            console.log('Unauthenticated user tried to join a room.');
-            socket.emit('auth-required');
-            return;
-        }
-
         console.log(`User ${socket.request.user.username} joining room for ${repoName}`);
 
-        // Leave any previous rooms first
+        // Leave any previous rooms first to prevent receiving logs from multiple sources
         socket.rooms.forEach(room => {
             if (room !== socket.id) {
                 socket.leave(room);
             }
         });
-        // SECURITY: Room name is now user-specific to prevent eavesdropping
+        // SECURITY: Room name is user-specific to prevent other users from listening in.
         const userSpecificRoom = `${socket.request.user.id}-${repoName}`;
         socket.join(userSpecificRoom);
         socket.emit('room-joined', { repoName });
 
-        // Send current deployment status
-        const activeDeployment = Object.entries(activeDeployments).find(([repoUrl, deployment]) => {
-            return repoUrl.includes(repoName);
+        // Send current deployment status upon joining
+        const activeDeployment = Object.values(activeDeployments).find(deployment => {
+             return deployment.repoName === repoName && deployment.userId === socket.request.user.id.toString();
         });
 
         if (activeDeployment) {
-            const [repoUrl, deployment] = activeDeployment;
             socket.emit('deployment-status', {
                 repoName,
-                status: deployment.status,
-                port: deployment.port
+                status: activeDeployment.status,
+                port: activeDeployment.port
             });
         }
     });
@@ -1305,7 +1290,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         }
         // --- END: CANCEL PREVIOUS DEPLOYMENT ---
 
-        activeDeployments[repoUrl] = { status: 'deploying', port: newPort, attemptId: deploymentAttemptId };
+        activeDeployments[repoUrl] = { status: 'deploying', port: newPort, attemptId: deploymentAttemptId, repoName: repoName, userId: user.id.toString() };
         
         // SECURITY: Query for deployment is scoped to the current user.
         deployment = await Deployment.findOne({ repoName, userId: user._id });
@@ -1515,7 +1500,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         newProcess.stdout.on('data', (data) => appendToLog(data.toString()));
         newProcess.stderr.on('data', (data) => appendToLog(data.toString()));
 
-        activeDeployments[repoUrl] = { process: newProcess, port: newPort, status: 'starting', attemptId: deploymentAttemptId };
+        activeDeployments[repoUrl] = { process: newProcess, port: newPort, status: 'starting', attemptId: deploymentAttemptId, repoName: repoName, userId: user.id.toString() };
 
         newProcess.on('close', async (code, signal) => {
             appendToLog(`Process exited with code ${code}, signal ${signal}`);
@@ -2242,4 +2227,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
