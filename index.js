@@ -476,43 +476,44 @@ app.use(express.static(__dirname));
 
 // --- Passport Configuration ---
 
-// --- ROBUST GITHUB AUTHENTICATION ---
+// --- GITHUB AUTHENTICATION ---
 passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
     callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
-    scope: ['repo', 'user:email'] // Ensure email scope is requested
+    scope: ['repo', 'user:email']
 },
 async (accessToken, refreshToken, profile, done) => {
     try {
         const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
+        console.log(`[GitHub Auth] Attempting login for user: ${profile.username}, email: ${email}`);
 
         // 1. Find user by their unique GitHub ID
         let user = await User.findOne({ githubId: profile.id });
         if (user) {
-            // User exists, update their details and access token
+            console.log(`[GitHub Auth] Found existing user by GitHub ID: ${user.username}`);
             user.username = profile.username;
             user.accessToken = accessToken;
-            if (email) user.email = email; // Update email if it's available
+            if (email) user.email = email;
             await user.save();
             return done(null, user);
         }
 
         // 2. If no user with that GitHub ID, check if an account with that email already exists
         if (email) {
+            console.log(`[GitHub Auth] No user found with GitHub ID. Checking for existing user with email: ${email}`);
             user = await User.findOne({ email: email });
             if (user) {
-                // User found with the same email (likely from Google login)
-                // Link the GitHub ID to this existing account
+                console.log(`[GitHub Auth] Found existing user by email: ${user.username}. Linking GitHub account.`);
                 user.githubId = profile.id;
-                user.username = profile.username; // Prefer GitHub username
-                user.accessToken = accessToken;
+                user.accessToken = accessToken; // Save the GitHub-specific token
                 await user.save();
                 return done(null, user);
             }
         }
 
         // 3. If no user is found by GitHub ID or email, create a new user
+        console.log(`[GitHub Auth] No existing user found. Creating a new user.`);
         const newUser = await User.create({
             githubId: profile.id,
             username: profile.username,
@@ -520,6 +521,7 @@ async (accessToken, refreshToken, profile, done) => {
             accessToken,
             trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
         });
+        console.log(`[GitHub Auth] New user created: ${newUser.username}`);
         return done(null, newUser);
 
     } catch (err) {
@@ -527,9 +529,9 @@ async (accessToken, refreshToken, profile, done) => {
         return done(err, null);
     }
 }));
-// --- END GITHUB FIX ---
+// --- END GITHUB ---
 
-// --- ROBUST GOOGLE AUTHENTICATION ---
+// --- GOOGLE AUTHENTICATION ---
 passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'REDACTED',
@@ -538,16 +540,17 @@ passport.use(new GoogleStrategy({
 async (accessToken, refreshToken, profile, done) => {
     try {
         const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
+        console.log(`[Google Auth] Attempting login for email: ${email}`);
+
         if (!email) {
-            // A user must have an email to sign up.
+            console.error('[Google Auth] No email found in Google profile.');
             return done(new Error('No email found in your Google profile.'), null);
         }
 
         // 1. Try to find the user by their unique Google ID
         let user = await User.findOne({ googleId: profile.id });
-
         if (user) {
-            // User found with Google ID, update their info if needed and proceed
+            console.log(`[Google Auth] Found existing user by Google ID: ${user.username}`);
             user.username = profile.displayName;
             user.email = email; // Update email just in case it changed
             await user.save();
@@ -555,33 +558,34 @@ async (accessToken, refreshToken, profile, done) => {
         }
 
         // 2. If no user with that Google ID, check if an account with that email already exists
+        console.log(`[Google Auth] No user found with Google ID. Checking for existing user with email: ${email}`);
         user = await User.findOne({ email: email });
-
         if (user) {
-            // User found with the same email (likely from another provider like GitHub)
-            // Link the Google ID to this existing account
+            console.log(`[Google Auth] Found existing user by email: ${user.username}. Linking Google account.`);
+            // Link the Google ID to the existing account but keep the original username
             user.googleId = profile.id;
-            user.username = profile.displayName; // Update username to Google's display name
             await user.save();
             return done(null, user);
         }
 
-        // 3. If no user is found by Google ID or email, it's a new user. Create one.
+        // 3. If no user is found by Google ID or email, create a new user.
+        console.log(`[Google Auth] No existing user found. Creating a new user.`);
         const newUser = await User.create({
             googleId: profile.id,
             username: profile.displayName,
             email: email,
             trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
         });
+        console.log(`[Google Auth] New user created: ${newUser.username}`);
         return done(null, newUser);
 
     } catch (err) {
         console.error('Google auth error:', err);
-        // This will now only catch unexpected errors, not duplicate key errors.
         return done(err, null);
     }
 }));
-// --- END GOOGLE FIX ---
+// --- END GOOGLE ---
+
 
 passport.serializeUser((user, done) => done(null, user.id));
 passport.deserializeUser(async (id, done) => {
