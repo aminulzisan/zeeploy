@@ -1323,11 +1323,11 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                     appendToLog('Successfully pulled latest changes.');
 
                     try {
-                        // First, verify if the parent commit exists to avoid errors in shallow clones.
-                        // This will throw an error if HEAD~1 is not a valid revision, which is caught below.
-                        await execPromise('git rev-parse --verify HEAD~1', { cwd: projectRoot });
-
-                        const { stdout: diffOutput } = await execPromise('git diff --name-only HEAD~1 HEAD', { cwd: projectRoot });
+                        // FIX: Use ORIG_HEAD instead of HEAD~1.
+                        // The repository is a shallow clone (--depth 1), so HEAD~1 (the parent commit)
+                        // often does not exist, causing an error. `git pull` sets ORIG_HEAD to point
+                        // to the commit before the pull, making this a reliable way to diff the changes.
+                        const { stdout: diffOutput } = await execPromise('git diff --name-only ORIG_HEAD HEAD', { cwd: projectRoot });
                         const changedFiles = diffOutput.split('\n').filter(Boolean);
                         appendToLog(`Files changed in last commit: ${changedFiles.join(', ')}`);
 
@@ -1344,8 +1344,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                             appendToLog(`Dependency file changed. A full clean and rebuild is required.`);
                         }
                     } catch (diffError) {
-                        // This catch block is triggered if HEAD~1 doesn't exist (e.g., in a shallow clone with one commit).
-                        appendToLog(`Could not determine specific file changes (this is normal for the first deployment or a repo with a single commit). Defaulting to a full rebuild.`);
+                        appendToLog(`Could not determine file changes: ${diffError.message}. Defaulting to rebuild.`);
                         needsRebuild = true;
                     }
 
@@ -2217,4 +2216,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
