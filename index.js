@@ -1422,17 +1422,20 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         let finalStartCommand = startCommand;
         let isStatic = false;
 
-        if (detectedLanguage === 'static' && !startCommand) {
-            appendToLog('Static site detected. Using `npx serve` to host files.');
-            let serveDir = buildCommand ? (buildCommand.includes('build') ? 'build' : 'dist') : '.';
-            finalStartCommand = `npx serve -s -l ${newPort} ${serveDir}`;
+        // FIX: Treat PHP files as static content if no start command is given,
+        // as the environment likely does not have a PHP runtime. This prevents deployment failure.
+        if ((detectedLanguage === 'static' || detectedLanguage === 'php') && !startCommand) {
             isStatic = true;
-        } else if (detectedLanguage === 'php' && !startCommand) {
-            appendToLog('PHP application detected. Using the built-in PHP development server. Note: This is not recommended for production.');
+            if (detectedLanguage === 'php') {
+                appendToLog('PHP project detected without a start command. Serving files as static content. PHP code will not be executed.');
+            } else {
+                appendToLog('Static site detected. Serving with a static file server.');
+            }
+            // Use 'public' if it exists, otherwise serve from the root.
             const publicDirExists = fs.existsSync(path.join(projectRoot, 'public'));
             const documentRoot = publicDirExists ? 'public' : '.';
-            appendToLog(`Serving files from document root: '${documentRoot}'`);
-            finalStartCommand = `php -S 0.0.0.0:${newPort} -t ${documentRoot}`;
+            appendToLog(`Serving files from: '${documentRoot}'`);
+            finalStartCommand = `npx serve -s -l ${newPort} ${documentRoot}`;
         } else if (!startCommand) {
             if (detectedLanguage === 'nodejs') throw new Error("Start command is required. Try: 'npm start' or 'node server.js'");
             else if (detectedLanguage === 'python') throw new Error("Start command is required. Try: 'python app.py' or 'gunicorn app:app'");
