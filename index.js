@@ -1421,21 +1421,38 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         let finalStartCommand = startCommand;
         let isStatic = false;
+        
+        const isDefaultPhpCommand = startCommand && startCommand.includes('php -S');
 
-        // FIX: Treat PHP files as static content if no start command is given,
-        // as the environment likely does not have a PHP runtime. This prevents deployment failure.
-        if ((detectedLanguage === 'static' || detectedLanguage === 'php') && !startCommand) {
+        // FIX 3: For static and unconfigured PHP sites, create a serve.json
+        // to prevent directory listing and serve index.php as the default file.
+        if ((detectedLanguage === 'php' && (!startCommand || isDefaultPhpCommand)) || (detectedLanguage === 'static' && !startCommand)) {
             isStatic = true;
             if (detectedLanguage === 'php') {
-                appendToLog('PHP project detected without a start command. Serving files as static content. PHP code will not be executed.');
+                appendToLog('PHP project detected. Serving files as static content because a custom start command was not provided. PHP code will not be executed.');
             } else {
                 appendToLog('Static site detected. Serving with a static file server.');
             }
+
+            // Create a serve.json to handle routing
+            const serveConfig = {
+                rewrites: [
+                    // This rule makes it so any path that doesn't match a file
+                    // will serve the index.php file instead.
+                    { "source": "/**", "destination": "/index.php" }
+                ]
+            };
+            const serveConfigPath = path.join(projectRoot, 'serve.json');
+            fs.writeFileSync(serveConfigPath, JSON.stringify(serveConfig, null, 2));
+            appendToLog('Created serve.json to handle default routing to index.php.');
+
             // Use 'public' if it exists, otherwise serve from the root.
             const publicDirExists = fs.existsSync(path.join(projectRoot, 'public'));
             const documentRoot = publicDirExists ? 'public' : '.';
             appendToLog(`Serving files from: '${documentRoot}'`);
-            finalStartCommand = `npx serve -s -l ${newPort} ${documentRoot}`;
+            
+            // The command no longer needs the '-s' flag, as serve.json is more specific.
+            finalStartCommand = `npx serve -l ${newPort} ${documentRoot}`;
         } else if (!startCommand) {
             if (detectedLanguage === 'nodejs') throw new Error("Start command is required. Try: 'npm start' or 'node server.js'");
             else if (detectedLanguage === 'python') throw new Error("Start command is required. Try: 'python app.py' or 'gunicorn app:app'");
@@ -2245,3 +2262,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
+
