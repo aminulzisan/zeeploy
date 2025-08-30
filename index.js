@@ -385,6 +385,7 @@ async function detectLanguage(projectPath) {
     if (files.includes('package.json')) return 'nodejs';
     if (files.includes('requirements.txt') || files.includes('Pipfile') || files.includes('setup.py')) return 'python';
     if (files.includes('go.mod')) return 'go';
+    if (files.includes('composer.json') || files.includes('index.php')) return 'php';
     if (files.includes('index.html')) return 'static';
     return 'unknown';
 }
@@ -1371,7 +1372,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                         const dependencyFiles = {
                             nodejs: ['package.json', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml'],
                             python: ['requirements.txt', 'Pipfile', 'Pipfile.lock', 'pyproject.toml'],
-                            go: ['go.mod', 'go.sum']
+                            go: ['go.mod', 'go.sum'],
+                            php: ['composer.json', 'composer.lock']
                         };
 
                         if (dependencyFiles[detectedLanguage] && changedFiles.some(file => dependencyFiles[detectedLanguage].includes(path.basename(file)))) {
@@ -1425,6 +1427,12 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             let serveDir = buildCommand ? (buildCommand.includes('build') ? 'build' : 'dist') : '.';
             finalStartCommand = `npx serve -s -l ${newPort} ${serveDir}`;
             isStatic = true;
+        } else if (detectedLanguage === 'php' && !startCommand) {
+            appendToLog('PHP application detected. Using the built-in PHP development server. Note: This is not recommended for production.');
+            const publicDirExists = fs.existsSync(path.join(projectRoot, 'public'));
+            const documentRoot = publicDirExists ? 'public' : '.';
+            appendToLog(`Serving files from document root: '${documentRoot}'`);
+            finalStartCommand = `php -S 0.0.0.0:${newPort} -t ${documentRoot}`;
         } else if (!startCommand) {
             if (detectedLanguage === 'nodejs') throw new Error("Start command is required. Try: 'npm start' or 'node server.js'");
             else if (detectedLanguage === 'python') throw new Error("Start command is required. Try: 'python app.py' or 'gunicorn app:app'");
