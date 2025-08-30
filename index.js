@@ -1421,37 +1421,42 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         let finalStartCommand = startCommand;
         let isStatic = false;
-        
-        const isDefaultPhpCommand = startCommand && startCommand.includes('php -S');
 
-        // FIX 3: For static and unconfigured PHP sites, create a serve.json
-        // to prevent directory listing and serve index.php as the default file.
-        if ((detectedLanguage === 'php' && (!startCommand || isDefaultPhpCommand)) || (detectedLanguage === 'static' && !startCommand)) {
-            isStatic = true;
-            if (detectedLanguage === 'php') {
-                appendToLog('PHP project detected. Serving files as static content because a custom start command was not provided. PHP code will not be executed.');
+        // FINAL FIX: Allow PHP execution if the platform owner provides the path to the PHP executable.
+        if (detectedLanguage === 'php' && !startCommand) {
+            const phpExecutablePath = process.env.PHP_EXECUTABLE_PATH;
+
+            if (phpExecutablePath) {
+                appendToLog(`PHP executable found at: ${phpExecutablePath}. Starting PHP development server.`);
+                const publicDirExists = fs.existsSync(path.join(projectRoot, 'public'));
+                const documentRoot = publicDirExists ? 'public' : '.';
+                appendToLog(`Serving files from document root: '${documentRoot}'`);
+                finalStartCommand = `${phpExecutablePath} -S 0.0.0.0:${newPort} -t ${documentRoot}`;
             } else {
-                appendToLog('Static site detected. Serving with a static file server.');
+                // If the path is not provided, fall back to the clear error message.
+                throw new Error(
+                    "PHP execution is not supported by default. The PHP_EXECUTABLE_PATH environment variable is not set. " +
+                    "To serve your files as a static site, please rename your main file to 'index.html'. " +
+                    "To enable PHP, restart the main server process with the path to your PHP installation, e.g., PHP_EXECUTABLE_PATH=/usr/bin/php node index.js"
+                );
             }
+        } else if (detectedLanguage === 'static' && !startCommand) {
+            isStatic = true;
+            appendToLog('Static site detected. Serving with a static file server.');
 
-            // Create a serve.json to handle routing
             const serveConfig = {
                 rewrites: [
-                    // This rule makes it so any path that doesn't match a file
-                    // will serve the index.php file instead.
-                    { "source": "/**", "destination": "/index.php" }
+                    { "source": "/**", "destination": "/index.html" }
                 ]
             };
             const serveConfigPath = path.join(projectRoot, 'serve.json');
             fs.writeFileSync(serveConfigPath, JSON.stringify(serveConfig, null, 2));
-            appendToLog('Created serve.json to handle default routing to index.php.');
-
-            // Use 'public' if it exists, otherwise serve from the root.
+            appendToLog('Created serve.json to handle default routing to index.html.');
+            
             const publicDirExists = fs.existsSync(path.join(projectRoot, 'public'));
             const documentRoot = publicDirExists ? 'public' : '.';
             appendToLog(`Serving files from: '${documentRoot}'`);
             
-            // The command no longer needs the '-s' flag, as serve.json is more specific.
             finalStartCommand = `npx serve -l ${newPort} ${documentRoot}`;
         } else if (!startCommand) {
             if (detectedLanguage === 'nodejs') throw new Error("Start command is required. Try: 'npm start' or 'node server.js'");
@@ -2262,5 +2267,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
 
