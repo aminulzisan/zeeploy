@@ -1424,7 +1424,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         // FINAL FIX: Allow PHP execution if the platform owner provides the path to the PHP executable.
         if (detectedLanguage === 'php' && !startCommand) {
-            const phpExecutablePath = process.env.PHP_EXECUTABLE_PATH;
+            const phpExecutablePath = "/usr/bin/php";
 
             if (phpExecutablePath) {
                 appendToLog(`PHP executable found at: ${phpExecutablePath}. Starting PHP development server.`);
@@ -2267,4 +2267,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
