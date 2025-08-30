@@ -1926,10 +1926,7 @@
                     const startCommand = document.getElementById('start-command-input').value.trim() || null;
                     const customDomain = document.getElementById('custom-domain-input').value.trim() || null;
                     
-                    if (!startCommand) {
-                        showNotification('Start command is required.', 'error');
-                        return;
-                    }
+                    
 
                     const isExistingDeployment = currentRepo._id;
                     
