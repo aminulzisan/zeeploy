@@ -1380,12 +1380,16 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         let finalStartCommand = startCommand;
         let isStatic = false;
 
-        // --- PHP FIX: Added a check to ensure the PHP executable exists before trying to use it. ---
-        if (detectedLanguage === 'php' && !startCommand) {
+        // --- FIX: The condition `!startCommand` was the problem on redeploy. ---
+        // The new logic checks if the language is PHP and if the existing start command
+        // is the default one we auto-generate. If so, it FORCES a regeneration of
+        // the command using the NEW port, solving the health check failure.
+        // Custom user commands (e.g., `php artisan serve`) are not affected.
+        if (detectedLanguage === 'php' && (!startCommand || startCommand.includes('php -S 0.0.0.0:'))) {
             const phpExecutablePath = "/usr/bin/php"; // Common path for PHP
 
             if (fs.existsSync(phpExecutablePath)) {
-                appendToLog(`PHP executable found at: ${phpExecutablePath}. Starting PHP development server.`);
+                appendToLog(`PHP executable found at: ${phpExecutablePath}. Starting PHP development server on new port ${newPort}.`);
                 const publicDirExists = fs.existsSync(path.join(projectRoot, 'public'));
                 const documentRoot = publicDirExists ? 'public' : '.';
                 appendToLog(`Serving files from document root: '${documentRoot}'`);
@@ -2208,3 +2212,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
