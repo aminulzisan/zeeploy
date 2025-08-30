@@ -1920,35 +1920,44 @@
             };
 
             const handleMainSaveAndRedeploy = async () => {
-                 if (!currentRepo) return;
-                    
-                    const buildCommand = document.getElementById('build-command-input').value.trim() || null;
-                    const startCommand = document.getElementById('start-command-input').value.trim() || null;
-                    const customDomain = document.getElementById('custom-domain-input').value.trim() || null;
-                    
-                    
+                if (!currentRepo) return;
 
-                    const isExistingDeployment = currentRepo._id;
-                    
-                    if (isExistingDeployment) {
-                        if (customDomain !== currentRepo.customDomain) {
-                            try {
-                                const result = await api.updateDomain(currentRepo.repoName, customDomain);
-                                showNotification('Custom domain saved!', 'success');
-                                currentRepo.customDomain = customDomain;
-                                if (result.deployment) currentRepo = { ...currentRepo, ...result.deployment };
-                                if (customDomain) checkDomainStatus(customDomain);
-                            } catch (err) {
-                                showNotification(`Error updating domain: ${err.message}`, 'error');
-                                return;
-                            }
+                const buildCommand = document.getElementById('build-command-input').value.trim() || null;
+                const startCommand = document.getElementById('start-command-input').value.trim() || null;
+                const customDomainFromInput = document.getElementById('custom-domain-input').value.trim() || null;
+
+                const isExistingDeployment = currentRepo._id;
+
+                if (isExistingDeployment) {
+                    // BUG FIX: Check which tab is active. Only attempt a sensitive domain update if the user is on the domain tab.
+                    const domainTabIsActive = !document.getElementById('domain-tab').classList.contains('hidden');
+
+                    if (domainTabIsActive && customDomainFromInput !== currentRepo.customDomain) {
+                        try {
+                            // This block now only runs when the user is actively managing the domain, preventing accidental failures.
+                            const result = await api.updateDomain(currentRepo.repoName, customDomainFromInput);
+                            showNotification('Custom domain saved!', 'success');
+                            // Update the local state to reflect the change immediately.
+                            currentRepo.customDomain = customDomainFromInput;
+                            if (result.deployment) currentRepo = { ...currentRepo, ...result.deployment };
+                            if (customDomainFromInput) checkDomainStatus(customDomainFromInput);
+                        } catch (err) {
+                            showNotification(`Error updating domain: ${err.message}`, 'error');
+                            return; // IMPORTANT: Stop the process if the intended domain update fails.
                         }
-                        
-                        startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, customDomain);
-                    } else {
-                        startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, customDomain);
-                        currentRepo.customDomain = customDomain;
                     }
+                    
+                    // Always proceed with the deployment using the most up-to-date domain value from the repo object.
+                    // If the domain update above was successful, this uses the new domain. 
+                    // If the user was on another tab, this uses the existing, unchanged domain.
+                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, currentRepo.customDomain);
+
+                } else {
+                    // This is the logic for a brand new deployment.
+                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, customDomainFromInput);
+                    // We can tentatively set the domain on the local object.
+                    currentRepo.customDomain = customDomainFromInput;
+                }
             };
 
             // Event listeners
