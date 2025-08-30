@@ -1104,7 +1104,7 @@
                 socket.on('deployment-failed', (data) => {
                     const errorMessage = data.error || data.log || '';
                     if (errorMessage.includes("Start command is required")) {
-                        showNotification('Unsupported project or missing start command. Supported: Node.js, Python, Go, Static. For others, provide a start command.', 'warning', 8000);
+                        showNotification('Unsupported project or missing start command. Supported: Node.js, Python, Go, PHP, Static. For others, provide a start command.', 'warning', 8000);
                         addLogRow('⚠️ ' + errorMessage, 'warning');
                     } else {
                         showNotification(`❌ Deployment failed: ${errorMessage}`, 'error');
@@ -1182,7 +1182,7 @@
                     socket.on('deployment-failed', (data) => {
                         const errorMessage = data.error || data.log || '';
                         if (errorMessage.includes("Start command is required")) {
-                            showNotification('Unsupported project or missing start command. Supported: Node.js, Python, Go, Static. For others, provide a start command.', 'warning', 8000);
+                            showNotification('Unsupported project or missing start command. Supported: Node.js, Python, Go, PHP, Static. For others, provide a start command.', 'warning', 8000);
                             addLogRow('⚠️ ' + errorMessage, 'warning');
                         } else {
                             showNotification(`❌ Deployment failed: ${errorMessage}`, 'error');
@@ -1399,14 +1399,14 @@
                 if (status === 'trial') {
                     title.textContent = 'Trial Plan Details';
                     featuresList.innerHTML = `
-                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, Static</strong></span></li>
+                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, PHP, Static</strong></span></li>
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>1 application</strong></span></li>
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>2 GB</strong> bandwidth limit</span></li>
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Community support</span></li>`;
                 } else {
                     title.textContent = 'Pro Plan Details';
                     featuresList.innerHTML = `
-                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, Static</strong></span></li>
+                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, PHP, Static</strong></span></li>
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>5 applications</strong></span></li>
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Unlimited</strong> bandwidth</span></li>
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>No usage limits</strong></span></li>
@@ -1423,7 +1423,15 @@
             
             const getLanguageIcon = (language) => {
                 const lang = (language || 'unknown').toLowerCase();
-                const icons = { nodejs: 'fab fa-node-js text-green-500', python: 'fab fa-python text-blue-500', java: 'fab fa-java text-red-500', go: 'fab fa-golang text-cyan-400', unknown: 'fas fa-code text-gray-400', static: 'fas fa-file-code text-indigo-400' };
+                const icons = { 
+                    nodejs: 'fab fa-node-js text-green-500', 
+                    python: 'fab fa-python text-blue-500', 
+                    java: 'fab fa-java text-red-500', 
+                    go: 'fab fa-golang text-cyan-400', 
+                    php: 'fab fa-php text-purple-400',
+                    unknown: 'fas fa-code text-gray-400', 
+                    static: 'fas fa-file-code text-indigo-400' 
+                };
                 return `<i class="${icons[lang] || icons.unknown}"></i>`;
             };
             const formatDate = (dateString) => new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
