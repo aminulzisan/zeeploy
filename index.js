@@ -452,14 +452,11 @@ app.use(async (req, res, next) => {
                     },
                     onProxyRes: (proxyRes, req, res) => {
                         let totalSize = 0;
-                        const originalWrite = res.write;
-                        const originalEnd = res.end;
-                        res.write = function(chunk) {
-                            if (chunk) totalSize += Buffer.byteLength(chunk);
-                            return originalWrite.apply(res, arguments);
-                        };
-                        res.end = function(chunk) {
-                            if (chunk) totalSize += Buffer.byteLength(chunk);
+                        proxyRes.on('data', (chunk) => {
+                            totalSize += chunk.length; // chunk is a Buffer here
+                        });
+
+                        proxyRes.on('end', () => {
                             if (totalSize > 0) {
                                 // Log bandwidth analytic
                                 AnalyticsEvent.create({ deploymentId: deployment._id, type: 'bandwidth', value: totalSize });
@@ -467,8 +464,7 @@ app.use(async (req, res, next) => {
                                     User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalSize } }).exec().catch(console.error);
                                 }
                             }
-                            return originalEnd.apply(res, arguments);
-                        };
+                        });
                     }
                 });
 
@@ -2485,3 +2481,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
