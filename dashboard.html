@@ -612,7 +612,7 @@
                                 <div><h2 id="details-repo-name" class="text-2xl md:text-3xl font-bold text-white"></h2><div id="deploy-status-indicator" class="flex items-center text-sm mt-1"></div></div>
                                 <button id="deploy-redeploy-btn" class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center space-x-2 group"></button>
                             </div>
-                            <div class="theme-card rounded-xl p-1"><div class="tabs flex overflow-x-auto"><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="analytics-tab"><i class="fas fa-chart-line mr-2"></i>Analytics</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="domain-tab"><i class="fas fa-globe mr-2"></i>Domain</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="editor-tab"><i class="fas fa-edit mr-2"></i>Editor</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
+                            <div class="theme-card rounded-xl p-1"><div class="tabs flex overflow-x-auto"><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="domain-tab"><i class="fas fa-globe mr-2"></i>Domain</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="editor-tab"><i class="fas fa-edit mr-2"></i>Editor</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
                             <div id="deploy-logs-tab" class="tab-content">
                                 <div class="terminal-effect rounded-lg overflow-hidden">
                                     <div class="terminal-header flex justify-between items-center p-3">
@@ -655,29 +655,6 @@
                                     <div class="mt-6 flex justify-end">
                                         <button id="save-build-settings-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save & Redeploy</button>
                                     </div>
-                                </div>
-                            </div>
-                            <div id="analytics-tab" class="tab-content hidden">
-                                <div id="analytics-content">
-                                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                                        <div class="theme-card rounded-2xl p-6">
-                                            <h3 class="text-xl font-semibold mb-4">Bandwidth Usage (Last 7 Days)</h3>
-                                            <div><canvas id="bandwidth-chart"></canvas></div>
-                                        </div>
-                                        <div class="theme-card rounded-2xl p-6">
-                                            <h3 class="text-xl font-semibold mb-4">Requests (Last 24 Hours)</h3>
-                                            <div><canvas id="requests-chart"></canvas></div>
-                                        </div>
-                                        <div class="theme-card rounded-2xl p-6">
-                                            <h3 class="text-xl font-semibold mb-4">CPU Usage (%)</h3>
-                                            <div><canvas id="cpu-chart"></canvas></div>
-                                        </div>
-                                        <div class="theme-card rounded-2xl p-6">
-                                            <h3 class="text-xl font-semibold mb-4">Memory Usage (MB)</h3>
-                                            <div><canvas id="memory-chart"></canvas></div>
-                                        </div>
-                                    </div>
-                                    <p class="text-center text-slate-500 mt-6 text-sm">Analytics data is mocked. Backend integration is required for live data.</p>
                                 </div>
                             </div>
                             <div id="domain-tab" class="tab-content hidden">
@@ -782,13 +759,11 @@
     <!-- Core libraries that are always needed -->
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/lib/ansi_to_html.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             // --- LAZY LOADING LOGIC ---
             let codeMirrorLoaded = false;
-            let charts = {};
             const editorTabButton = document.querySelector('button[data-tab="editor-tab"]');
 
             const loadScript = (src) => {
@@ -942,7 +917,6 @@
                 getDeployments: () => apiFetch('/api/deployments'),
                 getRepos: () => apiFetch('/api/repos'),
                 getLogs: (repoName) => apiFetch(`/api/logs/${repoName}`),
-                getAnalytics: (repoName) => apiFetch(`/api/deployments/${repoName}/analytics`),
                 getVars: (repoName) => apiFetch(`/api/vars/${repoName}`),
                 addVar: (repoName, key, value) => apiFetch(`/api/vars/${repoName}`, {
                     method: 'POST',
@@ -1248,19 +1222,7 @@
             };
             // --- END OF FIX ---
             
-             const destroyCharts = () => {
-                Object.values(charts).forEach(chart => {
-                    if (chart && typeof chart.destroy === 'function') {
-                        chart.destroy();
-                    }
-                });
-                charts = {};
-            };
-
             const _displayView = (viewName) => {
-                if (viewName !== 'details') {
-                    destroyCharts();
-                }
                 if (socket) {
                     socket.disconnect();
                     socket = null;
@@ -1302,78 +1264,6 @@
                     history.pushState(state, '', url);
                 }
             };
-            
-            const renderAnalyticsCharts = (analyticsData) => {
-                destroyCharts(); // Clear previous charts
-
-                const createChart = (ctx, label, data, labels, color) => {
-                    return new Chart(ctx, {
-                        type: 'line',
-                        data: {
-                            labels: labels,
-                            datasets: [{
-                                label: label,
-                                data: data,
-                                borderColor: color,
-                                backgroundColor: `${color}33`, // a transparent version
-                                fill: true,
-                                tension: 0.4
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            plugins: { legend: { display: false } },
-                            scales: {
-                                x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.1)' } },
-                                y: { beginAtZero: true, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.1)' } }
-                            }
-                        }
-                    });
-                };
-
-                charts.bandwidth = createChart(document.getElementById('bandwidth-chart').getContext('2d'), 'Bandwidth (MB)', analyticsData.bandwidth.data, analyticsData.bandwidth.labels, '#A78BFA');
-                charts.requests = createChart(document.getElementById('requests-chart').getContext('2d'), 'Requests', analyticsData.requests.data, analyticsData.requests.labels, '#4ade80');
-                charts.cpu = createChart(document.getElementById('cpu-chart').getContext('2d'), 'CPU (%)', analyticsData.cpu.data, analyticsData.cpu.labels, '#F472B6');
-                charts.memory = createChart(document.getElementById('memory-chart').getContext('2d'), 'Memory (MB)', analyticsData.memory.data, analyticsData.memory.labels, '#38bdf8');
-                
-                const analyticsNote = document.querySelector('#analytics-tab p');
-                if (analyticsNote) analyticsNote.classList.remove('hidden');
-            };
-
-            const loadAndRenderAnalytics = async () => {
-                const analyticsContent = document.getElementById('analytics-content');
-                analyticsContent.innerHTML = '<div class="flex justify-center items-center h-64"><div class="animate-spin rounded-full h-12 w-12 border-4 border-violet-500 border-t-transparent"></div></div>';
-
-                try {
-                    const data = await api.getAnalytics(currentRepo.repoName);
-                    // Restore original HTML structure before rendering charts
-                    analyticsContent.innerHTML = `
-                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                            <div class="theme-card rounded-2xl p-6">
-                                <h3 class="text-xl font-semibold mb-4">Bandwidth Usage (Last 7 Days)</h3>
-                                <div><canvas id="bandwidth-chart"></canvas></div>
-                            </div>
-                            <div class="theme-card rounded-2xl p-6">
-                                <h3 class="text-xl font-semibold mb-4">Requests (Last 24 Hours)</h3>
-                                <div><canvas id="requests-chart"></canvas></div>
-                            </div>
-                            <div class="theme-card rounded-2xl p-6">
-                                <h3 class="text-xl font-semibold mb-4">CPU Usage (%)</h3>
-                                <div><canvas id="cpu-chart"></canvas></div>
-                            </div>
-                            <div class="theme-card rounded-2xl p-6">
-                                <h3 class="text-xl font-semibold mb-4">Memory Usage (MB)</h3>
-                                <div><canvas id="memory-chart"></canvas></div>
-                            </div>
-                        </div>
-                        <p class="text-center text-slate-500 mt-6 text-sm">Analytics data is for demonstration purposes. Backend integration is required for live data.</p>
-                    `;
-                    renderAnalyticsCharts(data);
-                } catch (error) {
-                    analyticsContent.innerHTML = `<div class="text-center text-red-400 p-8 theme-card rounded-2xl">${error.message}</div>`;
-                }
-            };
-
 
             const renderLiveUrls = () => {
                 const liveUrlContainer = document.getElementById('live-url-container');
@@ -1441,9 +1331,6 @@
                 _showTab(tabId);
                 if (tabId === 'deploy-logs-tab') {
                     setTimeout(createConnectionStatusIndicator, 100);
-                }
-                 if (tabId === 'analytics-tab') {
-                    loadAndRenderAnalytics();
                 }
                 if (tabId === 'editor-tab' && !codeMirrorLoaded) {
                     loadCodeMirror().then(() => {
@@ -1665,13 +1552,12 @@
                 filtered.forEach(repo => {
                     const li = document.createElement('li');
                     li.className = 'px-4 py-4 hover:bg-slate-800/30 transition-colors';
-                    const language = repo.language || 'Unknown';
-                    li.innerHTML = `<div class="flex items-center justify-between"><span class="font-medium">${repo.name}</span><button class="deploy-repo-btn btn-secondary flex items-center space-x-2 text-slate-300 px-3 py-2 rounded-md text-sm" data-url="${repo.clone_url}" data-name="${repo.name}" data-language="${language}"><span>Deploy</span></button></div>`;
+                    li.innerHTML = `<div class="flex items-center justify-between"><span class="font-medium">${repo.name}</span><button class="deploy-repo-btn btn-secondary flex items-center space-x-2 text-slate-300 px-3 py-2 rounded-md text-sm" data-url="${repo.clone_url}" data-name="${repo.name}"><span>Deploy</span></button></div>`;
                     list.appendChild(li);
                 });
             };
 
-           const showDeployConfigView = (repoUrl, repoName, language) => {
+           const showDeployConfigView = (repoUrl, repoName) => {
                 currentRepo = { 
                     repoUrl, 
                     repoName, 
@@ -1685,52 +1571,7 @@
                 navigateTo('details');
                 document.getElementById('details-repo-name').textContent = repoName;
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${repoName}</h3><p class="text-sm text-slate-400">New Deployment</p>`;
-                
-                const buildInput = document.getElementById('build-command-input');
-                const startInput = document.getElementById('start-command-input');
-                
-                buildInput.value = '';
-                startInput.value = '';
-                
-                if (language) {
-                    switch(language.toLowerCase()) {
-                        case 'javascript':
-                        case 'typescript':
-                            buildInput.placeholder = 'e.g., npm install && npm run build';
-                            startInput.placeholder = 'e.g., npm start';
-                            buildInput.value = 'npm install';
-                            startInput.value = 'npm start';
-                            break;
-                        case 'python':
-                            buildInput.placeholder = 'e.g., pip install -r requirements.txt';
-                            startInput.placeholder = 'e.g., python app.py';
-                            buildInput.value = 'pip install -r requirements.txt';
-                            startInput.value = 'python main.py';
-                            break;
-                        case 'go':
-                            buildInput.placeholder = 'e.g., go build ./...';
-                            startInput.placeholder = 'e.g., ./your-executable-name';
-                            buildInput.value = 'go build -o main .';
-                            startInput.value = './main';
-                            break;
-                        case 'php':
-                             buildInput.placeholder = 'e.g., composer install';
-                             startInput.placeholder = 'Auto-detected by Zeeploy';
-                             buildInput.value = 'composer install';
-                             startInput.value = ''; // Backend will handle this
-                            break;
-                        case 'html': // for static sites
-                             buildInput.placeholder = 'No build command needed';
-                             startInput.placeholder = 'Auto-detected by Zeeploy';
-                             buildInput.value = '';
-                             startInput.value = '';
-                            break;
-                    }
-                } else {
-                     buildInput.placeholder = 'e.g., npm install && npm run build';
-                     startInput.placeholder = 'e.g., npm start or node dist/index.js';
-                }
-
+                ['custom-domain-input', 'build-command-input', 'start-command-input'].forEach(id => document.getElementById(id).value = '');
                 const deployBtn = document.getElementById('deploy-redeploy-btn');
                 deployBtn.innerHTML = '<i class="fas fa-rocket mr-2"></i> Deploy Now';
                 deployBtn.disabled = false;
@@ -2175,7 +2016,7 @@
                 { id: 'back-to-dashboard-btn', event: 'click', handler: fetchAndRenderDashboard },
                 { id: 'back-to-dashboard-btn-2', event: 'click', handler: fetchAndRenderDashboard },
                 { id: 'nav-brand', event: 'click', handler: (e) => { e.preventDefault(); if (currentUser) fetchAndRenderDashboard(); } },
-                { id: 'repos-list', event: 'click', handler: (e) => { const btn = e.target.closest('.deploy-repo-btn'); if (btn) showDeployConfigView(btn.dataset.url, btn.dataset.name, btn.dataset.language); } },
+                { id: 'repos-list', event: 'click', handler: (e) => { const btn = e.target.closest('.deploy-repo-btn'); if (btn) showDeployConfigView(btn.dataset.url, btn.dataset.name); } },
                 { id: 'repo-search-input', event: 'input', handler: (e) => displayFilteredRepos(e.target.value) },
                 { id: 'deploy-redeploy-btn', event: 'click', handler: handleMainSaveAndRedeploy},
                 { id: 'save-build-settings-btn', event: 'click', handler: handleMainSaveAndRedeploy},
@@ -2386,4 +2227,3 @@
     </script>
 </body>
 </html>
-
