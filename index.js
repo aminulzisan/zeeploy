@@ -1926,6 +1926,8 @@ app.get('/api/deployments/:repoName/analytics', ensureApiAuthenticated, checkSub
             { $sort: { _id: 1 } }
         ]);
         
+        const totalBandwidth = bandwidthEvents.reduce((sum, day) => sum + day.totalBandwidth, 0);
+        
         const bandwidthData = {
             labels: [],
             data: []
@@ -1994,7 +1996,8 @@ app.get('/api/deployments/:repoName/analytics', ensureApiAuthenticated, checkSub
             bandwidth: bandwidthData,
             requests: requestsData,
             cpu: cpuData,
-            memory: memoryData
+            memory: memoryData,
+            totalBandwidth: totalBandwidth
         });
 
     } catch (error) {
