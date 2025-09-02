@@ -1290,13 +1290,9 @@
             };
 
             const updateCharts = (analyticsData) => {
-                if (!charts.requests || !charts.cpu || !charts.memory) {
+                if (!charts.cpu || !charts.memory) {
                     return; // Don't update if charts aren't initialized
                 }
-
-                charts.requests.data.labels = analyticsData.requests.labels;
-                charts.requests.data.datasets[0].data = analyticsData.requests.data;
-                charts.requests.update();
 
                 charts.cpu.data.labels = analyticsData.cpu.labels;
                 charts.cpu.data.datasets[0].data = analyticsData.cpu.data;
@@ -1352,7 +1348,6 @@
                     });
                 };
 
-                charts.requests = createChart(document.getElementById('requests-chart').getContext('2d'), 'Requests', analyticsData.requests.data, analyticsData.requests.labels, '#4ade80');
                 charts.cpu = createChart(document.getElementById('cpu-chart').getContext('2d'), 'CPU (%)', analyticsData.cpu.data, analyticsData.cpu.labels, '#F472B6');
                 charts.memory = createChart(document.getElementById('memory-chart').getContext('2d'), 'Memory (MB)', analyticsData.memory.data, analyticsData.memory.labels, '#38bdf8');
             };
