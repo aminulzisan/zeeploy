@@ -464,6 +464,7 @@
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
             <div class="theme-card rounded-2xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="subscription-modal-content">
                 <h2 class="text-3xl font-bold mb-4 text-center text-white">Upgrade to <span class="gradient-text">Pro</span></h2>
+                <p id="trial-expired-message" class="text-yellow-300 bg-yellow-500/10 p-3 rounded-lg mb-6 text-center hidden">Your 3-day trial has expired. Please upgrade to continue using our services.</p>
                 <p class="text-slate-300 mb-8 text-center">Unlock all features and take your projects to the next level.</p>
                 <ul class="space-y-4 mb-8 text-slate-300">
                     <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Deploy up to&nbsp; <strong>5 applications</strong></li>
@@ -891,10 +892,16 @@
                         } catch (e) {
                            errorData = { error: `HTTP error! Status: ${res.status}` };
                         }
+                        if (errorData.error && errorData.error.toLowerCase().includes('trial has expired')) {
+                            showSubscriptionModal();
+                        }
                         throw new Error(errorData.error || `HTTP error! Status: ${res.status}`);
                     }
                 } catch (error) {
                     console.error(`API Fetch Error on ${url}:`, error);
+                     if (error.message.toLowerCase().includes('trial has expired')) {
+                        showSubscriptionModal();
+                    }
                     throw error;
                 }
             };
@@ -1388,7 +1395,17 @@
                 confirmCallback = onConfirm;
                 animateModalIn(modalContent);
             };
-            const showSubscriptionModal = () => animateModalIn(document.getElementById('subscription-modal-content'));
+            
+            const showSubscriptionModal = () => {
+                const expiredMessage = document.getElementById('trial-expired-message');
+                if (currentUser && currentUser.subscriptionStatus === 'inactive') {
+                    expiredMessage.classList.remove('hidden');
+                } else {
+                    expiredMessage.classList.add('hidden');
+                }
+                animateModalIn(document.getElementById('subscription-modal-content'));
+            };
+
             const showEmailPromptModal = () => animateModalIn(document.getElementById('email-prompt-modal-content'));
             const showCreateProjectModal = () => animateModalIn(document.getElementById('create-project-modal-content'));
             const showPlanDetailsModal = (status) => {
@@ -1482,10 +1499,15 @@
             };
 
             const handleNewDeploymentClick = () => {
-                if (currentUser && !currentUser.githubId) {
-                    showCreateProjectModal();
-                } else {
+                showCreateProjectModal();
+            };
+
+            const handleConnectGitHub = () => {
+                hideModal(createProjectModal);
+                if (currentUser && currentUser.githubId) {
                     renderRepoSelection();
+                } else {
+                    window.location.href = '/auth/github';
                 }
             };
 
@@ -1879,7 +1901,13 @@
                         userStatusBadge.textContent = 'Pro';
                         userStatusBadge.classList.add('text-yellow-400', 'border-yellow-700');
                         upgradeBtn.classList.add('hidden');
-                    } else {
+                    } else if (currentUser.subscriptionStatus === 'inactive') {
+                        userStatusBadge.textContent = 'Trial Expired';
+                        userStatusBadge.classList.add('text-red-400', 'border-red-700');
+                        upgradeBtn.classList.remove('hidden');
+                        showSubscriptionModal();
+                    }
+                    else {
                         userStatusBadge.textContent = 'Trial';
                         userStatusBadge.classList.add('text-cyan-400', 'border-slate-700');
                         upgradeBtn.classList.remove('hidden');
@@ -1915,7 +1943,11 @@
                         }
                     }
                 } catch (e) {
-                    window.location.href = '/';
+                    // This catch block might be triggered by the apiFetch error for expired trials
+                    // The redirection will be handled by apiFetch itself if it's a 401.
+                    // If it's another error (like the expired trial 403), we want the modal to show,
+                    // so we don't necessarily want to redirect here.
+                    console.error("Initialization failed:", e);
                 }
             };
 
@@ -2024,7 +2056,7 @@
                         submitBtn.textContent = 'Continue';
                     }
                 }},
-                { id: 'connect-github-btn', event: 'click', handler: () => { window.location.href = '/auth/github'; } },
+                { id: 'connect-github-btn', event: 'click', handler: handleConnectGitHub },
                 { id: 'upload-manual-btn', event: 'click', handler: () => {
                     hideModal(createProjectModal);
                     animateModalIn(document.getElementById('manual-upload-modal-content'));
@@ -2186,3 +2218,4 @@
     </script>
 </body>
 </html>
+
