@@ -420,6 +420,52 @@ app.use(async (req, res, next) => {
         if (deployment && deployment.port) {
             const user = deployment.userId;
 
+            // --- NEW, MORE RELIABLE BANDWIDTH TRACKING ---
+            // As you suggested, this captures both request and response size reliably.
+            const requestSize = parseInt(req.headers['content-length']) || 0;
+            let responseSize = 0;
+            const originalWrite = res.write;
+            const originalEnd = res.end;
+
+            res.write = function(chunk, encoding) {
+                if (chunk) {
+                    responseSize += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunk, encoding);
+                }
+                return originalWrite.apply(res, arguments);
+            };
+
+            res.end = function(chunk, encoding) {
+                if (chunk) {
+                    responseSize += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunk, encoding);
+                }
+                return originalEnd.apply(res, arguments);
+            };
+            
+            res.on('finish', () => {
+                const totalBandwidth = requestSize + responseSize;
+                if (totalBandwidth > 0) {
+                    // This block executes after the response is fully sent.
+                    const promises = [
+                        AnalyticsEvent.create({
+                            deploymentId: deployment._id,
+                            type: 'bandwidth',
+                            value: totalBandwidth
+                        })
+                    ];
+                    // Atomically update the user's trial bandwidth usage
+                    if (user && user.subscriptionStatus === 'trial') {
+                        promises.push(
+                            User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalBandwidth } }).exec()
+                        );
+                    }
+                    // Fire-and-forget the updates
+                    Promise.all(promises).catch(err => {
+                        console.error(`[Bandwidth] Error logging bandwidth for ${deployment.repoName}:`, err);
+                    });
+                }
+            });
+            // --- END OF NEW BANDWIDTH TRACKING LOGIC ---
+
             // Log request analytic
             AnalyticsEvent.create({ deploymentId: deployment._id, type: 'request', value: 1 });
 
@@ -442,34 +488,13 @@ app.use(async (req, res, next) => {
                     target: `http://localhost:${deployment.port}`,
                     changeOrigin: true,
                     ws: true,
-                    logLevel: 'debug',
+                    logLevel: 'warn',
                     timeout: 30000,
                     proxyTimeout: 30000,
                     onError: (err, req, res) => {
-                        console.error(`[Proxy Error] for ${hostname}:`, err.message);
                         if (res && !res.headersSent) {
                             res.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable.</p>');
                         }
-                    },
-                    onProxyRes: (proxyRes, req, res) => {
-                        let body = [];
-                        proxyRes.on('data', (chunk) => {
-                            body.push(chunk);
-                        });
-                        proxyRes.on('end', () => {
-                            const totalSize = Buffer.concat(body).length;
-                             console.log(`[Proxy Traffic] Host: ${hostname}, Path: ${req.path}, Size: ${totalSize} bytes`);
-                            if (totalSize > 0) {
-                                // Log bandwidth analytic
-                                AnalyticsEvent.create({ deploymentId: deployment._id, type: 'bandwidth', value: totalSize })
-                                .then(() =>  console.log(`[Analytics] Logged ${totalSize} bytes for ${deployment.repoName}`))
-                                .catch(err => console.error('[Analytics] Error logging bandwidth:', err));
-
-                                if (user && user.subscriptionStatus === 'trial') {
-                                    User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalSize } }).exec().catch(console.error);
-                                }
-                            }
-                        });
                     }
                 });
 
@@ -1927,7 +1952,12 @@ app.get('/api/deployments/:repoName/analytics', ensureApiAuthenticated, checkSub
             { $sort: { _id: 1 } }
         ]);
         
-        const totalBandwidth = bandwidthEvents.reduce((sum, day) => sum + day.totalBandwidth, 0);
+        // --- MODIFIED: Calculate TOTAL bandwidth from the analytics collection as the single source of truth ---
+        const totalBandwidthResult = await AnalyticsEvent.aggregate([
+             { $match: { deploymentId: deployment._id, type: 'bandwidth' } },
+             { $group: { _id: null, total: { $sum: '$value' } } }
+        ]);
+        const totalBandwidth = totalBandwidthResult[0]?.total || 0;
         
         const bandwidthData = {
             labels: [],
@@ -2486,3 +2516,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
