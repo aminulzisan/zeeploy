@@ -471,7 +471,6 @@
                     <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, PHP, Static</strong></span></li>
                     <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Code editor</strong></span></li>
                     <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>5 Projects</strong></span></li>
-                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>100 GB</strong> Bandwidth</span></li>
                     <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Custom Domains</strong></span></li>
                     <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Priority Email Support</span></li>
                 </ul>
@@ -926,7 +925,6 @@
                 getRepos: () => apiFetch('/api/repos'),
                 getLogs: (repoName) => apiFetch(`/api/logs/${repoName}`),
                 getAnalytics: (repoName) => apiFetch(`/api/deployments/${repoName}/analytics`),
-                getBandwidthUsage: (repoName, period = '30d') => apiFetch(`/api/deployments/${repoName}/bandwidth-usage?period=${period}`),
                 getVars: (repoName) => apiFetch(`/api/vars/${repoName}`),
                 addVar: (repoName, key, value) => apiFetch(`/api/vars/${repoName}`, {
                     method: 'POST',
@@ -1292,32 +1290,21 @@
             };
 
             const updateCharts = (analyticsData) => {
-                if (!charts.bandwidth || !charts.cpu || !charts.memory) {
+                if (!charts.requests || !charts.cpu || !charts.memory) {
                     return; // Don't update if charts aren't initialized
                 }
 
-                const totalBandwidthDisplay = document.getElementById('total-bandwidth-today');
-                if (totalBandwidthDisplay) {
-                    totalBandwidthDisplay.textContent = `${analyticsData.totalBandwidthToday || 0} MB`;
-                }
+                charts.requests.data.labels = analyticsData.requests.labels;
+                charts.requests.data.datasets[0].data = analyticsData.requests.data;
+                charts.requests.update();
 
-                if (charts.bandwidth) {
-                    charts.bandwidth.data.labels = analyticsData.bandwidth.labels;
-                    charts.bandwidth.data.datasets[0].data = analyticsData.bandwidth.data;
-                    charts.bandwidth.update();
-                }
+                charts.cpu.data.labels = analyticsData.cpu.labels;
+                charts.cpu.data.datasets[0].data = analyticsData.cpu.data;
+                charts.cpu.update();
 
-                if (charts.cpu) {
-                    charts.cpu.data.labels = analyticsData.cpu.labels;
-                    charts.cpu.data.datasets[0].data = analyticsData.cpu.data;
-                    charts.cpu.update();
-                }
-
-                if (charts.memory) {
-                    charts.memory.data.labels = analyticsData.memory.labels;
-                    charts.memory.data.datasets[0].data = analyticsData.memory.data;
-                    charts.memory.update();
-                }
+                charts.memory.data.labels = analyticsData.memory.labels;
+                charts.memory.data.datasets[0].data = analyticsData.memory.data;
+                charts.memory.update();
             };
 
             const startLiveAnalyticsUpdates = () => {
@@ -1359,13 +1346,13 @@
                             plugins: { legend: { display: false } },
                             scales: {
                                 x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.1)' } },
-                                y: { beginAtZero: true, ticks: { color: '#94a3b8', callback: function(value) { return value + (label.includes('MB') ? ' MB' : (label.includes('%') ? '%' : '')); } }, grid: { color: 'rgba(255,255,255,0.1)' } }
+                                y: { beginAtZero: true, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.1)' } }
                             }
                         }
                     });
                 };
 
-                charts.bandwidth = createChart(document.getElementById('bandwidth-chart').getContext('2d'), 'Bandwidth (MB)', analyticsData.bandwidth.data, analyticsData.bandwidth.labels, '#A78BFA');
+                charts.requests = createChart(document.getElementById('requests-chart').getContext('2d'), 'Requests', analyticsData.requests.data, analyticsData.requests.labels, '#4ade80');
                 charts.cpu = createChart(document.getElementById('cpu-chart').getContext('2d'), 'CPU (%)', analyticsData.cpu.data, analyticsData.cpu.labels, '#F472B6');
                 charts.memory = createChart(document.getElementById('memory-chart').getContext('2d'), 'Memory (MB)', analyticsData.memory.data, analyticsData.memory.labels, '#38bdf8');
             };
@@ -1378,29 +1365,21 @@
                     const data = await api.getAnalytics(currentRepo.repoName);
                     
                     analyticsContent.innerHTML = `
-                        <div class="grid grid-cols-1 gap-6">
-                             <div class="theme-card rounded-2xl p-6">
-                                <div class="flex justify-between items-start mb-2">
-                                    <div>
-                                        <h3 class="text-xl font-semibold text-slate-300">Bandwidth Usage (24h)</h3>
-                                        <p class="text-sm text-slate-500">Total data transferred today</p>
-                                    </div>
-                                    <p id="total-bandwidth-today" class="text-3xl font-bold text-white">${data.totalBandwidthToday || 0} MB</p>
-                                </div>
-                                <div class="h-64"><canvas id="bandwidth-chart"></canvas></div>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <div class="theme-card rounded-2xl p-6">
+                                <h3 class="text-xl font-semibold mb-4">CPU Usage (%)</h3>
+                                <div><canvas id="cpu-chart"></canvas></div>
                             </div>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                               <div class="theme-card rounded-2xl p-6">
-                                    <h3 class="text-xl font-semibold mb-4">CPU Usage (%)</h3>
-                                    <div class="h-48"><canvas id="cpu-chart"></canvas></div>
-                                </div>
-                                <div class="theme-card rounded-2xl p-6">
-                                    <h3 class="text-xl font-semibold mb-4">Memory Usage (MB)</h3>
-                                    <div class="h-48"><canvas id="memory-chart"></canvas></div>
-                                </div>
+                            <div class="theme-card rounded-2xl p-6">
+                                <h3 class="text-xl font-semibold mb-4">Memory Usage (MB)</h3>
+                                <div><canvas id="memory-chart"></canvas></div>
+                            </div>
+                             <div class="theme-card rounded-2xl p-6 lg:col-span-2">
+                                <h3 class="text-xl font-semibold mb-4">Requests (Last 24 Hours)</h3>
+                                <div><canvas id="requests-chart"></canvas></div>
                             </div>
                         </div>
-                        <p class="text-center text-slate-500 mt-6 text-sm">Resource usage updates every 10 seconds. Bandwidth is aggregated hourly.</p>
+                        <p class="text-center text-slate-500 mt-6 text-sm">Displaying live resource usage. CPU and Memory update every 10 seconds.</p>
                     `;
                     renderAnalyticsCharts(data);
                     startLiveAnalyticsUpdates();
@@ -1570,15 +1549,13 @@
                     featuresList.innerHTML = `
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, PHP, Static</strong></span></li>
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>1 application</strong></span></li>
-                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>1 GB</strong> Bandwidth Limit</span></li>
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Community support</span></li>`;
                 } else {
                     title.textContent = 'Pro Plan Details';
                     featuresList.innerHTML = `
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, PHP, Static</strong></span></li>
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>5 applications</strong></span></li>
-                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>100 GB</strong> Bandwidth</span></li>
-                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Custom Domains</strong></span></li>
+                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>No usage limits</strong></span></li>
                         <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Pro support</strong> from admin</span></li>`;
                 }
                 animateModalIn(modalContent);
@@ -2424,3 +2401,4 @@
     </script>
 </body>
 </html>
+
