@@ -199,6 +199,7 @@ const UserSchema = new mongoose.Schema({
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
     nowPaymentsInvoiceId: { type: String },
+    bandwidthUsed: { type: Number, default: 0 },
     createdAt: { type: Date, default: Date.now }
 });
 const User = mongoose.model('User', UserSchema);
@@ -419,84 +420,60 @@ app.use(async (req, res, next) => {
         if (deployment && deployment.port) {
             const user = deployment.userId;
 
-            // Log request analytic
             AnalyticsEvent.create({ deploymentId: deployment._id, type: 'request', value: 1 });
 
-            // ** FIX: Calculate bandwidth usage on-the-fly for trial limit check **
-            if (user && user.subscriptionStatus === 'trial') {
-                const userDeployments = await Deployment.find({ userId: user._id }, '_id');
-                const deploymentIds = userDeployments.map(d => d._id);
-
-                const bandwidthUsageResult = await AnalyticsEvent.aggregate([
-                    { $match: { 
-                        deploymentId: { $in: deploymentIds }, 
-                        type: 'bandwidth' 
-                    }},
-                    { $group: { _id: null, total: { $sum: '$value' } } }
-                ]);
-                
-                const totalBandwidthUsed = bandwidthUsageResult.length > 0 ? bandwidthUsageResult[0].total : 0;
-
-                if (totalBandwidthUsed >= TRIAL_BANDWIDTH_LIMIT) {
-                    return res.status(402).send('<h1>402 Payment Required</h1><p>Trial bandwidth limit exceeded. Please upgrade to a Pro plan.</p>');
-                }
+            if (user && user.subscriptionStatus === 'trial' && user.bandwidthUsed >= TRIAL_BANDWIDTH_LIMIT) {
+                return res.status(402).send('<h1>402 Payment Required</h1><p>Trial bandwidth limit exceeded. Please upgrade to a Pro plan.</p>');
             }
             
             if (user && user.subscriptionStatus === 'inactive') {
                  return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused. Please upgrade your plan to reactivate it.</p>');
             }
 
-            const cacheKey = hostname;
-            const cachedProxy = proxyCache[cacheKey];
+            const proxy = createProxyMiddleware({
+                target: `http://localhost:${deployment.port}`,
+                changeOrigin: true,
+                ws: true,
+                logLevel: 'warn',
+                onProxyRes: (proxyRes, req, res) => {
+                    const requestSize = parseInt(req.headers['content-length']) || 0;
+                    let responseSize = 0;
+                    
+                    proxyRes.on('data', (chunk) => {
+                        responseSize += chunk.length;
+                    });
 
-            if (!cachedProxy || cachedProxy.port !== deployment.port) {
-                console.log(`[Proxy] Creating/updating proxy for ${hostname} -> port ${deployment.port}`);
-
-                const newProxy = createProxyMiddleware({
-                    target: `http://localhost:${deployment.port}`,
-                    changeOrigin: true,
-                    ws: true,
-                    logLevel: 'warn',
-                    timeout: 30000,
-                    proxyTimeout: 30000,
-                    onError: (err, req, res) => {
-                        if (res && !res.headersSent) {
-                            res.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable.</p>');
-                        }
-                    },
-                    // ** FIX: More robust bandwidth calculation **
-                    onProxyRes: (proxyRes, req, res) => {
-                        // Request size (approximated from headers)
-                        const requestSize = parseInt(req.headers['content-length'] || '0', 10);
-                        
-                        let responseSize = 0;
-                        proxyRes.on('data', function (chunk) {
-                            responseSize += chunk.length;
-                        });
-
-                        proxyRes.on('end', function () {
-                            const totalBandwidth = requestSize + responseSize;
-                            if (totalBandwidth > 0) {
-                                // Log a single, consolidated bandwidth event to the single source of truth.
-                                AnalyticsEvent.create({ 
-                                    deploymentId: deployment._id, 
-                                    type: 'bandwidth', 
-                                    value: totalBandwidth 
-                                }).catch(err => console.error('[Analytics] Failed to create bandwidth event:', err));
+                    proxyRes.on('end', () => {
+                        const totalBandwidth = requestSize + responseSize;
+                        if (totalBandwidth > 0) {
+                             console.log(`[Bandwidth] Logging ${totalBandwidth} bytes for ${deployment.repoName}`);
+                            const promises = [
+                                AnalyticsEvent.create({
+                                    deploymentId: deployment._id,
+                                    type: 'bandwidth',
+                                    value: totalBandwidth
+                                })
+                            ];
+                            if (user && user.subscriptionStatus === 'trial') {
+                                promises.push(
+                                    User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalBandwidth } }).exec()
+                                );
                             }
-                        });
+                            Promise.all(promises).catch(err => {
+                                console.error(`[Bandwidth] Error logging bandwidth for ${deployment.repoName}:`, err);
+                            });
+                        }
+                    });
+                },
+                onError: (err, req, res) => {
+                    console.error(`[Proxy Error] for ${hostname}:`, err.message);
+                    if (res && !res.headersSent) {
+                        res.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable.</p>');
                     }
-                });
+                }
+            });
 
-                proxyCache[cacheKey] = {
-                    proxy: newProxy,
-                    port: deployment.port
-                };
-
-                return newProxy(req, res, next);
-            }
-
-            return cachedProxy.proxy(req, res, next);
+            return proxy(req, res, next);
         }
 
         next();
@@ -1942,6 +1919,13 @@ app.get('/api/deployments/:repoName/analytics', ensureApiAuthenticated, checkSub
             { $sort: { _id: 1 } }
         ]);
         
+        // --- MODIFIED: Calculate TOTAL bandwidth from the analytics collection as the single source of truth ---
+        const totalBandwidthResult = await AnalyticsEvent.aggregate([
+             { $match: { deploymentId: deployment._id, type: 'bandwidth' } },
+             { $group: { _id: null, total: { $sum: '$value' } } }
+        ]);
+        const totalBandwidth = totalBandwidthResult[0]?.total || 0;
+        
         const bandwidthData = {
             labels: [],
             data: []
@@ -1955,17 +1939,34 @@ app.get('/api/deployments/:repoName/analytics', ensureApiAuthenticated, checkSub
             bandwidthData.labels.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
             bandwidthData.data.push(dateMap.get(dateString) || 0);
         }
-
-        // ** FIX: Calculate Total Bandwidth (Lifetime) from AnalyticsEvents **
-        const totalBandwidthResult = await AnalyticsEvent.aggregate([
-            { $match: { deploymentId: deployment._id, type: 'bandwidth' } },
-            { $group: {
-                _id: null,
-                total: { $sum: "$value" }
-            }}
-        ]);
-        const totalBandwidth = totalBandwidthResult.length > 0 ? totalBandwidthResult[0].total : 0;
         
+        // Requests (Last 24 Hours)
+        const twentyFourHoursAgo = new Date(now);
+        twentyFourHoursAgo.setHours(now.getHours() - 24);
+        const requestEvents = await AnalyticsEvent.aggregate([
+             { $match: { deploymentId: deployment._id, type: 'request', timestamp: { $gte: twentyFourHoursAgo } } },
+             { $group: {
+                 _id: { $hour: "$timestamp" },
+                 count: { $sum: 1 }
+             }},
+             { $sort: { _id: 1 }}
+        ]);
+        
+        const requestsData = {
+            labels: Array.from({ length: 24 }, (_, i) => {
+                 const hour = (now.getHours() - (23 - i) + 24) % 24;
+                 return `${hour}:00`;
+            }),
+            data: Array(24).fill(0)
+        };
+        const hourMap = new Map(requestEvents.map(item => [item._id, item.count]));
+        requestsData.labels.forEach((label, index) => {
+            const hour = parseInt(label.split(':')[0]);
+            if(hourMap.has(hour)) {
+                requestsData.data[index] = hourMap.get(hour);
+            }
+        });
+
         // CPU & Memory (Last 2 minutes, every 10 seconds)
         const twoMinutesAgo = new Date(now);
         twoMinutesAgo.setMinutes(now.getMinutes() - 2);
@@ -1991,9 +1992,10 @@ app.get('/api/deployments/:repoName/analytics', ensureApiAuthenticated, checkSub
 
         res.json({
             bandwidth: bandwidthData,
-            totalBandwidth: totalBandwidth,
+            requests: requestsData,
             cpu: cpuData,
-            memory: memoryData
+            memory: memoryData,
+            totalBandwidth: totalBandwidth
         });
 
     } catch (error) {
