@@ -467,12 +467,13 @@
                 <p id="trial-expired-message" class="text-yellow-300 bg-yellow-500/10 p-3 rounded-lg mb-6 text-center hidden">Your 3-day trial has expired. Please upgrade to continue using our services.</p>
                 <p class="text-slate-300 mb-8 text-center">Unlock all features and take your projects to the next level.</p>
                 <ul class="space-y-4 mb-8 text-slate-300">
-                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Deploy up to&nbsp; <strong>5 applications</strong></li>
-                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><strong>Unlimited&nbsp;</strong> bandwidth</li>
-                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><strong>No usage limits&nbsp;</strong></li>
-                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><strong>Pro support&nbsp;</strong> from admin</li>
-                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><strong>Custom&nbsp;Domain</strong></li>
-                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><strong>Code&nbsp;Editor</strong></li>
+                    <li class="flex items-start"><i class="fas fa-star text-yellow-400 mr-3 mt-1"></i><span><strong>Everything in Trial, plus:</strong></span></li>
+                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, PHP, Static</strong></span></li>
+                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Code editor</strong></span></li>
+                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>5 Projects</strong></span></li>
+                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Unlimited</strong> Bandwidth</span></li>
+                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Custom Domains</strong></span></li>
+                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Priority Email Support</span></li>
                 </ul>
                 <div class="text-center mb-6"><span class="text-4xl font-bold">$3</span><span class="text-slate-400">/ month</span></div>
                 <div class="flex flex-col items-center space-y-4">
@@ -1457,7 +1458,7 @@
                 const grid = document.getElementById('deployments-grid');
                 if (!grid) return;
                 grid.innerHTML = '';
-                if (deploymentsToRender.length === 0) {
+                if (deploymentsToRender.length === 0 && currentUser.subscriptionStatus !== 'inactive') {
                     grid.innerHTML = `<div class="theme-card rounded-2xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-4"><i class="fas fa-cloud-upload-alt text-2xl text-slate-400"></i></div><h3 class="text-lg font-semibold text-white mb-2">No Projects Found</h3><p class="text-slate-400 mb-4">You have no projects deployed yet.</p><button id="new-deployment-empty-btn" class="btn-primary text-white px-6 py-2 rounded-lg font-semibold">New Project</button></div>`;
                     document.getElementById('new-deployment-empty-btn').addEventListener('click', handleNewDeploymentClick);
                     return;
@@ -1494,7 +1495,11 @@
                     allDeployments = await api.getDeployments();
                     renderDeployments(allDeployments);
                 } catch (e) {
-                    grid.innerHTML = `<div class="theme-card rounded-2xl p-6 text-center col-span-full"><p class="text-red-400">Could not load deployments.</p></div>`;
+                     if (!e.message.toLowerCase().includes('trial has expired')) {
+                        grid.innerHTML = `<div class="theme-card rounded-2xl p-6 text-center col-span-full"><p class="text-red-400">Could not load deployments.</p></div>`;
+                    } else {
+                        grid.innerHTML = `<div class="theme-card rounded-2xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-4"><i class="fas fa-lock text-2xl text-yellow-400"></i></div><h3 class="text-lg font-semibold text-white mb-2">Upgrade to Pro</h3><p class="text-slate-400">Your trial has expired. Please upgrade to manage your projects.</p></div>`;
+                    }
                 }
             };
 
@@ -1528,7 +1533,11 @@
                     allUserRepos = await api.getRepos();
                     displayFilteredRepos('');
                 } catch (e) {
-                    list.innerHTML = '<li class="px-4 py-6 text-center text-red-400">Error fetching repositories.</li>';
+                     if (!e.message.toLowerCase().includes('trial has expired')) {
+                        list.innerHTML = '<li class="px-4 py-6 text-center text-red-400">Error fetching repositories.</li>';
+                    } else {
+                         list.innerHTML = '<li class="px-4 py-6 text-center text-yellow-400">Your trial has expired. Please upgrade to access your repositories.</li>';
+                    }
                 }
             };
 
