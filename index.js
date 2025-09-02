@@ -83,7 +83,6 @@ const upload = multer({
 const activeDeployments = {};
 const activeLogTails = {};
 const portRegistry = new Set();
-const proxyCache = {};
 
 
 // --- Nodemailer Transport ---
@@ -231,11 +230,10 @@ const EnvironmentVariable = mongoose.model('EnvironmentVariable', EnvVariableSch
 
 const AnalyticsEventSchema = new mongoose.Schema({
     deploymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Deployment', required: true, index: true },
-    type: { type: String, required: true, enum: ['request', 'bandwidth', 'cpu', 'memory'] },
+    type: { type: String, required: true, enum: ['cpu', 'memory'] },
     value: { type: Number, required: true },
     timestamp: { type: Date, default: Date.now, index: true },
 });
-AnalyticsEventSchema.index({ deploymentId: 1, type: 1, timestamp: -1 });
 const AnalyticsEvent = mongoose.model('AnalyticsEvent', AnalyticsEventSchema);
 
 
@@ -397,46 +395,6 @@ async function detectLanguage(projectPath) {
     return 'unknown';
 }
 
-// Optional: Add bandwidth limit enforcement
-const checkBandwidthLimit = async (deploymentId, userId) => {
-    try {
-        const user = await User.findById(userId);
-        if (!user || user.subscriptionStatus === 'inactive') return false;
-
-        let bandwidthLimitBytes;
-        switch (user.subscriptionStatus) {
-            case 'trial':
-                bandwidthLimitBytes = 1000 * 1024 * 1024; // 1GB
-                break;
-            case 'active':
-                bandwidthLimitBytes = 100 * 1024 * 1024 * 1024; // 100GB
-                break;
-            default:
-                return false;
-        }
-
-        // Check current month usage
-        const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-        const monthlyUsage = await AnalyticsEvent.aggregate([
-            { 
-                $match: { 
-                    deploymentId: deploymentId, 
-                    type: 'bandwidth', 
-                    timestamp: { $gte: startOfMonth } 
-                } 
-            },
-            { $group: { _id: null, total: { $sum: "$value" } } }
-        ]);
-
-        const totalUsage = monthlyUsage.length > 0 ? monthlyUsage[0].total : 0;
-        return totalUsage < bandwidthLimitBytes;
-
-    } catch (error) {
-        console.error('Error checking bandwidth limit:', error);
-        return true; // Allow on error
-    }
-};
-
 // --- Proxy Middleware ---
 app.use(async (req, res, next) => {
     try {
@@ -458,22 +416,9 @@ app.use(async (req, res, next) => {
 
         if (deployment && deployment.port) {
             const user = deployment.userId;
-
-            // Log request analytic (existing)
-            AnalyticsEvent.create({ deploymentId: deployment._id, type: 'request', value: 1 });
             
             if (user && user.subscriptionStatus === 'inactive') {
                  return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused. Please upgrade your plan to reactivate it.</p>');
-            }
-
-            // Track bandwidth for incoming request
-            const requestSize = parseInt(req.get('content-length')) || 0;
-            if (requestSize > 0) {
-                AnalyticsEvent.create({ 
-                    deploymentId: deployment._id, 
-                    type: 'bandwidth', 
-                    value: requestSize 
-                });
             }
 
             const proxy = createProxyMiddleware({
@@ -481,36 +426,6 @@ app.use(async (req, res, next) => {
                 changeOrigin: true,
                 ws: true,
                 logLevel: 'warn',
-                onProxyRes: (proxyRes, req, res) => {
-                    // Track outgoing bandwidth (response size)
-                    const originalWrite = res.write;
-                    const originalEnd = res.end;
-                    let responseSize = 0;
-
-                    res.write = function(chunk) {
-                        if (chunk) {
-                            responseSize += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunk);
-                        }
-                        return originalWrite.apply(this, arguments);
-                    };
-
-                    res.end = function(chunk) {
-                        if (chunk) {
-                            responseSize += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunk);
-                        }
-                        
-                        // Log response bandwidth
-                        if (responseSize > 0) {
-                            AnalyticsEvent.create({ 
-                                deploymentId: deployment._id, 
-                                type: 'bandwidth', 
-                                value: responseSize 
-                            }).catch(console.error);
-                        }
-                        
-                        return originalEnd.apply(this, arguments);
-                    };
-                },
                 onError: (err, req, res) => {
                     console.error(`[Proxy Error] for ${hostname}:`, err.message);
                     if (res && !res.headersSent) {
@@ -1953,77 +1868,14 @@ app.get('/api/deployments/:repoName/analytics', ensureApiAuthenticated, checkSub
 
         const now = new Date();
         
-        // Requests (Last 24 Hours) - existing code
-        const twentyFourHoursAgo = new Date(now);
-        twentyFourHoursAgo.setHours(now.getHours() - 24);
-        const requestEvents = await AnalyticsEvent.aggregate([
-             { $match: { deploymentId: deployment._id, type: 'request', timestamp: { $gte: twentyFourHoursAgo } } },
-             { $group: {
-                 _id: { $hour: "$timestamp" },
-                 count: { $sum: 1 }
-             }},
-             { $sort: { _id: 1 }}
-        ]);
-        
-        // Bandwidth (Last 24 Hours) - NEW
-        const bandwidthEvents = await AnalyticsEvent.aggregate([
-            { $match: { deploymentId: deployment._id, type: 'bandwidth', timestamp: { $gte: twentyFourHoursAgo } } },
-            { $group: {
-                _id: { $hour: "$timestamp" },
-                totalBytes: { $sum: "$value" }
-            }},
-            { $sort: { _id: 1 }}
-        ]);
-
-        // Total bandwidth usage - NEW
-        const totalBandwidthToday = await AnalyticsEvent.aggregate([
-            { $match: { 
-                deploymentId: deployment._id, 
-                type: 'bandwidth', 
-                timestamp: { $gte: new Date(now.getFullYear(), now.getMonth(), now.getDate()) }
-            }},
-            { $group: { _id: null, total: { $sum: "$value" } }}
-        ]);
-
-        const requestsData = {
-            labels: Array.from({ length: 24 }, (_, i) => {
-                 const hour = (now.getHours() - (23 - i) + 24) % 24;
-                 return `${hour}:00`;
-            }),
-            data: Array(24).fill(0)
-        };
-        const hourMap = new Map(requestEvents.map(item => [item._id, item.count]));
-        requestsData.labels.forEach((label, index) => {
-            const hour = parseInt(label.split(':')[0]);
-            if(hourMap.has(hour)) {
-                requestsData.data[index] = hourMap.get(hour);
-            }
-        });
-
-        // Bandwidth data - NEW
-        const bandwidthData = {
-            labels: Array.from({ length: 24 }, (_, i) => {
-                const hour = (now.getHours() - (23 - i) + 24) % 24;
-                return `${hour}:00`;
-            }),
-            data: Array(24).fill(0)
-        };
-        const bandwidthHourMap = new Map(bandwidthEvents.map(item => [item._id, Math.round(item.totalBytes / (1024 * 1024) * 100) / 100])); // Convert to MB
-        bandwidthData.labels.forEach((label, index) => {
-            const hour = parseInt(label.split(':')[0]);
-            if(bandwidthHourMap.has(hour)) {
-                bandwidthData.data[index] = bandwidthHourMap.get(hour);
-            }
-        });
-
-        // CPU & Memory (Last 2 minutes, every 10 seconds) - existing code
+        // CPU & Memory (Last 2 minutes, every 10 seconds)
         const twoMinutesAgo = new Date(now);
         twoMinutesAgo.setMinutes(now.getMinutes() - 2);
         const resourceEvents = await AnalyticsEvent.find({
             deploymentId: deployment._id,
             type: { $in: ['cpu', 'memory'] },
             timestamp: { $gte: twoMinutesAgo }
-        }).sort({ timestamp: -1 }).limit(24);
+        }).sort({ timestamp: -1 }).limit(24); // 12 for cpu, 12 for memory
 
         const cpuData = { labels: [], data: [] };
         const memoryData = { labels: [], data: [] };
@@ -2038,10 +1890,8 @@ app.get('/api/deployments/:repoName/analytics', ensureApiAuthenticated, checkSub
             }
         });
 
+
         res.json({
-            requests: requestsData,
-            bandwidth: bandwidthData, // NEW
-            totalBandwidthToday: totalBandwidthToday.length > 0 ? Math.round(totalBandwidthToday[0].total / (1024 * 1024) * 100) / 100 : 0, // NEW (in MB)
             cpu: cpuData,
             memory: memoryData
         });
@@ -2049,103 +1899,6 @@ app.get('/api/deployments/:repoName/analytics', ensureApiAuthenticated, checkSub
     } catch (error) {
         console.error("Analytics Error:", error);
         res.status(500).json({ error: 'Failed to retrieve analytics data.' });
-    }
-});
-
-// Add a new endpoint for bandwidth limits/monitoring
-app.get('/api/deployments/:repoName/bandwidth-usage', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
-    try {
-        const { repoName } = req.params;
-        const { period = '30d' } = req.query; // Support different periods
-        
-        const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
-        if (!deployment) return res.status(404).json({ error: 'Deployment not found' });
-
-        const now = new Date();
-        let startDate;
-
-        switch (period) {
-            case '24h':
-                startDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-                break;
-            case '7d':
-                startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-                break;
-            case '30d':
-            default:
-                startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-                break;
-        }
-
-        const bandwidthUsage = await AnalyticsEvent.aggregate([
-            { 
-                $match: { 
-                    deploymentId: deployment._id, 
-                    type: 'bandwidth', 
-                    timestamp: { $gte: startDate } 
-                } 
-            },
-            {
-                $group: {
-                    _id: {
-                        year: { $year: "$timestamp" },
-                        month: { $month: "$timestamp" },
-                        day: { $dayOfMonth: "$timestamp" }
-                    },
-                    totalBytes: { $sum: "$value" },
-                    requestCount: { $sum: 1 }
-                }
-            },
-            { $sort: { "_id.year": 1, "_id.month": 1, "_id.day": 1 } }
-        ]);
-
-        const totalUsage = await AnalyticsEvent.aggregate([
-            { 
-                $match: { 
-                    deploymentId: deployment._id, 
-                    type: 'bandwidth', 
-                    timestamp: { $gte: startDate } 
-                } 
-            },
-            { $group: { _id: null, total: { $sum: "$value" } } }
-        ]);
-
-        // Convert bytes to MB and format data
-        const dailyUsage = bandwidthUsage.map(day => ({
-            date: `${day._id.year}-${String(day._id.month).padStart(2, '0')}-${String(day._id.day).padStart(2, '0')}`,
-            bandwidthMB: Math.round(day.totalBytes / (1024 * 1024) * 100) / 100,
-            requests: day.requestCount
-        }));
-
-        const totalMB = totalUsage.length > 0 ? Math.round(totalUsage[0].total / (1024 * 1024) * 100) / 100 : 0;
-
-        // Define bandwidth limits based on subscription
-        const user = await User.findById(req.user._id);
-        let bandwidthLimitMB;
-        switch (user.subscriptionStatus) {
-            case 'trial':
-                bandwidthLimitMB = 1000; // 1GB for trial
-                break;
-            case 'active':
-                bandwidthLimitMB = 100000; // 100GB for paid
-                break;
-            default:
-                bandwidthLimitMB = 0;
-                break;
-        }
-
-        res.json({
-            period,
-            dailyUsage,
-            totalUsageMB: totalMB,
-            bandwidthLimitMB,
-            usagePercentage: bandwidthLimitMB > 0 ? Math.round((totalMB / bandwidthLimitMB) * 100) : 0,
-            isNearLimit: bandwidthLimitMB > 0 && (totalMB / bandwidthLimitMB) > 0.8
-        });
-
-    } catch (error) {
-        console.error("Bandwidth usage error:", error);
-        res.status(500).json({ error: 'Failed to retrieve bandwidth usage.' });
     }
 });
 
@@ -2628,3 +2381,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
