@@ -23,7 +23,6 @@ const AdmZip = require('adm-zip');
 const helmet = require('helmet');
 // SECURITY: Import rate-limiter to prevent brute-force attacks
 const rateLimit = require('express-rate-limit');
-const pidusage = require('pidusage');
 
 
 // --- Environment & Setup ---
@@ -55,6 +54,7 @@ const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
 const TRIAL_BANDWIDTH_LIMIT = 2 * 1024 * 1024 * 1024;
 const GITHUB_WEBHOOK_SECRET = 'REDACTED';
+const TRIAL_DAYS = 3;
 
 
 // --- NOWPayments API Details ---
@@ -197,7 +197,8 @@ const UserSchema = new mongoose.Schema({
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
     nowPaymentsInvoiceId: { type: String },
-    bandwidthUsed: { type: Number, default: 0 }
+    bandwidthUsed: { type: Number, default: 0 },
+    createdAt: { type: Date, default: Date.now }
 });
 const User = mongoose.model('User', UserSchema);
 
@@ -228,16 +229,6 @@ const EnvVariableSchema = new mongoose.Schema({
 });
 const EnvironmentVariable = mongoose.model('EnvironmentVariable', EnvVariableSchema);
 
-const AnalyticsEventSchema = new mongoose.Schema({
-    deploymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Deployment', required: true, index: true },
-    type: { type: String, required: true, enum: ['request', 'bandwidth_out'] },
-    value: { type: Number, required: true },
-}, { timestamps: true });
-// Automatically delete analytics data after 30 days to keep the collection size manageable
-AnalyticsEventSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 });
-const AnalyticsEvent = mongoose.model('AnalyticsEvent', AnalyticsEventSchema);
-
-
 // --- Middleware ---
 app.set('trust proxy', 1);
 
@@ -256,8 +247,6 @@ const apiLimiter = rateLimit({
 app.use('/api/', apiLimiter);
 
 // --- SESSION FIX: Ensure a persistent session secret ---
-// Your issue with sessions being lost on restart is because a new, random
-// secret was generated every time the server started. This fix ensures a stable secret.
 const SESSION_SECRET = process.env.SESSION_SECRET;
 if (!SESSION_SECRET) {
     console.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
@@ -423,6 +412,10 @@ app.use(async (req, res, next) => {
             if (user && user.subscriptionStatus === 'trial' && user.bandwidthUsed >= TRIAL_BANDWIDTH_LIMIT) {
                 return res.status(402).send('<h1>402 Payment Required</h1><p>Trial bandwidth limit exceeded. Please upgrade to a Pro plan.</p>');
             }
+            
+            if (user && user.subscriptionStatus === 'inactive') {
+                 return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused. Please upgrade your plan to reactivate it.</p>');
+            }
 
             const cacheKey = hostname;
             const cachedProxy = proxyCache[cacheKey];
@@ -443,30 +436,22 @@ app.use(async (req, res, next) => {
                         }
                     },
                     onProxyRes: (proxyRes, req, res) => {
-                        let totalSize = 0;
-                        const originalWrite = res.write;
-                        const originalEnd = res.end;
-
-                        res.write = function(chunk) {
-                            if (chunk) totalSize += Buffer.byteLength(chunk);
-                            return originalWrite.apply(res, arguments);
-                        };
-
-                        res.end = function(chunk) {
-                            if (chunk) totalSize += Buffer.byteLength(chunk);
-                            
-                            const events = [{ deploymentId: deployment._id, type: 'request', value: 1 }];
-                            if (totalSize > 0) {
-                                events.push({ deploymentId: deployment._id, type: 'bandwidth_out', value: totalSize });
-                                if (user && user.subscriptionStatus === 'trial') {
+                        if (user && user.subscriptionStatus === 'trial') {
+                            let totalSize = 0;
+                            const originalWrite = res.write;
+                            const originalEnd = res.end;
+                            res.write = function(chunk) {
+                                if (chunk) totalSize += Buffer.byteLength(chunk);
+                                return originalWrite.apply(res, arguments);
+                            };
+                            res.end = function(chunk) {
+                                if (chunk) totalSize += Buffer.byteLength(chunk);
+                                if (totalSize > 0) {
                                     User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalSize } }).exec().catch(console.error);
                                 }
-                            }
-                            
-                            AnalyticsEvent.insertMany(events).catch(console.error);
-
-                            return originalEnd.apply(res, arguments);
-                        };
+                                return originalEnd.apply(res, arguments);
+                            };
+                        }
                     }
                 });
 
@@ -531,7 +516,7 @@ async (accessToken, refreshToken, profile, done) => {
             username: profile.username,
             email: email,
             accessToken,
-            trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
+            trialEnds: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
         });
         console.log(`[GitHub Auth] New user created: ${newUser.username}`);
         return done(null, newUser);
@@ -579,7 +564,7 @@ async (accessToken, refreshToken, profile, done) => {
             googleId: profile.id,
             username: profile.displayName,
             email: email,
-            trialEnds: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
+            trialEnds: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
         });
         console.log(`[Google Auth] New user created: ${newUser.username}`);
         return done(null, newUser);
@@ -620,6 +605,13 @@ function ensureEmailProvided(req, res, next) {
         return next();
     }
     res.status(403).json({ error: 'Email required to perform this action.' });
+}
+
+function checkSubscriptionStatus(req, res, next) {
+    if (req.user && req.user.subscriptionStatus === 'inactive') {
+        return res.status(403).json({ error: 'Your trial has expired. Please upgrade to Pro.' });
+    }
+    next();
 }
 
 
@@ -888,9 +880,14 @@ app.post('/api/nowpayments-webhook', express.raw({ type: 'application/json' }), 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip'), async (req, res) => {
+app.post('/api/upload/manual', ensureApiAuthenticated, checkSubscriptionStatus, upload.single('projectZip'), async (req, res) => {
     const { projectName } = req.body;
     const user = req.user;
+    
+     const existingDeployments = await Deployment.countDocuments({ userId: user._id });
+    if (user.subscriptionStatus === 'trial' && existingDeployments >= 1) {
+        return res.status(403).json({ error: 'Trial plan is limited to 1 project. Please upgrade.' });
+    }
 
     if (!projectName || !req.file) {
         return res.status(400).json({ error: 'Project name and zip file are required.' });
@@ -944,13 +941,16 @@ app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip
 app.get('/api/user', async (req, res) => {
     try {
         if (req.isAuthenticated()) {
-            const user = req.user.toObject();
+            const user = await User.findById(req.user.id);
+            if (!user) return res.status(404).json({ error: 'User not found' });
+            
             if (user.subscriptionStatus === 'trial' && new Date() > new Date(user.trialEnds)) {
                 await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
                 user.subscriptionStatus = 'inactive';
             }
-            delete user.accessToken;
-            res.json(user);
+            const userObject = user.toObject();
+            delete userObject.accessToken;
+            res.json(userObject);
         } else {
             res.status(401).json({ error: 'Not authenticated' });
         }
@@ -1144,7 +1144,7 @@ async function performHealthCheck(port, appendToLog, repoUrl, expectedAttemptId,
 }
 
 
-app.get('/api/deployments', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+app.get('/api/deployments', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
     try {
         const deployments = await Deployment.find({ userId: req.user._id });
         const deploymentsWithUrls = deployments.map(deployment => {
@@ -1160,7 +1160,7 @@ app.get('/api/deployments', ensureApiAuthenticated, ensureEmailProvided, async (
     }
 });
 
-app.get('/api/repos', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+app.get('/api/repos', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
     try {
         const response = await axios.get('https://api.github.com/user/repos?type=all&sort=updated&per_page=100', {
             headers: {
@@ -1174,7 +1174,7 @@ app.get('/api/repos', ensureApiAuthenticated, ensureEmailProvided, async (req, r
     }
 });
 
-app.post('/api/deploy', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+app.post('/api/deploy', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
     const { repoUrl, buildCommand, startCommand, customDomain } = req.body;
 
     console.log(`[${new Date().toISOString()}] Received deployment request for: ${repoUrl}`);
@@ -1182,6 +1182,15 @@ app.post('/api/deploy', ensureApiAuthenticated, ensureEmailProvided, async (req,
     if (!repoUrl) {
         return res.status(400).json({ error: 'Repository URL is required.' });
     }
+    
+    const user = await User.findById(req.user.id);
+    const existingDeployments = await Deployment.countDocuments({ userId: user._id });
+    const isNewDeployment = !(await Deployment.findOne({ repoUrl: repoUrl, userId: user._id }));
+
+    if (user.subscriptionStatus === 'trial' && isNewDeployment && existingDeployments >= 1) {
+        return res.status(403).json({ error: 'Trial plan is limited to 1 project. Please upgrade.' });
+    }
+
 
     if (customDomain && !/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(customDomain.trim())) {
         return res.status(400).json({ error: 'Invalid custom domain format.' });
@@ -1615,7 +1624,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 }
 
 
-app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, checkSubscriptionStatus, ensureEmailProvided, async (req, res) => {
     try {
         const { repoName } = req.params;
         const { customDomain } = req.body;
@@ -1736,7 +1745,6 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
         }
 
         await EnvironmentVariable.deleteMany({ deploymentId: deployment._id });
-        await AnalyticsEvent.deleteMany({ deploymentId: deployment._id });
         await Deployment.findByIdAndDelete(deployment._id);
 
         res.json({ message: 'Deployment deleted successfully.' });
@@ -1835,6 +1843,51 @@ app.get('/api/logs/:repoName', ensureApiAuthenticated, ensureEmailProvided, asyn
     }
 });
 
+app.get('/api/deployments/:repoName/analytics', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
+    // This is a MOCK endpoint. In a real application, you would query a time-series database.
+     try {
+        const { repoName } = req.params;
+        const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
+        if (!deployment) return res.status(404).json({ error: 'Deployment not found' });
+
+        // Generate mock data
+        const generateData = (points, min, max) => Array.from({ length: points }, () => Math.floor(Math.random() * (max - min + 1)) + min);
+
+        const bandwidthData = {
+            labels: Array.from({length: 7}, (_, i) => {
+                const d = new Date();
+                d.setDate(d.getDate() - (6 - i));
+                return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            }),
+            data: generateData(7, 50, 300) // Mock MB
+        };
+
+        const requestsData = {
+            labels: Array.from({ length: 24 }, (_, i) => `${i}:00`),
+            data: generateData(24, 10, 200)
+        };
+
+        const realTimeLabels = Array.from({ length: 12 }, (_, i) => `-${(11-i)*5}s`);
+        const cpuData = {
+            labels: realTimeLabels,
+            data: generateData(12, 5, 50) // Mock %
+        };
+        const memoryData = {
+            labels: realTimeLabels,
+            data: generateData(12, 100, 500) // Mock MB
+        };
+
+        res.json({
+            bandwidth: bandwidthData,
+            requests: requestsData,
+            cpu: cpuData,
+            memory: memoryData
+        });
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to retrieve analytics data.' });
+    }
+});
+
 const MAX_LOG_LINES = 200;
 const logQueue = {};
 
@@ -1888,7 +1941,7 @@ const createLogAppender = (logFilePath, userId, repoName) => {
         }
     };
 };
-app.get('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+app.get('/api/vars/:repoName', ensureApiAuthenticated, checkSubscriptionStatus, ensureEmailProvided, async (req, res) => {
     try {
         const deployment = await Deployment.findOne({ repoName: req.params.repoName, userId: req.user._id });
         if (!deployment) return res.json([]);
@@ -1899,7 +1952,7 @@ app.get('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, asyn
     }
 });
 
-app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+app.post('/api/vars/:repoName', ensureApiAuthenticated, checkSubscriptionStatus, ensureEmailProvided, async (req, res) => {
     try {
         const { key, value } = req.body;
         const { repoName } = req.params;
@@ -1925,7 +1978,7 @@ app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, asy
     }
 });
 
-app.post('/api/files/:repoName/new-file', ensureApiAuthenticated, async (req, res) => {
+app.post('/api/files/:repoName/new-file', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
     const { repoName } = req.params;
     const { newPath } = req.body;
 
@@ -1950,7 +2003,7 @@ app.post('/api/files/:repoName/new-file', ensureApiAuthenticated, async (req, re
     }
 });
 
-app.post('/api/files/:repoName/new-folder', ensureApiAuthenticated, async (req, res) => {
+app.post('/api/files/:repoName/new-folder', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
     const { repoName } = req.params;
     const { newPath } = req.body;
 
@@ -1974,7 +2027,7 @@ app.post('/api/files/:repoName/new-folder', ensureApiAuthenticated, async (req, 
     }
 });
 
-app.post('/api/files/:repoName/delete', ensureApiAuthenticated, async (req, res) => {
+app.post('/api/files/:repoName/delete', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
     const { repoName } = req.params;
     const { path: itemPath } = req.body;
 
@@ -2005,7 +2058,7 @@ app.post('/api/files/:repoName/delete', ensureApiAuthenticated, async (req, res)
     }
 });
 
-app.get('/api/files/:repoName', ensureApiAuthenticated, async (req, res) => {
+app.get('/api/files/:repoName', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
     const { repoName } = req.params;
 
     try {
@@ -2040,7 +2093,7 @@ app.get('/api/files/:repoName', ensureApiAuthenticated, async (req, res) => {
     }
 });
 
-app.get('/api/files/:repoName/*', ensureApiAuthenticated, async (req, res) => {
+app.get('/api/files/:repoName/*', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
     const { repoName } = req.params;
     const filePath = req.params[0];
 
@@ -2059,7 +2112,7 @@ app.get('/api/files/:repoName/*', ensureApiAuthenticated, async (req, res) => {
     }
 });
 
-app.post('/api/files/:repoName/*', ensureApiAuthenticated, express.text({ type: '*/*' }), async (req, res) => {
+app.post('/api/files/:repoName/*', ensureApiAuthenticated, checkSubscriptionStatus, express.text({ type: '*/*' }), async (req, res) => {
     const { repoName } = req.params;
     const filePath = req.params[0];
     const content = req.body;
@@ -2077,10 +2130,50 @@ app.post('/api/files/:repoName/*', ensureApiAuthenticated, express.text({ type: 
 });
 
 
-// --- STARTUP RESTART FIX: Redeployments are now sequential ---
-// The original code started all redeployments in parallel, which could
-// spike CPU/resource usage and cause the main server to fail its health check.
-// This version restarts them one by one with a small delay.
+async function stopAllUserApps(userId) {
+    const deploymentsToStop = await Deployment.find({ userId: userId, status: 'running' });
+    console.log(`Found ${deploymentsToStop.length} running deployments to stop for inactive user ${userId}`);
+
+    for (const deployment of deploymentsToStop) {
+        const active = activeDeployments[deployment.repoUrl];
+        if (active && active.process) {
+            console.log(`Stopping process for ${deployment.repoName} (PID: ${active.process.pid})`);
+            try {
+                process.kill(-active.process.pid, 'SIGTERM');
+                if (active.port) releasePort(active.port);
+            } catch (err) {
+                 console.error(`Failed to stop process for ${deployment.repoName}: ${err.message}`);
+            }
+             delete activeDeployments[deployment.repoUrl];
+        }
+        deployment.status = 'paused';
+        await deployment.save();
+    }
+}
+
+
+async function checkExpiredTrials() {
+    console.log('Checking for expired trials...');
+    try {
+        const expiredUsers = await User.find({
+            subscriptionStatus: 'trial',
+            trialEnds: { $lt: new Date() }
+        });
+
+        if (expiredUsers.length > 0) {
+            console.log(`Found ${expiredUsers.length} expired trial users.`);
+            for (const user of expiredUsers) {
+                user.subscriptionStatus = 'inactive';
+                await user.save();
+                await stopAllUserApps(user._id);
+                console.log(`Deactivated account and stopped apps for user ${user.username}`);
+            }
+        }
+    } catch (error) {
+        console.error('Error checking for expired trials:', error);
+    }
+}
+
 async function redeployOnStartup() {
     console.log('Checking for deployments to restart...');
     try {
@@ -2095,10 +2188,15 @@ async function redeployOnStartup() {
                 if (!user) {
                     console.log(`User for deployment ${deployment.repoName} not found, pausing.`);
                     await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
-                    continue; // Skip to the next one
+                    continue;
+                }
+                
+                if (user.subscriptionStatus === 'inactive') {
+                    console.log(`User ${user.username} has an inactive subscription, pausing deployment ${deployment.repoName}.`);
+                    await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
+                    continue;
                 }
 
-                // Await each deployment before starting the next one
                 await triggerDirectExecutionDeployment(
                     user,
                     deployment.repoUrl,
@@ -2109,8 +2207,7 @@ async function redeployOnStartup() {
                 );
 
                 console.log(`Finished restarting ${deployment.repoName}. Waiting before next.`);
-                // Add a small delay to further reduce server load during startup
-                await new Promise(resolve => setTimeout(resolve, 5000)); // 5 second delay
+                await new Promise(resolve => setTimeout(resolve, 5000));
 
             } catch (restartError) {
                 console.error(`Error restarting deployment ${deployment.repoName}:`, restartError);
@@ -2146,89 +2243,6 @@ app.get('/api/deployments/debug', ensureApiAuthenticated, async (req, res) => {
         res.status(500).json({ error: 'Failed to fetch debug info' });
     }
 });
-
-app.get('/api/analytics/:repoName', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
-    try {
-        const { repoName } = req.params;
-        const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
-        if (!deployment) {
-            return res.status(404).json({ error: 'Deployment not found' });
-        }
-
-        // 1. Bandwidth for the last 7 days
-        const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-        const bandwidthAgg = await AnalyticsEvent.aggregate([
-            { $match: { deploymentId: deployment._id, type: 'bandwidth_out', createdAt: { $gte: sevenDaysAgo } } },
-            {
-                $group: {
-                    _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
-                    totalBandwidth: { $sum: "$value" }
-                }
-            },
-            { $sort: { _id: 1 } }
-        ]);
-
-        const bandwidthMap = new Map(bandwidthAgg.map(item => [item._id, item.totalBandwidth]));
-        const bandwidthLabels = [];
-        const bandwidthData = [];
-        for (let i = 6; i >= 0; i--) {
-            const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
-            const dateString = d.toISOString().split('T')[0];
-            bandwidthLabels.push(dateString);
-            bandwidthData.push((bandwidthMap.get(dateString) || 0) / (1024 * 1024)); // Convert to MB
-        }
-
-        // 2. Requests for the last 24 hours
-        const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-        const requestsAgg = await AnalyticsEvent.aggregate([
-            { $match: { deploymentId: deployment._id, type: 'request', createdAt: { $gte: twentyFourHoursAgo } } },
-            {
-                $group: {
-                    _id: { $hour: "$createdAt" },
-                    count: { $sum: 1 }
-                }
-            },
-            { $sort: { _id: 1 } }
-        ]);
-        
-        const requestsMap = new Map(requestsAgg.map(item => [item._id, item.count]));
-        const requestsLabels = [];
-        const requestsData = [];
-        const currentHour = new Date().getUTCHours();
-        for (let i = 0; i < 24; i++) {
-            const hour = (currentHour - (23 - i) + 24) % 24;
-            requestsLabels.push(`${hour}:00`);
-            requestsData.push(requestsMap.get(hour) || 0);
-        }
-
-        // 3. CPU and Memory (Real-time)
-        let cpuData = { usage: 0, labels: ['now'], data: [0] };
-        let memoryData = { usage: 0, labels: ['now'], data: [0] };
-        const active = Object.values(activeDeployments).find(d => d.repoName === repoName && d.userId === req.user.id.toString());
-        
-        if (active && active.process && active.process.pid) {
-            try {
-                const stats = await util.promisify(pidusage)(active.process.pid);
-                cpuData = { usage: stats.cpu.toFixed(2), labels: ['now'], data: [stats.cpu] };
-                memoryData = { usage: (stats.memory / (1024 * 1024)).toFixed(2), labels: ['now'], data: [stats.memory / (1024 * 1024)] };
-            } catch (e) {
-                console.error(`Could not get stats for PID ${active.process.pid}:`, e.message);
-            }
-        }
-
-        res.json({
-            bandwidth: { labels: bandwidthLabels, data: bandwidthData },
-            requests: { labels: requestsLabels, data: requestsData },
-            cpu: cpuData,
-            memory: memoryData
-        });
-
-    } catch (error) {
-        console.error(`Analytics Error for ${req.params.repoName}:`, error);
-        res.status(500).json({ error: 'Failed to retrieve analytics data.' });
-    }
-});
-
 
 app.get('/health', (req, res) => {
     res.status(200).json({
@@ -2300,6 +2314,9 @@ async function startServer() {
                 console.log("📧 SMTP Server is ready to take our messages");
             }
         });
+        
+        setInterval(checkExpiredTrials, 1000 * 60 * 60); // Check every hour
+        checkExpiredTrials();
 
         server.listen(PORT, () => {
             console.log(`🚀 Server running on http://localhost:${PORT}`);
