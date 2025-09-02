@@ -442,7 +442,7 @@
             </div>
         </div>
 
-        <div id="email-prompt-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+        <div id="email-mpt-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
             <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="email-prompt-modal-content">
                 <h2 class="text-3xl font-bold mb-3 text-center text-white">One Last Step!</h2>
@@ -634,26 +634,22 @@
                                 </div>
                             </div>
                             <div id="build-settings-tab" class="tab-content hidden">
-                                <div class="theme-card rounded-2xl p-6 mb-6">
-                                     <h3 class="text-xl font-semibold mb-2 flex items-center space-x-2"><i class="fab fa-github-alt text-cyan-400"></i><span>Continuous Deployment</span></h3>
-                                     <p class="text-slate-400 mb-4 text-sm">Install our GitHub App to enable Continuous Deployment. Pushing to your default branch will automatically trigger a new build and deployment.</p>
-                                    <a id="github-install-btn" href="https://github.com/apps/zeeploy-xyz/installations/new" target="_blank" class="flex items-center justify-center w-full space-x-3 bg-slate-800/50 hover:bg-slate-800/70 text-white py-3 px-6 rounded-xl text-md font-semibold transition-all border border-slate-700 hover:border-violet-500/30 hover:shadow-lg hover:shadow-violet-500/20">
-                                        <i class="fab fa-github text-xl"></i>
-                                        <span>Install GitHub App</span>
-                                    </a>
-                                </div>
+                                <a id="github-install-btn" href="https://github.com/apps/zeeploy-xyz/installations/new" target="_blank" class="flex items-center justify-center w-full space-x-3 bg-slate-800/50 hover:bg-slate-800/70 text-white py-3 px-6 rounded-xl text-md font-semibold transition-all border border-slate-700 hover:border-violet-500/30 hover:shadow-lg hover:shadow-violet-500/20 mb-6">
+                                    <i class="fab fa-github text-xl"></i>
+                                    <span>Install the app for auto deploy on commits</span>
+                                </a>
                                 <div class="theme-card rounded-2xl p-6">
                                     <h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-cogs text-cyan-400"></i><span>Build & Run Settings</span></h3>
                                     <div class="space-y-6">
                                         <div class="form-group">
                                             <label for="build-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-terminal text-xs opacity-70"></i><span>Build Command</span></label>
                                             <input type="text" id="build-command-input" placeholder="e.g., npm install && npm run build" class="input-field w-full px-4 py-3 rounded-lg">
-                                            <p class="mt-1 text-xs text-slate-500">Optional. Zeeploy will attempt to auto-detect if left empty.</p>
+                                            <p class="mt-1 text-xs text-slate-500">Leave empty if no build step is needed</p>
                                         </div>
                                         <div class="form-group">
                                             <label for="start-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-play text-xs opacity-70"></i><span>Start Command</span></label>
                                             <input type="text" id="start-command-input" placeholder="e.g., npm start or node dist/index.js" class="input-field w-full px-4 py-3 rounded-lg">
-                                            <p class="mt-1 text-xs text-slate-500">Optional. Zeeploy will attempt to auto-detect if left empty.</p>
+                                            <p class="mt-1 text-xs text-slate-500">Required to start your application</p>
                                         </div>
                                     </div>
                                     <div class="mt-6 flex justify-end">
@@ -662,23 +658,26 @@
                                 </div>
                             </div>
                             <div id="analytics-tab" class="tab-content hidden">
-                                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                                    <div class="theme-card rounded-2xl p-6">
-                                        <h3 class="text-xl font-semibold mb-4 flex items-center gap-2"><i class="fas fa-network-wired text-purple-400"></i>Bandwidth (Last 7 Days)</h3>
-                                        <div><canvas id="bandwidth-chart"></canvas></div>
+                                <div id="analytics-content">
+                                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                        <div class="theme-card rounded-2xl p-6">
+                                            <h3 class="text-xl font-semibold mb-4">Bandwidth Usage (Last 7 Days)</h3>
+                                            <div><canvas id="bandwidth-chart"></canvas></div>
+                                        </div>
+                                        <div class="theme-card rounded-2xl p-6">
+                                            <h3 class="text-xl font-semibold mb-4">Requests (Last 24 Hours)</h3>
+                                            <div><canvas id="requests-chart"></canvas></div>
+                                        </div>
+                                        <div class="theme-card rounded-2xl p-6">
+                                            <h3 class="text-xl font-semibold mb-4">CPU Usage (%)</h3>
+                                            <div><canvas id="cpu-chart"></canvas></div>
+                                        </div>
+                                        <div class="theme-card rounded-2xl p-6">
+                                            <h3 class="text-xl font-semibold mb-4">Memory Usage (MB)</h3>
+                                            <div><canvas id="memory-chart"></canvas></div>
+                                        </div>
                                     </div>
-                                    <div class="theme-card rounded-2xl p-6">
-                                        <h3 class="text-xl font-semibold mb-4 flex items-center gap-2"><i class="fas fa-exchange-alt text-green-400"></i>Requests (Last 24 Hours)</h3>
-                                        <div><canvas id="requests-chart"></canvas></div>
-                                    </div>
-                                    <div class="theme-card rounded-2xl p-6">
-                                        <h3 class="text-xl font-semibold mb-4 flex items-center gap-2"><i class="fas fa-microchip text-pink-400"></i>CPU Usage (%)</h3>
-                                        <div><canvas id="cpu-chart"></canvas></div>
-                                    </div>
-                                    <div class="theme-card rounded-2xl p-6">
-                                        <h3 class="text-xl font-semibold mb-4 flex items-center gap-2"><i class="fas fa-memory text-sky-400"></i>Memory Usage (MB)</h3>
-                                        <div><canvas id="memory-chart"></canvas></div>
-                                    </div>
+                                    <p class="text-center text-slate-500 mt-6 text-sm">Analytics data is mocked. Backend integration is required for live data.</p>
                                 </div>
                             </div>
                             <div id="domain-tab" class="tab-content hidden">
@@ -696,8 +695,8 @@
                                         <div class="mt-6 p-4 rounded-lg bg-slate-900/50 border border-slate-800/50">
                                             <h4 class="font-semibold text-slate-300 mb-2">How to Connect Your Domain</h4>
                                             <p class="text-sm text-slate-400 mb-4">
-                                             In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new 
-                                                <strong>CNAME</strong> record with the name <strong>www</strong> pointing to your preview URL <strong id="instructional-preview-url" class="text-cyan-400 break-all"></strong>.
+                                              In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new 
+                                              <strong>CNAME</strong> record with the name <strong>www</strong> pointing to your preview URL <strong id="instructional-preview-url" class="text-cyan-400 break-all"></strong>.
                                             </p>
                                             <img src="https://i.postimg.cc/B6zfKSQV/Screenshot-2025-08-23-162837.png" 
                                                  alt="CNAME record example" 
@@ -716,13 +715,13 @@
                                         <div class="sidebar-header">
                                             <h3>Explorer</h3>
                                              <div class="space-x-1">
-                                                 <button id="new-file-btn" title="New File" class="sidebar-action-btn">
-                                                     <i class="fas fa-file-medical"></i>
-                                                 </button>
-                                                 <button id="new-folder-btn" title="New Folder" class="sidebar-action-btn">
-                                                     <i class="fas fa-folder-plus"></i>
-                                                 </button>
-                                             </div>
+                                                <button id="new-file-btn" title="New File" class="sidebar-action-btn">
+                                                    <i class="fas fa-file-medical"></i>
+                                                </button>
+                                                <button id="new-folder-btn" title="New Folder" class="sidebar-action-btn">
+                                                    <i class="fas fa-folder-plus"></i>
+                                                </button>
+                                            </div>
                                         </div>
                                         <div id="file-tree-container"></div>
                                     </aside>
@@ -730,9 +729,9 @@
                                         <div id="editor-tabs"></div>
                                         <div id="editor-wrapper">
                                              <div id="editor-placeholder">
-                                                 <i class="fas fa-code"></i>
-                                                 <p>Select a file to begin editing, or click the Editor tab again to load.</p>
-                                             </div>
+                                                <i class="fas fa-code"></i>
+                                                <p>Select a file to begin editing, or click the Editor tab again to load.</p>
+                                            </div>
                                             <textarea id="code-editor"></textarea>
                                         </div>
                                         <footer id="editor-footer">
@@ -790,7 +789,6 @@
             // --- LAZY LOADING LOGIC ---
             let codeMirrorLoaded = false;
             let charts = {};
-            let analyticsInterval = null;
             const editorTabButton = document.querySelector('button[data-tab="editor-tab"]');
 
             const loadScript = (src) => {
@@ -944,6 +942,7 @@
                 getDeployments: () => apiFetch('/api/deployments'),
                 getRepos: () => apiFetch('/api/repos'),
                 getLogs: (repoName) => apiFetch(`/api/logs/${repoName}`),
+                getAnalytics: (repoName) => apiFetch(`/api/deployments/${repoName}/analytics`),
                 getVars: (repoName) => apiFetch(`/api/vars/${repoName}`),
                 addVar: (repoName, key, value) => apiFetch(`/api/vars/${repoName}`, {
                     method: 'POST',
@@ -985,8 +984,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ path: itemPath })
                 }),
-                downloadZip: (repoName) => `/api/download/${repoName}`,
-                getAnalytics: (repoName) => apiFetch(`/api/analytics/${repoName}`),
+                downloadZip: (repoName) => `/api/download/${repoName}`
             };
 
             // --- BATCHED LOG RENDERING ---
@@ -1251,19 +1249,15 @@
             // --- END OF FIX ---
             
              const destroyCharts = () => {
-                 Object.values(charts).forEach(chart => {
-                     if (chart && typeof chart.destroy === 'function') {
-                         chart.destroy();
-                     }
-                 });
-                 charts = {};
-             };
+                Object.values(charts).forEach(chart => {
+                    if (chart && typeof chart.destroy === 'function') {
+                        chart.destroy();
+                    }
+                });
+                charts = {};
+            };
 
             const _displayView = (viewName) => {
-                if (analyticsInterval) {
-                    clearInterval(analyticsInterval);
-                    analyticsInterval = null;
-                }
                 if (viewName !== 'details') {
                     destroyCharts();
                 }
@@ -1309,97 +1303,10 @@
                 }
             };
             
-            const updateRealtimeCharts = async () => {
-                if (!currentRepo || !charts.cpu || !charts.memory) return;
-
-                try {
-                    const data = await api.getAnalytics(currentRepo.repoName);
-
-                    if (charts.cpu && data.cpu) {
-                        const cpuChart = charts.cpu;
-                        cpuChart.data.labels.push(new Date().toLocaleTimeString());
-                        cpuChart.data.datasets[0].data.push(data.cpu.usage);
-                        if (cpuChart.data.labels.length > 20) {
-                            cpuChart.data.labels.shift();
-                            cpuChart.data.datasets[0].data.shift();
-                        }
-                        cpuChart.update();
-                    }
-
-                    if (charts.memory && data.memory) {
-                        const memChart = charts.memory;
-                        memChart.data.labels.push(new Date().toLocaleTimeString());
-                        memChart.data.datasets[0].data.push(data.memory.usage);
-                        if (memChart.data.labels.length > 20) {
-                            memChart.data.labels.shift();
-                            memChart.data.datasets[0].data.shift();
-                        }
-                        memChart.update();
-                    }
-                } catch (error) {
-                    console.error("Failed to update real-time analytics:", error);
-                    if (analyticsInterval) {
-                        clearInterval(analyticsInterval);
-                        analyticsInterval = null;
-                    }
-                }
-            };
-
-            const initializeAnalytics = async () => {
-                const analyticsTab = document.getElementById('analytics-tab');
-                if (!analyticsTab) return;
-
-                analyticsTab.querySelector('.grid').innerHTML = `
-                    <div class="theme-card rounded-2xl p-6 col-span-full flex justify-center items-center h-64">
-                         <div class="animate-spin rounded-full h-12 w-12 border-4 border-violet-500 border-t-transparent"></div>
-                    </div>
-                `;
-
-                if (analyticsInterval) {
-                    clearInterval(analyticsInterval);
-                    analyticsInterval = null;
-                }
-
-                try {
-                    const data = await api.getAnalytics(currentRepo.repoName);
-
-                    analyticsTab.querySelector('.grid').innerHTML = `
-                        <div class="theme-card rounded-2xl p-6">
-                            <h3 class="text-xl font-semibold mb-4 flex items-center gap-2"><i class="fas fa-network-wired text-purple-400"></i>Bandwidth (Last 7 Days)</h3>
-                            <div><canvas id="bandwidth-chart"></canvas></div>
-                        </div>
-                        <div class="theme-card rounded-2xl p-6">
-                            <h3 class="text-xl font-semibold mb-4 flex items-center gap-2"><i class="fas fa-exchange-alt text-green-400"></i>Requests (Last 24 Hours)</h3>
-                            <div><canvas id="requests-chart"></canvas></div>
-                        </div>
-                        <div class="theme-card rounded-2xl p-6">
-                             <h3 class="text-xl font-semibold mb-4 flex items-center gap-2"><i class="fas fa-microchip text-pink-400"></i>CPU Usage (%)</h3>
-                            <div><canvas id="cpu-chart"></canvas></div>
-                        </div>
-                        <div class="theme-card rounded-2xl p-6">
-                            <h3 class="text-xl font-semibold mb-4 flex items-center gap-2"><i class="fas fa-memory text-sky-400"></i>Memory Usage (MB)</h3>
-                            <div><canvas id="memory-chart"></canvas></div>
-                        </div>
-                    `;
-
-                    renderAnalyticsCharts(data); 
-                    analyticsInterval = setInterval(updateRealtimeCharts, 5000);
-
-                } catch (error) {
-                    console.error("Failed to load analytics data:", error);
-                    analyticsTab.querySelector('.grid').innerHTML = `
-                        <div class="theme-card rounded-2xl p-6 col-span-full text-center">
-                             <p class="text-red-400">Could not load analytics data.</p>
-                        </div>
-                    `;
-                }
-            };
-
             const renderAnalyticsCharts = (analyticsData) => {
-                destroyCharts();
-                if (!analyticsData) return;
+                destroyCharts(); // Clear previous charts
 
-                const createChart = (ctx, label, data, labels, color, yAxisOptions = {}) => {
+                const createChart = (ctx, label, data, labels, color) => {
                     return new Chart(ctx, {
                         type: 'line',
                         data: {
@@ -1408,7 +1315,7 @@
                                 label: label,
                                 data: data,
                                 borderColor: color,
-                                backgroundColor: `${color}33`,
+                                backgroundColor: `${color}33`, // a transparent version
                                 fill: true,
                                 tension: 0.4
                             }]
@@ -1418,7 +1325,7 @@
                             plugins: { legend: { display: false } },
                             scales: {
                                 x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.1)' } },
-                                y: { beginAtZero: true, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.1)' }, ...yAxisOptions }
+                                y: { beginAtZero: true, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.1)' } }
                             }
                         }
                     });
@@ -1426,9 +1333,47 @@
 
                 charts.bandwidth = createChart(document.getElementById('bandwidth-chart').getContext('2d'), 'Bandwidth (MB)', analyticsData.bandwidth.data, analyticsData.bandwidth.labels, '#A78BFA');
                 charts.requests = createChart(document.getElementById('requests-chart').getContext('2d'), 'Requests', analyticsData.requests.data, analyticsData.requests.labels, '#4ade80');
-                charts.cpu = createChart(document.getElementById('cpu-chart').getContext('2d'), 'CPU (%)', [analyticsData.cpu.usage], [new Date().toLocaleTimeString()], '#F472B6', { max: 100 });
-                charts.memory = createChart(document.getElementById('memory-chart').getContext('2d'), 'Memory (MB)', [analyticsData.memory.usage], [new Date().toLocaleTimeString()], '#38bdf8');
+                charts.cpu = createChart(document.getElementById('cpu-chart').getContext('2d'), 'CPU (%)', analyticsData.cpu.data, analyticsData.cpu.labels, '#F472B6');
+                charts.memory = createChart(document.getElementById('memory-chart').getContext('2d'), 'Memory (MB)', analyticsData.memory.data, analyticsData.memory.labels, '#38bdf8');
+                
+                const analyticsNote = document.querySelector('#analytics-tab p');
+                if (analyticsNote) analyticsNote.classList.remove('hidden');
             };
+
+            const loadAndRenderAnalytics = async () => {
+                const analyticsContent = document.getElementById('analytics-content');
+                analyticsContent.innerHTML = '<div class="flex justify-center items-center h-64"><div class="animate-spin rounded-full h-12 w-12 border-4 border-violet-500 border-t-transparent"></div></div>';
+
+                try {
+                    const data = await api.getAnalytics(currentRepo.repoName);
+                    // Restore original HTML structure before rendering charts
+                    analyticsContent.innerHTML = `
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <div class="theme-card rounded-2xl p-6">
+                                <h3 class="text-xl font-semibold mb-4">Bandwidth Usage (Last 7 Days)</h3>
+                                <div><canvas id="bandwidth-chart"></canvas></div>
+                            </div>
+                            <div class="theme-card rounded-2xl p-6">
+                                <h3 class="text-xl font-semibold mb-4">Requests (Last 24 Hours)</h3>
+                                <div><canvas id="requests-chart"></canvas></div>
+                            </div>
+                            <div class="theme-card rounded-2xl p-6">
+                                <h3 class="text-xl font-semibold mb-4">CPU Usage (%)</h3>
+                                <div><canvas id="cpu-chart"></canvas></div>
+                            </div>
+                            <div class="theme-card rounded-2xl p-6">
+                                <h3 class="text-xl font-semibold mb-4">Memory Usage (MB)</h3>
+                                <div><canvas id="memory-chart"></canvas></div>
+                            </div>
+                        </div>
+                        <p class="text-center text-slate-500 mt-6 text-sm">Analytics data is for demonstration purposes. Backend integration is required for live data.</p>
+                    `;
+                    renderAnalyticsCharts(data);
+                } catch (error) {
+                    analyticsContent.innerHTML = `<div class="text-center text-red-400 p-8 theme-card rounded-2xl">${error.message}</div>`;
+                }
+            };
+
 
             const renderLiveUrls = () => {
                 const liveUrlContainer = document.getElementById('live-url-container');
@@ -1498,12 +1443,8 @@
                     setTimeout(createConnectionStatusIndicator, 100);
                 }
                  if (tabId === 'analytics-tab') {
-                     if (typeof Chart === 'undefined') {
-                         loadScript('https://cdn.jsdelivr.net/npm/chart.js').then(initializeAnalytics);
-                     } else {
-                         initializeAnalytics();
-                     }
-                 }
+                    loadAndRenderAnalytics();
+                }
                 if (tabId === 'editor-tab' && !codeMirrorLoaded) {
                     loadCodeMirror().then(() => {
                         // This ensures loadEditor logic runs after CM is fully loaded
@@ -1668,9 +1609,9 @@
                     renderDeployments(allDeployments);
                 } catch (e) {
                      if (!e.message.toLowerCase().includes('trial has expired')) {
-                         grid.innerHTML = `<div class="theme-card rounded-2xl p-6 text-center col-span-full"><p class="text-red-400">Could not load deployments.</p></div>`;
+                        grid.innerHTML = `<div class="theme-card rounded-2xl p-6 text-center col-span-full"><p class="text-red-400">Could not load deployments.</p></div>`;
                     } else {
-                         grid.innerHTML = `<div class="theme-card rounded-2xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-4"><i class="fas fa-lock text-2xl text-yellow-400"></i></div><h3 class="text-lg font-semibold text-white mb-2">Upgrade to Pro</h3><p class="text-slate-400">Your trial has expired. Please upgrade to manage your projects.</p></div>`;
+                        grid.innerHTML = `<div class="theme-card rounded-2xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-4"><i class="fas fa-lock text-2xl text-yellow-400"></i></div><h3 class="text-lg font-semibold text-white mb-2">Upgrade to Pro</h3><p class="text-slate-400">Your trial has expired. Please upgrade to manage your projects.</p></div>`;
                     }
                 }
             };
@@ -1706,9 +1647,9 @@
                     displayFilteredRepos('');
                 } catch (e) {
                      if (!e.message.toLowerCase().includes('trial has expired')) {
-                         list.innerHTML = '<li class="px-4 py-6 text-center text-red-400">Error fetching repositories.</li>';
+                        list.innerHTML = '<li class="px-4 py-6 text-center text-red-400">Error fetching repositories.</li>';
                     } else {
-                          list.innerHTML = '<li class="px-4 py-6 text-center text-yellow-400">Your trial has expired. Please upgrade to access your repositories.</li>';
+                         list.innerHTML = '<li class="px-4 py-6 text-center text-yellow-400">Your trial has expired. Please upgrade to access your repositories.</li>';
                     }
                 }
             };
@@ -1786,8 +1727,8 @@
                             break;
                     }
                 } else {
-                       buildInput.placeholder = 'e.g., npm install && npm run build';
-                       startInput.placeholder = 'e.g., npm start or node dist/index.js';
+                     buildInput.placeholder = 'e.g., npm install && npm run build';
+                     startInput.placeholder = 'e.g., npm start or node dist/index.js';
                 }
 
                 const deployBtn = document.getElementById('deploy-redeploy-btn');
@@ -2423,16 +2364,16 @@
                 const view = e.state?.view || (window.location.hash.substring(1)) || 'dashboard';
                 if (view === 'details') {
                      const savedRepoName = sessionStorage.getItem('currentRepoName');
-                      if (savedRepoName) {
-                          const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
-                          if (deploymentToLoad) {
-                              showDetailsView(deploymentToLoad);
-                          } else {
-                              fetchAndRenderDashboard();
-                          }
-                      } else {
-                          fetchAndRenderDashboard();
-                      }
+                     if (savedRepoName) {
+                        const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
+                        if (deploymentToLoad) {
+                            showDetailsView(deploymentToLoad);
+                        } else {
+                            fetchAndRenderDashboard();
+                        }
+                     } else {
+                        fetchAndRenderDashboard();
+                     }
                 } else if (view === 'repoSelection') {
                     renderRepoSelection();
                 } else {
@@ -2445,3 +2386,4 @@
     </script>
 </body>
 </html>
+
