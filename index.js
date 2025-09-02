@@ -20,6 +20,7 @@ const { Server } = require("socket.io");
 const multer = require('multer');
 const AdmZip = require('adm-zip');
 const pidusage = require('pidusage');
+const pidtree = require('pidtree');
 // SECURITY: Import helmet to set various secure HTTP headers
 const helmet = require('helmet');
 // SECURITY: Import rate-limiter to prevent brute-force attacks
@@ -1241,16 +1242,33 @@ app.post('/api/deploy', ensureApiAuthenticated, checkSubscriptionStatus, async (
 const monitorProcess = (pid, deploymentId) => {
     const interval = setInterval(async () => {
         try {
-            const stats = await util.promisify(pidusage)(pid);
+            // Get all child processes including the root
+            const pids = await pidtree(pid, { root: true });
+            if (!pids || pids.length === 0) {
+                clearInterval(interval);
+                return;
+            }
+
+            // Get usage for all processes in the tree
+            const stats = await pidusage(pids);
+            
+            // Sum the usage
+            const totalCpu = Object.values(stats).reduce((sum, process) => sum + process.cpu, 0);
+            const totalMemory = Object.values(stats).reduce((sum, process) => sum + process.memory, 0);
+
             if (stats) {
                 await AnalyticsEvent.create([
-                    { deploymentId, type: 'cpu', value: stats.cpu },
-                    { deploymentId, type: 'memory', value: stats.memory / (1024 * 1024) } // in MB
+                    { deploymentId, type: 'cpu', value: totalCpu },
+                    { deploymentId, type: 'memory', value: totalMemory / (1024 * 1024) } // in MB
                 ]);
             }
         } catch (error) {
-            // Process likely doesn't exist anymore
-            clearInterval(interval);
+            // If pidtree or pidusage fails, the process likely doesn't exist anymore.
+            if (error instanceof pidtree.Error || (error.message && error.message.includes('No matching pid found'))) {
+                 clearInterval(interval);
+            } else {
+                console.error(`[Monitor] Error getting process stats for PID ${pid}:`, error.message);
+            }
         }
     }, 10000); // Record every 10 seconds
     return interval;
@@ -2464,4 +2482,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
