@@ -659,25 +659,7 @@
                             </div>
                             <div id="analytics-tab" class="tab-content hidden">
                                 <div id="analytics-content">
-                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                        <div class="theme-card rounded-2xl p-6">
-                                            <h3 class="text-xl font-semibold mb-2">Bandwidth Usage (Last 7 Days)</h3>
-                                            <div id="total-bandwidth-display" class="mb-4">
-                                                <p class="text-4xl font-bold">0.00 MB</p>
-                                                <p class="text-sm text-slate-400">Total bandwidth consumed</p>
-                                            </div>
-                                            <div><canvas id="bandwidth-chart"></canvas></div>
-                                        </div>
-                                        <div class="theme-card rounded-2xl p-6">
-                                            <h3 class="text-xl font-semibold mb-4">CPU Usage (%)</h3>
-                                            <div><canvas id="cpu-chart"></canvas></div>
-                                        </div>
-                                        <div class="theme-card rounded-2xl p-6">
-                                            <h3 class="text-xl font-semibold mb-4">Memory Usage (MB)</h3>
-                                            <div><canvas id="memory-chart"></canvas></div>
-                                        </div>
-                                    </div>
-                                    <p class="text-center text-slate-500 mt-6 text-sm">Analytics update every 10 seconds.</p>
+                                    <!-- Content will be dynamically inserted here by JS -->
                                 </div>
                             </div>
                             <div id="domain-tab" class="tab-content hidden">
@@ -1312,6 +1294,13 @@
                 if (!charts.bandwidth || !charts.cpu || !charts.memory) {
                     return; // Don't update if charts aren't initialized
                 }
+                
+                const totalBandwidth = analyticsData.totalBandwidth || 0;
+                const totalBandwidthDisplay = document.getElementById('total-bandwidth-value');
+                if (totalBandwidthDisplay) {
+                    totalBandwidthDisplay.textContent = formatBytes(totalBandwidth);
+                }
+
                 charts.bandwidth.data.labels = analyticsData.bandwidth.labels;
                 charts.bandwidth.data.datasets[0].data = analyticsData.bandwidth.data;
                 charts.bandwidth.update();
@@ -1324,17 +1313,6 @@
                 charts.memory.data.datasets[0].data = analyticsData.memory.data;
                 charts.memory.update();
             };
-            
-            const updateAnalyticsDisplay = (analyticsData) => {
-                // Update total bandwidth
-                const totalBandwidthDisplay = document.getElementById('total-bandwidth-display');
-                if (totalBandwidthDisplay) {
-                    const totalMB = (analyticsData.totalBandwidth / (1024 * 1024)).toFixed(2);
-                    totalBandwidthDisplay.querySelector('p:first-child').textContent = `${totalMB} MB`;
-                }
-                // Update charts
-                updateCharts(analyticsData);
-            };
 
             const startLiveAnalyticsUpdates = () => {
                 if (analyticsInterval) clearInterval(analyticsInterval);
@@ -1342,7 +1320,7 @@
                     try {
                         if (currentRepo && currentRepo.repoName && currentView === 'details' && !document.getElementById('analytics-tab').classList.contains('hidden')) {
                              const data = await api.getAnalytics(currentRepo.repoName);
-                             updateAnalyticsDisplay(data);
+                             updateCharts(data);
                         } else {
                             clearInterval(analyticsInterval);
                             analyticsInterval = null;
@@ -1351,6 +1329,14 @@
                         console.error("Failed to fetch live analytics:", error);
                     }
                 }, 10000); // Fetch every 10 seconds
+            };
+            
+            const formatBytes = (bytes, decimals = 2) => {
+                if (!+bytes) return '0.00 MB';
+                const k = 1024;
+                const dm = decimals < 0 ? 0 : decimals;
+                const mbValue = parseFloat((bytes / (k * k)).toFixed(dm));
+                return `${mbValue} MB`;
             };
             
             const renderAnalyticsCharts = (analyticsData) => {
@@ -1392,29 +1378,30 @@
 
                 try {
                     const data = await api.getAnalytics(currentRepo.repoName);
+                    const totalBandwidth = data.totalBandwidth || 0;
+                    
                     analyticsContent.innerHTML = `
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div class="theme-card rounded-2xl p-6">
-                                <h3 class="text-xl font-semibold mb-2">Bandwidth Usage (Last 7 Days)</h3>
-                                <div id="total-bandwidth-display" class="mb-4">
-                                    <p class="text-4xl font-bold">0.00 MB</p>
-                                    <p class="text-sm text-slate-400">Total bandwidth consumed</p>
-                                </div>
+                                <h3 class="text-xl font-semibold mb-2 text-slate-300">Bandwidth Usage</h3>
+                                <p id="total-bandwidth-value" class="text-4xl font-bold text-white mb-1">${formatBytes(totalBandwidth)}</p>
+                                <p class="text-sm text-slate-500 mb-4">Total consumed</p>
                                 <div><canvas id="bandwidth-chart"></canvas></div>
                             </div>
-                            <div class="theme-card rounded-2xl p-6">
-                                <h3 class="text-xl font-semibold mb-4">CPU Usage (%)</h3>
-                                <div><canvas id="cpu-chart"></canvas></div>
-                            </div>
-                             <div class="theme-card rounded-2xl p-6 md:col-span-2">
-                                <h3 class="text-xl font-semibold mb-4">Memory Usage (MB)</h3>
-                                <div><canvas id="memory-chart"></canvas></div>
+                            <div class="space-y-6">
+                                <div class="theme-card rounded-2xl p-6">
+                                    <h3 class="text-xl font-semibold mb-4">CPU Usage (%)</h3>
+                                    <div class="h-40"><canvas id="cpu-chart"></canvas></div>
+                                </div>
+                                <div class="theme-card rounded-2xl p-6">
+                                    <h3 class="text-xl font-semibold mb-4">Memory Usage (MB)</h3>
+                                    <div class="h-40"><canvas id="memory-chart"></canvas></div>
+                                </div>
                             </div>
                         </div>
-                        <p class="text-center text-slate-500 mt-6 text-sm">Analytics update every 10 seconds.</p>
+                        <p class="text-center text-slate-500 mt-6 text-sm">Displaying live resource usage. CPU and Memory update every 10 seconds.</p>
                     `;
                     renderAnalyticsCharts(data);
-                    updateAnalyticsDisplay(data); // New function to populate total and charts
                     startLiveAnalyticsUpdates();
                 } catch (error) {
                     analyticsContent.innerHTML = `<div class="text-center text-red-400 p-8 theme-card rounded-2xl">${error.message}</div>`;
