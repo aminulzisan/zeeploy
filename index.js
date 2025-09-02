@@ -452,23 +452,21 @@ app.use(async (req, res, next) => {
                     },
                     onProxyRes: (proxyRes, req, res) => {
                         let totalSize = 0;
-                        const originalWrite = res.write;
-                        const originalEnd = res.end;
-                        res.write = function(chunk) {
-                            if (chunk) totalSize += Buffer.byteLength(chunk);
-                            return originalWrite.apply(res, arguments);
-                        };
-                        res.end = function(chunk) {
-                            if (chunk) totalSize += Buffer.byteLength(chunk);
+                        proxyRes.on('data', function (chunk) {
+                            totalSize += chunk.length; // chunk is a Buffer, so .length is its byte size
+                        });
+                        proxyRes.on('end', function () {
                             if (totalSize > 0) {
                                 // Log bandwidth analytic
-                                AnalyticsEvent.create({ deploymentId: deployment._id, type: 'bandwidth', value: totalSize });
+                                AnalyticsEvent.create({ deploymentId: deployment._id, type: 'bandwidth', value: totalSize })
+                                    .catch(err => console.error('[Analytics] Failed to create bandwidth event:', err));
+                                
                                 if (user && user.subscriptionStatus === 'trial') {
-                                    User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalSize } }).exec().catch(console.error);
+                                    User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalSize } }).exec()
+                                        .catch(err => console.error('[Analytics] Failed to update user trial bandwidth:', err));
                                 }
                             }
-                            return originalEnd.apply(res, arguments);
-                        };
+                        });
                     }
                 });
 
@@ -2465,3 +2463,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
