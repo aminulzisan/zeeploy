@@ -420,7 +420,9 @@ app.use(async (req, res, next) => {
         if (deployment && deployment.port) {
             const user = deployment.userId;
 
+            // Log request analytic
             AnalyticsEvent.create({ deploymentId: deployment._id, type: 'request', value: 1 });
+
 
             if (user && user.subscriptionStatus === 'trial' && user.bandwidthUsed >= TRIAL_BANDWIDTH_LIMIT) {
                 return res.status(402).send('<h1>402 Payment Required</h1><p>Trial bandwidth limit exceeded. Please upgrade to a Pro plan.</p>');
@@ -430,41 +432,58 @@ app.use(async (req, res, next) => {
                  return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused. Please upgrade your plan to reactivate it.</p>');
             }
 
+            // --- NEW, MORE RELIABLE BANDWIDTH TRACKING ---
+            let responseSize = 0;
+            const originalWrite = res.write;
+            const originalEnd = res.end;
+
+            res.write = function(chunk, encoding) {
+                if (chunk) {
+                    responseSize += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunk, encoding);
+                }
+                return originalWrite.apply(res, arguments);
+            };
+
+            res.end = function(chunk, encoding) {
+                if (chunk) {
+                    responseSize += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunk, encoding);
+                }
+                
+                const requestSize = parseInt(req.headers['content-length']) || 0;
+                const totalBandwidth = requestSize + responseSize;
+
+                if (totalBandwidth > 0) {
+                    console.log(`[Bandwidth] Final Capture: ${totalBandwidth} bytes for ${deployment.repoName}`);
+                    const promises = [
+                        AnalyticsEvent.create({
+                            deploymentId: deployment._id,
+                            type: 'bandwidth',
+                            value: totalBandwidth
+                        })
+                    ];
+                    if (user && user.subscriptionStatus === 'trial') {
+                        promises.push(
+                            User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalBandwidth } }).exec()
+                        );
+                    }
+                    Promise.all(promises).catch(err => {
+                        console.error(`[Bandwidth] DB Error for ${deployment.repoName}:`, err);
+                    });
+                }
+                
+                // Restore original functions to prevent memory leaks/double counting
+                res.write = originalWrite;
+                res.end = originalEnd;
+
+                return originalEnd.apply(res, arguments);
+            };
+            // --- END NEW BANDWIDTH TRACKING LOGIC ---
+
             const proxy = createProxyMiddleware({
                 target: `http://localhost:${deployment.port}`,
                 changeOrigin: true,
                 ws: true,
                 logLevel: 'warn',
-                onProxyRes: (proxyRes, req, res) => {
-                    const requestSize = parseInt(req.headers['content-length']) || 0;
-                    let responseSize = 0;
-                    
-                    proxyRes.on('data', (chunk) => {
-                        responseSize += chunk.length;
-                    });
-
-                    proxyRes.on('end', () => {
-                        const totalBandwidth = requestSize + responseSize;
-                        if (totalBandwidth > 0) {
-                             console.log(`[Bandwidth] Logging ${totalBandwidth} bytes for ${deployment.repoName}`);
-                            const promises = [
-                                AnalyticsEvent.create({
-                                    deploymentId: deployment._id,
-                                    type: 'bandwidth',
-                                    value: totalBandwidth
-                                })
-                            ];
-                            if (user && user.subscriptionStatus === 'trial') {
-                                promises.push(
-                                    User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalBandwidth } }).exec()
-                                );
-                            }
-                            Promise.all(promises).catch(err => {
-                                console.error(`[Bandwidth] Error logging bandwidth for ${deployment.repoName}:`, err);
-                            });
-                        }
-                    });
-                },
                 onError: (err, req, res) => {
                     console.error(`[Proxy Error] for ${hostname}:`, err.message);
                     if (res && !res.headersSent) {
@@ -1919,7 +1938,7 @@ app.get('/api/deployments/:repoName/analytics', ensureApiAuthenticated, checkSub
             { $sort: { _id: 1 } }
         ]);
         
-        // --- MODIFIED: Calculate TOTAL bandwidth from the analytics collection as the single source of truth ---
+        // Calculate TOTAL bandwidth from the analytics collection as the single source of truth
         const totalBandwidthResult = await AnalyticsEvent.aggregate([
              { $match: { deploymentId: deployment._id, type: 'bandwidth' } },
              { $group: { _id: null, total: { $sum: '$value' } } }
@@ -2483,4 +2502,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
