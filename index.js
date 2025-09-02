@@ -23,6 +23,7 @@ const AdmZip = require('adm-zip');
 const helmet = require('helmet');
 // SECURITY: Import rate-limiter to prevent brute-force attacks
 const rateLimit = require('express-rate-limit');
+const pidusage = require('pidusage');
 
 
 // --- Environment & Setup ---
@@ -227,6 +228,16 @@ const EnvVariableSchema = new mongoose.Schema({
 });
 const EnvironmentVariable = mongoose.model('EnvironmentVariable', EnvVariableSchema);
 
+const AnalyticsEventSchema = new mongoose.Schema({
+    deploymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Deployment', required: true, index: true },
+    type: { type: String, required: true, enum: ['request', 'bandwidth_out'] },
+    value: { type: Number, required: true },
+}, { timestamps: true });
+// Automatically delete analytics data after 30 days to keep the collection size manageable
+AnalyticsEventSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 });
+const AnalyticsEvent = mongoose.model('AnalyticsEvent', AnalyticsEventSchema);
+
+
 // --- Middleware ---
 app.set('trust proxy', 1);
 
@@ -279,71 +290,6 @@ const sessionMiddleware = session({
 app.use(sessionMiddleware);
 app.use(passport.initialize());
 app.use(passport.session());
-
-// --- Helper Functions ---
-
-/**
- * Stops all running deployments for a given user.
- * This is triggered when a trial expires.
- * @param {string} userId - The ID of the user.
- */
-async function stopUserDeployments(userId) {
-    console.log(`Stopping all deployments for user ${userId} due to trial expiration.`);
-    try {
-        const deployments = await Deployment.find({ userId });
-        for (const deployment of deployments) {
-            // Update DB status first to prevent race conditions
-            await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
-
-            const active = activeDeployments[deployment.repoUrl];
-            if (active && active.process) {
-                console.log(`Stopping process for ${deployment.repoName} (PID: ${active.process.pid})`);
-                try {
-                    // Kill the entire process group to ensure child processes are terminated
-                    process.kill(-active.process.pid, 'SIGTERM');
-                    if (active.port) {
-                        releasePort(active.port);
-                    }
-                } catch (err) {
-                    // Log error but continue, as the process might already be gone
-                    console.error(`Error stopping process for ${deployment.repoName}:`, err.message);
-                }
-                delete activeDeployments[deployment.repoUrl];
-            }
-            // Clear proxy cache for the user's domains
-            if (deployment.subdomain) {
-                delete proxyCache[`${deployment.subdomain}.${BASE_DOMAIN}`];
-            }
-            if (deployment.customDomain) {
-                delete proxyCache[deployment.customDomain];
-            }
-        }
-        console.log(`Finished stopping deployments for user ${userId}.`);
-    } catch (error) {
-        console.error(`Error in stopUserDeployments for user ${userId}:`, error);
-    }
-}
-
-// --- Trial Status Middleware ---
-// This middleware runs on authenticated requests to check for trial expiration.
-async function checkTrialStatus(req, res, next) {
-    if (req.isAuthenticated()) {
-        const user = req.user;
-        if (user.subscriptionStatus === 'trial' && new Date() > new Date(user.trialEnds)) {
-            console.log(`Trial expired for user: ${user.username} (${user._id})`);
-            // Set status to inactive and stop all their running apps
-            await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
-            await stopUserDeployments(user._id);
-            // Update the user object in the current request so subsequent logic uses the new status
-            req.user.subscriptionStatus = 'inactive';
-        }
-    }
-    next();
-}
-
-// Apply the trial check middleware to all requests after authentication is initialized.
-app.use(checkTrialStatus);
-
 
 // --- Socket.io Setup ---
 const wrap = middleware => (socket, next) => middleware(socket.request, {}, next);
@@ -398,7 +344,7 @@ io.on('connection', (socket) => {
 });
 
 
-// --- More Helper Functions ---
+// --- Helper Functions ---
 
 function getSafePath(userId, repoName, relativePath = '') {
     const safeRepoName = path.normalize(repoName).replace(/^(\.\.[\/\\])+/, '');
@@ -474,12 +420,6 @@ app.use(async (req, res, next) => {
         if (deployment && deployment.port) {
             const user = deployment.userId;
 
-            // Block access if trial has expired
-            if (user && user.subscriptionStatus === 'inactive') {
-                return res.status(402).send('<h1>402 Payment Required</h1><p>Your trial has expired. Please upgrade to a Pro plan to re-activate your apps.</p>');
-            }
-
-            // Block access if trial bandwidth limit is exceeded
             if (user && user.subscriptionStatus === 'trial' && user.bandwidthUsed >= TRIAL_BANDWIDTH_LIMIT) {
                 return res.status(402).send('<h1>402 Payment Required</h1><p>Trial bandwidth limit exceeded. Please upgrade to a Pro plan.</p>');
             }
@@ -503,22 +443,30 @@ app.use(async (req, res, next) => {
                         }
                     },
                     onProxyRes: (proxyRes, req, res) => {
-                        if (user && user.subscriptionStatus === 'trial') {
-                            let totalSize = 0;
-                            const originalWrite = res.write;
-                            const originalEnd = res.end;
-                            res.write = function(chunk) {
-                                if (chunk) totalSize += Buffer.byteLength(chunk);
-                                return originalWrite.apply(res, arguments);
-                            };
-                            res.end = function(chunk) {
-                                if (chunk) totalSize += Buffer.byteLength(chunk);
-                                if (totalSize > 0) {
+                        let totalSize = 0;
+                        const originalWrite = res.write;
+                        const originalEnd = res.end;
+
+                        res.write = function(chunk) {
+                            if (chunk) totalSize += Buffer.byteLength(chunk);
+                            return originalWrite.apply(res, arguments);
+                        };
+
+                        res.end = function(chunk) {
+                            if (chunk) totalSize += Buffer.byteLength(chunk);
+                            
+                            const events = [{ deploymentId: deployment._id, type: 'request', value: 1 }];
+                            if (totalSize > 0) {
+                                events.push({ deploymentId: deployment._id, type: 'bandwidth_out', value: totalSize });
+                                if (user && user.subscriptionStatus === 'trial') {
                                     User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalSize } }).exec().catch(console.error);
                                 }
-                                return originalEnd.apply(res, arguments);
-                            };
-                        }
+                            }
+                            
+                            AnalyticsEvent.insertMany(events).catch(console.error);
+
+                            return originalEnd.apply(res, arguments);
+                        };
                     }
                 });
 
@@ -662,9 +610,6 @@ function ensureAuthenticated(req, res, next) {
 
 function ensureApiAuthenticated(req, res, next) {
     if (req.isAuthenticated()) {
-        if (req.user.subscriptionStatus === 'inactive') {
-            return res.status(403).json({ error: 'Your trial has expired. Please upgrade to continue.' });
-        }
         return next();
     }
     res.status(401).json({ error: 'Unauthorized' });
@@ -954,16 +899,6 @@ app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip
         return res.status(400).json({ error: 'Invalid project name. Use letters, numbers, hyphens, and underscores only.' });
     }
 
-    // Project limit check for trial users
-    if (user.subscriptionStatus === 'trial') {
-        const deploymentCount = await Deployment.countDocuments({ userId: user._id });
-        if (deploymentCount >= 1) {
-            fs.unlinkSync(req.file.path); // Clean up uploaded file
-            return res.status(403).json({ error: 'Trial accounts are limited to one project. Please upgrade to deploy more.' });
-        }
-    }
-
-
     const repoName = projectName;
     const repoUrl = `manual:${user._id}:${repoName}`;
 
@@ -1010,8 +945,8 @@ app.get('/api/user', async (req, res) => {
     try {
         if (req.isAuthenticated()) {
             const user = req.user.toObject();
-            // This is already handled by the middleware, but as a safeguard:
             if (user.subscriptionStatus === 'trial' && new Date() > new Date(user.trialEnds)) {
+                await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
                 user.subscriptionStatus = 'inactive';
             }
             delete user.accessToken;
@@ -1241,7 +1176,6 @@ app.get('/api/repos', ensureApiAuthenticated, ensureEmailProvided, async (req, r
 
 app.post('/api/deploy', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
     const { repoUrl, buildCommand, startCommand, customDomain } = req.body;
-    const user = req.user;
 
     console.log(`[${new Date().toISOString()}] Received deployment request for: ${repoUrl}`);
 
@@ -1252,19 +1186,6 @@ app.post('/api/deploy', ensureApiAuthenticated, ensureEmailProvided, async (req,
     if (customDomain && !/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(customDomain.trim())) {
         return res.status(400).json({ error: 'Invalid custom domain format.' });
     }
-    
-    // Project limit check for trial users
-    if (user.subscriptionStatus === 'trial') {
-        const deploymentCount = await Deployment.countDocuments({ userId: user._id });
-        const repoNameCheck = repoUrl.split('/').pop().replace('.git', '');
-        const existingDeployment = await Deployment.findOne({ userId: user._id, repoName: repoNameCheck });
-
-        // Allow redeployment of the one existing project, but not creation of a new one.
-        if (deploymentCount >= 1 && !existingDeployment) {
-            return res.status(403).json({ error: 'Trial accounts are limited to one project. Please upgrade to deploy more.' });
-        }
-    }
-
 
     const repoName = repoUrl.startsWith('manual:')
         ? repoUrl.split(':')[2]
@@ -1815,6 +1736,7 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
         }
 
         await EnvironmentVariable.deleteMany({ deploymentId: deployment._id });
+        await AnalyticsEvent.deleteMany({ deploymentId: deployment._id });
         await Deployment.findByIdAndDelete(deployment._id);
 
         res.json({ message: 'Deployment deleted successfully.' });
@@ -2175,17 +2097,6 @@ async function redeployOnStartup() {
                     await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
                     continue; // Skip to the next one
                 }
-                
-                // Check if the user's trial is expired before restarting
-                if (user.subscriptionStatus === 'inactive' || (user.subscriptionStatus === 'trial' && new Date() > new Date(user.trialEnds))) {
-                    console.log(`Skipping restart for ${deployment.repoName}. User ${user.username}'s trial has expired.`);
-                    if (user.subscriptionStatus === 'trial') {
-                         await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
-                    }
-                    await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
-                    continue; // Skip to the next deployment
-                }
-
 
                 // Await each deployment before starting the next one
                 await triggerDirectExecutionDeployment(
@@ -2235,6 +2146,89 @@ app.get('/api/deployments/debug', ensureApiAuthenticated, async (req, res) => {
         res.status(500).json({ error: 'Failed to fetch debug info' });
     }
 });
+
+app.get('/api/analytics/:repoName', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+    try {
+        const { repoName } = req.params;
+        const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
+        if (!deployment) {
+            return res.status(404).json({ error: 'Deployment not found' });
+        }
+
+        // 1. Bandwidth for the last 7 days
+        const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        const bandwidthAgg = await AnalyticsEvent.aggregate([
+            { $match: { deploymentId: deployment._id, type: 'bandwidth_out', createdAt: { $gte: sevenDaysAgo } } },
+            {
+                $group: {
+                    _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+                    totalBandwidth: { $sum: "$value" }
+                }
+            },
+            { $sort: { _id: 1 } }
+        ]);
+
+        const bandwidthMap = new Map(bandwidthAgg.map(item => [item._id, item.totalBandwidth]));
+        const bandwidthLabels = [];
+        const bandwidthData = [];
+        for (let i = 6; i >= 0; i--) {
+            const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
+            const dateString = d.toISOString().split('T')[0];
+            bandwidthLabels.push(dateString);
+            bandwidthData.push((bandwidthMap.get(dateString) || 0) / (1024 * 1024)); // Convert to MB
+        }
+
+        // 2. Requests for the last 24 hours
+        const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        const requestsAgg = await AnalyticsEvent.aggregate([
+            { $match: { deploymentId: deployment._id, type: 'request', createdAt: { $gte: twentyFourHoursAgo } } },
+            {
+                $group: {
+                    _id: { $hour: "$createdAt" },
+                    count: { $sum: 1 }
+                }
+            },
+            { $sort: { _id: 1 } }
+        ]);
+        
+        const requestsMap = new Map(requestsAgg.map(item => [item._id, item.count]));
+        const requestsLabels = [];
+        const requestsData = [];
+        const currentHour = new Date().getUTCHours();
+        for (let i = 0; i < 24; i++) {
+            const hour = (currentHour - (23 - i) + 24) % 24;
+            requestsLabels.push(`${hour}:00`);
+            requestsData.push(requestsMap.get(hour) || 0);
+        }
+
+        // 3. CPU and Memory (Real-time)
+        let cpuData = { usage: 0, labels: ['now'], data: [0] };
+        let memoryData = { usage: 0, labels: ['now'], data: [0] };
+        const active = Object.values(activeDeployments).find(d => d.repoName === repoName && d.userId === req.user.id.toString());
+        
+        if (active && active.process && active.process.pid) {
+            try {
+                const stats = await util.promisify(pidusage)(active.process.pid);
+                cpuData = { usage: stats.cpu.toFixed(2), labels: ['now'], data: [stats.cpu] };
+                memoryData = { usage: (stats.memory / (1024 * 1024)).toFixed(2), labels: ['now'], data: [stats.memory / (1024 * 1024)] };
+            } catch (e) {
+                console.error(`Could not get stats for PID ${active.process.pid}:`, e.message);
+            }
+        }
+
+        res.json({
+            bandwidth: { labels: bandwidthLabels, data: bandwidthData },
+            requests: { labels: requestsLabels, data: requestsData },
+            cpu: cpuData,
+            memory: memoryData
+        });
+
+    } catch (error) {
+        console.error(`Analytics Error for ${req.params.repoName}:`, error);
+        res.status(500).json({ error: 'Failed to retrieve analytics data.' });
+    }
+});
+
 
 app.get('/health', (req, res) => {
     res.status(200).json({
@@ -2289,33 +2283,6 @@ const cleanup = async () => {
 process.on('SIGTERM', cleanup);
 process.on('SIGINT', cleanup);
 
-/**
- * Periodically checks for users whose trials have expired and deactivates their accounts.
- */
-async function checkExpiredTrials() {
-    console.log('[Scheduler] Running job to check for expired trials...');
-    try {
-        const expiredUsers = await User.find({
-            subscriptionStatus: 'trial',
-            trialEnds: { $lt: new Date() }
-        });
-
-        if (expiredUsers.length > 0) {
-            console.log(`[Scheduler] Found ${expiredUsers.length} user(s) with expired trials.`);
-            for (const user of expiredUsers) {
-                console.log(`[Scheduler] Deactivating account and stopping deployments for ${user.username} (${user._id})`);
-                await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
-                await stopUserDeployments(user._id);
-            }
-        } else {
-            console.log('[Scheduler] No expired trials found.');
-        }
-    } catch (error) {
-        console.error('[Scheduler] Error checking for expired trials:', error);
-    }
-}
-
-
 async function startServer() {
     try {
         console.log('Connecting to MongoDB...');
@@ -2341,11 +2308,6 @@ async function startServer() {
             console.log('🔄 Starting deployment recovery...');
 
             setTimeout(redeployOnStartup, 5000);
-
-            // Schedule the trial check to run every hour
-            setInterval(checkExpiredTrials, 60 * 60 * 1000);
-            // Run it once on startup as well after a short delay to catch any immediate expirations
-            setTimeout(checkExpiredTrials, 30 * 1000);
         });
 
     } catch (err) {
@@ -2357,3 +2319,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
