@@ -662,11 +662,9 @@
                                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                                         <div class="theme-card rounded-2xl p-6">
                                             <h3 class="text-xl font-semibold mb-4">Bandwidth Usage (Last 7 Days)</h3>
+                                            <div id="total-bandwidth-display" class="text-3xl font-bold mb-2"></div>
+                                            <p class="text-sm text-slate-400 mb-4">Total bandwidth consumed</p>
                                             <div><canvas id="bandwidth-chart"></canvas></div>
-                                        </div>
-                                        <div class="theme-card rounded-2xl p-6">
-                                            <h3 class="text-xl font-semibold mb-4">Requests (Last 24 Hours)</h3>
-                                            <div><canvas id="requests-chart"></canvas></div>
                                         </div>
                                         <div class="theme-card rounded-2xl p-6">
                                             <h3 class="text-xl font-semibold mb-4">CPU Usage (%)</h3>
@@ -1309,16 +1307,19 @@
             };
 
             const updateCharts = (analyticsData) => {
-                if (!charts.bandwidth || !charts.requests || !charts.cpu || !charts.memory) {
+                if (!charts.bandwidth || !charts.cpu || !charts.memory) {
                     return; // Don't update if charts aren't initialized
                 }
+
+                const totalBandwidthDisplay = document.getElementById('total-bandwidth-display');
+                 if (totalBandwidthDisplay) {
+                    const totalMB = (analyticsData.totalBandwidth / (1024 * 1024)).toFixed(2);
+                    totalBandwidthDisplay.textContent = `${totalMB} MB`;
+                }
+
                 charts.bandwidth.data.labels = analyticsData.bandwidth.labels;
                 charts.bandwidth.data.datasets[0].data = analyticsData.bandwidth.data;
                 charts.bandwidth.update();
-
-                charts.requests.data.labels = analyticsData.requests.labels;
-                charts.requests.data.datasets[0].data = analyticsData.requests.data;
-                charts.requests.update();
 
                 charts.cpu.data.labels = analyticsData.cpu.labels;
                 charts.cpu.data.datasets[0].data = analyticsData.cpu.data;
@@ -1375,7 +1376,6 @@
                 };
 
                 charts.bandwidth = createChart(document.getElementById('bandwidth-chart').getContext('2d'), 'Bandwidth (MB)', analyticsData.bandwidth.data, analyticsData.bandwidth.labels, '#A78BFA');
-                charts.requests = createChart(document.getElementById('requests-chart').getContext('2d'), 'Requests', analyticsData.requests.data, analyticsData.requests.labels, '#4ade80');
                 charts.cpu = createChart(document.getElementById('cpu-chart').getContext('2d'), 'CPU (%)', analyticsData.cpu.data, analyticsData.cpu.labels, '#F472B6');
                 charts.memory = createChart(document.getElementById('memory-chart').getContext('2d'), 'Memory (MB)', analyticsData.memory.data, analyticsData.memory.labels, '#38bdf8');
             };
@@ -1387,27 +1387,28 @@
                 try {
                     const data = await api.getAnalytics(currentRepo.repoName);
                     analyticsContent.innerHTML = `
-                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                             <div class="theme-card rounded-2xl p-6">
                                 <h3 class="text-xl font-semibold mb-4">Bandwidth Usage (Last 7 Days)</h3>
+                                 <div id="total-bandwidth-display" class="text-3xl font-bold mb-2"></div>
+                                <p class="text-sm text-slate-400 mb-4">Total bandwidth consumed</p>
                                 <div><canvas id="bandwidth-chart"></canvas></div>
                             </div>
-                            <div class="theme-card rounded-2xl p-6">
-                                <h3 class="text-xl font-semibold mb-4">Requests (Last 24 Hours)</h3>
-                                <div><canvas id="requests-chart"></canvas></div>
-                            </div>
-                            <div class="theme-card rounded-2xl p-6">
-                                <h3 class="text-xl font-semibold mb-4">CPU Usage (%)</h3>
-                                <div><canvas id="cpu-chart"></canvas></div>
-                            </div>
-                            <div class="theme-card rounded-2xl p-6">
-                                <h3 class="text-xl font-semibold mb-4">Memory Usage (MB)</h3>
-                                <div><canvas id="memory-chart"></canvas></div>
-                            </div>
+                           <div class="space-y-6">
+                               <div class="theme-card rounded-2xl p-6">
+                                   <h3 class="text-xl font-semibold mb-4">CPU Usage (%)</h3>
+                                   <div><canvas id="cpu-chart"></canvas></div>
+                               </div>
+                               <div class="theme-card rounded-2xl p-6">
+                                   <h3 class="text-xl font-semibold mb-4">Memory Usage (MB)</h3>
+                                   <div><canvas id="memory-chart"></canvas></div>
+                               </div>
+                           </div>
                         </div>
                         <p class="text-center text-slate-500 mt-6 text-sm">Displaying live resource usage. CPU and Memory update every 10 seconds.</p>
                     `;
                     renderAnalyticsCharts(data);
+                    updateCharts(data);
                     startLiveAnalyticsUpdates();
                 } catch (error) {
                     analyticsContent.innerHTML = `<div class="text-center text-red-400 p-8 theme-card rounded-2xl">${error.message}</div>`;
