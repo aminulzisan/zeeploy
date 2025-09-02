@@ -19,6 +19,7 @@ const http = require('http');
 const { Server } = require("socket.io");
 const multer = require('multer');
 const AdmZip = require('adm-zip');
+const pidusage = require('pidusage');
 // SECURITY: Import helmet to set various secure HTTP headers
 const helmet = require('helmet');
 // SECURITY: Import rate-limiter to prevent brute-force attacks
@@ -229,6 +230,15 @@ const EnvVariableSchema = new mongoose.Schema({
 });
 const EnvironmentVariable = mongoose.model('EnvironmentVariable', EnvVariableSchema);
 
+const AnalyticsEventSchema = new mongoose.Schema({
+    deploymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Deployment', required: true, index: true },
+    type: { type: String, required: true, enum: ['request', 'bandwidth', 'cpu', 'memory'] },
+    value: { type: Number, required: true },
+    timestamp: { type: Date, default: Date.now, index: true },
+});
+const AnalyticsEvent = mongoose.model('AnalyticsEvent', AnalyticsEventSchema);
+
+
 // --- Middleware ---
 app.set('trust proxy', 1);
 
@@ -409,6 +419,10 @@ app.use(async (req, res, next) => {
         if (deployment && deployment.port) {
             const user = deployment.userId;
 
+            // Log request analytic
+            AnalyticsEvent.create({ deploymentId: deployment._id, type: 'request', value: 1 });
+
+
             if (user && user.subscriptionStatus === 'trial' && user.bandwidthUsed >= TRIAL_BANDWIDTH_LIMIT) {
                 return res.status(402).send('<h1>402 Payment Required</h1><p>Trial bandwidth limit exceeded. Please upgrade to a Pro plan.</p>');
             }
@@ -436,22 +450,24 @@ app.use(async (req, res, next) => {
                         }
                     },
                     onProxyRes: (proxyRes, req, res) => {
-                        if (user && user.subscriptionStatus === 'trial') {
-                            let totalSize = 0;
-                            const originalWrite = res.write;
-                            const originalEnd = res.end;
-                            res.write = function(chunk) {
-                                if (chunk) totalSize += Buffer.byteLength(chunk);
-                                return originalWrite.apply(res, arguments);
-                            };
-                            res.end = function(chunk) {
-                                if (chunk) totalSize += Buffer.byteLength(chunk);
-                                if (totalSize > 0) {
+                        let totalSize = 0;
+                        const originalWrite = res.write;
+                        const originalEnd = res.end;
+                        res.write = function(chunk) {
+                            if (chunk) totalSize += Buffer.byteLength(chunk);
+                            return originalWrite.apply(res, arguments);
+                        };
+                        res.end = function(chunk) {
+                            if (chunk) totalSize += Buffer.byteLength(chunk);
+                            if (totalSize > 0) {
+                                // Log bandwidth analytic
+                                AnalyticsEvent.create({ deploymentId: deployment._id, type: 'bandwidth', value: totalSize });
+                                if (user && user.subscriptionStatus === 'trial') {
                                     User.findByIdAndUpdate(user._id, { $inc: { bandwidthUsed: totalSize } }).exec().catch(console.error);
                                 }
-                                return originalEnd.apply(res, arguments);
-                            };
-                        }
+                            }
+                            return originalEnd.apply(res, arguments);
+                        };
                     }
                 });
 
@@ -1222,6 +1238,24 @@ app.post('/api/deploy', ensureApiAuthenticated, checkSubscriptionStatus, async (
         });
 });
 
+const monitorProcess = (pid, deploymentId) => {
+    const interval = setInterval(async () => {
+        try {
+            const stats = await util.promisify(pidusage)(pid);
+            if (stats) {
+                await AnalyticsEvent.create([
+                    { deploymentId, type: 'cpu', value: stats.cpu },
+                    { deploymentId, type: 'memory', value: stats.memory / (1024 * 1024) } // in MB
+                ]);
+            }
+        } catch (error) {
+            // Process likely doesn't exist anymore
+            clearInterval(interval);
+        }
+    }, 10000); // Record every 10 seconds
+    return interval;
+};
+
 
 async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, sendSuccessEmail = true) {
     const isManualUpload = repoUrl.startsWith('manual:');
@@ -1272,6 +1306,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog(`A new deployment has been triggered. Terminating the previous process (PID: ${activeDeployments[repoUrl].process.pid})...`);
             try {
                 const oldDeployment = activeDeployments[repoUrl];
+                if (oldDeployment.monitorInterval) clearInterval(oldDeployment.monitorInterval);
                 process.kill(-oldDeployment.process.pid, 'SIGTERM');
                 if (oldDeployment.port) {
                     releasePort(oldDeployment.port);
@@ -1520,16 +1555,19 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         if (!newProcess || !newProcess.pid) throw new Error('Failed to spawn application process');
 
         appendToLog(`Process started with PID: ${newProcess.pid}`);
+        
+        const monitorInterval = monitorProcess(newProcess.pid, deployment._id);
 
         newProcess.stdout.on('data', (data) => appendToLog(data.toString()));
         newProcess.stderr.on('data', (data) => appendToLog(data.toString()));
 
-        activeDeployments[repoUrl] = { process: newProcess, port: newPort, status: 'starting', attemptId: deploymentAttemptId, repoName: repoName, userId: user.id.toString() };
+        activeDeployments[repoUrl] = { process: newProcess, port: newPort, status: 'starting', attemptId: deploymentAttemptId, repoName: repoName, userId: user.id.toString(), monitorInterval };
 
         newProcess.on('close', async (code, signal) => {
             appendToLog(`Process exited with code ${code}, signal ${signal}`);
             const currentActive = activeDeployments[repoUrl];
             if (currentActive && currentActive.process && currentActive.process.pid === newProcess.pid) {
+                if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
                 delete activeDeployments[repoUrl];
                 releasePort(newPort);
                 await Deployment.updateOne({ _id: deployment._id }, { status: 'failed' });
@@ -1540,6 +1578,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         newProcess.on('error', async (err) => {
             appendToLog(`Process error: ${err.message}`);
+            if(activeDeployments[repoUrl]?.monitorInterval) clearInterval(activeDeployments[repoUrl].monitorInterval);
             await Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' });
             delete activeDeployments[repoUrl];
             releasePort(newPort);
@@ -1603,6 +1642,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                     console.error('Error force killing failed process:', e2);
                 }
             }
+        }
+        
+        if (activeDeployments[repoUrl] && activeDeployments[repoUrl].monitorInterval) {
+            clearInterval(activeDeployments[repoUrl].monitorInterval);
         }
 
         releasePort(newPort);
@@ -1708,6 +1751,7 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
         const active = activeDeployments[deployment.repoUrl];
         if (active && active.process) {
             try {
+                if(active.monitorInterval) clearInterval(active.monitorInterval);
                 process.kill(-active.process.pid, 'SIGTERM');
                 if (active.port) releasePort(active.port);
             } catch (err) {
@@ -1744,6 +1788,7 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
             console.warn('Failed to remove log file:', err);
         }
 
+        await AnalyticsEvent.deleteMany({ deploymentId: deployment._id });
         await EnvironmentVariable.deleteMany({ deploymentId: deployment._id });
         await Deployment.findByIdAndDelete(deployment._id);
 
@@ -1844,38 +1889,88 @@ app.get('/api/logs/:repoName', ensureApiAuthenticated, ensureEmailProvided, asyn
 });
 
 app.get('/api/deployments/:repoName/analytics', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
-    // This is a MOCK endpoint. In a real application, you would query a time-series database.
-     try {
+    try {
         const { repoName } = req.params;
         const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
         if (!deployment) return res.status(404).json({ error: 'Deployment not found' });
 
-        // Generate mock data
-        const generateData = (points, min, max) => Array.from({ length: points }, () => Math.floor(Math.random() * (max - min + 1)) + min);
-
+        const now = new Date();
+        
+        // Bandwidth (Last 7 Days)
+        const sevenDaysAgo = new Date(now);
+        sevenDaysAgo.setDate(now.getDate() - 7);
+        const bandwidthEvents = await AnalyticsEvent.aggregate([
+            { $match: { deploymentId: deployment._id, type: 'bandwidth', timestamp: { $gte: sevenDaysAgo } } },
+            { $group: {
+                _id: { $dateToString: { format: "%Y-%m-%d", date: "$timestamp" } },
+                totalBandwidth: { $sum: "$value" }
+            }},
+            { $sort: { _id: 1 } }
+        ]);
+        
         const bandwidthData = {
-            labels: Array.from({length: 7}, (_, i) => {
-                const d = new Date();
-                d.setDate(d.getDate() - (6 - i));
-                return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-            }),
-            data: generateData(7, 50, 300) // Mock MB
+            labels: [],
+            data: []
         };
-
+        const dateMap = new Map();
+        bandwidthEvents.forEach(item => dateMap.set(item._id, item.totalBandwidth / (1024*1024))); // MB
+        for (let i = 6; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            const dateString = d.toISOString().split('T')[0];
+            bandwidthData.labels.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+            bandwidthData.data.push(dateMap.get(dateString) || 0);
+        }
+        
+        // Requests (Last 24 Hours)
+        const twentyFourHoursAgo = new Date(now);
+        twentyFourHoursAgo.setHours(now.getHours() - 24);
+        const requestEvents = await AnalyticsEvent.aggregate([
+             { $match: { deploymentId: deployment._id, type: 'request', timestamp: { $gte: twentyFourHoursAgo } } },
+             { $group: {
+                 _id: { $hour: "$timestamp" },
+                 count: { $sum: 1 }
+             }},
+             { $sort: { _id: 1 }}
+        ]);
+        
         const requestsData = {
-            labels: Array.from({ length: 24 }, (_, i) => `${i}:00`),
-            data: generateData(24, 10, 200)
+            labels: Array.from({ length: 24 }, (_, i) => {
+                 const hour = (now.getHours() - (23 - i) + 24) % 24;
+                 return `${hour}:00`;
+            }),
+            data: Array(24).fill(0)
         };
+        const hourMap = new Map(requestEvents.map(item => [item._id, item.count]));
+        requestsData.labels.forEach((label, index) => {
+            const hour = parseInt(label.split(':')[0]);
+            if(hourMap.has(hour)) {
+                requestsData.data[index] = hourMap.get(hour);
+            }
+        });
 
-        const realTimeLabels = Array.from({ length: 12 }, (_, i) => `-${(11-i)*5}s`);
-        const cpuData = {
-            labels: realTimeLabels,
-            data: generateData(12, 5, 50) // Mock %
-        };
-        const memoryData = {
-            labels: realTimeLabels,
-            data: generateData(12, 100, 500) // Mock MB
-        };
+        // CPU & Memory (Last 2 minutes, every 10 seconds)
+        const twoMinutesAgo = new Date(now);
+        twoMinutesAgo.setMinutes(now.getMinutes() - 2);
+        const resourceEvents = await AnalyticsEvent.find({
+            deploymentId: deployment._id,
+            type: { $in: ['cpu', 'memory'] },
+            timestamp: { $gte: twoMinutesAgo }
+        }).sort({ timestamp: -1 }).limit(24); // 12 for cpu, 12 for memory
+
+        const cpuData = { labels: [], data: [] };
+        const memoryData = { labels: [], data: [] };
+        resourceEvents.reverse().forEach(event => {
+            const label = new Date(event.timestamp).toLocaleTimeString('en-US', { minute: '2-digit', second: '2-digit' });
+            if (event.type === 'cpu' && !cpuData.labels.includes(label)) {
+                cpuData.labels.push(label);
+                cpuData.data.push(event.value);
+            } else if (event.type === 'memory' && !memoryData.labels.includes(label)) {
+                 memoryData.labels.push(label);
+                 memoryData.data.push(event.value);
+            }
+        });
+
 
         res.json({
             bandwidth: bandwidthData,
@@ -1883,7 +1978,9 @@ app.get('/api/deployments/:repoName/analytics', ensureApiAuthenticated, checkSub
             cpu: cpuData,
             memory: memoryData
         });
+
     } catch (error) {
+        console.error("Analytics Error:", error);
         res.status(500).json({ error: 'Failed to retrieve analytics data.' });
     }
 });
@@ -2093,6 +2190,35 @@ app.get('/api/files/:repoName', ensureApiAuthenticated, checkSubscriptionStatus,
     }
 });
 
+app.get('/api/download/:repoName', ensureApiAuthenticated, async (req, res) => {
+    try {
+        const { repoName } = req.params;
+        const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
+        if (!deployment) {
+            return res.status(404).send('Deployment not found.');
+        }
+
+        const repoPath = getSafePath(req.user.id, repoName);
+        if (!fs.existsSync(repoPath)) {
+            return res.status(404).send('Project directory not found.');
+        }
+
+        const zip = new AdmZip();
+        zip.addLocalFolder(repoPath);
+        const zipBuffer = zip.toBuffer();
+
+        res.set('Content-Type', 'application/zip');
+        res.set('Content-Disposition', `attachment; filename=${repoName}.zip`);
+        res.send(zipBuffer);
+    } catch (error) {
+        console.error('Error creating zip for download:', error);
+        if (error.message.includes('Access denied')) {
+            return res.status(403).send(error.message);
+        }
+        res.status(500).send('Failed to create project archive.');
+    }
+});
+
 app.get('/api/files/:repoName/*', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
     const { repoName } = req.params;
     const filePath = req.params[0];
@@ -2139,6 +2265,7 @@ async function stopAllUserApps(userId) {
         if (active && active.process) {
             console.log(`Stopping process for ${deployment.repoName} (PID: ${active.process.pid})`);
             try {
+                if(active.monitorInterval) clearInterval(active.monitorInterval);
                 process.kill(-active.process.pid, 'SIGTERM');
                 if (active.port) releasePort(active.port);
             } catch (err) {
@@ -2275,6 +2402,7 @@ const cleanup = async () => {
     Object.values(activeDeployments).forEach(dep => {
         if (dep.process) {
             try {
+                if(dep.monitorInterval) clearInterval(dep.monitorInterval);
                 process.kill(-dep.process.pid, 'SIGTERM');
             } catch (e) {
                 console.error('Error terminating process during cleanup:', e);
