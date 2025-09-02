@@ -280,6 +280,71 @@ app.use(sessionMiddleware);
 app.use(passport.initialize());
 app.use(passport.session());
 
+// --- Helper Functions ---
+
+/**
+ * Stops all running deployments for a given user.
+ * This is triggered when a trial expires.
+ * @param {string} userId - The ID of the user.
+ */
+async function stopUserDeployments(userId) {
+    console.log(`Stopping all deployments for user ${userId} due to trial expiration.`);
+    try {
+        const deployments = await Deployment.find({ userId });
+        for (const deployment of deployments) {
+            // Update DB status first to prevent race conditions
+            await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
+
+            const active = activeDeployments[deployment.repoUrl];
+            if (active && active.process) {
+                console.log(`Stopping process for ${deployment.repoName} (PID: ${active.process.pid})`);
+                try {
+                    // Kill the entire process group to ensure child processes are terminated
+                    process.kill(-active.process.pid, 'SIGTERM');
+                    if (active.port) {
+                        releasePort(active.port);
+                    }
+                } catch (err) {
+                    // Log error but continue, as the process might already be gone
+                    console.error(`Error stopping process for ${deployment.repoName}:`, err.message);
+                }
+                delete activeDeployments[deployment.repoUrl];
+            }
+            // Clear proxy cache for the user's domains
+            if (deployment.subdomain) {
+                delete proxyCache[`${deployment.subdomain}.${BASE_DOMAIN}`];
+            }
+            if (deployment.customDomain) {
+                delete proxyCache[deployment.customDomain];
+            }
+        }
+        console.log(`Finished stopping deployments for user ${userId}.`);
+    } catch (error) {
+        console.error(`Error in stopUserDeployments for user ${userId}:`, error);
+    }
+}
+
+// --- Trial Status Middleware ---
+// This middleware runs on authenticated requests to check for trial expiration.
+async function checkTrialStatus(req, res, next) {
+    if (req.isAuthenticated()) {
+        const user = req.user;
+        if (user.subscriptionStatus === 'trial' && new Date() > new Date(user.trialEnds)) {
+            console.log(`Trial expired for user: ${user.username} (${user._id})`);
+            // Set status to inactive and stop all their running apps
+            await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
+            await stopUserDeployments(user._id);
+            // Update the user object in the current request so subsequent logic uses the new status
+            req.user.subscriptionStatus = 'inactive';
+        }
+    }
+    next();
+}
+
+// Apply the trial check middleware to all requests after authentication is initialized.
+app.use(checkTrialStatus);
+
+
 // --- Socket.io Setup ---
 const wrap = middleware => (socket, next) => middleware(socket.request, {}, next);
 io.use(wrap(sessionMiddleware));
@@ -333,7 +398,7 @@ io.on('connection', (socket) => {
 });
 
 
-// --- Helper Functions ---
+// --- More Helper Functions ---
 
 function getSafePath(userId, repoName, relativePath = '') {
     const safeRepoName = path.normalize(repoName).replace(/^(\.\.[\/\\])+/, '');
@@ -409,6 +474,12 @@ app.use(async (req, res, next) => {
         if (deployment && deployment.port) {
             const user = deployment.userId;
 
+            // Block access if trial has expired
+            if (user && user.subscriptionStatus === 'inactive') {
+                return res.status(402).send('<h1>402 Payment Required</h1><p>Your trial has expired. Please upgrade to a Pro plan to re-activate your apps.</p>');
+            }
+
+            // Block access if trial bandwidth limit is exceeded
             if (user && user.subscriptionStatus === 'trial' && user.bandwidthUsed >= TRIAL_BANDWIDTH_LIMIT) {
                 return res.status(402).send('<h1>402 Payment Required</h1><p>Trial bandwidth limit exceeded. Please upgrade to a Pro plan.</p>');
             }
@@ -591,6 +662,9 @@ function ensureAuthenticated(req, res, next) {
 
 function ensureApiAuthenticated(req, res, next) {
     if (req.isAuthenticated()) {
+        if (req.user.subscriptionStatus === 'inactive') {
+            return res.status(403).json({ error: 'Your trial has expired. Please upgrade to continue.' });
+        }
         return next();
     }
     res.status(401).json({ error: 'Unauthorized' });
@@ -880,6 +954,16 @@ app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip
         return res.status(400).json({ error: 'Invalid project name. Use letters, numbers, hyphens, and underscores only.' });
     }
 
+    // Project limit check for trial users
+    if (user.subscriptionStatus === 'trial') {
+        const deploymentCount = await Deployment.countDocuments({ userId: user._id });
+        if (deploymentCount >= 1) {
+            fs.unlinkSync(req.file.path); // Clean up uploaded file
+            return res.status(403).json({ error: 'Trial accounts are limited to one project. Please upgrade to deploy more.' });
+        }
+    }
+
+
     const repoName = projectName;
     const repoUrl = `manual:${user._id}:${repoName}`;
 
@@ -926,8 +1010,8 @@ app.get('/api/user', async (req, res) => {
     try {
         if (req.isAuthenticated()) {
             const user = req.user.toObject();
+            // This is already handled by the middleware, but as a safeguard:
             if (user.subscriptionStatus === 'trial' && new Date() > new Date(user.trialEnds)) {
-                await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
                 user.subscriptionStatus = 'inactive';
             }
             delete user.accessToken;
@@ -1157,6 +1241,7 @@ app.get('/api/repos', ensureApiAuthenticated, ensureEmailProvided, async (req, r
 
 app.post('/api/deploy', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
     const { repoUrl, buildCommand, startCommand, customDomain } = req.body;
+    const user = req.user;
 
     console.log(`[${new Date().toISOString()}] Received deployment request for: ${repoUrl}`);
 
@@ -1167,6 +1252,19 @@ app.post('/api/deploy', ensureApiAuthenticated, ensureEmailProvided, async (req,
     if (customDomain && !/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(customDomain.trim())) {
         return res.status(400).json({ error: 'Invalid custom domain format.' });
     }
+    
+    // Project limit check for trial users
+    if (user.subscriptionStatus === 'trial') {
+        const deploymentCount = await Deployment.countDocuments({ userId: user._id });
+        const repoNameCheck = repoUrl.split('/').pop().replace('.git', '');
+        const existingDeployment = await Deployment.findOne({ userId: user._id, repoName: repoNameCheck });
+
+        // Allow redeployment of the one existing project, but not creation of a new one.
+        if (deploymentCount >= 1 && !existingDeployment) {
+            return res.status(403).json({ error: 'Trial accounts are limited to one project. Please upgrade to deploy more.' });
+        }
+    }
+
 
     const repoName = repoUrl.startsWith('manual:')
         ? repoUrl.split(':')[2]
@@ -2077,6 +2175,17 @@ async function redeployOnStartup() {
                     await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
                     continue; // Skip to the next one
                 }
+                
+                // Check if the user's trial is expired before restarting
+                if (user.subscriptionStatus === 'inactive' || (user.subscriptionStatus === 'trial' && new Date() > new Date(user.trialEnds))) {
+                    console.log(`Skipping restart for ${deployment.repoName}. User ${user.username}'s trial has expired.`);
+                    if (user.subscriptionStatus === 'trial') {
+                         await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
+                    }
+                    await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
+                    continue; // Skip to the next deployment
+                }
+
 
                 // Await each deployment before starting the next one
                 await triggerDirectExecutionDeployment(
@@ -2180,6 +2289,33 @@ const cleanup = async () => {
 process.on('SIGTERM', cleanup);
 process.on('SIGINT', cleanup);
 
+/**
+ * Periodically checks for users whose trials have expired and deactivates their accounts.
+ */
+async function checkExpiredTrials() {
+    console.log('[Scheduler] Running job to check for expired trials...');
+    try {
+        const expiredUsers = await User.find({
+            subscriptionStatus: 'trial',
+            trialEnds: { $lt: new Date() }
+        });
+
+        if (expiredUsers.length > 0) {
+            console.log(`[Scheduler] Found ${expiredUsers.length} user(s) with expired trials.`);
+            for (const user of expiredUsers) {
+                console.log(`[Scheduler] Deactivating account and stopping deployments for ${user.username} (${user._id})`);
+                await User.findByIdAndUpdate(user._id, { subscriptionStatus: 'inactive' });
+                await stopUserDeployments(user._id);
+            }
+        } else {
+            console.log('[Scheduler] No expired trials found.');
+        }
+    } catch (error) {
+        console.error('[Scheduler] Error checking for expired trials:', error);
+    }
+}
+
+
 async function startServer() {
     try {
         console.log('Connecting to MongoDB...');
@@ -2205,6 +2341,11 @@ async function startServer() {
             console.log('🔄 Starting deployment recovery...');
 
             setTimeout(redeployOnStartup, 5000);
+
+            // Schedule the trial check to run every hour
+            setInterval(checkExpiredTrials, 60 * 60 * 1000);
+            // Run it once on startup as well after a short delay to catch any immediate expirations
+            setTimeout(checkExpiredTrials, 30 * 1000);
         });
 
     } catch (err) {
