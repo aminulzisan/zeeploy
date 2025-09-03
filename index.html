@@ -369,33 +369,43 @@
     <div class="relative w-full overflow-x-hidden flex flex-col flex-grow">
         <header id="header" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-transparent backdrop-blur-md">
             <div class="container mx-auto px-6 py-4">
+                <!-- NAVBAR STYLING FIX: Restructured for better spacing -->
                 <div class="flex items-center justify-between">
-                    <a href="#" class="flex-shrink-0 flex items-center space-x-2">
+                    <!-- Logo (Left) -->
+                    <a href="#" class="flex items-center space-x-2 flex-shrink-0">
                         <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto">
                         <span class="text-2xl font-bold text-white">Zeeploy</span>
                     </a>
-                    <div class="hidden md:flex items-center space-x-4">
-                        <a href="#features" class="text-slate-300 hover:text-white transition whitespace-nowrap">Features</a>
-                        <a href="#pricing" class="text-slate-300 hover:text-white transition whitespace-nowrap">Pricing</a>
-                        <a href="#testimonials" class="text-slate-300 hover:text-white transition whitespace-nowrap">Testimonials</a>
+
+                    <!-- Navigation (Center for Desktop) -->
+                    <nav class="hidden md:flex items-center space-x-8 absolute left-1/2 -translate-x-1/2">
+                        <a href="#features" class="text-slate-300 hover:text-white transition">Features</a>
+                        <a href="#pricing" class="text-slate-300 hover:text-white transition">Pricing</a>
+                        <a href="#testimonials" class="text-slate-300 hover:text-white transition">Testimonials</a>
                         <a href="about.html" class="text-slate-300 hover:text-white transition whitespace-nowrap">About Us</a>
+                    </nav>
+
+                    <!-- CTAs (Right for Desktop) -->
+                    <div class="hidden md:flex items-center space-x-4" id="header-cta-container">
                         <div class="login-buttons flex items-center space-x-2">
-                            <a href="/auth/google" class="btn-secondary text-white font-semibold px-3 py-2 rounded-lg flex items-center justify-center">
+                            <a href="/auth/google" class="btn-secondary text-white font-semibold px-4 py-2 rounded-lg flex items-center justify-center">
                                 <i class="fab fa-google mr-2"></i>
                                 <span>Google</span>
                             </a>
-                            <a href="/auth/github" class="btn-primary text-white font-semibold px-3 py-2 rounded-lg flex items-center justify-center">
+                            <a href="/auth/github" class="btn-primary text-white font-semibold px-4 py-2 rounded-lg flex items-center justify-center">
                                 <i class="fab fa-github mr-2"></i>
                                 <span>GitHub</span>
                                 <span class="shine"></span>
                             </a>
                         </div>
-                        <a href="/dashboard" class="btn-primary text-white font-semibold px-4 py-2 rounded-lg hidden items-center" id="dashboard-btn-header">
+                        <a href="/dashboard" class="btn-primary text-white font-semibold px-5 py-2 rounded-lg hidden items-center" id="dashboard-btn-header">
                             <span>Go to Dashboard</span>
                             <i class="fas fa-arrow-right ml-2"></i>
                             <span class="shine"></span>
                         </a>
                     </div>
+
+                    <!-- Mobile Menu Button (Right for Mobile) -->
                     <button id="mobile-menu-button" class="md:hidden text-white">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
                     </button>
@@ -922,4 +932,3 @@
     </script>
 </body>
 </html>
-
