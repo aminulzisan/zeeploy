@@ -2216,6 +2216,15 @@ app.post('/api/tickets', ensureApiAuthenticated, ensureEmailProvided, async (req
         return res.status(400).json({ error: 'Subject and message are required.' });
     }
     try {
+        const existingTicket = await Ticket.findOne({
+            userId: req.user._id,
+            status: { $in: ['open', 'in-progress'] }
+        });
+
+        if (existingTicket) {
+            return res.status(409).json({ error: 'You already have an active ticket. Please wait until it is closed before creating a new one.' });
+        }
+
         const ticket = await Ticket.create({
             userId: req.user._id,
             subject,
@@ -2510,3 +2519,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
