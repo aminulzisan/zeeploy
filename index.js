@@ -57,6 +57,9 @@ const BASE_DOMAIN = 'zeeploy.xyz';
 const GITHUB_WEBHOOK_SECRET = 'REDACTED';
 const TRIAL_DAYS = 3;
 
+// --- Admin Configuration ---
+const ADMIN_GITHUB_IDS = ['113408314']; 
+
 
 // --- NOWPayments API Details ---
 const NOWPAYMENTS_API_KEY = 'REDACTED';
@@ -197,6 +200,7 @@ const UserSchema = new mongoose.Schema({
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
     nowPaymentsInvoiceId: { type: String },
+    role: { type: String, default: 'user', enum: ['user', 'admin'] }, // Added role
     createdAt: { type: Date, default: Date.now }
 });
 const User = mongoose.model('User', UserSchema);
@@ -235,6 +239,22 @@ const AnalyticsEventSchema = new mongoose.Schema({
     timestamp: { type: Date, default: Date.now, index: true },
 });
 const AnalyticsEvent = mongoose.model('AnalyticsEvent', AnalyticsEventSchema);
+
+// --- Ticket System Schemas ---
+const ReplySchema = new mongoose.Schema({
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    message: { type: String, required: true },
+    isAdmin: { type: Boolean, default: false },
+}, { timestamps: true });
+
+const TicketSchema = new mongoose.Schema({
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    subject: { type: String, required: true },
+    message: { type: String, required: true },
+    status: { type: String, default: 'open', enum: ['open', 'in-progress', 'closed'] },
+    replies: [ReplySchema]
+}, { timestamps: true });
+const Ticket = mongoose.model('Ticket', TicketSchema);
 
 
 // --- Middleware ---
@@ -458,12 +478,15 @@ async (accessToken, refreshToken, profile, done) => {
     try {
         const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
         console.log(`[GitHub Auth] Attempting login for user: ${profile.username}, email: ${email}`);
+        
+        const role = ADMIN_GITHUB_IDS.includes(profile.id) ? 'admin' : 'user';
 
         let user = await User.findOne({ githubId: profile.id });
         if (user) {
             console.log(`[GitHub Auth] Found existing user by GitHub ID: ${user.username}`);
             user.username = profile.username;
             user.accessToken = accessToken;
+            user.role = role; // Update role on login
             if (email) user.email = email;
             await user.save();
             return done(null, user);
@@ -476,6 +499,7 @@ async (accessToken, refreshToken, profile, done) => {
                 console.log(`[GitHub Auth] Found existing user by email: ${user.username}. Linking GitHub account.`);
                 user.githubId = profile.id;
                 user.accessToken = accessToken;
+                user.role = role; // Update role on login
                 await user.save();
                 return done(null, user);
             }
@@ -487,6 +511,7 @@ async (accessToken, refreshToken, profile, done) => {
             username: profile.username,
             email: email,
             accessToken,
+            role,
             trialEnds: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
         });
         console.log(`[GitHub Auth] New user created: ${newUser.username}`);
@@ -571,6 +596,14 @@ function ensureApiAuthenticated(req, res, next) {
     res.status(401).json({ error: 'Unauthorized' });
 }
 
+function ensureAdmin(req, res, next) {
+    if (req.isAuthenticated() && req.user.role === 'admin') {
+        return next();
+    }
+    res.status(403).json({ error: 'Forbidden: Admins only.' });
+}
+
+
 function ensureEmailProvided(req, res, next) {
     if (req.user && req.user.email) {
         return next();
@@ -596,6 +629,10 @@ app.get('/', (req, res) => {
 
 app.get('/dashboard', ensureAuthenticated, (req, res) => {
     res.sendFile(path.join(__dirname, 'dashboard.html'));
+});
+
+app.get('/support', ensureAuthenticated, (req, res) => {
+    res.sendFile(path.join(__dirname, 'support.html'));
 });
 
 app.get('/confirmation', ensureAuthenticated, (req, res) => {
@@ -2172,6 +2209,98 @@ app.post('/api/files/:repoName/*', ensureApiAuthenticated, checkSubscriptionStat
     }
 });
 
+// --- Ticket System API Routes ---
+app.post('/api/tickets', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+    const { subject, message } = req.body;
+    if (!subject || !message) {
+        return res.status(400).json({ error: 'Subject and message are required.' });
+    }
+    try {
+        const ticket = await Ticket.create({
+            userId: req.user._id,
+            subject,
+            message
+        });
+        res.status(201).json(ticket);
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to create ticket.' });
+    }
+});
+
+app.get('/api/tickets', ensureApiAuthenticated, async (req, res) => {
+    try {
+        let tickets;
+        if (req.user.role === 'admin') {
+            tickets = await Ticket.find().populate('userId', 'username').sort({ updatedAt: -1 });
+        } else {
+            tickets = await Ticket.find({ userId: req.user._id }).sort({ updatedAt: -1 });
+        }
+        res.json(tickets);
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to retrieve tickets.' });
+    }
+});
+
+app.get('/api/tickets/:id', ensureApiAuthenticated, async (req, res) => {
+    try {
+        const ticket = await Ticket.findById(req.params.id).populate('userId', 'username').populate('replies.userId', 'username');
+        if (!ticket) {
+            return res.status(404).json({ error: 'Ticket not found.' });
+        }
+        if (req.user.role !== 'admin' && ticket.userId._id.toString() !== req.user._id.toString()) {
+            return res.status(403).json({ error: 'Access denied.' });
+        }
+        res.json(ticket);
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to retrieve ticket.' });
+    }
+});
+
+app.post('/api/tickets/:id/reply', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+    const { message } = req.body;
+    if (!message) {
+        return res.status(400).json({ error: 'Reply message is required.' });
+    }
+    try {
+        const ticket = await Ticket.findById(req.params.id);
+        if (!ticket) {
+            return res.status(404).json({ error: 'Ticket not found.' });
+        }
+        if (req.user.role !== 'admin' && ticket.userId.toString() !== req.user._id.toString()) {
+            return res.status(403).json({ error: 'Access denied.' });
+        }
+        const reply = {
+            userId: req.user._id,
+            message,
+            isAdmin: req.user.role === 'admin'
+        };
+        ticket.replies.push(reply);
+        ticket.status = req.user.role === 'admin' ? 'in-progress' : 'open';
+        await ticket.save();
+        
+        const populatedTicket = await Ticket.findById(ticket._id).populate('userId', 'username').populate('replies.userId', 'username');
+        res.status(201).json(populatedTicket);
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to add reply.' });
+    }
+});
+
+app.put('/api/tickets/:id/status', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+    const { status } = req.body;
+    if (!['open', 'in-progress', 'closed'].includes(status)) {
+        return res.status(400).json({ error: 'Invalid status.' });
+    }
+    try {
+        const ticket = await Ticket.findByIdAndUpdate(req.params.id, { status }, { new: true });
+        if (!ticket) {
+            return res.status(404).json({ error: 'Ticket not found.' });
+        }
+        res.json(ticket);
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to update ticket status.' });
+    }
+});
+
 
 async function stopAllUserApps(userId) {
     const deploymentsToStop = await Deployment.find({ userId: userId, status: 'running' });
@@ -2381,4 +2510,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
