@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,6 +10,7 @@
     <meta name="robots" content="index, follow">
 
     <link rel="canonical" href="https://zeeploy.xyz">
+
     <link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png">
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,13 +20,15 @@
     <noscript><link href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet"></noscript>
 
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-32DRYFQ0YB"></script>
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2267929291690518"
+     crossorigin="anonymous"></script>
     <script>
         window.dataLayer = window.dataLayer || [];
         function gtag(){dataLayer.push(arguments);}
         gtag('js', new Date());
+
         gtag('config', 'G-32DRYFQ0YB');
     </script>
-    
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://zeeploy.xyz">
     <meta property="og:title" content="Zeeploy | Next-Gen Cloud Hosting & Deployment Platform">
@@ -62,7 +65,7 @@
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
 
     <style>
-        /* CSS Variables and Base Styles */
+        /* Base and Custom Styles */
         :root {
             --background-start-rgb: 10, 10, 10;
             --background-end-rgb: 23, 21, 35;
@@ -71,283 +74,663 @@
             --border-color: rgba(255, 255, 255, 0.1);
         }
 
-        html { scroll-behavior: smooth; }
+        html, body {
+            height: 100%;
+        }
 
         body {
             font-family: 'Montserrat', sans-serif;
             background-color: rgb(var(--background-start-rgb));
             background-image: linear-gradient(180deg, rgb(var(--background-start-rgb)) 0%, rgb(var(--background-end-rgb)) 100%);
             color: #E2E8F0;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
         }
         
-        h1, h2, h3, h4, h5, h6 { font-family: 'Prompt', sans-serif; }
-
-        /* Scrollbar Styles */
-        ::-webkit-scrollbar { width: 8px; }
-        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.8); border-radius: 10px; }
-        ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #8B5CF6, #EC4899); border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.1); }
-        ::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #A78BFA, #F472B6); box-shadow: 0 0 10px rgba(167, 139, 250, 0.3); }
-        * { scrollbar-width: thin; scrollbar-color: #8B5CF6 rgba(15, 23, 42, 0.8); }
-
-        /* General Layout */
-        .container {
-            width: 100%;
-            margin-left: auto;
-            margin-right: auto;
-            padding-left: 1.5rem;
-            padding-right: 1.5rem;
+        h1, h2, h3, h4, h5, h6 {
+            font-family: 'Prompt', sans-serif;
         }
 
-        /* Aurora Background & Animated Grid */
-        .aurora-background { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; z-index: -1; }
-        .aurora-shape { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.3; }
-        .shape1 { width: 600px; height: 600px; background: var(--glow-color-1); top: -20%; left: -10%; animation: move-aurora 20s infinite alternate; }
-        .shape2 { width: 500px; height: 500px; background: var(--glow-color-2); top: 20%; right: -15%; animation: move-aurora 25s infinite alternate-reverse; }
-        .shape3 { width: 400px; height: 400px; background: rgba(56, 189, 248, 0.15); bottom: -10%; left: 20%; animation: move-aurora 18s infinite alternate; }
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.8);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #8B5CF6, #EC4899);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, #A78BFA, #F472B6);
+            box-shadow: 0 0 10px rgba(167, 139, 250, 0.3);
+        }
+
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: #8B5CF6 rgba(15, 23, 42, 0.8);
+            box-sizing: border-box;
+        }
+
+        a {
+            text-decoration: none;
+        }
+
+        .content-wrapper {
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+            position: relative;
+            width: 100%;
+            overflow-x: hidden;
+        }
+
+        .gradient-text {
+            background: linear-gradient(90deg, #A78BFA, #F472B6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .aurora-background {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            overflow: hidden;
+            z-index: -1;
+        }
+
+        .aurora-shape {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.3;
+        }
+
+        .shape1 {
+            width: 600px;
+            height: 600px;
+            background: var(--glow-color-1);
+            top: -20%;
+            left: -10%;
+            animation: move-aurora 20s infinite alternate;
+        }
+
+        .shape2 {
+            width: 500px;
+            height: 500px;
+            background: var(--glow-color-2);
+            top: 20%;
+            right: -15%;
+            animation: move-aurora 25s infinite alternate-reverse;
+        }
+        
+        .shape3 {
+            width: 400px;
+            height: 400px;
+            background: rgba(56, 189, 248, 0.15);
+            bottom: -10%;
+            left: 20%;
+            animation: move-aurora 18s infinite alternate;
+        }
+
         @keyframes move-aurora {
             0% { transform: translate(0, 0) rotate(0deg); }
             100% { transform: translate(100px, 150px) rotate(30deg); }
         }
-        .animated-grid {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background-image: linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-            background-size: 40px 40px; animation: pan-grid 60s linear infinite; z-index: 0;
-        }
-        @keyframes pan-grid {
-            0% { background-position: 0 0; }
-            100% { background-position: 1200px 1200px; }
-        }
-        
-        /* Glass Card Effect */
+
         .glass-card {
             background: rgba(255, 255, 255, 0.02);
-            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
             border: 1px solid var(--border-color);
             transition: all 0.3s ease;
             position: relative;
-            padding: 2rem;
-            border-radius: 1rem;
+            border-radius: 1rem; /* rounded-2xl */
         }
+
         .glass-card:hover {
             background: rgba(255, 255, 255, 0.05);
             border-color: rgba(167, 139, 250, 0.5);
             transform: translateY(-8px) scale(1.02);
             box-shadow: 0 20px 40px rgba(0,0,0,0.2);
         }
+        
         .glass-card::before {
-            content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
             border-radius: inherit;
             background: radial-gradient(800px circle at var(--mouse-x) var(--mouse-y), rgba(255, 255, 255, 0.06), transparent 40%);
-            opacity: 0; transition: opacity 0.3s;
+            opacity: 0;
+            transition: opacity 0.3s;
         }
-        .glass-card:hover::before { opacity: 1; }
 
-        /* Buttons */
-        .btn-primary, .btn-secondary {
-            display: flex; align-items: center; justify-content: center;
-            font-weight: 600; padding: 0.75rem 1rem;
-            border-radius: 0.5rem; transition: all 0.3s ease; text-decoration: none;
+        .glass-card:hover::before {
+            opacity: 1;
+        }
+
+        .btn-primary {
+            background: linear-gradient(90deg, #8B5CF6, #EC4899);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
             color: white;
+            font-weight: 600; /* font-semibold */
+            border-radius: 0.5rem; /* rounded-lg */
         }
-        .btn-primary i, .btn-secondary i { margin-right: 0.5rem; }
-
-        .btn-primary { background: linear-gradient(90deg, #8B5CF6, #EC4899); position: relative; overflow: hidden; }
-        .btn-primary:hover { box-shadow: 0 0 25px rgba(139, 92, 246, 0.6); transform: scale(1.05); }
+        
         .btn-primary .shine {
-            position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
-            background: rgba(255, 255, 255, 0.2); transform: rotate(45deg);
-            transition: all 0.5s ease; opacity: 0;
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: rgba(255, 255, 255, 0.2);
+            transform: rotate(45deg);
+            transition: all 0.5s ease;
+            opacity: 0;
         }
-        .btn-primary:hover .shine { left: 100%; opacity: 1; }
-
-        .btn-secondary { background-color: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color); }
-        .btn-secondary:hover { background-color: rgba(255, 255, 255, 0.1); border-color: #A78BFA; }
-
-        /* Header */
-        header { position: fixed; top: 0; left: 0; right: 0; z-index: 50; transition: all 0.3s ease; background-color: transparent; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-        header.scrolled { border-bottom: 1px solid #1E293B; }
-        .header-content { display: flex; align-items: center; justify-content: space-between; padding: 1rem 0; }
-        .logo { display: flex; align-items: center; text-decoration: none; gap: 0.5rem; }
-        .logo img { height: 2rem; width: auto; }
-        .logo span { font-size: 1.5rem; font-weight: 700; color: white; }
         
-        .main-nav { display: none; }
-        .header-cta { display: none; }
-        .header-cta > div { display: flex; align-items: center; gap: 1rem; }
+        .btn-primary:hover .shine {
+            left: 100%;
+            opacity: 1;
+        }
 
-        #mobile-menu-button { color: white; background: none; border: none; cursor: pointer; }
-        #mobile-menu { display: none; background-color: rgba(15, 23, 42, 0.8); backdrop-filter: blur(5px); }
-        #mobile-menu a { display: block; padding: 0.75rem 1.5rem; color: #CBD5E1; text-decoration: none; }
-        #mobile-menu a:hover { background-color: #1E293B; }
-        #mobile-menu .cta-container { padding: 1rem; display: flex; flex-direction: column; gap: 1rem; }
-        #mobile-menu .cta-container .btn-primary, #mobile-menu .cta-container .btn-secondary { width: 100%; }
+        .btn-primary:hover {
+            box-shadow: 0 0 25px rgba(139, 92, 246, 0.6);
+            transform: scale(1.05);
+        }
 
-        /* Body & Main Content */
-        .main-content { position: relative; width: 100%; overflow-x: hidden; display: flex; flex-direction: column; flex-grow: 1; }
-        main { padding-top: 5rem; flex-grow: 1; }
-        section { padding-top: 5rem; padding-bottom: 5rem; }
+        .btn-secondary {
+            background-color: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            transition: all 0.3s ease;
+            color: white;
+            font-weight: 600; /* font-semibold */
+            border-radius: 0.5rem; /* rounded-lg */
+        }
 
-        /* Hero Section */
-        .hero { display: flex; align-items: center; justify-content: center; min-height: 90vh; text-align: center; position: relative; }
-        .hero-content { position: relative; z-index: 10; max-width: 56rem; margin: auto; }
-        h1.hero-title { font-size: 2.5rem; font-weight: 800; line-height: 1.2; margin-bottom: 1.5rem; }
-        .gradient-text { background: linear-gradient(90deg, #A78BFA, #F472B6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-        p.hero-subtitle { font-size: 1.125rem; color: #94A3B8; max-width: 42rem; margin: 0 auto 2.5rem; }
-        .hero-cta { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1rem; }
-        .hero-cta .login-buttons { display: flex; flex-direction: column; gap: 1rem; width: 100%; }
-        .hero-cta .btn-primary, .hero-cta .btn-secondary { width: 100%; padding: 1rem 1.5rem; font-size: 1.125rem; border-radius: 0.75rem; }
+        .btn-secondary:hover {
+             background-color: rgba(255, 255, 255, 0.1);
+             border-color: #A78BFA;
+             color: #fff;
+        }
+
+        .fade-in-up {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+
+        .fade-in-up.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
         
-        /* Tech Stack Scroller */
-        .tech-stack { margin-top: 6rem; }
-        .tech-stack h2 { font-size: 0.875rem; color: #64748B; font-weight: 600; margin-bottom: 1.5rem; letter-spacing: 0.1em; }
-        .logo-scroller { overflow: hidden; -webkit-mask-image: linear-gradient(to right, transparent, white 20%, white 80%, transparent); mask-image: linear-gradient(to right, transparent, white 20%, white 80%, transparent); }
-        .logo-scroller-inner { display: flex; width: fit-content; animation: scroll 40s linear infinite; }
-        .logo-scroller-inner > div { display: flex; align-items: center; justify-content: center; margin: 0 1.5rem; }
-        .logo-scroller-inner i { font-size: 2.25rem; }
-        @keyframes scroll { to { transform: translateX(-50%); } }
+        .logo-scroller {
+            overflow: hidden;
+            -webkit-mask-image: linear-gradient(to right, transparent, white 20%, white 80%, transparent);
+            mask-image: linear-gradient(to right, transparent, white 20%, white 80%, transparent);
+        }
+        
+        .logo-scroller-inner {
+            display: flex;
+            width: fit-content;
+            animation: scroll 40s linear infinite;
+        }
+        
+        @keyframes scroll {
+            to {
+                transform: translateX(-50%);
+            }
+        }
+        
+        .animated-grid {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+            background-size: 40px 40px;
+            animation: pan-grid 60s linear infinite;
+            z-index: 0;
+        }
 
-        /* Shared Section Styles */
-        .section-header { text-align: center; margin-bottom: 4rem; }
-        .section-header h2 { font-size: 2.25rem; font-weight: 700; margin-bottom: 1rem; }
-        .section-header p { font-size: 1.125rem; color: #94A3B8; max-width: 42rem; margin: auto; }
+        @keyframes pan-grid {
+            0% { background-position: 0 0; }
+            100% { background-position: 1200px 1200px; }
+        }
 
-        /* Features Section */
-        .features-grid { display: grid; gap: 2rem; }
-        .feature-card .icon-wrapper { width: 3rem; height: 3rem; border-radius: 0.5rem; display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem; }
-        .feature-card .icon-wrapper i { font-size: 1.5rem; }
-        .feature-card h3 { font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem; }
-        .feature-card p { color: #94A3B8; }
+        .code-terminal {
+            box-shadow: 0 0 40px rgba(139, 92, 246, 0.3);
+            overflow: hidden;
+            max-width: 56rem; /* max-w-4xl */
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        .terminal-header {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem; /* p-3 */
+            background-color: rgba(15, 23, 42, 0.5); /* bg-slate-900/50 */
+            border-bottom: 1px solid #334155; /* border-slate-700 */
+        }
 
-        /* How it Works Section */
-        .how-it-works-flow { max-width: 56rem; margin: auto; display: flex; flex-direction: column; align-items: center; gap: 2rem; }
-        .flow-step { text-align: center; }
-        .flow-step .icon-wrapper { padding: 1rem; border-radius: 9999px; background-color: #1E293B; border: 2px solid #334155; }
-        .flow-step .icon-wrapper svg { width: 4rem; height: 4rem; }
-        .flow-step h3 { font-size: 1.25rem; font-weight: 700; margin-top: 1rem; }
-        .flow-step p { color: #94A3B8; margin-top: 0.25rem; }
-        .flow-connector { width: 100%; }
-        .flow-connector svg { width: 100%; height: 5rem; color: #475569; }
-        .pipeline-flow { stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: draw-line 5s ease-in-out infinite; }
-        @keyframes draw-line { to { stroke-dashoffset: 0; } }
+        .terminal-header-dots {
+            display: flex;
+            gap: 0.5rem; /* space-x-2 */
+        }
+        .terminal-header-dots div {
+            width: 0.75rem; height: 0.75rem; border-radius: 9999px;
+        }
+        .dot-red { background-color: #EF4444; } /* bg-red-500 */
+        .dot-yellow { background-color: #FBBF24; } /* bg-yellow-500 */
+        .dot-green { background-color: #10B981; } /* bg-green-500 */
+        .terminal-title {
+            text-align: center;
+            font-size: 0.875rem; /* text-sm */
+            color: #94A3B8; /* text-slate-400 */
+            flex-grow: 1;
+            font-family: 'Fira Code', monospace;
+        }
 
-        /* Terminal Section */
-        .code-terminal { max-width: 56rem; margin: auto; border-radius: 1rem; overflow: hidden; box-shadow: 0 0 40px rgba(139, 92, 246, 0.3); padding: 0; }
-        .terminal-header { display: flex; align-items: center; padding: 0.75rem; background-color: rgba(15, 23, 42, 0.5); border-bottom: 1px solid #334155; }
-        .terminal-dots { display: flex; gap: 0.5rem; }
-        .terminal-dots div { width: 0.75rem; height: 0.75rem; border-radius: 9999px; }
-        .terminal-header p { text-align: center; font-size: 0.875rem; color: #94A3B8; flex-grow: 1; font-family: 'Fira Code', monospace; }
-        .terminal-body { padding: 1.5rem; font-family: 'Fira Code', monospace; font-size: 0.875rem; height: 18rem; overflow-y: auto; color: #9CDCFE; }
-        .cursor { background: #A78BFA; animation: blink 1s step-end infinite; }
-        .terminal-prompt { color: #5EEAD4; }
-        .terminal-success { color: #4ADE80; }
-        @keyframes blink { 50% { opacity: 0; } }
+        .terminal-body {
+            color: #9CDCFE;
+            padding: 1.5rem; /* p-6 */
+            font-family: 'Fira Code', monospace;
+            font-size: 0.875rem; /* text-sm */
+            height: 18rem; /* h-72 */
+            overflow-y: auto;
+        }
 
-        /* Testimonials Section */
-        .testimonials-grid { display: grid; gap: 2rem; }
-        .testimonial-card p { color: #CBD5E1; margin-bottom: 1.5rem; }
-        .testimonial-card .author { display: flex; align-items: center; }
-        .testimonial-card .author img { width: 3rem; height: 3rem; border-radius: 9999px; margin-right: 1rem; }
-        .testimonial-card .author .name { font-weight: 700; color: white; }
-        .testimonial-card .author .title { font-size: 0.875rem; color: #94A3B8; }
+        .cursor {
+            background: #A78BFA;
+            animation: blink 1s step-end infinite;
+        }
+        
+        .terminal-prompt {
+            color: #5EEAD4;
+        }
+        
+        .terminal-success {
+            color: #4ADE80;
+        }
 
-        /* Pricing Section */
-        .pricing-grid { display: grid; max-width: 56rem; margin: auto; gap: 2rem; }
-        .pricing-card { display: flex; flex-direction: column; }
-        .pricing-card.popular { border-color: #8B5CF6; }
-        .pricing-card h3 { font-size: 1.5rem; font-weight: 700; }
-        .pricing-card > p { color: #94A3B8; margin-bottom: 1.5rem; }
-        .pricing-card .price { margin: 1rem 0; }
-        .pricing-card .price-amount { font-size: 3rem; font-weight: 800; }
-        .pricing-card .price-period { color: #94A3B8; }
-        .pricing-card .features { list-style: none; padding: 0; margin: 0 0 2rem 0; flex-grow: 1; display: flex; flex-direction: column; gap: 1rem; }
-        .pricing-card .features li { display: flex; align-items: flex-start; }
-        .pricing-card .features i { color: #34D399; margin-right: 0.75rem; margin-top: 0.25rem; flex-shrink: 0; }
-        .pricing-card .btn-secondary, .pricing-card .btn-primary { width: 100%; padding-top: 0.75rem; padding-bottom: 0.75rem; }
-        .popular-badge { position: absolute; top: 0; right: 2rem; transform: translateY(-50%); background-color: #8B5CF6; color: white; font-size: 0.875rem; font-weight: 700; padding: 0.25rem 0.75rem; border-radius: 9999px; }
+        @keyframes blink {
+            50% {
+                opacity: 0;
+            }
+        }
 
-        /* Global Network Section */
-        .map-container { position: relative; max-width: 64rem; margin: auto; }
-        .map-container img { width: 100%; height: auto; opacity: 0.2; }
-        .map-points { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-        .map-point { position: absolute; width: 0.75rem; height: 0.75rem; background-color: #8B5CF6; border-radius: 9999px; animation: pulse 2s infinite; }
+        .pipeline-flow {
+            stroke-dasharray: 1000;
+            stroke-dashoffset: 1000;
+            animation: draw-line 5s ease-in-out infinite;
+        }
+        @keyframes draw-line {
+            to {
+                stroke-dashoffset: 0;
+            }
+        }
+
+        .map-point {
+            animation: pulse 2s infinite;
+        }
         @keyframes pulse {
-            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(167, 139, 250, 0.7); }
-            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(167, 139, 250, 0); }
-            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(167, 139, 250, 0); }
+            0% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(167, 139, 250, 0.7);
+            }
+            70% {
+                transform: scale(1);
+                box-shadow: 0 0 0 10px rgba(167, 139, 250, 0);
+            }
+            100% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(167, 139, 250, 0);
+            }
         }
-
-        /* Final CTA Section */
-        .final-cta { text-align: center; overflow: hidden; padding: 3rem; }
-        .final-cta h2 { font-size: 2.25rem; font-weight: 700; margin-bottom: 1rem; }
-        .final-cta p { font-size: 1.125rem; color: #94A3B8; max-width: 42rem; margin: 0 auto 2rem; }
-        .final-cta-buttons { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1rem; }
-        .final-cta-buttons .btn-primary, .final-cta-buttons .btn-secondary { padding: 1rem 2rem; font-size: 1.125rem; border-radius: 0.75rem; }
-
-        /* Footer */
-        footer { border-top: 1px solid #1E293B; }
-        .footer-content { padding-top: 3rem; padding-bottom: 3rem; }
-        .footer-grid { display: grid; gap: 2rem; }
-        .footer-about { margin-bottom: 2rem; }
-        .footer-about .logo { margin-bottom: 1rem; }
-        .footer-about p { color: #94A3B8; }
-        .footer-links h3 { font-weight: 600; margin-bottom: 1rem; }
-        .footer-links ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.75rem; }
-        .footer-links a { color: #94A3B8; text-decoration: none; transition: color 0.3s ease; }
-        .footer-links a:hover { color: white; }
-        .footer-bottom { margin-top: 3rem; border-top: 1px solid #1E293B; padding-top: 2rem; text-align: center; color: #64748B; }
         
-        /* Dashboard Button Visibility */
-        #dashboard-btn-header, #dashboard-btn-mobile, #dashboard-btn-hero, #dashboard-btn-final { display: none; }
+        /* Converted Tailwind Styles */
+        .hidden { display: none; }
+        .block { display: block; }
+        .inline-flex { display: inline-flex; }
+        .flex { display: flex; }
+        .grid { display: grid; }
+        .items-center { align-items: center; }
+        .justify-center { justify-content: center; }
+        .justify-between { justify-content: space-between; }
+        .flex-col { flex-direction: column; }
+        .flex-grow { flex-grow: 1; }
+        .flex-shrink-0 { flex-shrink: 0; }
+        .relative { position: relative; }
+        .absolute { position: absolute; }
+        .fixed { position: fixed; }
+        .top-0 { top: 0; }
+        .left-0 { left: 0; }
+        .right-0 { right: 0; }
+        .left-1\/2 { left: 50%; }
+        .-translate-x-1\/2 { transform: translateX(-50%); }
+        .z-10 { z-index: 10; }
+        .z-50 { z-index: 50; }
+        .w-full { width: 100%; }
+        .w-auto { width: auto; }
+        .h-8 { height: 2rem; }
+        .h-12 { height: 3rem; }
+        .h-auto { height: auto; }
+        .min-h-screen { min-height: 100vh; }
+        .container { max-width: 1280px; margin-left: auto; margin-right: auto; padding-left: 1.5rem; padding-right: 1.5rem; }
+        .text-white { color: #fff; }
+        .text-slate-300 { color: #cbd5e1; }
+        .text-slate-400 { color: #94a3b8; }
+        .text-slate-500 { color: #64748b; }
+        .font-bold { font-weight: 700; }
+        .font-extrabold { font-weight: 800; }
+        .font-semibold { font-weight: 600; }
+        .text-sm { font-size: 0.875rem; }
+        .text-base { font-size: 1rem; }
+        .text-lg { font-size: 1.125rem; }
+        .text-xl { font-size: 1.25rem; }
+        .text-2xl { font-size: 1.5rem; }
+        .text-3xl { font-size: 1.875rem; }
+        .text-4xl { font-size: 2.25rem; }
+        .text-5xl { font-size: 3rem; }
+        .leading-tight { line-height: 1.25; }
+        .text-center { text-align: center; }
+        .space-x-2 > :not([hidden]) ~ :not([hidden]) { margin-left: 0.5rem; }
+        .space-x-4 > :not([hidden]) ~ :not([hidden]) { margin-left: 1rem; }
+        .space-x-8 > :not([hidden]) ~ :not([hidden]) { margin-left: 2rem; }
+        .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.75rem; }
+        .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; }
+        .space-y-8 > :not([hidden]) ~ :not([hidden]) { margin-top: 2rem; }
+        .gap-4 { gap: 1rem; }
+        .gap-8 { gap: 2rem; }
+        .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+        .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+        .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+        .p-4 { padding: 1rem; }
+        .p-8 { padding: 2rem; }
+        .p-12 { padding: 3rem; }
+        .pt-24 { padding-top: 6rem; }
+        .py-20 { padding-top: 5rem; padding-bottom: 5rem; }
+        .mb-2 { margin-bottom: 0.5rem; }
+        .mb-4 { margin-bottom: 1rem; }
+        .mb-6 { margin-bottom: 1.5rem; }
+        .mb-8 { margin-bottom: 2rem; }
+        .mb-10 { margin-bottom: 2.5rem; }
+        .mb-16 { margin-bottom: 4rem; }
+        .mt-1 { margin-top: 0.25rem; }
+        .mt-12 { margin-top: 3rem; }
+        .mt-24 { margin-top: 6rem; }
+        .my-2 { margin-top: 0.5rem; margin-bottom: 0.5rem; }
+        .my-4 { margin-top: 1rem; margin-bottom: 1rem; }
+        .mx-6 { margin-left: 1.5rem; margin-right: 1.5rem; }
+        .mr-2 { margin-right: 0.5rem; }
+        .mr-3 { margin-right: 0.75rem; }
+        .mr-4 { margin-right: 1rem; }
+        .ml-2 { margin-left: 0.5rem; }
+        .mt-1 { margin-top: 0.25rem; }
+        .transition { transition-property: color, background-color, border-color, text-decoration-color, fill, stroke; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); transition-duration: 150ms; }
+        .duration-300 { transition-duration: 300ms; }
+        .overflow-hidden { overflow: hidden; }
+        .overflow-x-hidden { overflow-x: hidden; }
+        .rounded-lg { border-radius: 0.5rem; }
+        .rounded-xl { border-radius: 0.75rem; }
+        .rounded-2xl { border-radius: 1rem; }
+        .rounded-full { border-radius: 9999px; }
+        .border-t { border-top-width: 1px; }
+        .border-slate-700 { border-color: #334155; }
+        .border-slate-800 { border-color: #1e293b; }
+        .max-w-2xl { max-width: 42rem; }
+        .max-w-4xl { max-width: 56rem; }
+        .max-w-5xl { max-width: 64rem; }
+        .mx-auto { margin-left: auto; margin-right: auto; }
+        .hover\:text-white:hover { color: #fff; }
+        .whitespace-nowrap { white-space: nowrap; }
+        .tracking-widest { letter-spacing: 0.1em; }
 
-        /* Fade-in Animation */
-        .fade-in-up { opacity: 0; transform: translateY(30px); transition: opacity 0.6s ease-out, transform 0.6s ease-out; }
-        .fade-in-up.visible { opacity: 1; transform: translateY(0); }
-
-        /* Responsive Breakpoints */
+        /* Media Queries for Responsiveness */
         @media (min-width: 640px) { /* sm */
-            .container { max-width: 640px; }
-            .hero-cta { flex-direction: row; }
-            .hero-cta .login-buttons { flex-direction: row; width: auto; }
-            .hero-cta .btn-primary, .hero-cta .btn-secondary { width: auto; }
-            .final-cta-buttons { flex-direction: row; }
+            .sm\:flex-row { flex-direction: row; }
+            .sm\:w-auto { width: auto; }
+            .sm\:px-8 { padding-left: 2rem; padding-right: 2rem; }
+            .sm\:py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+            .sm\:text-lg { font-size: 1.125rem; }
         }
 
         @media (min-width: 768px) { /* md */
-            .container { max-width: 768px; }
-            #mobile-menu-button { display: none; }
-            .main-nav { display: flex; align-items: center; gap: 2rem; position: absolute; left: 50%; transform: translateX(-50%); }
-            .main-nav a { text-decoration: none; color: #CBD5E1; transition: color 0.3s ease; white-space: nowrap; }
-            .main-nav a:hover { color: white; }
-            .header-cta { display: flex; }
-
-            h1.hero-title { font-size: 3.75rem; }
-            p.hero-subtitle { font-size: 1.25rem; }
-            .logo-scroller-inner > div { margin: 0 2rem; }
-            .logo-scroller-inner i { font-size: 2.25rem; }
-
-            .features-grid { grid-template-columns: repeat(2, 1fr); }
-            .how-it-works-flow { flex-direction: row; gap: 2rem; }
-            .flow-connector { width: auto; flex-grow: 1; }
-            .testimonials-grid { grid-template-columns: repeat(2, 1fr); }
-            .pricing-grid { grid-template-columns: repeat(2, 1fr); }
-            
-            .footer-grid { grid-template-columns: repeat(4, 1fr); }
-            .footer-about { margin-bottom: 0; }
+            .md\:hidden { display: none; }
+            .md\:flex { display: flex; }
+            .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .md\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+            .md\:col-span-1 { grid-column: span 1 / span 1; }
+            .md\:flex-row { flex-direction: row; }
+            .md\:py-32 { padding-top: 8rem; padding-bottom: 8rem; }
+            .md\:text-4xl { font-size: 2.25rem; }
+            .md\:text-6xl { font-size: 3.75rem; }
+            .md\:text-xl { font-size: 1.25rem; }
+            .md\:space-y-0 > :not([hidden]) ~ :not([hidden]) { margin-top: 0; }
+            .md\:space-x-8 > :not([hidden]) ~ :not([hidden]) { margin-left: 2rem; }
+            .md\:mx-8 { margin-left: 2rem; margin-right: 2rem; }
+            .md\:text-4xl-icons i { font-size: 2.25rem; }
+            .md\:mb-0 { margin-bottom: 0; }
         }
 
         @media (min-width: 1024px) { /* lg */
-            .container { max-width: 1024px; }
-            h1.hero-title { font-size: 4.5rem; }
-            .features-grid { grid-template-columns: repeat(3, 1fr); }
-            .testimonials-grid { grid-template-columns: repeat(3, 1fr); }
+            .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .lg\:text-7xl { font-size: 4.5rem; }
         }
-        @media (min-width: 1280px) { /* xl */
-            .container { max-width: 1280px; }
+
+        /* Component-Specific Styles */
+        #header {
+            transition-property: all;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            background-color: transparent;
+        }
+        #header.scrolled {
+            border-bottom: 1px solid var(--border-color);
+        }
+        #mobile-menu {
+            background-color: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        #mobile-menu a {
+            padding: 0.75rem 1.5rem;
+        }
+        #mobile-menu a:hover {
+            background-color: #1e293b;
+        }
+
+        .hero-section {
+            height: 90vh;
+            padding-top: 5rem;
+            padding-bottom: 5rem;
+        }
+        @media (min-width: 768px) {
+            .hero-section {
+                padding-top: 8rem;
+                padding-bottom: 8rem;
+            }
+        }
+        .hero-section .btn-secondary {
+            border-radius: 0.75rem;
+            font-weight: 700;
+            padding: 0.75rem 1.5rem;
+        }
+        .hero-section .btn-primary {
+            border-radius: 0.75rem;
+            font-weight: 700;
+            padding: 0.75rem 1.5rem;
+        }
+        @media (min-width: 640px) {
+             .hero-section .btn-secondary, .hero-section .btn-primary {
+                padding: 1rem 2rem;
+                font-size: 1.125rem;
+            }
+        }
+        .final-cta .btn-secondary, .final-cta .btn-primary {
+             border-radius: 0.75rem;
+            font-weight: 700;
+            padding: 1rem 2rem;
+            font-size: 1.125rem;
+        }
+
+        .logo-scroller-inner > div {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-left: 1.5rem;
+            margin-right: 1.5rem;
+        }
+        .logo-scroller-inner > div i {
+            font-size: 1.875rem; /* text-3xl */
+        }
+        @media(min-width: 768px) {
+            .logo-scroller-inner > div {
+                margin-left: 2rem;
+                margin-right: 2rem;
+            }
+            .logo-scroller-inner > div i {
+                font-size: 2.25rem; /* md:text-4xl */
+            }
+        }
+
+        .feature-icon-container {
+            width: 3rem;
+            height: 3rem;
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1.5rem;
+        }
+        .feature-icon-container i {
+            font-size: 1.5rem;
+        }
+        .bg-violet-500\/10 { background-color: rgba(139, 92, 246, 0.1); }
+        .text-violet-400 { color: #a78bfa; }
+        .bg-pink-500\/10 { background-color: rgba(236, 72, 153, 0.1); }
+        .text-pink-400 { color: #f472b6; }
+        .bg-sky-500\/10 { background-color: rgba(14, 165, 233, 0.1); }
+        .text-sky-400 { color: #38bdf8; }
+        .bg-emerald-500\/10 { background-color: rgba(16, 185, 129, 0.1); }
+        .text-emerald-400 { color: #34d399; }
+        .bg-amber-500\/10 { background-color: rgba(245, 158, 11, 0.1); }
+        .text-amber-400 { color: #fbbf24; }
+        .bg-rose-500\/10 { background-color: rgba(244, 63, 94, 0.1); }
+        .text-rose-400 { color: #fb7185; }
+
+        .pipeline-step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+        .pipeline-icon-wrapper {
+            padding: 1rem;
+            border-radius: 9999px;
+            background-color: #1e293b;
+            border: 2px solid #334155;
+        }
+        .pipeline-icon {
+            width: 4rem; height: 4rem;
+        }
+
+        .testimonial-avatar {
+            width: 3rem; height: 3rem; border-radius: 9999px; margin-right: 1rem;
+        }
+
+        .pricing-card-trial {
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+        }
+        .pricing-card-pro {
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            border-color: #8b5cf6;
+        }
+        .pricing-popular-badge {
+            position: absolute;
+            top: 0;
+            right: 2rem;
+            transform: translateY(-50%);
+            background-color: #8b5cf6;
+            color: white;
+            font-size: 0.875rem;
+            font-weight: 700;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+        }
+        .pricing-features-list {
+            list-style: none;
+            padding: 0;
+            margin-top: 0;
+            margin-bottom: 2rem;
+            flex-grow: 1;
+        }
+        .pricing-features-list li {
+            display: flex;
+            align-items: center;
+        }
+        .pricing-features-list .fa-check-circle {
+            color: #34d399;
+            margin-right: 0.75rem;
+            flex-shrink: 0;
+        }
+
+        .world-map-container {
+            position: relative;
+            max-width: 64rem;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .world-map-img {
+            width: 100%;
+            height: auto;
+            opacity: 0.2;
+        }
+        .map-points-overlay {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+        }
+        .map-point {
+            position: absolute;
+            width: 0.75rem;
+            height: 0.75rem;
+            background-color: #8b5cf6;
+            border-radius: 9999px;
+        }
+
+        .footer-grid {
+            display: grid;
+            gap: 2rem;
+        }
+        @media(min-width: 768px) {
+            .footer-grid {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
         }
     </style>
 </head>
@@ -358,419 +741,424 @@
         <div class="aurora-shape shape3"></div>
     </div>
 
-    <div class="main-content">
-        <header id="header">
+    <div class="content-wrapper">
+        <header id="header" class="fixed top-0 left-0 right-0 z-50">
             <div class="container">
-                <div class="header-content">
-                    <a href="#" class="logo">
-                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo">
-                        <span>Zeeploy</span>
-                    </a>
-
-                    <nav class="main-nav">
-                        <a href="#features">Features</a>
-                        <a href="#pricing">Pricing</a>
-                        <a href="#testimonials">Testimonials</a>
-                        <a href="about.html">About Us</a>
-                    </nav>
-
-                    <div class="header-cta">
-                        <div class="login-buttons">
-                            <a href="/auth/google" class="btn-secondary">
-                                <i class="fab fa-google"></i>
-                                <span>Google</span>
-                            </a>
-                            <a href="/auth/github" class="btn-primary">
-                                <i class="fab fa-github"></i>
-                                <span>GitHub</span>
-                                <span class="shine"></span>
-                            </a>
-                        </div>
-                        <a href="/dashboard" class="btn-primary" id="dashboard-btn-header">
-                            <span>Go to Dashboard</span>
-                            <i class="fas fa-arrow-right" style="margin-left: 0.5rem;"></i>
-                            <span class="shine"></span>
+                <div class="flex items-center justify-between py-4">
+                    <a href="#" class="flex items-center space-x-2 flex-shrink-0">
+                            <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto">
+                            <span class="text-2xl font-bold text-white">Zeeploy</span>
                         </a>
-                    </div>
 
-                    <button id="mobile-menu-button" aria-label="Open mobile menu">
-                        <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
-                    </button>
-                </div>
-            </div>
-            <div id="mobile-menu">
-                <a href="#features">Features</a>
-                <a href="#pricing">Pricing</a>
-                <a href="#testimonials">Testimonials</a>
-                <a href="about.html">About Us</a>
-                <div style="border-top: 1px solid #334155; margin: 0.5rem 0;"></div>
-                <div class="cta-container">
-                     <div class="login-buttons">
-                         <a href="/auth/google" class="btn-secondary">
-                             <i class="fab fa-google"></i>
-                             <span>Login with Google</span>
-                         </a>
-                         <a href="/auth/github" class="btn-primary">
-                             <i class="fab fa-github"></i>
-                             <span>Login with GitHub</span>
-                             <span class="shine"></span>
-                         </a>
-                     </div>
-                     <a href="/dashboard" class="btn-primary" id="dashboard-btn-mobile">
-                         <span>Go to Dashboard</span>
-                         <i class="fas fa-arrow-right" style="margin-left: 0.5rem;"></i>
-                         <span class="shine"></span>
-                     </a>
-                </div>
-            </div>
-        </header>
+                        <nav class="hidden md:flex items-center space-x-8 absolute left-1/2 -translate-x-1/2">
+                            <a href="#features" class="text-slate-300 hover:text-white transition">Features</a>
+                            <a href="#pricing" class="text-slate-300 hover:text-white transition">Pricing</a>
+                            <a href="#testimonials" class="text-slate-300 hover:text-white transition">Testimonials</a>
+                            <a href="about.html" class="text-slate-300 hover:text-white transition whitespace-nowrap">About Us</a>
+                        </nav>
 
-        <main>
-            <section class="hero">
-                <div class="animated-grid"></div>
-                <div class="container">
-                    <div class="hero-content">
-                        <h1 class="hero-title fade-in-up">
-                            From <span class="gradient-text">Code to Cloud</span>, Instantly.
-                        </h1>
-                        <p class="hero-subtitle fade-in-up" style="transition-delay: 0.2s;">
-                            Zeeploy is the next-gen PaaS for developers. Connect your GitHub, and we'll handle the build, deployment, and scaling. Focus on your code, not on infrastructure.
-                        </p>
-                        <div class="hero-cta fade-in-up" style="transition-delay: 0.4s;">
-                            <div class="login-buttons">
-                                <a href="/auth/google" class="btn-secondary">
-                                    <i class="fab fa-google"></i>
-                                    <span>Start with Google</span>
+                        <div class="hidden md:flex items-center space-x-4" id="header-cta-container">
+                            <div class="login-buttons flex items-center space-x-2">
+                                <a href="/auth/google" class="btn-secondary text-white font-semibold px-4 py-2 rounded-lg flex items-center justify-center">
+                                    <i class="fab fa-google mr-2"></i>
+                                    <span>Google</span>
                                 </a>
-                                <a href="/auth/github" class="btn-primary">
-                                    <i class="fab fa-github"></i>
-                                    <span>Start with GitHub</span>
+                                <a href="/auth/github" class="btn-primary text-white font-semibold px-4 py-2 rounded-lg flex items-center justify-center">
+                                    <i class="fab fa-github mr-2"></i>
+                                    <span>GitHub</span>
                                     <span class="shine"></span>
                                 </a>
                             </div>
-                             <a href="/dashboard" class="btn-primary" id="dashboard-btn-hero">
-                                 <span>Go to Dashboard</span>
-                                 <i class="fas fa-arrow-right" style="margin-left: 0.5rem;"></i>
+                            <a href="/dashboard" class="btn-primary text-white font-semibold px-5 py-2 rounded-lg hidden items-center" id="dashboard-btn-header">
+                                <span>Go to Dashboard</span>
+                                <i class="fas fa-arrow-right ml-2"></i>
+                                <span class="shine"></span>
+                            </a>
+                        </div>
+
+                        <button id="mobile-menu-button" aria-label="Open mobile menu" class="md:hidden text-white">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+                        </button>
+                    </div>
+                </div>
+                <div id="mobile-menu" class="hidden">
+                    <a href="#features" class="block text-slate-300">Features</a>
+                    <a href="#pricing" class="block text-slate-300">Pricing</a>
+                    <a href="#testimonials" class="block text-slate-300">Testimonials</a>
+                    <a href="about.html" class="block text-slate-300">About Us</a>
+                    <div class="border-t border-slate-700 my-2"></div>
+                    <div class="p-4 flex flex-col space-y-4" id="mobile-cta-container">
+                         <div class="login-buttons flex flex-col space-y-4">
+                             <a href="/auth/google" class="btn-secondary text-center text-white font-semibold px-5 py-3 rounded-lg flex items-center justify-center">
+                                 <i class="fab fa-google mr-2"></i>
+                                 <span>Login with Google</span>
+                             </a>
+                             <a href="/auth/github" class="btn-primary text-center text-white font-semibold px-5 py-3 rounded-lg flex items-center justify-center">
+                                 <i class="fab fa-github mr-2"></i>
+                                 <span>Login with GitHub</span>
                                  <span class="shine"></span>
                              </a>
-                        </div>
-
-                        <div class="tech-stack fade-in-up" style="transition-delay: 0.6s;">
-                            <h2>SUPPORTED TECH STACK</h2>
-                            <div class="logo-scroller">
-                                <div class="logo-scroller-inner">
-                                    <div><i class="fab fa-node-js" style="color: #4ADE80" title="Node.js"></i></div>
-                                    <div><i class="fab fa-python" style="color: #60A5FA" title="Python"></i></div>
-                                    <div><i class="fab fa-golang" style="color: #22D3EE" title="Go"></i></div>
-                                    <div><i class="fab fa-php" style="color: #818CF8" title="PHP"></i></div>
-                                    <div><i class="fas fa-file-code" style="color: #9CA3AF" title="Static Sites"></i></div>
-                                    <div><i class="fab fa-html5" style="color: #F97316" title="HTML5"></i></div>
-                                    <div><i class="fab fa-js-square" style="color: #FACC15" title="JavaScript"></i></div>
-                                    <!-- Duplicate for seamless scroll -->
-                                    <div><i class="fab fa-node-js" style="color: #4ADE80" title="Node.js"></i></div>
-                                    <div><i class="fab fa-python" style="color: #60A5FA" title="Python"></i></div>
-                                    <div><i class="fab fa-golang" style="color: #22D3EE" title="Go"></i></div>
-                                    <div><i class="fab fa-php" style="color: #818CF8" title="PHP"></i></div>
-                                    <div><i class="fas fa-file-code" style="color: #9CA3AF" title="Static Sites"></i></div>
-                                    <div><i class="fab fa-html5" style="color: #F97316" title="HTML5"></i></div>
-                                    <div><i class="fab fa-js-square" style="color: #FACC15" title="JavaScript"></i></div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section id="features">
-                <div class="container">
-                    <div class="section-header">
-                        <h2 class="fade-in-up">The Ultimate Developer Experience</h2>
-                        <p class="fade-in-up" style="transition-delay: 0.2s;">Everything you need to build, ship, and scale your applications with zero configuration.</p>
-                    </div>
-                    <div class="features-grid">
-                        <div class="glass-card feature-card fade-in-up">
-                            <div class="icon-wrapper" style="background-color: rgba(139, 92, 246, 0.1);">
-                                <i class="fab fa-github" style="color: #A78BFA;"></i>
-                            </div>
-                            <h3>Instant GitHub Deploys</h3>
-                            <p>Connect your repository, and we automatically build and deploy every push. Preview deployments for every branch.</p>
-                        </div>
-                        <div class="glass-card feature-card fade-in-up" style="transition-delay: 0.1s;">
-                            <div class="icon-wrapper" style="background-color: rgba(236, 72, 153, 0.1);">
-                                <i class="fas fa-rocket" style="color: #F472B6;"></i>
-                            </div>
-                            <h3>Automatic Scaling</h3>
-                            <p>Our serverless infrastructure scales with your traffic, so you're always ready for production workloads without over-provisioning.</p>
-                        </div>
-                        <div class="glass-card feature-card fade-in-up" style="transition-delay: 0.2s;">
-                             <div class="icon-wrapper" style="background-color: rgba(14, 165, 233, 0.1);">
-                                <i class="fas fa-lock" style="color: #38BDF8;"></i>
-                            </div>
-                            <h3>Custom Domains & SSL</h3>
-                            <p>Easily add your custom domain. We provide free, automated SSL certificates for every deployment to keep your site secure.</p>
-                        </div>
-                        <div class="glass-card feature-card fade-in-up" style="transition-delay: 0.3s;">
-                            <div class="icon-wrapper" style="background-color: rgba(16, 185, 129, 0.1);">
-                                <i class="fas fa-code" style="color: #34D399;"></i>
-                            </div>
-                            <h3>Environment Variables</h3>
-                            <p>Securely manage API keys, tokens, and other secrets. Easily add environment variables through our dashboard.</p>
-                        </div>
-                        <div class="glass-card feature-card fade-in-up" style="transition-delay: 0.4s;">
-                            <div class="icon-wrapper" style="background-color: rgba(245, 158, 11, 0.1);">
-                                <i class="fas fa-terminal" style="color: #FBBF24;"></i>
-                            </div>
-                            <h3>Real-time Logs</h3>
-                            <p>Stream your application's logs in real-time directly from our dashboard to debug issues and monitor performance.</p>
-                        </div>
-                        <div class="glass-card feature-card fade-in-up" style="transition-delay: 0.5s;">
-                            <div class="icon-wrapper" style="background-color: rgba(225, 29, 72, 0.1);">
-                               <i class="fas fa-cubes" style="color: #F472B6;"></i>
-                            </div>
-                            <h3>Broad Language Support</h3>
-                            <p>We offer first-class support for Node.js, Python, Go, PHP, and Static sites. You can also run any other language that works with a start command.</p>
-                        </div>
-                    </div>
-                </div>
-            </section>
-            
-            <section>
-                <div class="container">
-                    <div class="section-header">
-                        <h2 class="fade-in-up">How Zeeploy Works</h2>
-                        <p class="fade-in-up" style="transition-delay: 0.2s;">An automated, visual pipeline from your code to the world.</p>
-                    </div>
-                    <div class="how-it-works-flow fade-in-up">
-                        <div class="flow-step">
-                            <div class="icon-wrapper">
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: #A78BFA;"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6.1a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.7 2.7 5.8 5.5 6.1-.6.5-.9 1.2-.9 2.2v3.5"></path></svg>
-                            </div>
-                            <h3>1. Push to GitHub</h3>
-                            <p>Commit your code to your repository.</p>
-                        </div>
-
-                        <div class="flow-connector">
-                           <svg viewBox="0 0 100 20" preserveAspectRatio="none">
-                             <path class="pipeline-flow" d="M0 10, 100 10" stroke="currentColor" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
-                           </svg>
-                        </div>
-
-                        <div class="flow-step">
-                            <div class="icon-wrapper">
-                               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: #F472B6;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
-                            </div>
-                            <h3>2. We Build & Deploy</h3>
-                            <p>Zeeploy automatically builds and deploys it.</p>
-                        </div>
-                        
-                        <div class="flow-connector">
-                           <svg viewBox="0 0 100 20" preserveAspectRatio="none">
-                             <path class="pipeline-flow" d="M0 10, 100 10" stroke="currentColor" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
-                           </svg>
-                        </div>
-                        
-                        <div class="flow-step">
-                            <div class="icon-wrapper">
-                               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: #38BDF8;"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
-                            </div>
-                            <h3>3. App is Live</h3>
-                            <p>Your app is live on our global network.</p>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section>
-                <div class="container">
-                    <div class="code-terminal glass-card fade-in-up">
-                        <div class="terminal-header">
-                            <div class="terminal-dots">
-                                <div style="background-color: #EF4444;"></div>
-                                <div style="background-color: #FBBF24;"></div>
-                                <div style="background-color: #22C55E;"></div>
-                            </div>
-                            <p>bash -- Zeeploy</p>
-                        </div>
-                        <div class="terminal-body">
-                            <span id="terminal-output"></span><span class="cursor">&nbsp;</span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section id="testimonials">
-                <div class="container">
-                    <div class="section-header">
-                        <h2 class="fade-in-up">Loved by Developers Worldwide</h2>
-                        <p class="fade-in-up" style="transition-delay: 0.2s;">Don't just take our word for it. Here's what our users are saying.</p>
-                    </div>
-                    <div class="testimonials-grid">
-                        <div class="glass-card testimonial-card fade-in-up">
-                            <p>"Zeeploy has completely changed my workflow. I can push to GitHub and see my changes live in seconds. It's magical."</p>
-                            <div class="author">
-                                <img loading="lazy" decoding="async" src="https://i.pravatar.cc/48?u=1" alt="Avatar of Sarah D.">
-                                <div>
-                                    <p class="name">Sarah D.</p>
-                                    <p class="title">Frontend Developer</p>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="glass-card testimonial-card fade-in-up" style="transition-delay: 0.2s;">
-                            <p>"The simplicity is unmatched. I've tried other platforms, but Zeeploy's zero-config approach is a game-changer for my side projects."</p>
-                           <div class="author">
-                               <img loading="lazy" decoding="async" src="https://i.pravatar.cc/48?u=2" alt="Avatar of Mike R.">
-                               <div>
-                                   <p class="name">Mike R.</p>
-                                   <p class="title">Indie Hacker</p>
-                               </div>
-                           </div>
-                        </div>
-                        <div class="glass-card testimonial-card fade-in-up" style="transition-delay: 0.4s;">
-                             <p>"Finally, a PaaS that doesn't require a DevOps degree to use. The UI is intuitive, and the performance is fantastic."</p>
-                            <div class="author">
-                                <img loading="lazy" decoding="async" src="https://i.pravatar.cc/48?u=3" alt="Avatar of Chen W.">
-                                <div>
-                                    <p class="name">Chen W.</p>
-                                    <p class="title">Backend Engineer</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section id="pricing">
-                <div class="container">
-                    <div class="section-header">
-                        <h2 class="fade-in-up">Simple, Transparent Pricing</h2>
-                        <p class="fade-in-up" style="transition-delay: 0.2s;">Start for free, and scale as you grow. No hidden fees.</p>
-                    </div>
-                    <div class="pricing-grid">
-                        <div class="glass-card pricing-card fade-in-up">
-                            <h3>Trial</h3>
-                            <p>Perfect for personal projects and experiments.</p>
-                            <div class="price">
-                                <span class="price-amount">$0</span>
-                                <span class="price-period">/ forever</span>
-                            </div>
-                            <ul class="features">
-                                <li><i class="fas fa-check-circle"></i><span>Supports <strong>Node.js, Python, Go, PHP, Static</strong></span></li>
-                                <li><i class="fas fa-check-circle"></i>Deploy 1 Project</li>
-                                <li><i class="fas fa-check-circle"></i>GitHub Integration</li>
-                                <li><i class="fas fa-check-circle"></i>2GB Bandwidth / month</li>
-                                <li><i class="fas fa-check-circle"></i>Community Support</li>
-                            </ul>
-                            <a href="/auth/github" class="btn-secondary">Start for Free</a>
-                        </div>
-                        <div class="glass-card pricing-card popular fade-in-up" style="transition-delay: 0.2s;">
-                            <div class="popular-badge">MOST POPULAR</div>
-                            <h3>Pro</h3>
-                            <p>For production applications that need to scale.</p>
-                            <div class="price">
-                                <span class="price-amount">$3</span>
-                                <span class="price-period">/ month</span>
-                            </div>
-                            <ul class="features">
-                                <li><i class="fas fa-check-circle"></i>Everything in Trial, plus:</li>
-                                <li><i class="fas fa-check-circle"></i>Code editor</li>
-                                <li><i class="fas fa-check-circle"></i>Deploy up to 5 Projects</li>
-                                <li><i class="fas fa-check-circle"></i>Unlimited Bandwidth</li>
-                                <li><i class="fas fa-check-circle"></i>Custom Domains</li>
-                                <li><i class="fas fa-check-circle"></i>Priority Email Support</li>
-                            </ul>
-                            <a href="/auth/github" class="btn-primary">Go Pro <span class="shine"></span></a>
-                        </div>
-                    </div>
-                </div>
-            </section>
-            
-            <section>
-                <div class="container">
-                    <div class="section-header">
-                        <h2 class="fade-in-up">Blazing Fast Global Network</h2>
-                        <p class="fade-in-up" style="transition-delay: 0.2s;">Deploy your applications close to your users for the lowest latency.</p>
-                    </div>
-                    <div class="map-container fade-in-up" style="transition-delay: 0.4s;">
-                         <img loading="lazy" decoding="async" src="https://upload.wikimedia.org/wikipedia/commons/e/ec/World_map_blank_without_borders.svg" alt="World Map showing deployment locations.">
-                         <div class="map-points">
-                             <div class="map-point" style="top: 25%; left: 20%;"></div>
-                             <div class="map-point" style="top: 20%; left: 48%; animation-delay: 0.2s;"></div>
-                             <div class="map-point" style="top: 30%; left: 72%; animation-delay: 0.4s;"></div>
-                             <div class="map-point" style="top: 65%; left: 30%; animation-delay: 0.6s;"></div>
-                             <div class="map-point" style="top: 62%; left: 83%; animation-delay: 0.8s;"></div>
                          </div>
+                         <a href="/dashboard" class="btn-primary text-center text-white font-semibold px-5 py-2 rounded-lg hidden items-center justify-center" id="dashboard-btn-mobile">
+                             <span>Go to Dashboard</span>
+                             <i class="fas fa-arrow-right ml-2"></i>
+                             <span class="shine"></span>
+                         </a>
                     </div>
                 </div>
-            </section>
+            </header>
 
-            <section>
-                <div class="container">
-                    <div class="final-cta glass-card fade-in-up">
-                        <h2>Ready to Deploy?</h2>
-                        <p>Join thousands of developers who trust Zeeploy to host their applications. Create an account and deploy your first project in minutes.</p>
-                        <div class="final-cta-buttons">
-                            <div class="login-buttons">
-                                <a href="/auth/google" class="btn-secondary">
-                                    <i class="fab fa-google"></i>
-                                    <span>Start with Google</span>
-                                </a>
-                                <a href="/auth/github" class="btn-primary">
-                                    <i class="fab fa-github"></i>
-                                    <span>Start with GitHub</span>
+            <main class="pt-24 flex-grow">
+                <section class="hero-section text-center relative flex items-center justify-center">
+                    <div class="animated-grid"></div>
+                    <div class="container relative z-10">
+                        <div class="max-w-4xl mx-auto">
+                            <h1 class="text-4xl md:text-6xl lg:text-7xl font-extrabold text-white leading-tight mb-6 fade-in-up">
+                                From <span class="gradient-text">Code to Cloud</span>, Instantly.
+                            </h1>
+                            <p class="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto mb-10 fade-in-up" style="transition-delay: 0.2s;">
+                                Zeeploy is the next-gen PaaS for developers. Connect your GitHub, and we'll handle the build, deployment, and scaling. Focus on your code, not on infrastructure.
+                            </p>
+                            <div class="flex flex-col sm:flex-row justify-center items-center gap-4 fade-in-up" style="transition-delay: 0.4s;" id="hero-cta-container">
+                                <div class="login-buttons flex flex-col sm:flex-row items-center justify-center gap-4 w-full sm:w-auto">
+                                    <a href="/auth/google" class="btn-secondary w-full sm:w-auto">
+                                        <i class="fab fa-google mr-3"></i>
+                                        <span>Start with Google</span>
+                                    </a>
+                                    <a href="/auth/github" class="btn-primary w-full sm:w-auto">
+                                        <i class="fab fa-github mr-3"></i>
+                                        <span>Start with GitHub</span>
+                                        <span class="shine"></span>
+                                    </a>
+                                </div>
+                                 <a href="/dashboard" class="btn-primary w-full sm:w-auto hidden items-center justify-center" id="dashboard-btn-hero">
+                                     <span>Go to Dashboard</span>
+                                     <i class="fas fa-arrow-right ml-2"></i>
+                                     <span class="shine"></span>
+                                 </a>
+                            </div>
+
+                            <div class="mt-24 fade-in-up" style="transition-delay: 0.6s;">
+                                <h2 class="text-sm text-slate-500 font-semibold mb-6 tracking-widest">SUPPORTED TECH STACK</h2>
+                                <div class="logo-scroller">
+                                    <div class="logo-scroller-inner">
+                                        <div><i class="fab fa-node-js text-green-500" title="Node.js"></i></div>
+                                        <div><i class="fab fa-python text-blue-400" title="Python"></i></div>
+                                        <div><i class="fab fa-golang text-cyan-400" title="Go"></i></div>
+                                        <div><i class="fab fa-php text-indigo-400" title="PHP"></i></div>
+                                        <div><i class="fas fa-file-code text-gray-400" title="Static Sites"></i></div>
+                                        <div><i class="fab fa-html5 text-orange-500" title="HTML5"></i></div>
+                                        <div><i class="fab fa-js-square text-yellow-400" title="JavaScript"></i></div>
+                                        
+                                        <div><i class="fab fa-node-js text-green-500" title="Node.js"></i></div>
+                                        <div><i class="fab fa-python text-blue-400" title="Python"></i></div>
+                                        <div><i class="fab fa-golang text-cyan-400" title="Go"></i></div>
+                                        <div><i class="fab fa-php text-indigo-400" title="PHP"></i></div>
+                                        <div><i class="fas fa-file-code text-gray-400" title="Static Sites"></i></div>
+                                        <div><i class="fab fa-html5 text-orange-500" title="HTML5"></i></div>
+                                        <div><i class="fab fa-js-square text-yellow-400" title="JavaScript"></i></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="features" class="py-20">
+                    <div class="container">
+                        <div class="text-center mb-16">
+                            <h2 class="text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">The Ultimate Developer Experience</h2>
+                            <p class="text-lg text-slate-400 max-w-2xl mx-auto fade-in-up" style="transition-delay: 0.2s;">Everything you need to build, ship, and scale your applications with zero configuration.</p>
+                        </div>
+                        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                            <div class="glass-card p-8 fade-in-up">
+                                <div class="feature-icon-container bg-violet-500/10">
+                                    <i class="fab fa-github text-violet-400"></i>
+                                </div>
+                                <h3 class="text-xl font-bold text-white mb-2">Instant GitHub Deploys</h3>
+                                <p class="text-slate-400">Connect your repository, and we automatically build and deploy every push. Preview deployments for every branch.</p>
+                            </div>
+                            <div class="glass-card p-8 fade-in-up" style="transition-delay: 0.1s;">
+                                <div class="feature-icon-container bg-pink-500/10">
+                                    <i class="fas fa-rocket text-pink-400"></i>
+                                </div>
+                                <h3 class="text-xl font-bold text-white mb-2">Automatic Scaling</h3>
+                                <p class="text-slate-400">Our serverless infrastructure scales with your traffic, so you're always ready for production workloads without over-provisioning.</p>
+                            </div>
+                            <div class="glass-card p-8 fade-in-up" style="transition-delay: 0.2s;">
+                                <div class="feature-icon-container bg-sky-500/10">
+                                    <i class="fas fa-lock text-sky-400"></i>
+                                </div>
+                                <h3 class="text-xl font-bold text-white mb-2">Custom Domains & SSL</h3>
+                                <p class="text-slate-400">Easily add your custom domain. We provide free, automated SSL certificates for every deployment to keep your site secure.</p>
+                            </div>
+                            <div class="glass-card p-8 fade-in-up" style="transition-delay: 0.3s;">
+                                <div class="feature-icon-container bg-emerald-500/10">
+                                    <i class="fas fa-code text-emerald-400"></i>
+                                </div>
+                                <h3 class="text-xl font-bold text-white mb-2">Environment Variables</h3>
+                                <p class="text-slate-400">Securely manage API keys, tokens, and other secrets. Easily add environment variables through our dashboard.</p>
+                            </div>
+                            <div class="glass-card p-8 fade-in-up" style="transition-delay: 0.4s;">
+                                <div class="feature-icon-container bg-amber-500/10">
+                                    <i class="fas fa-terminal text-amber-400"></i>
+                                </div>
+                                <h3 class="text-xl font-bold text-white mb-2">Real-time Logs</h3>
+                                <p class="text-slate-400">Stream your application's logs in real-time directly from our dashboard to debug issues and monitor performance.</p>
+                            </div>
+                            <div class="glass-card p-8 fade-in-up" style="transition-delay: 0.5s;">
+                                <div class="feature-icon-container bg-rose-500/10">
+                                   <i class="fas fa-cubes text-rose-400"></i>
+                                </div>
+                                <h3 class="text-xl font-bold text-white mb-2">Broad Language Support</h3>
+                                <p class="text-slate-400">We offer first-class support for Node.js, Python, Go, PHP, and Static sites. You can also run any other language that works with a start command.</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                
+                <section class="py-20">
+                    <div class="container">
+                        <div class="text-center mb-16">
+                            <h2 class="text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">How Zeeploy Works</h2>
+                            <p class="text-lg text-slate-400 max-w-2xl mx-auto fade-in-up" style="transition-delay: 0.2s;">An automated, visual pipeline from your code to the world.</p>
+                        </div>
+                        <div class="max-w-4xl mx-auto fade-in-up">
+                            <div class="flex flex-col md:flex-row items-center justify-between space-y-8 md:space-y-0 md:space-x-8">
+                                <div class="pipeline-step">
+                                    <div class="pipeline-icon-wrapper">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="pipeline-icon text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6.1a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.7 2.7 5.8 5.5 6.1-.6.5-.9 1.2-.9 2.2v3.5"></path></svg>
+                                    </div>
+                                    <h3 class="text-xl font-bold text-white mt-4">1. Push to GitHub</h3>
+                                    <p class="text-slate-400 mt-1">Commit your code to your repository.</p>
+                                </div>
+
+                                <div class="flex-grow">
+                                   <svg class="w-full h-20 text-slate-600" viewBox="0 0 100 20" preserveAspectRatio="none">
+                                     <path class="pipeline-flow" d="M0 10, 100 10" stroke="currentColor" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+                                   </svg>
+                                </div>
+
+                                <div class="pipeline-step">
+                                    <div class="pipeline-icon-wrapper">
+                                       <svg xmlns="http://www.w3.org/2000/svg" class="pipeline-icon text-pink-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                                    </div>
+                                    <h3 class="text-xl font-bold text-white mt-4">2. We Build & Deploy</h3>
+                                    <p class="text-slate-400 mt-1">Zeeploy automatically builds and deploys it.</p>
+                                </div>
+                                
+                                <div class="flex-grow">
+                                   <svg class="w-full h-20 text-slate-600" viewBox="0 0 100 20" preserveAspectRatio="none">
+                                     <path class="pipeline-flow" d="M0 10, 100 10" stroke="currentColor" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+                                   </svg>
+                                </div>
+                                
+                                <div class="pipeline-step">
+                                    <div class="pipeline-icon-wrapper">
+                                       <svg xmlns="http://www.w3.org/2000/svg" class="pipeline-icon text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
+                                    </div>
+                                    <h3 class="text-xl font-bold text-white mt-4">3. App is Live</h3>
+                                    <p class="text-slate-400 mt-1">Your app is live on our global network.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="py-20">
+                    <div class="container">
+                        <div class="code-terminal fade-in-up glass-card">
+                            <div class="terminal-header">
+                                <div class="terminal-header-dots">
+                                    <div class="dot-red"></div>
+                                    <div class="dot-yellow"></div>
+                                    <div class="dot-green"></div>
+                                </div>
+                                <p class="terminal-title">bash -- Zeeploy</p>
+                            </div>
+                            <div class="terminal-body">
+                                <span id="terminal-output"></span><span class="cursor">&nbsp;</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="testimonials" class="py-20">
+                    <div class="container">
+                        <div class="text-center mb-16">
+                            <h2 class="text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">Loved by Developers Worldwide</h2>
+                            <p class="text-lg text-slate-400 max-w-2xl mx-auto fade-in-up" style="transition-delay: 0.2s;">Don't just take our word for it. Here's what our users are saying.</p>
+                        </div>
+                        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                            <div class="glass-card p-8 fade-in-up">
+                                <p class="text-slate-300 mb-6">"Zeeploy has completely changed my workflow. I can push to GitHub and see my changes live in seconds. It's magical."</p>
+                                <div class="flex items-center">
+                                    <img loading="lazy" decoding="async" class="testimonial-avatar" src="https://i.pravatar.cc/48?u=1" alt="Avatar of Sarah D.">
+                                    <div>
+                                        <p class="font-bold text-white">Sarah D.</p>
+                                        <p class="text-sm text-slate-400">Frontend Developer</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="glass-card p-8 fade-in-up" style="transition-delay: 0.2s;">
+                                <p class="text-slate-300 mb-6">"The simplicity is unmatched. I've tried other platforms, but Zeeploy's zero-config approach is a game-changer for my side projects."</p>
+                               <div class="flex items-center">
+                                   <img loading="lazy" decoding="async" class="testimonial-avatar" src="https://i.pravatar.cc/48?u=2" alt="Avatar of Mike R.">
+                                   <div>
+                                       <p class="font-bold text-white">Mike R.</p>
+                                       <p class="text-sm text-slate-400">Indie Hacker</p>
+                                   </div>
+                               </div>
+                            </div>
+                            <div class="glass-card p-8 fade-in-up" style="transition-delay: 0.4s;">
+                                 <p class="text-slate-300 mb-6">"Finally, a PaaS that doesn't require a DevOps degree to use. The UI is intuitive, and the performance is fantastic."</p>
+                                <div class="flex items-center">
+                                    <img loading="lazy" decoding="async" class="testimonial-avatar" src="https://i.pravatar.cc/48?u=3" alt="Avatar of Chen W.">
+                                    <div>
+                                        <p class="font-bold text-white">Chen W.</p>
+                                        <p class="text-sm text-slate-400">Backend Engineer</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="pricing" class="py-20">
+                    <div class="container">
+                        <div class="text-center mb-16">
+                            <h2 class="text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">Simple, Transparent Pricing</h2>
+                            <p class="text-lg text-slate-400 max-w-2xl mx-auto fade-in-up" style="transition-delay: 0.2s;">Start for free, and scale as you grow. No hidden fees.</p>
+                        </div>
+                        <div class="max-w-4xl mx-auto grid md:grid-cols-2 gap-8">
+                            <div class="glass-card pricing-card-trial fade-in-up">
+                                <h3 class="text-2xl font-bold text-white">Trial</h3>
+                                <p class="text-slate-400 mb-6">Perfect for personal projects and experiments.</p>
+                                <div class="my-4">
+                                    <span class="text-5xl font-extrabold text-white">$0</span>
+                                    <span class="text-slate-400">/ forever</span>
+                                </div>
+                                <ul class="pricing-features-list space-y-4 text-slate-300">
+                                    <li><i class="fas fa-check-circle"></i><span>Supports <strong>Node.js, Python, Go, PHP, Static</strong></span></li>
+                                    <li><i class="fas fa-check-circle"></i>Deploy 1 Project</li>
+                                    <li><i class="fas fa-check-circle"></i>GitHub Integration</li>
+                                    <li><i class="fas fa-check-circle"></i>2GB Bandwidth / month</li>
+                                    <li><i class="fas fa-check-circle"></i>Community Support</li>
+                                </ul>
+                                <a href="/auth/github" class="btn-secondary w-full text-center py-3">Start for Free</a>
+                            </div>
+                            <div class="relative glass-card pricing-card-pro fade-in-up" style="transition-delay: 0.2s;">
+                                <div class="pricing-popular-badge">MOST POPULAR</div>
+                                <h3 class="text-2xl font-bold text-white">Pro</h3>
+                                <p class="text-slate-400 mb-6">For production applications that need to scale.</p>
+                                <div class="my-4">
+                                    <span class="text-5xl font-extrabold text-white">$3</span>
+                                    <span class="text-slate-400">/ month</span>
+                                </div>
+                                <ul class="pricing-features-list space-y-4 text-slate-300">
+                                    <li><i class="fas fa-check-circle"></i>Everything in Trial, plus:</li>
+                                    <li><i class="fas fa-check-circle"></i>Code editor</li>
+                                    <li><i class="fas fa-check-circle"></i>Deploy up to 5 Projects</li>
+                                    <li><i class="fas fa-check-circle"></i>Unlimited Bandwidth</li>
+                                    <li><i class="fas fa-check-circle"></i>Custom Domains</li>
+                                    <li><i class="fas fa-check-circle"></i>Priority Email Support</li>
+                                </ul>
+                                <a href="/auth/github" class="btn-primary w-full text-center py-3">Go Pro <span class="shine"></span></a>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                
+                <section class="py-20">
+                    <div class="container">
+                        <div class="text-center mb-16">
+                            <h2 class="text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">Blazing Fast Global Network</h2>
+                            <p class="text-lg text-slate-400 max-w-2xl mx-auto fade-in-up" style="transition-delay: 0.2s;">Deploy your applications close to your users for the lowest latency.</p>
+                        </div>
+                        <div class="world-map-container fade-in-up" style="transition-delay: 0.4s;">
+                             <img loading="lazy" decoding="async" src="https://upload.wikimedia.org/wikipedia/commons/e/ec/World_map_blank_without_borders.svg" class="world-map-img" alt="World Map showing deployment locations.">
+                             <div class="map-points-overlay">
+                                 <div class="map-point" style="top: 25%; left: 20%;"></div>
+                                 <div class="map-point" style="top: 20%; left: 48%; animation-delay: 0.2s;"></div>
+                                 <div class="map-point" style="top: 30%; left: 72%; animation-delay: 0.4s;"></div>
+                                  <div class="map-point" style="top: 65%; left: 30%; animation-delay: 0.6s;"></div>
+                                 <div class="map-point" style="top: 62%; left: 83%; animation-delay: 0.8s;"></div>
+                             </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="py-20">
+                    <div class="container">
+                        <div class="glass-card relative rounded-2xl p-12 text-center overflow-hidden fade-in-up final-cta">
+                            <h2 class="text-3xl md:text-4xl font-bold text-white mb-4">Ready to Deploy?</h2>
+                            <p class="text-lg text-slate-400 max-w-2xl mx-auto mb-8">Join thousands of developers who trust Zeeploy to host their applications. Create an account and deploy your first project in minutes.</p>
+                            <div id="final-cta-container">
+                                <div class="login-buttons flex flex-col sm:flex-row items-center justify-center gap-4">
+                                    <a href="/auth/google" class="btn-secondary flex items-center justify-center">
+                                        <i class="fab fa-google mr-3"></i>
+                                        <span>Start with Google</span>
+                                    </a>
+                                    <a href="/auth/github" class="btn-primary flex items-center justify-center">
+                                        <i class="fab fa-github mr-3"></i>
+                                        <span>Start with GitHub</span>
+                                        <span class="shine"></span>
+                                    </a>
+                                </div>
+                                <a href="/dashboard" class="btn-primary hidden items-center" id="dashboard-btn-final">
+                                    <span>Go to Dashboard</span>
+                                    <i class="fas fa-arrow-right ml-2"></i>
                                     <span class="shine"></span>
                                 </a>
                             </div>
-                            <a href="/dashboard" class="btn-primary" id="dashboard-btn-final">
-                                <span>Go to Dashboard</span>
-                                <i class="fas fa-arrow-right" style="margin-left: 0.5rem;"></i>
-                                <span class="shine"></span>
-                            </a>
                         </div>
                     </div>
-                </div>
-            </section>
-        </main>
+                </section>
 
-        <footer>
-            <div class="container footer-content">
-                <div class="footer-grid">
-                    <div class="footer-about">
-                         <a href="#" class="logo">
-                             <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo">
-                             <span>Zeeploy</span>
-                         </a>
-                         <p>The easiest way to go from code to cloud.</p>
+            </main>
+
+            <footer class="bg-transparent border-t border-slate-800">
+                <div class="container py-12">
+                    <div class="footer-grid">
+                        <div class="mb-8 md:mb-0">
+                             <a href="#" class="flex items-center space-x-2 mb-4">
+                                 <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto">
+                                 <span class="text-2xl font-bold text-white">Zeeploy</span>
+                             </a>
+                             <p class="text-slate-400">The easiest way to go from code to cloud.</p>
+                        </div>
+                        <div>
+                            <h3 class="font-semibold text-white mb-4">Product</h3>
+                            <ul class="space-y-3" style="list-style: none; padding: 0;">
+                                <li><a href="#features" class="text-slate-400 hover:text-white">Features</a></li>
+                                <li><a href="#pricing" class="text-slate-400 hover:text-white">Pricing</a></li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h3 class="font-semibold text-white mb-4">Resources</h3>
+                            <ul class="space-y-3" style="list-style: none; padding: 0;">
+                                <li><a href="/dashboard" class="text-slate-400 hover:text-white">Support</a></li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h3 class="font-semibold text-white mb-4">Company</h3>
+                            <ul class="space-y-3" style="list-style: none; padding: 0;">
+                                <li><a href="about.html" class="text-slate-400 hover:text-white">About Us</a></li>
+                                <li><a href="https.t.me/aminulzisan" class="text-slate-400 hover:text-white">Contact</a></li>
+                            </ul>
+                        </div>
                     </div>
-                    <div class="footer-links">
-                        <h3>Product</h3>
-                        <ul>
-                            <li><a href="#features">Features</a></li>
-                            <li><a href="#pricing">Pricing</a></li>
-                        </ul>
-                    </div>
-                    <div class="footer-links">
-                        <h3>Resources</h3>
-                        <ul>
-                            <li><a href="/dashboard">Support</a></li>
-                        </ul>
-                    </div>
-                    <div class="footer-links">
-                        <h3>Company</h3>
-                        <ul>
-                            <li><a href="about.html">About Us</a></li>
-                            <li><a href="https://t.me/aminulzisan">Contact</a></li>
-                        </ul>
+                    <div class="mt-12 border-t border-slate-800 pt-8 text-center text-slate-500">
+                        <p>&copy; 2025 Zeeploy. All rights reserved.</p>
                     </div>
                 </div>
-                <div class="footer-bottom">
-                    <p>&copy; 2025 Zeeploy. All rights reserved.</p>
-                </div>
-            </div>
-        </footer>
+            </footer>
+        </div>
     </div>
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
+            // BEST PRACTICES FIX: Handle 401 error gracefully without logging to console
             const checkAuthStatus = async () => {
                 try {
                     const response = await fetch('/api/user');
@@ -779,7 +1167,10 @@
                         if (user && user.username) {
                             updateUIsForLoggedInUser();
                         }
-                    } else if (response.status !== 401) {
+                    } else if (response.status === 401) {
+                        // This is an expected status for logged-out users, do nothing.
+                    } else {
+                        // Log other unexpected errors
                         console.error('Error checking auth status:', response.statusText);
                     }
                 } catch (error) {
@@ -788,20 +1179,20 @@
             };
 
             const updateUIsForLoggedInUser = () => {
-                document.querySelectorAll('.login-buttons').forEach(el => el.style.display = 'none');
-                document.getElementById('dashboard-btn-header').style.display = 'flex';
-                document.getElementById('dashboard-btn-mobile').style.display = 'flex';
-                document.getElementById('dashboard-btn-hero').style.display = 'flex';
-                document.getElementById('dashboard-btn-final').style.display = 'flex';
+                document.querySelectorAll('.login-buttons').forEach(el => el.classList.add('hidden'));
+                document.getElementById('dashboard-btn-header').classList.remove('hidden');
+                document.getElementById('dashboard-btn-mobile').classList.remove('hidden');
+                document.getElementById('dashboard-btn-hero').classList.remove('hidden');
+                document.getElementById('dashboard-btn-final').classList.remove('hidden');
             };
             
             checkAuthStatus();
 
             const mobileMenuButton = document.getElementById('mobile-menu-button');
             const mobileMenu = document.getElementById('mobile-menu');
+
             mobileMenuButton.addEventListener('click', () => {
-                const isHidden = mobileMenu.style.display === 'none' || mobileMenu.style.display === '';
-                mobileMenu.style.display = isHidden ? 'block' : 'none';
+                mobileMenu.classList.toggle('hidden');
             });
 
             const header = document.getElementById('header');
@@ -819,18 +1210,24 @@
                         entry.target.classList.add('visible');
                     }
                 });
-            }, { threshold: 0.1 });
+            }, {
+                threshold: 0.1
+            });
 
-            document.querySelectorAll('.fade-in-up').forEach(el => observer.observe(el));
+            const fadeUpElements = document.querySelectorAll('.fade-in-up');
+            fadeUpElements.forEach(el => observer.observe(el));
             
             document.querySelectorAll('.glass-card').forEach(card => {
                 card.addEventListener('mousemove', e => {
                     const rect = card.getBoundingClientRect();
-                    card.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
-                    card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    card.style.setProperty('--mouse-x', `${x}px`);
+                    card.style.setProperty('--mouse-y', `${y}px`);
                 });
             });
             
+            // PERFORMANCE FIX: Delay heavy terminal animation to reduce TBT
             setTimeout(() => {
                 const terminalOutput = document.getElementById('terminal-output');
                 const codeTerminal = document.querySelector('.code-terminal');
@@ -853,8 +1250,11 @@
                     if (lineIndex >= linesToType.length || !terminalOutput) return;
 
                     const line = linesToType[lineIndex];
+                    
                     let lineWrapper = document.createElement('div');
-                    if(line.className) lineWrapper.className = line.className;
+                    if(line.className) {
+                        lineWrapper.className = line.className;
+                    }
 
                     if (line.prompt) {
                         let prompt = document.createElement('span');
@@ -892,7 +1292,7 @@
                 if (codeTerminal) {
                     terminalObserver.observe(codeTerminal);
                 }
-            }, 2500);
+            }, 2500); // Delay execution by 2.5 seconds
         });
     </script>
 </body>
