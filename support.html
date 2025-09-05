@@ -323,7 +323,7 @@
  							console.error(`Polling for ticket ${id} failed. Stopping poll.`, e);
  							clearInterval(ticketDetailPoller);
  						}
- 					}, 5000); // Poll every 5 seconds
+ 					}, 2000); // Poll every 5 seconds
  				} catch (e) { 
  					console.error("Failed to load ticket details", e); 
  				} 
@@ -420,7 +420,7 @@
  					await refreshTicketList(true); // Initial load
 
  					// Start polling for ticket list updates
- 					ticketListPoller = setInterval(refreshTicketList, 7000);
+ 					ticketListPoller = setInterval(refreshTicketList, 3000);
 
  				} catch (e) { 
  					window.location.href = '/'; 
