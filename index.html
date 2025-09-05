@@ -12,6 +12,13 @@
     <link rel="canonical" href="https://zeeploy.xyz">
 
     <link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png">
+    
+    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap"></noscript>
+    
+    <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
+
 
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-32DRYFQ0YB"></script>
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2267929291690518"
@@ -57,13 +64,6 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
     
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Fira+Code&display=swap" rel="stylesheet">
-
     <style>
         :root {
             --background-start-rgb: 10, 10, 10;
@@ -372,7 +372,7 @@
                 <!-- NAVBAR STYLING FIX: Restructured for better spacing -->
                 <div class="flex items-center justify-between">
                     <!-- Logo (Left) -->
-                    <a href="#" class="flex items-center space-x-2 flex-shrink-0">
+                    <a href="#" class="flex items-center space-x-2 flex-shrink-0" aria-label="Zeeploy Home">
                         <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto">
                         <span class="text-2xl font-bold text-white">Zeeploy</span>
                     </a>
@@ -388,11 +388,11 @@
                     <!-- CTAs (Right for Desktop) -->
                     <div class="hidden md:flex items-center space-x-4" id="header-cta-container">
                         <div class="login-buttons flex items-center space-x-2">
-                            <a href="/auth/google" class="btn-secondary text-white font-semibold px-4 py-2 rounded-lg flex items-center justify-center">
+                            <a href="/auth/google" class="btn-secondary text-white font-semibold px-4 py-2 rounded-lg flex items-center justify-center" aria-label="Login with Google">
                                 <i class="fab fa-google mr-2"></i>
                                 <span>Google</span>
                             </a>
-                            <a href="/auth/github" class="btn-primary text-white font-semibold px-4 py-2 rounded-lg flex items-center justify-center">
+                            <a href="/auth/github" class="btn-primary text-white font-semibold px-4 py-2 rounded-lg flex items-center justify-center" aria-label="Login with Github">
                                 <i class="fab fa-github mr-2"></i>
                                 <span>GitHub</span>
                                 <span class="shine"></span>
@@ -406,7 +406,7 @@
                     </div>
 
                     <!-- Mobile Menu Button (Right for Mobile) -->
-                    <button id="mobile-menu-button" class="md:hidden text-white">
+                    <button id="mobile-menu-button" class="md:hidden text-white" aria-label="Open mobile menu">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
                     </button>
                 </div>
@@ -419,11 +419,11 @@
                 <div class="border-t border-slate-700 my-2"></div>
                 <div class="p-4 flex flex-col space-y-4" id="mobile-cta-container">
                      <div class="login-buttons flex flex-col space-y-4">
-                         <a href="/auth/google" class="btn-secondary text-center text-white font-semibold px-5 py-3 rounded-lg flex items-center justify-center">
+                         <a href="/auth/google" class="btn-secondary text-center text-white font-semibold px-5 py-3 rounded-lg flex items-center justify-center" aria-label="Login with Google">
                              <i class="fab fa-google mr-2"></i>
                              <span>Login with Google</span>
                          </a>
-                         <a href="/auth/github" class="btn-primary text-center text-white font-semibold px-5 py-3 rounded-lg flex items-center justify-center">
+                         <a href="/auth/github" class="btn-primary text-center text-white font-semibold px-5 py-3 rounded-lg flex items-center justify-center" aria-label="Login with Github">
                              <i class="fab fa-github mr-2"></i>
                              <span>Login with GitHub</span>
                              <span class="shine"></span>
@@ -451,11 +451,11 @@
                         </p>
                         <div class="flex flex-col sm:flex-row justify-center items-center gap-4 fade-in-up" style="transition-delay: 0.4s;" id="hero-cta-container">
                             <div class="login-buttons flex flex-col sm:flex-row items-center justify-center gap-4 w-full sm:w-auto">
-                                <a href="/auth/google" class="btn-secondary w-full sm:w-auto text-white font-bold px-6 py-3 sm:px-8 sm:py-4 rounded-xl text-base sm:text-lg flex items-center justify-center">
+                                <a href="/auth/google" class="btn-secondary w-full sm:w-auto text-white font-bold px-6 py-3 sm:px-8 sm:py-4 rounded-xl text-base sm:text-lg flex items-center justify-center" aria-label="Start with Google">
                                     <i class="fab fa-google mr-3"></i>
                                     <span>Start with Google</span>
                                 </a>
-                                <a href="/auth/github" class="btn-primary w-full sm:w-auto text-white font-bold px-6 py-3 sm:px-8 sm:py-4 rounded-xl text-base sm:text-lg flex items-center justify-center">
+                                <a href="/auth/github" class="btn-primary w-full sm:w-auto text-white font-bold px-6 py-3 sm:px-8 sm:py-4 rounded-xl text-base sm:text-lg flex items-center justify-center" aria-label="Start with Github">
                                     <i class="fab fa-github mr-3"></i>
                                     <span>Start with GitHub</span>
                                     <span class="shine"></span>
@@ -469,7 +469,7 @@
                         </div>
 
                         <div class="mt-24 fade-in-up" style="transition-delay: 0.6s;">
-                            <p class="text-sm text-slate-500 font-semibold mb-6 tracking-widest">SUPPORTED TECH STACK</p>
+                            <h2 class="text-sm text-slate-500 font-semibold mb-6 tracking-widest">SUPPORTED TECH STACK</h2>
                             <div class="logo-scroller">
                                 <div class="logo-scroller-inner">
                                     <!-- First set of logos -->
@@ -630,7 +630,7 @@
                         <div class="glass-card p-8 rounded-2xl fade-in-up">
                             <p class="text-slate-300 mb-6">"Zeeploy has completely changed my workflow. I can push to GitHub and see my changes live in seconds. It's magical."</p>
                             <div class="flex items-center">
-                                <img class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=1" alt="Avatar">
+                                <img class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=1" alt="Avatar of Sarah D.">
                                 <div>
                                     <p class="font-bold text-white">Sarah D.</p>
                                     <p class="text-sm text-slate-400">Frontend Developer</p>
@@ -640,7 +640,7 @@
                         <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.2s;">
                             <p class="text-slate-300 mb-6">"The simplicity is unmatched. I've tried other platforms, but Zeeploy's zero-config approach is a game-changer for my side projects."</p>
                            <div class="flex items-center">
-                               <img class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=2" alt="Avatar">
+                               <img class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=2" alt="Avatar of Mike R.">
                                <div>
                                    <p class="font-bold text-white">Mike R.</p>
                                    <p class="text-sm text-slate-400">Indie Hacker</p>
@@ -650,7 +650,7 @@
                         <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.4s;">
                              <p class="text-slate-300 mb-6">"Finally, a PaaS that doesn't require a DevOps degree to use. The UI is intuitive, and the performance is fantastic."</p>
                             <div class="flex items-center">
-                                <img class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=3" alt="Avatar">
+                                <img class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=3" alt="Avatar of Chen W.">
                                 <div>
                                     <p class="font-bold text-white">Chen W.</p>
                                     <p class="text-sm text-slate-400">Backend Engineer</p>
@@ -682,7 +682,7 @@
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>2GB Bandwidth / month</li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Community Support</li>
                             </ul>
-                            <a href="/auth/github" class="btn-secondary w-full text-center text-white font-semibold py-3 rounded-lg">Start for Free</a>
+                            <a href="/auth/github" class="btn-secondary w-full text-center text-white font-semibold py-3 rounded-lg" aria-label="Start for Free">Start for Free</a>
                         </div>
                         <div class="relative glass-card p-8 rounded-2xl flex flex-col border-violet-500 fade-in-up" style="transition-delay: 0.2s;">
                             <div class="absolute top-0 right-8 -translate-y-1/2 bg-violet-500 text-white text-sm font-bold px-3 py-1 rounded-full">MOST POPULAR</div>
@@ -700,7 +700,7 @@
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Custom Domains</li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Priority Email Support</li>
                             </ul>
-                            <a href="/auth/github" class="btn-primary w-full text-center text-white font-semibold py-3 rounded-lg">Go Pro <span class="shine"></span></a>
+                            <a href="/auth/github" class="btn-primary w-full text-center text-white font-semibold py-3 rounded-lg" aria-label="Go Pro">Go Pro <span class="shine"></span></a>
                         </div>
                     </div>
                 </div>
@@ -737,11 +737,11 @@
                         <p class="text-lg text-slate-400 max-w-2xl mx-auto mb-8">Join thousands of developers who trust Zeeploy to host their applications. Create an account and deploy your first project in minutes.</p>
                         <div id="final-cta-container">
                             <div class="login-buttons flex flex-col sm:flex-row items-center justify-center gap-4">
-                                <a href="/auth/google" class="btn-secondary text-white font-bold px-8 py-4 rounded-xl text-lg flex items-center justify-center">
+                                <a href="/auth/google" class="btn-secondary text-white font-bold px-8 py-4 rounded-xl text-lg flex items-center justify-center" aria-label="Start with Google">
                                     <i class="fab fa-google mr-3"></i>
                                     <span>Start with Google</span>
                                 </a>
-                                <a href="/auth/github" class="btn-primary text-white font-bold px-8 py-4 rounded-xl text-lg flex items-center justify-center">
+                                <a href="/auth/github" class="btn-primary text-white font-bold px-8 py-4 rounded-xl text-lg flex items-center justify-center" aria-label="Start with Github">
                                     <i class="fab fa-github mr-3"></i>
                                     <span>Start with GitHub</span>
                                     <span class="shine"></span>
@@ -763,7 +763,7 @@
             <div class="container mx-auto px-6 py-12">
                 <div class="grid md:grid-cols-4 gap-8">
                     <div class="col-span-4 md:col-span-1 mb-8 md:mb-0">
-                         <a href="#" class="flex items-center space-x-2 mb-4">
+                         <a href="#" class="flex items-center space-x-2 mb-4" aria-label="Zeeploy Home">
                              <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto">
                              <span class="text-2xl font-bold text-white">Zeeploy</span>
                          </a>
@@ -797,7 +797,7 @@
         </footer>
     </div>
 
-    <script>
+    <script defer>
         document.addEventListener('DOMContentLoaded', () => {
             const checkAuthStatus = async () => {
                 try {
