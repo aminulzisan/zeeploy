@@ -466,10 +466,10 @@
         .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
         .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
         .p-4 { padding: 1rem; }
-        .p-8 { padding: 2rem; }
-        .p-12 { padding: 3rem; }
+        .p-8 { padding: 1.5rem; }
+        .p-12 { padding: 2rem; }
         .pt-24 { padding-top: 6rem; }
-        .py-20 { padding-top: 5rem; padding-bottom: 5rem; }
+        .py-20 { padding-top: 3.5rem; padding-bottom: 3.5rem; }
         .mb-2 { margin-bottom: 0.5rem; }
         .mb-4 { margin-bottom: 1rem; }
         .mb-6 { margin-bottom: 1.5rem; }
@@ -516,6 +516,9 @@
         }
 
         @media (min-width: 768px) { /* md */
+            .p-8 { padding: 2rem; }
+            .p-12 { padding: 3rem; }
+            .py-20 { padding-top: 5rem; padding-bottom: 5rem; }
             .md\:hidden { display: none; }
             .md\:flex { display: flex; }
             .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -561,14 +564,34 @@
         }
 
         .hero-section {
-            height: 90vh;
+            min-height: 80vh;
+            height: auto;
             padding-top: 5rem;
             padding-bottom: 5rem;
         }
+        .hero-section h1 {
+            font-size: 2.5rem;
+            line-height: 1.2;
+        }
+        .hero-section p {
+            font-size: 1rem;
+        }
         @media (min-width: 768px) {
             .hero-section {
+                min-height: 90vh;
                 padding-top: 8rem;
                 padding-bottom: 8rem;
+            }
+            .hero-section h1 {
+                font-size: 3.75rem;
+            }
+             .hero-section p {
+                font-size: 1.125rem;
+            }
+        }
+        @media (min-width: 1024px) {
+             .hero-section h1 {
+                font-size: 4.5rem;
             }
         }
         .hero-section .btn-secondary {
@@ -598,11 +621,11 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            margin-left: 1.5rem;
-            margin-right: 1.5rem;
+            margin-left: 1.25rem;
+            margin-right: 1.25rem;
         }
         .logo-scroller-inner > div i {
-            font-size: 1.875rem; /* text-3xl */
+            font-size: 1.75rem; /* text-3xl */
         }
         @media(min-width: 768px) {
             .logo-scroller-inner > div {
@@ -653,6 +676,15 @@
         }
         .pipeline-icon {
             width: 4rem; height: 4rem;
+        }
+
+        .pipeline-connector {
+            display: none;
+        }
+        @media (min-width: 768px) {
+            .pipeline-connector {
+                display: block;
+            }
         }
 
         .testimonial-avatar {
@@ -933,7 +965,7 @@
                                     <p class="text-slate-400 mt-1">Commit your code to your repository.</p>
                                 </div>
 
-                                <div class="flex-grow">
+                                <div class="flex-grow pipeline-connector">
                                    <svg class="w-full h-20 text-slate-600" viewBox="0 0 100 20" preserveAspectRatio="none">
                                      <path class="pipeline-flow" d="M0 10, 100 10" stroke="currentColor" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
                                    </svg>
@@ -947,7 +979,7 @@
                                     <p class="text-slate-400 mt-1">Zeeploy automatically builds and deploys it.</p>
                                 </div>
                                 
-                                <div class="flex-grow">
+                                <div class="flex-grow pipeline-connector">
                                    <svg class="w-full h-20 text-slate-600" viewBox="0 0 100 20" preserveAspectRatio="none">
                                      <path class="pipeline-flow" d="M0 10, 100 10" stroke="currentColor" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
                                    </svg>
@@ -1297,4 +1329,5 @@
     </script>
 </body>
 </html>
+
 
