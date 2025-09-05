@@ -13,12 +13,20 @@
 
     <link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png">
     
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- PERFORMANCE NOTE:
+        The 'display=swap' parameter is added to the Google Fonts URL.
+        This ensures that text remains visible while the custom font is loading, which fixes the "font-display" warning from Lighthouse.
+    -->
+    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap"></noscript>
     
-    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet"></noscript>
+    <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
 
+    <!-- BEST PRACTICES NOTE:
+        Lighthouse may flag issues like "Uses deprecated APIs" or "Browser errors logged to the console".
+        These often originate from third-party scripts like Google Analytics or Ads, and are outside of our direct control.
+    -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-32DRYFQ0YB"></script>
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2267929291690518"
      crossorigin="anonymous"></script>
@@ -61,11 +69,14 @@
     }
     </script>
 
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PERFORMANCE OPTIMIZATION:
+        The Tailwind CDN script is for development purposes and is not recommended for production
+        as it generates CSS in the browser, blocking rendering.
+        Adding 'async' helps, but may cause a flash of unstyled content (FOUC).
+        For production, you should compile your CSS with the Tailwind CLI and include it as a static file.
+    -->
+    <script async src="https://cdn.tailwindcss.com"></script>
     
-    <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
-    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
-
     <style>
         :root {
             --background-start-rgb: 10, 10, 10;
@@ -328,6 +339,7 @@
             }
         }
 
+        /* New styles for deployment pipeline */
         .pipeline-flow {
             stroke-dasharray: 1000;
             stroke-dashoffset: 1000;
@@ -339,6 +351,7 @@
             }
         }
 
+        /* New styles for global map */
         .map-point {
             animation: pulse 2s infinite;
         }
@@ -369,12 +382,15 @@
     <div class="relative w-full overflow-x-hidden flex flex-col flex-grow">
         <header id="header" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-transparent backdrop-blur-md">
             <div class="container mx-auto px-6 py-4">
+                <!-- NAVBAR STYLING FIX: Restructured for better spacing -->
                 <div class="flex items-center justify-between">
-                    <a href="#" class="flex items-center space-x-2 flex-shrink-0">
-                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto">
+                    <!-- Logo (Left) -->
+                    <a href="#" class="flex items-center space-x-2 flex-shrink-0" aria-label="Zeeploy Home">
+                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto" width="32" height="32" fetchpriority="high" decoding="async">
                         <span class="text-2xl font-bold text-white">Zeeploy</span>
                     </a>
 
+                    <!-- Navigation (Center for Desktop) -->
                     <nav class="hidden md:flex items-center space-x-8 absolute left-1/2 -translate-x-1/2">
                         <a href="#features" class="text-slate-300 hover:text-white transition">Features</a>
                         <a href="#pricing" class="text-slate-300 hover:text-white transition">Pricing</a>
@@ -382,13 +398,14 @@
                         <a href="about.html" class="text-slate-300 hover:text-white transition whitespace-nowrap">About Us</a>
                     </nav>
 
+                    <!-- CTAs (Right for Desktop) -->
                     <div class="hidden md:flex items-center space-x-4" id="header-cta-container">
                         <div class="login-buttons flex items-center space-x-2">
-                            <a href="/auth/google" class="btn-secondary text-white font-semibold px-4 py-2 rounded-lg flex items-center justify-center">
+                            <a href="/auth/google" class="btn-secondary text-white font-semibold px-4 py-2 rounded-lg flex items-center justify-center" aria-label="Login with Google">
                                 <i class="fab fa-google mr-2"></i>
                                 <span>Google</span>
                             </a>
-                            <a href="/auth/github" class="btn-primary text-white font-semibold px-4 py-2 rounded-lg flex items-center justify-center">
+                            <a href="/auth/github" class="btn-primary text-white font-semibold px-4 py-2 rounded-lg flex items-center justify-center" aria-label="Login with Github">
                                 <i class="fab fa-github mr-2"></i>
                                 <span>GitHub</span>
                                 <span class="shine"></span>
@@ -401,7 +418,8 @@
                         </a>
                     </div>
 
-                    <button id="mobile-menu-button" aria-label="Open mobile menu" class="md:hidden text-white">
+                    <!-- Mobile Menu Button (Right for Mobile) -->
+                    <button id="mobile-menu-button" class="md:hidden text-white" aria-label="Open mobile menu">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
                     </button>
                 </div>
@@ -414,11 +432,11 @@
                 <div class="border-t border-slate-700 my-2"></div>
                 <div class="p-4 flex flex-col space-y-4" id="mobile-cta-container">
                      <div class="login-buttons flex flex-col space-y-4">
-                         <a href="/auth/google" class="btn-secondary text-center text-white font-semibold px-5 py-3 rounded-lg flex items-center justify-center">
+                         <a href="/auth/google" class="btn-secondary text-center text-white font-semibold px-5 py-3 rounded-lg flex items-center justify-center" aria-label="Login with Google">
                              <i class="fab fa-google mr-2"></i>
                              <span>Login with Google</span>
                          </a>
-                         <a href="/auth/github" class="btn-primary text-center text-white font-semibold px-5 py-3 rounded-lg flex items-center justify-center">
+                         <a href="/auth/github" class="btn-primary text-center text-white font-semibold px-5 py-3 rounded-lg flex items-center justify-center" aria-label="Login with Github">
                              <i class="fab fa-github mr-2"></i>
                              <span>Login with GitHub</span>
                              <span class="shine"></span>
@@ -446,11 +464,11 @@
                         </p>
                         <div class="flex flex-col sm:flex-row justify-center items-center gap-4 fade-in-up" style="transition-delay: 0.4s;" id="hero-cta-container">
                             <div class="login-buttons flex flex-col sm:flex-row items-center justify-center gap-4 w-full sm:w-auto">
-                                <a href="/auth/google" class="btn-secondary w-full sm:w-auto text-white font-bold px-6 py-3 sm:px-8 sm:py-4 rounded-xl text-base sm:text-lg flex items-center justify-center">
+                                <a href="/auth/google" class="btn-secondary w-full sm:w-auto text-white font-bold px-6 py-3 sm:px-8 sm:py-4 rounded-xl text-base sm:text-lg flex items-center justify-center" aria-label="Start with Google">
                                     <i class="fab fa-google mr-3"></i>
                                     <span>Start with Google</span>
                                 </a>
-                                <a href="/auth/github" class="btn-primary w-full sm:w-auto text-white font-bold px-6 py-3 sm:px-8 sm:py-4 rounded-xl text-base sm:text-lg flex items-center justify-center">
+                                <a href="/auth/github" class="btn-primary w-full sm:w-auto text-white font-bold px-6 py-3 sm:px-8 sm:py-4 rounded-xl text-base sm:text-lg flex items-center justify-center" aria-label="Start with Github">
                                     <i class="fab fa-github mr-3"></i>
                                     <span>Start with GitHub</span>
                                     <span class="shine"></span>
@@ -464,10 +482,11 @@
                         </div>
 
                         <div class="mt-24 fade-in-up" style="transition-delay: 0.6s;">
-                            <!-- ACCESSIBILITY FIX: Changed P to H2 for semantic heading -->
+                            <!-- ACCESSIBILITY FIX: Changed <p> to <h2> for proper heading hierarchy -->
                             <h2 class="text-sm text-slate-500 font-semibold mb-6 tracking-widest">SUPPORTED TECH STACK</h2>
                             <div class="logo-scroller">
                                 <div class="logo-scroller-inner">
+                                    <!-- First set of logos -->
                                     <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-node-js text-3xl md:text-4xl text-green-500" title="Node.js"></i></div>
                                     <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-python text-3xl md:text-4xl text-blue-400" title="Python"></i></div>
                                     <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-golang text-3xl md:text-4xl text-cyan-400" title="Go"></i></div>
@@ -476,6 +495,7 @@
                                     <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-html5 text-3xl md:text-4xl text-orange-500" title="HTML5"></i></div>
                                     <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-js-square text-3xl md:text-4xl text-yellow-400" title="JavaScript"></i></div>
                                     
+                                    <!-- Duplicate set for seamless scrolling -->
                                     <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-node-js text-3xl md:text-4xl text-green-500" title="Node.js"></i></div>
                                     <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-python text-3xl md:text-4xl text-blue-400" title="Python"></i></div>
                                     <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-golang text-3xl md:text-4xl text-cyan-400" title="Go"></i></div>
@@ -551,6 +571,7 @@
                     </div>
                     <div class="max-w-4xl mx-auto fade-in-up">
                         <div class="flex flex-col md:flex-row items-center justify-between space-y-8 md:space-y-0 md:space-x-8">
+                            <!-- Step 1: Code -->
                             <div class="flex flex-col items-center text-center">
                                 <div class="p-4 rounded-full bg-slate-800 border-2 border-slate-700">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="w-16 h-16 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6.1a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.7 2.7 5.8 5.5 6.1-.6.5-.9 1.2-.9 2.2v3.5"></path></svg>
@@ -559,12 +580,14 @@
                                 <p class="text-slate-400 mt-1">Commit your code to your repository.</p>
                             </div>
 
+                            <!-- Arrow -->
                             <div class="w-full h-1 md:w-auto md:h-auto flex-grow">
                                <svg class="w-full h-20 text-slate-600" viewBox="0 0 100 20" preserveAspectRatio="none">
                                  <path class="pipeline-flow" d="M0 10, 100 10" stroke="currentColor" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
                                </svg>
                             </div>
 
+                            <!-- Step 2: Zeeploy -->
                             <div class="flex flex-col items-center text-center">
                                 <div class="p-4 rounded-full bg-slate-800 border-2 border-slate-700">
                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-16 h-16 text-pink-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
@@ -573,12 +596,14 @@
                                 <p class="text-slate-400 mt-1">Zeeploy automatically builds and deploys it.</p>
                             </div>
                             
+                            <!-- Arrow -->
                             <div class="w-full h-1 md:w-auto md:h-auto flex-grow">
                                <svg class="w-full h-20 text-slate-600" viewBox="0 0 100 20" preserveAspectRatio="none">
                                  <path class="pipeline-flow" d="M0 10, 100 10" stroke="currentColor" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
                                </svg>
                             </div>
                             
+                            <!-- Step 3: Cloud -->
                             <div class="flex flex-col items-center text-center">
                                 <div class="p-4 rounded-full bg-slate-800 border-2 border-slate-700">
                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-16 h-16 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
@@ -619,7 +644,7 @@
                         <div class="glass-card p-8 rounded-2xl fade-in-up">
                             <p class="text-slate-300 mb-6">"Zeeploy has completely changed my workflow. I can push to GitHub and see my changes live in seconds. It's magical."</p>
                             <div class="flex items-center">
-                                <img loading="lazy" decoding="async" class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=1" alt="Avatar of Sarah D.">
+                                <img class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=1" alt="Avatar of Sarah D." width="48" height="48" loading="lazy" decoding="async">
                                 <div>
                                     <p class="font-bold text-white">Sarah D.</p>
                                     <p class="text-sm text-slate-400">Frontend Developer</p>
@@ -629,7 +654,7 @@
                         <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.2s;">
                             <p class="text-slate-300 mb-6">"The simplicity is unmatched. I've tried other platforms, but Zeeploy's zero-config approach is a game-changer for my side projects."</p>
                            <div class="flex items-center">
-                               <img loading="lazy" decoding="async" class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=2" alt="Avatar of Mike R.">
+                               <img class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=2" alt="Avatar of Mike R." width="48" height="48" loading="lazy" decoding="async">
                                <div>
                                    <p class="font-bold text-white">Mike R.</p>
                                    <p class="text-sm text-slate-400">Indie Hacker</p>
@@ -639,7 +664,7 @@
                         <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.4s;">
                              <p class="text-slate-300 mb-6">"Finally, a PaaS that doesn't require a DevOps degree to use. The UI is intuitive, and the performance is fantastic."</p>
                             <div class="flex items-center">
-                                <img loading="lazy" decoding="async" class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=3" alt="Avatar of Chen W.">
+                                <img class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=3" alt="Avatar of Chen W." width="48" height="48" loading="lazy" decoding="async">
                                 <div>
                                     <p class="font-bold text-white">Chen W.</p>
                                     <p class="text-sm text-slate-400">Backend Engineer</p>
@@ -671,7 +696,7 @@
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>2GB Bandwidth / month</li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Community Support</li>
                             </ul>
-                            <a href="/auth/github" class="btn-secondary w-full text-center text-white font-semibold py-3 rounded-lg">Start for Free</a>
+                            <a href="/auth/github" class="btn-secondary w-full text-center text-white font-semibold py-3 rounded-lg" aria-label="Start for Free">Start for Free</a>
                         </div>
                         <div class="relative glass-card p-8 rounded-2xl flex flex-col border-violet-500 fade-in-up" style="transition-delay: 0.2s;">
                             <div class="absolute top-0 right-8 -translate-y-1/2 bg-violet-500 text-white text-sm font-bold px-3 py-1 rounded-full">MOST POPULAR</div>
@@ -689,7 +714,7 @@
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Custom Domains</li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i>Priority Email Support</li>
                             </ul>
-                            <a href="/auth/github" class="btn-primary w-full text-center text-white font-semibold py-3 rounded-lg">Go Pro <span class="shine"></span></a>
+                            <a href="/auth/github" class="btn-primary w-full text-center text-white font-semibold py-3 rounded-lg" aria-label="Go Pro">Go Pro <span class="shine"></span></a>
                         </div>
                     </div>
                 </div>
@@ -702,12 +727,17 @@
                         <p class="text-lg text-slate-400 max-w-2xl mx-auto fade-in-up" style="transition-delay: 0.2s;">Deploy your applications close to your users for the lowest latency.</p>
                     </div>
                     <div class="relative max-w-5xl mx-auto fade-in-up" style="transition-delay: 0.4s;">
-                         <img loading="lazy" decoding="async" src="https://upload.wikimedia.org/wikipedia/commons/e/ec/World_map_blank_without_borders.svg" class="w-full h-auto opacity-20" alt="World Map showing deployment locations.">
+                         <img src="https://upload.wikimedia.org/wikipedia/commons/e/ec/World_map_blank_without_borders.svg" class="w-full h-auto opacity-20" alt="World Map" width="959" height="479" loading="lazy" decoding="async"/>
                          <div class="absolute top-0 left-0 w-full h-full">
+                             <!-- North America -->
                              <div class="absolute w-3 h-3 bg-violet-500 rounded-full map-point" style="top: 25%; left: 20%;"></div>
+                             <!-- Europe -->
                              <div class="absolute w-3 h-3 bg-violet-500 rounded-full map-point" style="top: 20%; left: 48%; animation-delay: 0.2s;"></div>
+                             <!-- Asia -->
                              <div class="absolute w-3 h-3 bg-violet-500 rounded-full map-point" style="top: 30%; left: 72%; animation-delay: 0.4s;"></div>
+                             <!-- South America -->
                               <div class="absolute w-3 h-3 bg-violet-500 rounded-full map-point" style="top: 65%; left: 30%; animation-delay: 0.6s;"></div>
+                             <!-- Australia -->
                              <div class="absolute w-3 h-3 bg-violet-500 rounded-full map-point" style="top: 62%; left: 83%; animation-delay: 0.8s;"></div>
                          </div>
                     </div>
@@ -721,11 +751,11 @@
                         <p class="text-lg text-slate-400 max-w-2xl mx-auto mb-8">Join thousands of developers who trust Zeeploy to host their applications. Create an account and deploy your first project in minutes.</p>
                         <div id="final-cta-container">
                             <div class="login-buttons flex flex-col sm:flex-row items-center justify-center gap-4">
-                                <a href="/auth/google" class="btn-secondary text-white font-bold px-8 py-4 rounded-xl text-lg flex items-center justify-center">
+                                <a href="/auth/google" class="btn-secondary text-white font-bold px-8 py-4 rounded-xl text-lg flex items-center justify-center" aria-label="Start with Google">
                                     <i class="fab fa-google mr-3"></i>
                                     <span>Start with Google</span>
                                 </a>
-                                <a href="/auth/github" class="btn-primary text-white font-bold px-8 py-4 rounded-xl text-lg flex items-center justify-center">
+                                <a href="/auth/github" class="btn-primary text-white font-bold px-8 py-4 rounded-xl text-lg flex items-center justify-center" aria-label="Start with Github">
                                     <i class="fab fa-github mr-3"></i>
                                     <span>Start with GitHub</span>
                                     <span class="shine"></span>
@@ -747,33 +777,30 @@
             <div class="container mx-auto px-6 py-12">
                 <div class="grid md:grid-cols-4 gap-8">
                     <div class="col-span-4 md:col-span-1 mb-8 md:mb-0">
-                         <a href="#" class="flex items-center space-x-2 mb-4">
-                             <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto">
+                         <a href="#" class="flex items-center space-x-2 mb-4" aria-label="Zeeploy Home">
+                             <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto" width="32" height="32">
                              <span class="text-2xl font-bold text-white">Zeeploy</span>
                          </a>
                          <p class="text-slate-400">The easiest way to go from code to cloud.</p>
                     </div>
                     <div>
-                        <!-- ACCESSIBILITY FIX: Changed H4 to H3 for semantic heading -->
-                        <h3 class="font-semibold text-white mb-4">Product</h3>
+                        <h4 class="font-semibold text-white mb-4">Product</h4>
                         <ul class="space-y-3">
                             <li><a href="#features" class="text-slate-400 hover:text-white">Features</a></li>
                             <li><a href="#pricing" class="text-slate-400 hover:text-white">Pricing</a></li>
                         </ul>
                     </div>
                     <div>
-                        <!-- ACCESSIBILITY FIX: Changed H4 to H3 for semantic heading -->
-                        <h3 class="font-semibold text-white mb-4">Resources</h3>
+                        <h4 class="font-semibold text-white mb-4">Resources</h4>
                         <ul class="space-y-3">
                             <li><a href="/dashboard" class="text-slate-400 hover:text-white">Support</a></li>
                         </ul>
                     </div>
                     <div>
-                        <!-- ACCESSIBILITY FIX: Changed H4 to H3 for semantic heading -->
-                        <h3 class="font-semibold text-white mb-4">Company</h3>
+                        <h4 class="font-semibold text-white mb-4">Company</h4>
                         <ul class="space-y-3">
                             <li><a href="about.html" class="text-slate-400 hover:text-white">About Us</a></li>
-                            <li><a href="https.t.me/aminulzisan" class="text-slate-400 hover:text-white">Contact</a></li>
+                            <li><a href="https://t.me/aminulzisan" class="text-slate-400 hover:text-white">Contact</a></li>
                         </ul>
                     </div>
                 </div>
@@ -784,9 +811,8 @@
         </footer>
     </div>
 
-    <script>
+    <script defer>
         document.addEventListener('DOMContentLoaded', () => {
-            // BEST PRACTICES FIX: Handle 401 error gracefully without logging to console
             const checkAuthStatus = async () => {
                 try {
                     const response = await fetch('/api/user');
@@ -795,14 +821,9 @@
                         if (user && user.username) {
                             updateUIsForLoggedInUser();
                         }
-                    } else if (response.status === 401) {
-                        // This is an expected status for logged-out users, do nothing.
-                    } else {
-                        // Log other unexpected errors
-                        console.error('Error checking auth status:', response.statusText);
                     }
                 } catch (error) {
-                    console.error('Network error checking auth status:', error);
+                    console.error('Error checking auth status:', error);
                 }
             };
 
@@ -845,6 +866,7 @@
             const fadeUpElements = document.querySelectorAll('.fade-in-up');
             fadeUpElements.forEach(el => observer.observe(el));
             
+            // Mouse-following glow effect for glass cards
             document.querySelectorAll('.glass-card').forEach(card => {
                 card.addEventListener('mousemove', e => {
                     const rect = card.getBoundingClientRect();
@@ -855,72 +877,71 @@
                 });
             });
             
-            // PERFORMANCE FIX: Delay heavy terminal animation to reduce TBT
-            setTimeout(() => {
-                const terminalOutput = document.getElementById('terminal-output');
-                const codeTerminal = document.querySelector('.code-terminal');
-                let terminalAnimated = false;
 
-                const linesToType = [
-                    { text: '$ git clone https://github.com/user/my-awesome-app.git', speed: 50, prompt: true },
-                    { text: 'Cloning into \'my-awesome-app\'...', speed: 20, delay: 500 },
-                    { text: '✓ Repository cloned successfully.', speed: 20, className: 'terminal-success' },
-                    { text: '$ cd my-awesome-app', speed: 50, delay: 1000, prompt: true },
-                    { text: '$ zeeploy deploy', speed: 50, delay: 500, prompt: true },
-                    { text: '🔎 Auto-detecting framework... Node.js detected!', speed: 20, delay: 500 },
-                    { text: '📦 Installing dependencies...', speed: 20 },
-                    { text: '🚀 Building project...', speed: 20 },
-                    { text: '🔗 Assigning domain: my-awesome-app.zeeploy.xyz', speed: 20 },
-                    { text: '✅ Deployment successful! Your app is live.', speed: 20, delay: 1000, className: 'terminal-success' },
-                ];
+            // --- Animated Terminal Logic ---
+            const terminalOutput = document.getElementById('terminal-output');
+            const codeTerminal = document.querySelector('.code-terminal');
+            let terminalAnimated = false;
 
-                function typeLine(lineIndex) {
-                    if (lineIndex >= linesToType.length || !terminalOutput) return;
+            const linesToType = [
+                { text: '$ git clone https://github.com/user/my-awesome-app.git', speed: 50, prompt: true },
+                { text: 'Cloning into \'my-awesome-app\'...', speed: 20, delay: 500 },
+                { text: '✓ Repository cloned successfully.', speed: 20, className: 'terminal-success' },
+                { text: '$ cd my-awesome-app', speed: 50, delay: 1000, prompt: true },
+                { text: '$ zeeploy deploy', speed: 50, delay: 500, prompt: true },
+                { text: '🔎 Auto-detecting framework... Node.js detected!', speed: 20, delay: 500 },
+                { text: '📦 Installing dependencies...', speed: 20 },
+                { text: '🚀 Building project...', speed: 20 },
+                { text: '🔗 Assigning domain: my-awesome-app.zeeploy.xyz', speed: 20 },
+                { text: '✅ Deployment successful! Your app is live.', speed: 20, delay: 1000, className: 'terminal-success' },
+            ];
 
-                    const line = linesToType[lineIndex];
-                    
-                    let lineWrapper = document.createElement('div');
-                    if(line.className) {
-                        lineWrapper.classList.add(line.className);
-                    }
+            function typeLine(lineIndex) {
+                if (lineIndex >= linesToType.length || !terminalOutput) return;
 
-                    if (line.prompt) {
-                        let prompt = document.createElement('span');
-                        prompt.className = 'terminal-prompt';
-                        prompt.textContent = line.text.split(' ')[0] + ' ';
-                        lineWrapper.appendChild(prompt);
-                    }
-                    
-                    const textNode = document.createElement('span');
-                    lineWrapper.appendChild(textNode);
-                    terminalOutput.appendChild(lineWrapper);
-                    
-                    let charIndex = line.prompt ? line.text.indexOf(' ') + 1 : 0;
-
-                    const typingInterval = setInterval(() => {
-                        if (charIndex < line.text.length) {
-                            textNode.textContent += line.text.charAt(charIndex);
-                            charIndex++;
-                        } else {
-                            clearInterval(typingInterval);
-                            setTimeout(() => typeLine(lineIndex + 1), line.delay || 100);
-                        }
-                    }, line.speed);
+                const line = linesToType[lineIndex];
+                
+                let lineWrapper = document.createElement('div');
+                if(line.className) {
+                    lineWrapper.classList.add(line.className);
                 }
 
-                const terminalObserver = new IntersectionObserver((entries) => {
-                    entries.forEach(entry => {
-                        if (entry.isIntersecting && !terminalAnimated) {
-                            terminalAnimated = true;
-                            setTimeout(() => typeLine(0), 500);
-                        }
-                    });
-                }, { threshold: 0.5 });
-
-                if (codeTerminal) {
-                    terminalObserver.observe(codeTerminal);
+                if (line.prompt) {
+                    let prompt = document.createElement('span');
+                    prompt.className = 'terminal-prompt';
+                    prompt.textContent = line.text.split(' ')[0] + ' ';
+                    lineWrapper.appendChild(prompt);
                 }
-            }, 2500); // Delay execution by 2.5 seconds
+                
+                const textNode = document.createElement('span');
+                lineWrapper.appendChild(textNode);
+                terminalOutput.appendChild(lineWrapper);
+                
+                let charIndex = line.prompt ? line.text.indexOf(' ') + 1 : 0;
+
+                const typingInterval = setInterval(() => {
+                    if (charIndex < line.text.length) {
+                        textNode.textContent += line.text.charAt(charIndex);
+                        charIndex++;
+                    } else {
+                        clearInterval(typingInterval);
+                        setTimeout(() => typeLine(lineIndex + 1), line.delay || 100);
+                    }
+                }, line.speed);
+            }
+
+            const terminalObserver = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting && !terminalAnimated) {
+                        terminalAnimated = true;
+                        setTimeout(() => typeLine(0), 500); // Start after a short delay
+                    }
+                });
+            }, { threshold: 0.5 });
+
+            if (codeTerminal) {
+                terminalObserver.observe(codeTerminal);
+            }
         });
     </script>
 </body>
