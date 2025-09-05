@@ -40,6 +40,44 @@
  		.message-card { border-radius: 1rem; padding: 1rem; } 
  		.user-message { background-color: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.2); } 
  		.admin-message { background-color: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.2); } 
+ 		.message-sending {
+ 			opacity: 0.7;
+ 			position: relative;
+ 			animation: pulse-bg 2s infinite;
+ 		}
+ 		@keyframes pulse-bg {
+ 			0% { background-color: rgba(139, 92, 246, 0.1); }
+ 			50% { background-color: rgba(139, 92, 246, 0.15); }
+ 			100% { background-color: rgba(139, 92, 246, 0.1); }
+ 		}
+ 		.admin-message.message-sending {
+ 			animation-name: pulse-bg-admin;
+ 		}
+ 		@keyframes pulse-bg-admin {
+ 			0% { background-color: rgba(34, 197, 94, 0.1); }
+ 			50% { background-color: rgba(34, 197, 94, 0.15); }
+ 			100% { background-color: rgba(34, 197, 94, 0.1); }
+ 		}
+ 		.message-sending::after {
+ 			content: 'Sending...';
+ 			font-size: 0.7rem;
+ 			font-style: italic;
+ 			color: #9ca3af;
+ 			position: absolute;
+ 			right: 1rem;
+ 			bottom: 0.5rem;
+ 		}
+ 		.message-error {
+ 			border: 1px solid rgba(248, 113, 113, 0.4) !important;
+ 			background-color: rgba(248, 113, 113, 0.05) !important;
+ 			animation: none;
+ 			opacity: 1;
+ 		}
+ 		.message-error-text {
+ 			color: #f87171;
+ 			font-size: 0.8rem;
+ 			margin-top: 0.5rem;
+ 		}
  	</style> 
  </head> 
  <body class="min-h-screen"> 
@@ -323,7 +361,7 @@
  							console.error(`Polling for ticket ${id} failed. Stopping poll.`, e);
  							clearInterval(ticketDetailPoller);
  						}
- 					}, 2000); // Poll every 5 seconds
+ 					}, 2000); // Poll every 2 seconds
  				} catch (e) { 
  					console.error("Failed to load ticket details", e); 
  				} 
@@ -374,16 +412,55 @@
  			
  			const handleReplySubmit = async (e) => { 
  				e.preventDefault(); 
- 				const id = e.target.dataset.id; 
- 				const message = document.getElementById('reply-message').value; 
+ 				const form = e.target;
+ 				const id = form.dataset.id; 
+ 				const replyTextarea = document.getElementById('reply-message');
+ 				const message = replyTextarea.value; 
  				if (!message.trim()) return;
+
+ 				const tempId = `temp_${Date.now()}`;
+ 				const messageContainer = document.getElementById('message-container');
+
+ 				// 1. Create a temporary message element and add it to the UI immediately
+ 				const tempMessageEl = document.createElement('div');
+ 				tempMessageEl.id = tempId;
+ 				tempMessageEl.className = `message-card ${currentUser.role === 'admin' ? 'admin-message' : 'user-message'} message-sending`;
+ 				tempMessageEl.innerHTML = `
+ 					<div class="flex justify-between items-center text-sm mb-2">
+ 						<span class="font-bold text-white">${currentUser.username} ${currentUser.role === 'admin' ? '<span class="text-xs font-normal text-green-400">(Admin)</span>' : ''}</span>
+ 						<span class="text-slate-400">Just now</span>
+ 					</div>
+ 					<p class="whitespace-pre-wrap">${message}</p>
+ 				`;
+ 				messageContainer.appendChild(tempMessageEl);
+ 				messageContainer.scrollTop = messageContainer.scrollHeight;
+ 				replyTextarea.value = '';
+ 				form.querySelector('button[type="submit"]').disabled = true;
+
  				try { 
+ 					// 2. Send the message to the server in the background
  					const updatedTicket = await api.addReply(id, { message }); 
+
+ 					// 3. On success, replace the temporary message with the real one
  					renderTicketDetails(updatedTicket); 
  					refreshTicketList();
  				} catch(e) { 
+ 					// 4. On failure, update the temporary message to show an error
  					console.error(e); 
- 				} 
+ 					const failedMessageEl = document.getElementById(tempId);
+ 					if (failedMessageEl) {
+ 						failedMessageEl.classList.remove('message-sending');
+ 						failedMessageEl.classList.add('message-error');
+ 						failedMessageEl.innerHTML += `
+ 							<div class="message-error-text">
+ 								<i class="fas fa-exclamation-triangle"></i> Failed to send. Please try again.
+ 							</div>
+ 						`;
+ 					}
+ 					replyTextarea.value = message; // Restore the message so user can retry
+ 				} finally {
+ 					form.querySelector('button[type="submit"]').disabled = false;
+ 				}
  			}; 
 
  			const handleStatusChange = async (e) => { 
@@ -420,7 +497,7 @@
  					await refreshTicketList(true); // Initial load
 
  					// Start polling for ticket list updates
- 					ticketListPoller = setInterval(refreshTicketList, 3000);
+ 					ticketListPoller = setInterval(refreshTicketList, 2000);
 
  				} catch (e) { 
  					window.location.href = '/'; 
@@ -439,3 +516,4 @@
  	</script> 
  </body> 
  </html>
+
