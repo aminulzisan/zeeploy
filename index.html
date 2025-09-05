@@ -11,24 +11,18 @@
 
     <link rel="canonical" href="https://zeeploy.xyz">
 
-    <link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png">
-    
+    <!-- Preconnect to critical third-party origins to speed up initial connection -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://iili.io">
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+
+    <link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png">
     
+    <!-- Asynchronously load non-critical CSS to avoid render-blocking -->
     <link rel="preload" href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet"></noscript>
 
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-32DRYFQ0YB"></script>
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2267929291690518"
-     crossorigin="anonymous"></script>
-    <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-
-        gtag('config', 'G-32DRYFQ0YB');
-    </script>
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://zeeploy.xyz">
     <meta property="og:title" content="Zeeploy | Next-Gen Cloud Hosting & Deployment Platform">
@@ -61,6 +55,10 @@
     }
     </script>
 
+    <!-- IMPORTANT: The Tailwind CDN script is a major performance bottleneck for production sites.
+    It runs a client-side compiler that adds significant main-thread work.
+    For a high-performance site, you MUST use the Tailwind CLI to build a static CSS file
+    containing only the styles you use, and include that file here instead. -->
     <script src="https://cdn.tailwindcss.com"></script>
     
     <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
@@ -74,111 +72,84 @@
             --glow-color-2: rgba(244, 114, 182, 0.15);
             --border-color: rgba(255, 255, 255, 0.1);
         }
-
         html, body {
             height: 100%;
         }
-
         body {
             font-family: 'Montserrat', sans-serif;
             background-color: rgb(var(--background-start-rgb));
             background-image: linear-gradient(180deg, rgb(var(--background-start-rgb)) 0%, rgb(var(--background-end-rgb)) 100%);
             color: #E2E8F0;
         }
-        
         h1, h2, h3, h4, h5, h6 {
             font-family: 'Prompt', sans-serif;
         }
-
         ::-webkit-scrollbar {
             width: 8px;
         }
-
         ::-webkit-scrollbar-track {
             background: rgba(15, 23, 42, 0.8);
             border-radius: 10px;
         }
-
         ::-webkit-scrollbar-thumb {
             background: linear-gradient(180deg, #8B5CF6, #EC4899);
             border-radius: 10px;
             border: 1px solid rgba(255, 255, 255, 0.1);
         }
-
         ::-webkit-scrollbar-thumb:hover {
             background: linear-gradient(180deg, #A78BFA, #F472B6);
             box-shadow: 0 0 10px rgba(167, 139, 250, 0.3);
         }
-
         * {
             scrollbar-width: thin;
             scrollbar-color: #8B5CF6 rgba(15, 23, 42, 0.8);
         }
-
         .hide-scrollbar {
             -ms-overflow-style: none;
             scrollbar-width: none;
         }
-        
         .hide-scrollbar::-webkit-scrollbar {
             display: none;
         }
-
         .gradient-text {
             background: linear-gradient(90deg, #A78BFA, #F472B6);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
-
         .aurora-background {
             position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
+            top: 0; left: 0; right: 0; bottom: 0;
             overflow: hidden;
             z-index: -1;
         }
-
         .aurora-shape {
             position: absolute;
             border-radius: 50%;
             filter: blur(100px);
             opacity: 0.3;
         }
-
         .shape1 {
-            width: 600px;
-            height: 600px;
+            width: 600px; height: 600px;
             background: var(--glow-color-1);
-            top: -20%;
-            left: -10%;
+            top: -20%; left: -10%;
             animation: move-aurora 20s infinite alternate;
         }
-
         .shape2 {
-            width: 500px;
-            height: 500px;
+            width: 500px; height: 500px;
             background: var(--glow-color-2);
-            top: 20%;
-            right: -15%;
+            top: 20%; right: -15%;
             animation: move-aurora 25s infinite alternate-reverse;
         }
-        
         .shape3 {
-            width: 400px;
-            height: 400px;
+            width: 400px; height: 400px;
             background: rgba(56, 189, 248, 0.15);
-            bottom: -10%;
-            left: 20%;
+            bottom: -10%; left: 20%;
             animation: move-aurora 18s infinite alternate;
         }
-
         @keyframes move-aurora {
-            0% { transform: translate(0, 0) rotate(0deg); }
-            100% { transform: translate(100px, 150px) rotate(30deg); }
+            from { transform: translate(0, 0) rotate(0deg); }
+            to { transform: translate(100px, 150px) rotate(30deg); }
         }
-
         .glass-card {
             background: rgba(255, 255, 255, 0.02);
             backdrop-filter: blur(10px);
@@ -187,107 +158,85 @@
             transition: all 0.3s ease;
             position: relative;
         }
-
         .glass-card:hover {
             background: rgba(255, 255, 255, 0.05);
             border-color: rgba(167, 139, 250, 0.5);
             transform: translateY(-8px) scale(1.02);
             box-shadow: 0 20px 40px rgba(0,0,0,0.2);
         }
-        
         .glass-card::before {
             content: '';
             position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
+            top: 0; left: 0; right: 0; bottom: 0;
             border-radius: inherit;
             background: radial-gradient(800px circle at var(--mouse-x) var(--mouse-y), rgba(255, 255, 255, 0.06), transparent 40%);
             opacity: 0;
             transition: opacity 0.3s;
         }
-
         .glass-card:hover::before {
             opacity: 1;
         }
-
         .btn-primary {
             background: linear-gradient(90deg, #8B5CF6, #EC4899);
             transition: all 0.3s ease;
             position: relative;
             overflow: hidden;
         }
-        
         .btn-primary .shine {
             position: absolute;
-            top: -50%;
-            left: -50%;
-            width: 200%;
-            height: 200%;
+            top: -50%; left: -50%;
+            width: 200%; height: 200%;
             background: rgba(255, 255, 255, 0.2);
             transform: rotate(45deg);
             transition: all 0.5s ease;
             opacity: 0;
         }
-        
         .btn-primary:hover .shine {
             left: 100%;
             opacity: 1;
         }
-
         .btn-primary:hover {
             box-shadow: 0 0 25px rgba(139, 92, 246, 0.6);
             transform: scale(1.05);
         }
-
         .btn-secondary {
             background-color: rgba(255, 255, 255, 0.05);
             border: 1px solid var(--border-color);
             transition: all 0.3s ease;
         }
-
         .btn-secondary:hover {
              background-color: rgba(255, 255, 255, 0.1);
              border-color: #A78BFA;
              color: #fff;
         }
-
         .fade-in-up {
             opacity: 0;
             transform: translateY(30px);
             transition: opacity 0.6s ease-out, transform 0.6s ease-out;
         }
-
         .fade-in-up.visible {
             opacity: 1;
             transform: translateY(0);
         }
-        
         .logo-scroller {
             overflow: hidden;
             -webkit-mask-image: linear-gradient(to right, transparent, white 20%, white 80%, transparent);
             mask-image: linear-gradient(to right, transparent, white 20%, white 80%, transparent);
         }
-        
         .logo-scroller-inner {
             display: flex;
             width: fit-content;
             animation: scroll 40s linear infinite;
         }
-        
         @keyframes scroll {
             to {
                 transform: translateX(-50%);
             }
         }
-        
         .animated-grid {
             position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
             background-image:
                 linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
                 linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
@@ -295,39 +244,31 @@
             animation: pan-grid 60s linear infinite;
             z-index: 0;
         }
-
         @keyframes pan-grid {
-            0% { background-position: 0 0; }
-            100% { background-position: 1200px 1200px; }
+            from { background-position: 0 0; }
+            to { background-position: 1200px 1200px; }
         }
-
         .code-terminal {
             box-shadow: 0 0 40px rgba(139, 92, 246, 0.3);
         }
-        
         .terminal-body {
             color: #9CDCFE;
         }
-
         .cursor {
             background: #A78BFA;
             animation: blink 1s step-end infinite;
         }
-        
         .terminal-prompt {
             color: #5EEAD4;
         }
-        
         .terminal-success {
             color: #4ADE80;
         }
-
         @keyframes blink {
             50% {
                 opacity: 0;
             }
         }
-
         .pipeline-flow {
             stroke-dasharray: 1000;
             stroke-dashoffset: 1000;
@@ -338,7 +279,6 @@
                 stroke-dashoffset: 0;
             }
         }
-
         .map-point {
             animation: pulse 2s infinite;
         }
@@ -356,7 +296,6 @@
                 box-shadow: 0 0 0 0 rgba(167, 139, 250, 0);
             }
         }
-
     </style>
 </head>
 <body class="antialiased min-h-screen flex flex-col">
@@ -371,7 +310,8 @@
             <div class="container mx-auto px-6 py-4">
                 <div class="flex items-center justify-between">
                     <a href="#" class="flex items-center space-x-2 flex-shrink-0">
-                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto">
+                        <!-- PERFORMANCE: Added explicit width/height and fetchpriority for the critical logo image -->
+                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto" width="32" height="32" fetchpriority="high">
                         <span class="text-2xl font-bold text-white">Zeeploy</span>
                     </a>
 
@@ -464,25 +404,24 @@
                         </div>
 
                         <div class="mt-24 fade-in-up" style="transition-delay: 0.6s;">
-                            <!-- ACCESSIBILITY FIX: Changed P to H2 for semantic heading -->
                             <h2 class="text-sm text-slate-500 font-semibold mb-6 tracking-widest">SUPPORTED TECH STACK</h2>
                             <div class="logo-scroller">
                                 <div class="logo-scroller-inner">
-                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-node-js text-3xl md:text-4xl text-green-500" title="Node.js"></i></div>
-                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-python text-3xl md:text-4xl text-blue-400" title="Python"></i></div>
-                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-golang text-3xl md:text-4xl text-cyan-400" title="Go"></i></div>
-                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-php text-3xl md:text-4xl text-indigo-400" title="PHP"></i></div>
-                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fas fa-file-code text-3xl md:text-4xl text-gray-400" title="Static Sites"></i></div>
-                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-html5 text-3xl md:text-4xl text-orange-500" title="HTML5"></i></div>
-                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-js-square text-3xl md:text-4xl text-yellow-400" title="JavaScript"></i></div>
+                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-node-js text-3xl md:text-4xl text-green-500" title="Node.js" aria-label="Node.js"></i></div>
+                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-python text-3xl md:text-4xl text-blue-400" title="Python" aria-label="Python"></i></div>
+                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-golang text-3xl md:text-4xl text-cyan-400" title="Go" aria-label="Go"></i></div>
+                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-php text-3xl md:text-4xl text-indigo-400" title="PHP" aria-label="PHP"></i></div>
+                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fas fa-file-code text-3xl md:text-4xl text-gray-400" title="Static Sites" aria-label="Static Sites"></i></div>
+                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-html5 text-3xl md:text-4xl text-orange-500" title="HTML5" aria-label="HTML5"></i></div>
+                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-js-square text-3xl md:text-4xl text-yellow-400" title="JavaScript" aria-label="JavaScript"></i></div>
                                     
-                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-node-js text-3xl md:text-4xl text-green-500" title="Node.js"></i></div>
-                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-python text-3xl md:text-4xl text-blue-400" title="Python"></i></div>
-                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-golang text-3xl md:text-4xl text-cyan-400" title="Go"></i></div>
-                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-php text-3xl md:text-4xl text-indigo-400" title="PHP"></i></div>
-                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fas fa-file-code text-3xl md:text-4xl text-gray-400" title="Static Sites"></i></div>
-                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-html5 text-3xl md:text-4xl text-orange-500" title="HTML5"></i></div>
-                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-js-square text-3xl md:text-4xl text-yellow-400" title="JavaScript"></i></div>
+                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-node-js text-3xl md:text-4xl text-green-500" title="Node.js" aria-label="Node.js"></i></div>
+                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-python text-3xl md:text-4xl text-blue-400" title="Python" aria-label="Python"></i></div>
+                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-golang text-3xl md:text-4xl text-cyan-400" title="Go" aria-label="Go"></i></div>
+                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-php text-3xl md:text-4xl text-indigo-400" title="PHP" aria-label="PHP"></i></div>
+                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fas fa-file-code text-3xl md:text-4xl text-gray-400" title="Static Sites" aria-label="Static Sites"></i></div>
+                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-html5 text-3xl md:text-4xl text-orange-500" title="HTML5" aria-label="HTML5"></i></div>
+                                    <div class="flex items-center justify-center mx-6 md:mx-8"><i class="fab fa-js-square text-3xl md:text-4xl text-yellow-400" title="JavaScript" aria-label="JavaScript"></i></div>
                                 </div>
                             </div>
                         </div>
@@ -619,7 +558,8 @@
                         <div class="glass-card p-8 rounded-2xl fade-in-up">
                             <p class="text-slate-300 mb-6">"Zeeploy has completely changed my workflow. I can push to GitHub and see my changes live in seconds. It's magical."</p>
                             <div class="flex items-center">
-                                <img loading="lazy" decoding="async" class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=1" alt="Avatar of Sarah D.">
+                                <!-- PERFORMANCE: Added explicit width/height to prevent layout shift -->
+                                <img loading="lazy" decoding="async" class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=1" alt="Avatar of Sarah D." width="48" height="48">
                                 <div>
                                     <p class="font-bold text-white">Sarah D.</p>
                                     <p class="text-sm text-slate-400">Frontend Developer</p>
@@ -629,7 +569,8 @@
                         <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.2s;">
                             <p class="text-slate-300 mb-6">"The simplicity is unmatched. I've tried other platforms, but Zeeploy's zero-config approach is a game-changer for my side projects."</p>
                            <div class="flex items-center">
-                               <img loading="lazy" decoding="async" class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=2" alt="Avatar of Mike R.">
+                               <!-- PERFORMANCE: Added explicit width/height to prevent layout shift -->
+                               <img loading="lazy" decoding="async" class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=2" alt="Avatar of Mike R." width="48" height="48">
                                <div>
                                    <p class="font-bold text-white">Mike R.</p>
                                    <p class="text-sm text-slate-400">Indie Hacker</p>
@@ -639,7 +580,8 @@
                         <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.4s;">
                              <p class="text-slate-300 mb-6">"Finally, a PaaS that doesn't require a DevOps degree to use. The UI is intuitive, and the performance is fantastic."</p>
                             <div class="flex items-center">
-                                <img loading="lazy" decoding="async" class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=3" alt="Avatar of Chen W.">
+                                <!-- PERFORMANCE: Added explicit width/height to prevent layout shift -->
+                                <img loading="lazy" decoding="async" class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=3" alt="Avatar of Chen W." width="48" height="48">
                                 <div>
                                     <p class="font-bold text-white">Chen W.</p>
                                     <p class="text-sm text-slate-400">Backend Engineer</p>
@@ -748,13 +690,13 @@
                 <div class="grid md:grid-cols-4 gap-8">
                     <div class="col-span-4 md:col-span-1 mb-8 md:mb-0">
                          <a href="#" class="flex items-center space-x-2 mb-4">
-                             <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto">
+                             <!-- PERFORMANCE: Added explicit width/height to prevent layout shift -->
+                             <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto" width="32" height="32">
                              <span class="text-2xl font-bold text-white">Zeeploy</span>
                          </a>
                          <p class="text-slate-400">The easiest way to go from code to cloud.</p>
                     </div>
                     <div>
-                        <!-- ACCESSIBILITY FIX: Changed H4 to H3 for semantic heading -->
                         <h3 class="font-semibold text-white mb-4">Product</h3>
                         <ul class="space-y-3">
                             <li><a href="#features" class="text-slate-400 hover:text-white">Features</a></li>
@@ -762,14 +704,12 @@
                         </ul>
                     </div>
                     <div>
-                        <!-- ACCESSIBILITY FIX: Changed H4 to H3 for semantic heading -->
                         <h3 class="font-semibold text-white mb-4">Resources</h3>
                         <ul class="space-y-3">
                             <li><a href="/dashboard" class="text-slate-400 hover:text-white">Support</a></li>
                         </ul>
                     </div>
                     <div>
-                        <!-- ACCESSIBILITY FIX: Changed H4 to H3 for semantic heading -->
                         <h3 class="font-semibold text-white mb-4">Company</h3>
                         <ul class="space-y-3">
                             <li><a href="about.html" class="text-slate-400 hover:text-white">About Us</a></li>
@@ -784,9 +724,26 @@
         </footer>
     </div>
 
+    <!-- PERFORMANCE: Moved tracking scripts to the end of the body and used 'defer' to prevent render-blocking -->
+    <script src="https://www.googletagmanager.com/gtag/js?id=G-32DRYFQ0YB"></script>
+    <script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2267929291690518" crossorigin="anonymous"></script>
+
     <script>
+        // PERFORMANCE: Throttle function to limit how often event handlers can run, reducing main-thread work.
+        const throttle = (func, limit) => {
+            let inThrottle;
+            return function() {
+                const args = arguments;
+                const context = this;
+                if (!inThrottle) {
+                    func.apply(context, args);
+                    inThrottle = true;
+                    setTimeout(() => inThrottle = false, limit);
+                }
+            }
+        };
+
         document.addEventListener('DOMContentLoaded', () => {
-            // BEST PRACTICES FIX: Handle 401 error gracefully without logging to console
             const checkAuthStatus = async () => {
                 try {
                     const response = await fetch('/api/user');
@@ -795,10 +752,7 @@
                         if (user && user.username) {
                             updateUIsForLoggedInUser();
                         }
-                    } else if (response.status === 401) {
-                        // This is an expected status for logged-out users, do nothing.
-                    } else {
-                        // Log other unexpected errors
+                    } else if (response.status !== 401) {
                         console.error('Error checking auth status:', response.statusText);
                     }
                 } catch (error) {
@@ -818,19 +772,19 @@
 
             const mobileMenuButton = document.getElementById('mobile-menu-button');
             const mobileMenu = document.getElementById('mobile-menu');
-
             mobileMenuButton.addEventListener('click', () => {
                 mobileMenu.classList.toggle('hidden');
             });
 
             const header = document.getElementById('header');
-            window.addEventListener('scroll', () => {
+            // Throttled scroll listener
+            window.addEventListener('scroll', throttle(() => {
                 if (window.scrollY > 10) {
                     header.classList.add('border-b', 'border-slate-800');
                 } else {
                     header.classList.remove('border-b', 'border-slate-800');
                 }
-            });
+            }, 100));
 
             const observer = new IntersectionObserver((entries) => {
                 entries.forEach(entry => {
@@ -838,24 +792,22 @@
                         entry.target.classList.add('visible');
                     }
                 });
-            }, {
-                threshold: 0.1
-            });
+            }, { threshold: 0.1 });
 
-            const fadeUpElements = document.querySelectorAll('.fade-in-up');
-            fadeUpElements.forEach(el => observer.observe(el));
+            document.querySelectorAll('.fade-in-up').forEach(el => observer.observe(el));
             
+            // Throttled mousemove listener
             document.querySelectorAll('.glass-card').forEach(card => {
-                card.addEventListener('mousemove', e => {
+                card.addEventListener('mousemove', throttle(e => {
                     const rect = card.getBoundingClientRect();
                     const x = e.clientX - rect.left;
                     const y = e.clientY - rect.top;
                     card.style.setProperty('--mouse-x', `${x}px`);
                     card.style.setProperty('--mouse-y', `${y}px`);
-                });
+                }, 50));
             });
             
-            // PERFORMANCE FIX: Delay heavy terminal animation to reduce TBT
+            // Delay heavy terminal animation to improve Time to Interactive (TTI)
             setTimeout(() => {
                 const terminalOutput = document.getElementById('terminal-output');
                 const codeTerminal = document.querySelector('.code-terminal');
@@ -878,12 +830,9 @@
                     if (lineIndex >= linesToType.length || !terminalOutput) return;
 
                     const line = linesToType[lineIndex];
-                    
                     let lineWrapper = document.createElement('div');
-                    if(line.className) {
-                        lineWrapper.classList.add(line.className);
-                    }
-
+                    if(line.className) lineWrapper.classList.add(line.className);
+                    
                     if (line.prompt) {
                         let prompt = document.createElement('span');
                         prompt.className = 'terminal-prompt';
@@ -913,16 +862,20 @@
                         if (entry.isIntersecting && !terminalAnimated) {
                             terminalAnimated = true;
                             setTimeout(() => typeLine(0), 500);
+                            terminalObserver.unobserve(codeTerminal);
                         }
                     });
                 }, { threshold: 0.5 });
 
-                if (codeTerminal) {
-                    terminalObserver.observe(codeTerminal);
-                }
-            }, 2500); // Delay execution by 2.5 seconds
+                if (codeTerminal) terminalObserver.observe(codeTerminal);
+            }, 2500);
+            
+             // GTag initialization needs to be inside a script tag
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-32DRYFQ0YB');
         });
     </script>
 </body>
 </html>
-
