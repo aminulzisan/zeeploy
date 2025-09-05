@@ -40,6 +40,10 @@
          .message-card { border-radius: 1rem; padding: 1rem; } 
          .user-message { background-color: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.2); } 
          .admin-message { background-color: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.2); } 
+        .message-wrapper { display: flex; margin-bottom: 1rem; }
+        .user-message-wrapper { justify-content: flex-start; }
+        .admin-message-wrapper { justify-content: flex-end; }
+        .message-card { max-width: 80%; width: fit-content; }
      </style> 
  </head> 
  <body class="min-h-screen"> 
@@ -242,22 +246,26 @@
                              ` : `<span class="status-badge status-${ticket.status.replace(/-/g, '')}">${ticket.status}</span>`} 
                          </div> 
                      </div> 
-                     <div id="message-container" class="flex-1 overflow-y-auto p-4 space-y-4"> 
-                         <div class="message-card user-message"> 
-                             <div class="flex justify-between items-center text-sm mb-2"> 
-                                 <span class="font-bold text-white">${ticket.userId.username}</span> 
-                                 <span class="text-slate-400">${formatDate(ticket.createdAt)}</span> 
-                             </div> 
-                             <p class="whitespace-pre-wrap">${ticket.message}</p> 
-                         </div> 
+                     <div id="message-container" class="flex-1 overflow-y-auto p-4"> 
+                         <div class="message-wrapper user-message-wrapper">
+                           <div class="message-card user-message"> 
+                               <div class="flex justify-between items-center text-sm mb-2"> 
+                                   <span class="font-bold text-white">${ticket.userId.username}</span> 
+                                   <span class="text-slate-400">${formatDate(ticket.createdAt)}</span> 
+                               </div> 
+                               <p class="whitespace-pre-wrap">${ticket.message}</p> 
+                           </div> 
+                            </div>
                          ${ticket.replies.map(reply => ` 
+                                <div class="message-wrapper ${reply.isAdmin ? 'admin-message-wrapper' : 'user-message-wrapper'}">
                              <div class="message-card ${reply.isAdmin ? 'admin-message' : 'user-message'}"> 
-                                 <div class="flex justify-between items-center text-sm mb-2"> 
+                                 <div class="flex justify-between items-center text-sm mb-2 gap-4"> 
                                      <span class="font-bold text-white">${reply.userId.username} ${reply.isAdmin ? '<span class="text-xs font-normal text-green-400">(Admin)</span>' : ''}</span> 
-                                     <span class="text-slate-400">${formatDate(reply.createdAt)}</span> 
+                                     <span class="text-slate-400 text-xs whitespace-nowrap">${formatDate(reply.createdAt)}</span> 
                                  </div> 
                                  <p class="whitespace-pre-wrap">${reply.message}</p> 
                              </div> 
+                                </div>
                          `).join('')} 
                      </div> 
                      ${ticket.status !== 'closed' ? ` 
@@ -456,3 +464,4 @@
      </script> 
  </body> 
  </html>
+
