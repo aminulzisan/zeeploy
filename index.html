@@ -69,31 +69,15 @@
             --glow-color-1: rgba(167, 139, 250, 0.15);
             --glow-color-2: rgba(244, 114, 182, 0.15);
             --border-color: rgba(255, 255, 255, 0.1);
-            --slate-300: #E2E8F0;
-            --slate-400: #94A3B8;
-            --slate-500: #64748B;
-            --slate-700: #334155;
-            --slate-800: #1E293B;
-            --slate-900: #0F172A;
-            --violet-400: #A78BFA;
-            --violet-500: #8B5CF6;
-            --pink-400: #F472B6;
-            --sky-400: #38BDF8;
-            --emerald-400: #34D399;
-            --amber-400: #FBBF24;
-            --rose-400: #F472B6;
-            --white: #FFFFFF;
         }
 
-        html {
-            scroll-behavior: smooth;
-        }
+        html { scroll-behavior: smooth; }
 
         body {
             font-family: 'Montserrat', sans-serif;
             background-color: rgb(var(--background-start-rgb));
             background-image: linear-gradient(180deg, rgb(var(--background-start-rgb)) 0%, rgb(var(--background-end-rgb)) 100%);
-            color: var(--slate-300);
+            color: #E2E8F0;
             min-height: 100vh;
             display: flex;
             flex-direction: column;
@@ -101,9 +85,7 @@
             -moz-osx-font-smoothing: grayscale;
         }
         
-        h1, h2, h3, h4, h5, h6 {
-            font-family: 'Prompt', sans-serif;
-        }
+        h1, h2, h3, h4, h5, h6 { font-family: 'Prompt', sans-serif; }
 
         /* Scrollbar Styles */
         ::-webkit-scrollbar { width: 8px; }
@@ -112,7 +94,7 @@
         ::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #A78BFA, #F472B6); box-shadow: 0 0 10px rgba(167, 139, 250, 0.3); }
         * { scrollbar-width: thin; scrollbar-color: #8B5CF6 rgba(15, 23, 42, 0.8); }
 
-        /* Utility Classes */
+        /* General Layout */
         .container {
             width: 100%;
             margin-left: auto;
@@ -120,15 +102,8 @@
             padding-left: 1.5rem;
             padding-right: 1.5rem;
         }
-        .hidden { display: none; }
-        .flex { display: flex; }
-        .flex-col { flex-direction: column; }
-        .items-center { align-items: center; }
-        .justify-center { justify-content: center; }
-        .justify-between { justify-content: space-between; }
-        .text-center { text-align: center; }
 
-        /* Aurora Background */
+        /* Aurora Background & Animated Grid */
         .aurora-background { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; z-index: -1; }
         .aurora-shape { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.3; }
         .shape1 { width: 600px; height: 600px; background: var(--glow-color-1); top: -20%; left: -10%; animation: move-aurora 20s infinite alternate; }
@@ -138,17 +113,25 @@
             0% { transform: translate(0, 0) rotate(0deg); }
             100% { transform: translate(100px, 150px) rotate(30deg); }
         }
-
+        .animated-grid {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+            background-size: 40px 40px; animation: pan-grid 60s linear infinite; z-index: 0;
+        }
+        @keyframes pan-grid {
+            0% { background-position: 0 0; }
+            100% { background-position: 1200px 1200px; }
+        }
+        
         /* Glass Card Effect */
         .glass-card {
             background: rgba(255, 255, 255, 0.02);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
             border: 1px solid var(--border-color);
             transition: all 0.3s ease;
             position: relative;
-            border-radius: 1rem;
             padding: 2rem;
+            border-radius: 1rem;
         }
         .glass-card:hover {
             background: rgba(255, 255, 255, 0.05);
@@ -157,221 +140,141 @@
             box-shadow: 0 20px 40px rgba(0,0,0,0.2);
         }
         .glass-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
+            content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
             border-radius: inherit;
             background: radial-gradient(800px circle at var(--mouse-x) var(--mouse-y), rgba(255, 255, 255, 0.06), transparent 40%);
-            opacity: 0;
-            transition: opacity 0.3s;
+            opacity: 0; transition: opacity 0.3s;
         }
         .glass-card:hover::before { opacity: 1; }
-        .pricing-card { display: flex; flex-direction: column; }
-        .pricing-card.popular { border-color: var(--violet-500); }
-
 
         /* Buttons */
-        .btn {
-            font-weight: 600;
-            padding: 0.75rem 1.5rem;
-            border-radius: 0.5rem;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.3s ease;
-            text-decoration: none;
-            color: var(--white);
+        .btn-primary, .btn-secondary {
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 600; padding: 0.75rem 1rem;
+            border-radius: 0.5rem; transition: all 0.3s ease; text-decoration: none;
+            color: white;
         }
-        .btn i { margin-right: 0.5rem; }
-        .btn-primary {
-            background: linear-gradient(90deg, #8B5CF6, #EC4899);
-            position: relative;
-            overflow: hidden;
-        }
-        .btn-primary:hover {
-            box-shadow: 0 0 25px rgba(139, 92, 246, 0.6);
-            transform: scale(1.05);
-        }
+        .btn-primary i, .btn-secondary i { margin-right: 0.5rem; }
+
+        .btn-primary { background: linear-gradient(90deg, #8B5CF6, #EC4899); position: relative; overflow: hidden; }
+        .btn-primary:hover { box-shadow: 0 0 25px rgba(139, 92, 246, 0.6); transform: scale(1.05); }
         .btn-primary .shine {
             position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
-            background: rgba(255, 255, 255, 0.2);
-            transform: rotate(45deg); transition: all 0.5s ease; opacity: 0;
+            background: rgba(255, 255, 255, 0.2); transform: rotate(45deg);
+            transition: all 0.5s ease; opacity: 0;
         }
         .btn-primary:hover .shine { left: 100%; opacity: 1; }
-        .btn-secondary {
-            background-color: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--border-color);
-        }
-        .btn-secondary:hover {
-             background-color: rgba(255, 255, 255, 0.1);
-             border-color: var(--violet-400);
-             color: var(--white);
-        }
-        
-        /* Main Layout & Sections */
-        .main-wrapper {
-            position: relative;
-            width: 100%;
-            overflow-x: hidden;
-            display: flex;
-            flex-direction: column;
-            flex-grow: 1;
-        }
-        main { padding-top: 6rem; flex-grow: 1; }
-        section { padding-top: 5rem; padding-bottom: 5rem; }
+
+        .btn-secondary { background-color: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color); }
+        .btn-secondary:hover { background-color: rgba(255, 255, 255, 0.1); border-color: #A78BFA; }
 
         /* Header */
-        header {
-            position: fixed; top: 0; left: 0; right: 0; z-index: 50;
-            transition: all 0.3s ease;
-            background-color: transparent;
-            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-        }
-        header.scrolled { border-bottom: 1px solid var(--slate-800); }
-        .header-container { display: flex; align-items: center; justify-content: space-between; }
-        .logo-link { display: flex; align-items: center; text-decoration: none; }
-        .logo-link img { height: 2rem; width: auto; margin-right: 0.5rem; }
-        .logo-link span { font-size: 1.5rem; font-weight: 700; color: var(--white); }
-        .main-nav { display: none; }
-        .header-cta .login-buttons, #mobile-cta-container .login-buttons { display: flex; gap: 0.5rem; }
-        #dashboard-btn-header, #dashboard-btn-mobile { display: none; }
-        #mobile-menu-button { color: var(--white); background: none; border: none; }
-        #mobile-menu { background-color: rgba(15, 23, 42, 0.8); backdrop-filter: blur(5px); }
-        #mobile-menu a { display: block; padding: 0.75rem 1.5rem; color: var(--slate-300); text-decoration: none; }
-        #mobile-menu a:hover { background-color: var(--slate-800); }
-        #mobile-cta-container { padding: 1rem; }
-        #mobile-cta-container .login-buttons { flex-direction: column; gap: 1rem; }
+        header { position: fixed; top: 0; left: 0; right: 0; z-index: 50; transition: all 0.3s ease; background-color: transparent; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+        header.scrolled { border-bottom: 1px solid #1E293B; }
+        .header-content { display: flex; align-items: center; justify-content: space-between; padding: 1rem 0; }
+        .logo { display: flex; align-items: center; text-decoration: none; gap: 0.5rem; }
+        .logo img { height: 2rem; width: auto; }
+        .logo span { font-size: 1.5rem; font-weight: 700; color: white; }
         
+        .main-nav { display: none; }
+        .header-cta { display: none; }
+        .header-cta > div { display: flex; align-items: center; gap: 1rem; }
+
+        #mobile-menu-button { color: white; background: none; border: none; cursor: pointer; }
+        #mobile-menu { display: none; background-color: rgba(15, 23, 42, 0.8); backdrop-filter: blur(5px); }
+        #mobile-menu a { display: block; padding: 0.75rem 1.5rem; color: #CBD5E1; text-decoration: none; }
+        #mobile-menu a:hover { background-color: #1E293B; }
+        #mobile-menu .cta-container { padding: 1rem; display: flex; flex-direction: column; gap: 1rem; }
+        #mobile-menu .cta-container .btn-primary, #mobile-menu .cta-container .btn-secondary { width: 100%; }
+
+        /* Body & Main Content */
+        .main-content { position: relative; width: 100%; overflow-x: hidden; display: flex; flex-direction: column; flex-grow: 1; }
+        main { padding-top: 5rem; flex-grow: 1; }
+        section { padding-top: 5rem; padding-bottom: 5rem; }
 
         /* Hero Section */
-        .hero-section {
-            padding-top: 5rem; padding-bottom: 8rem;
-            text-align: center; position: relative;
-            height: 90vh; display: flex; align-items: center; justify-content: center;
-        }
-        .hero-container { position: relative; z-index: 10; max-width: 56rem; margin: auto; }
-        .hero-title {
-            font-size: 2.25rem;
-            font-weight: 800;
-            color: var(--white);
-            line-height: 1.2;
-            margin-bottom: 1.5rem;
-        }
-        .gradient-text {
-            background: linear-gradient(90deg, #A78BFA, #F472B6);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-        .hero-subtitle {
-            font-size: 1.125rem;
-            color: var(--slate-400);
-            max-width: 42rem;
-            margin: 0 auto 2.5rem;
-        }
-        .hero-cta {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            gap: 1rem;
-        }
-        .hero-cta .login-buttons {
-            display: flex; flex-direction: column; gap: 1rem; width: 100%;
-        }
-        .hero-cta .btn { width: 100%; }
-        #dashboard-btn-hero { display: none; }
-        .tech-stack { margin-top: 6rem; }
-        .tech-stack-title {
-            font-size: 0.875rem;
-            color: var(--slate-500);
-            font-weight: 600;
-            margin-bottom: 1.5rem;
-            letter-spacing: 0.1em;
-        }
+        .hero { display: flex; align-items: center; justify-content: center; min-height: 90vh; text-align: center; position: relative; }
+        .hero-content { position: relative; z-index: 10; max-width: 56rem; margin: auto; }
+        h1.hero-title { font-size: 2.5rem; font-weight: 800; line-height: 1.2; margin-bottom: 1.5rem; }
+        .gradient-text { background: linear-gradient(90deg, #A78BFA, #F472B6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        p.hero-subtitle { font-size: 1.125rem; color: #94A3B8; max-width: 42rem; margin: 0 auto 2.5rem; }
+        .hero-cta { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1rem; }
+        .hero-cta .login-buttons { display: flex; flex-direction: column; gap: 1rem; width: 100%; }
+        .hero-cta .btn-primary, .hero-cta .btn-secondary { width: 100%; padding: 1rem 1.5rem; font-size: 1.125rem; border-radius: 0.75rem; }
         
-        /* Logo Scroller */
+        /* Tech Stack Scroller */
+        .tech-stack { margin-top: 6rem; }
+        .tech-stack h2 { font-size: 0.875rem; color: #64748B; font-weight: 600; margin-bottom: 1.5rem; letter-spacing: 0.1em; }
         .logo-scroller { overflow: hidden; -webkit-mask-image: linear-gradient(to right, transparent, white 20%, white 80%, transparent); mask-image: linear-gradient(to right, transparent, white 20%, white 80%, transparent); }
         .logo-scroller-inner { display: flex; width: fit-content; animation: scroll 40s linear infinite; }
-        .logo-item { display: flex; align-items: center; justify-content: center; margin: 0 1.5rem; }
-        .logo-item i { font-size: 2.25rem; }
+        .logo-scroller-inner > div { display: flex; align-items: center; justify-content: center; margin: 0 1.5rem; }
+        .logo-scroller-inner i { font-size: 2.25rem; }
         @keyframes scroll { to { transform: translateX(-50%); } }
 
-        /* General Section Styling */
-        .section-heading { text-align: center; margin-bottom: 4rem; }
-        .section-title { font-size: 2.25rem; font-weight: 700; color: var(--white); margin-bottom: 1rem; }
-        .section-subtitle { font-size: 1.125rem; color: var(--slate-400); max-width: 42rem; margin: auto; }
+        /* Shared Section Styles */
+        .section-header { text-align: center; margin-bottom: 4rem; }
+        .section-header h2 { font-size: 2.25rem; font-weight: 700; margin-bottom: 1rem; }
+        .section-header p { font-size: 1.125rem; color: #94A3B8; max-width: 42rem; margin: auto; }
 
-        /* Features Grid */
+        /* Features Section */
         .features-grid { display: grid; gap: 2rem; }
-        .feature-card-icon-wrapper {
-            width: 3rem; height: 3rem; border-radius: 0.5rem;
-            display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem;
-        }
-        .feature-card-icon-wrapper i { font-size: 1.5rem; }
-        .feature-card-title { font-size: 1.25rem; font-weight: 700; color: var(--white); margin-bottom: 0.5rem; }
-        .feature-card-description { color: var(--slate-400); }
+        .feature-card .icon-wrapper { width: 3rem; height: 3rem; border-radius: 0.5rem; display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem; }
+        .feature-card .icon-wrapper i { font-size: 1.5rem; }
+        .feature-card h3 { font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .feature-card p { color: #94A3B8; }
 
         /* How it Works Section */
-        .how-it-works-flow {
-            max-width: 56rem; margin: auto;
-            display: flex; flex-direction: column; align-items: center; gap: 2rem;
-        }
-        .flow-step { display: flex; flex-direction: column; align-items: center; text-align: center; }
-        .flow-step-icon-wrapper { padding: 1rem; border-radius: 9999px; background-color: var(--slate-800); border: 2px solid var(--slate-700); }
-        .flow-step-icon-wrapper svg { width: 4rem; height: 4rem; }
-        .flow-step-title { font-size: 1.25rem; font-weight: 700; color: var(--white); margin-top: 1rem; }
-        .flow-step-description { color: var(--slate-400); margin-top: 0.25rem; }
-        .flow-connector { width: 100%; height: 0.25rem; }
-        .flow-connector svg { width: 100%; height: 5rem; color: var(--slate-700); }
-        
+        .how-it-works-flow { max-width: 56rem; margin: auto; display: flex; flex-direction: column; align-items: center; gap: 2rem; }
+        .flow-step { text-align: center; }
+        .flow-step .icon-wrapper { padding: 1rem; border-radius: 9999px; background-color: #1E293B; border: 2px solid #334155; }
+        .flow-step .icon-wrapper svg { width: 4rem; height: 4rem; }
+        .flow-step h3 { font-size: 1.25rem; font-weight: 700; margin-top: 1rem; }
+        .flow-step p { color: #94A3B8; margin-top: 0.25rem; }
+        .flow-connector { width: 100%; }
+        .flow-connector svg { width: 100%; height: 5rem; color: #475569; }
+        .pipeline-flow { stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: draw-line 5s ease-in-out infinite; }
+        @keyframes draw-line { to { stroke-dashoffset: 0; } }
+
         /* Terminal Section */
-        .code-terminal { max-width: 56rem; margin: auto; border-radius: 1rem; overflow: hidden; box-shadow: 0 0 40px rgba(139, 92, 246, 0.3); }
-        .terminal-header { display: flex; align-items: center; padding: 0.75rem; background-color: rgba(15, 23, 42, 0.5); border-bottom: 1px solid var(--slate-700); }
+        .code-terminal { max-width: 56rem; margin: auto; border-radius: 1rem; overflow: hidden; box-shadow: 0 0 40px rgba(139, 92, 246, 0.3); padding: 0; }
+        .terminal-header { display: flex; align-items: center; padding: 0.75rem; background-color: rgba(15, 23, 42, 0.5); border-bottom: 1px solid #334155; }
         .terminal-dots { display: flex; gap: 0.5rem; }
         .terminal-dots div { width: 0.75rem; height: 0.75rem; border-radius: 9999px; }
-        .terminal-title { text-align: center; font-size: 0.875rem; color: var(--slate-400); flex-grow: 1; font-family: 'Fira Code', monospace; }
+        .terminal-header p { text-align: center; font-size: 0.875rem; color: #94A3B8; flex-grow: 1; font-family: 'Fira Code', monospace; }
         .terminal-body { padding: 1.5rem; font-family: 'Fira Code', monospace; font-size: 0.875rem; height: 18rem; overflow-y: auto; color: #9CDCFE; }
-        .cursor { background: var(--violet-400); animation: blink 1s step-end infinite; }
+        .cursor { background: #A78BFA; animation: blink 1s step-end infinite; }
         .terminal-prompt { color: #5EEAD4; }
         .terminal-success { color: #4ADE80; }
         @keyframes blink { 50% { opacity: 0; } }
 
-        /* Testimonials */
+        /* Testimonials Section */
         .testimonials-grid { display: grid; gap: 2rem; }
-        .testimonial-text { color: var(--slate-300); margin-bottom: 1.5rem; }
-        .testimonial-author { display: flex; align-items: center; }
-        .testimonial-author img { width: 3rem; height: 3rem; border-radius: 9999px; margin-right: 1rem; }
-        .author-name { font-weight: 700; color: var(--white); }
-        .author-title { font-size: 0.875rem; color: var(--slate-400); }
-        
+        .testimonial-card p { color: #CBD5E1; margin-bottom: 1.5rem; }
+        .testimonial-card .author { display: flex; align-items: center; }
+        .testimonial-card .author img { width: 3rem; height: 3rem; border-radius: 9999px; margin-right: 1rem; }
+        .testimonial-card .author .name { font-weight: 700; color: white; }
+        .testimonial-card .author .title { font-size: 0.875rem; color: #94A3B8; }
+
         /* Pricing Section */
-        .pricing-grid { max-width: 56rem; margin: auto; display: grid; gap: 2rem; }
-        .pricing-card-title { font-size: 1.5rem; font-weight: 700; color: var(--white); }
-        .pricing-card-description { color: var(--slate-400); margin-bottom: 1.5rem; }
-        .price { margin: 1rem 0; }
-        .price-amount { font-size: 3rem; font-weight: 800; color: var(--white); }
-        .price-period { color: var(--slate-400); }
-        .features-list { list-style: none; padding: 0; margin: 0 0 2rem 0; flex-grow: 1; display: flex; flex-direction: column; gap: 1rem; }
-        .features-list li { display: flex; align-items: flex-start; color: var(--slate-300); }
-        .features-list i { color: var(--emerald-400); margin-right: 0.75rem; margin-top: 0.25rem; flex-shrink: 0; }
-        .pricing-card .btn { width: 100%; }
-        .popular-badge {
-            position: absolute; top: 0; right: 2rem; transform: translateY(-50%);
-            background-color: var(--violet-500); color: var(--white); font-size: 0.875rem;
-            font-weight: 700; padding: 0.25rem 0.75rem; border-radius: 9999px;
-        }
+        .pricing-grid { display: grid; max-width: 56rem; margin: auto; gap: 2rem; }
+        .pricing-card { display: flex; flex-direction: column; }
+        .pricing-card.popular { border-color: #8B5CF6; }
+        .pricing-card h3 { font-size: 1.5rem; font-weight: 700; }
+        .pricing-card > p { color: #94A3B8; margin-bottom: 1.5rem; }
+        .pricing-card .price { margin: 1rem 0; }
+        .pricing-card .price-amount { font-size: 3rem; font-weight: 800; }
+        .pricing-card .price-period { color: #94A3B8; }
+        .pricing-card .features { list-style: none; padding: 0; margin: 0 0 2rem 0; flex-grow: 1; display: flex; flex-direction: column; gap: 1rem; }
+        .pricing-card .features li { display: flex; align-items: flex-start; }
+        .pricing-card .features i { color: #34D399; margin-right: 0.75rem; margin-top: 0.25rem; flex-shrink: 0; }
+        .pricing-card .btn-secondary, .pricing-card .btn-primary { width: 100%; padding-top: 0.75rem; padding-bottom: 0.75rem; }
+        .popular-badge { position: absolute; top: 0; right: 2rem; transform: translateY(-50%); background-color: #8B5CF6; color: white; font-size: 0.875rem; font-weight: 700; padding: 0.25rem 0.75rem; border-radius: 9999px; }
 
         /* Global Network Section */
         .map-container { position: relative; max-width: 64rem; margin: auto; }
         .map-container img { width: 100%; height: auto; opacity: 0.2; }
         .map-points { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-        .map-point {
-            position: absolute; width: 0.75rem; height: 0.75rem; background-color: var(--violet-500);
-            border-radius: 9999px; animation: pulse 2s infinite;
-        }
+        .map-point { position: absolute; width: 0.75rem; height: 0.75rem; background-color: #8B5CF6; border-radius: 9999px; animation: pulse 2s infinite; }
         @keyframes pulse {
             0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(167, 139, 250, 0.7); }
             70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(167, 139, 250, 0); }
@@ -379,84 +282,73 @@
         }
 
         /* Final CTA Section */
-        .final-cta-card { position: relative; border-radius: 1rem; padding: 3rem; text-align: center; overflow: hidden; }
-        .final-cta-title { font-size: 2.25rem; font-weight: 700; color: var(--white); margin-bottom: 1rem; }
-        .final-cta-text { font-size: 1.125rem; color: var(--slate-400); max-width: 42rem; margin: 0 auto 2rem; }
+        .final-cta { text-align: center; overflow: hidden; padding: 3rem; }
+        .final-cta h2 { font-size: 2.25rem; font-weight: 700; margin-bottom: 1rem; }
+        .final-cta p { font-size: 1.125rem; color: #94A3B8; max-width: 42rem; margin: 0 auto 2rem; }
         .final-cta-buttons { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1rem; }
-        #dashboard-btn-final { display: none; }
+        .final-cta-buttons .btn-primary, .final-cta-buttons .btn-secondary { padding: 1rem 2rem; font-size: 1.125rem; border-radius: 0.75rem; }
 
         /* Footer */
-        footer { background-color: transparent; border-top: 1px solid var(--slate-800); }
+        footer { border-top: 1px solid #1E293B; }
         .footer-content { padding-top: 3rem; padding-bottom: 3rem; }
         .footer-grid { display: grid; gap: 2rem; }
-        .footer-about { grid-column: span 4 / span 4; margin-bottom: 2rem; }
-        .footer-about .logo-link { margin-bottom: 1rem; }
-        .footer-about p { color: var(--slate-400); }
-        .footer-links-title { font-weight: 600; color: var(--white); margin-bottom: 1rem; }
-        .footer-links { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.75rem; }
-        .footer-links a { color: var(--slate-400); text-decoration: none; transition: color 0.3s ease; }
-        .footer-links a:hover { color: var(--white); }
-        .footer-bottom { margin-top: 3rem; border-top: 1px solid var(--slate-800); padding-top: 2rem; text-align: center; color: var(--slate-500); }
+        .footer-about { margin-bottom: 2rem; }
+        .footer-about .logo { margin-bottom: 1rem; }
+        .footer-about p { color: #94A3B8; }
+        .footer-links h3 { font-weight: 600; margin-bottom: 1rem; }
+        .footer-links ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+        .footer-links a { color: #94A3B8; text-decoration: none; transition: color 0.3s ease; }
+        .footer-links a:hover { color: white; }
+        .footer-bottom { margin-top: 3rem; border-top: 1px solid #1E293B; padding-top: 2rem; text-align: center; color: #64748B; }
+        
+        /* Dashboard Button Visibility */
+        #dashboard-btn-header, #dashboard-btn-mobile, #dashboard-btn-hero, #dashboard-btn-final { display: none; }
 
-        /* Animation & Transition */
+        /* Fade-in Animation */
         .fade-in-up { opacity: 0; transform: translateY(30px); transition: opacity 0.6s ease-out, transform 0.6s ease-out; }
         .fade-in-up.visible { opacity: 1; transform: translateY(0); }
-        .pipeline-flow { stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: draw-line 5s ease-in-out infinite; }
-        @keyframes draw-line { to { stroke-dashoffset: 0; } }
-        .animated-grid {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background-image:
-                linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-            background-size: 40px 40px;
-            animation: pan-grid 60s linear infinite;
-            z-index: 0;
-        }
-        @keyframes pan-grid {
-            0% { background-position: 0 0; }
-            100% { background-position: 1200px 1200px; }
-        }
 
-        /* Responsive Styles */
+        /* Responsive Breakpoints */
         @media (min-width: 640px) { /* sm */
+            .container { max-width: 640px; }
             .hero-cta { flex-direction: row; }
             .hero-cta .login-buttons { flex-direction: row; width: auto; }
-            .hero-cta .btn { width: auto; }
+            .hero-cta .btn-primary, .hero-cta .btn-secondary { width: auto; }
             .final-cta-buttons { flex-direction: row; }
         }
 
         @media (min-width: 768px) { /* md */
             .container { max-width: 768px; }
-            .main-nav { display: flex; align-items: center; gap: 2rem; position: absolute; left: 50%; transform: translateX(-50%); }
-            .main-nav a { text-decoration: none; color: var(--slate-300); transition: color 0.3s ease; white-space: nowrap; }
-            .main-nav a:hover { color: var(--white); }
-            .header-cta { display: flex; }
             #mobile-menu-button { display: none; }
-            #mobile-menu { display: none; }
-            .hero-title { font-size: 3.75rem; }
-            .hero-subtitle { font-size: 1.25rem; }
-            .logo-item { margin: 0 2rem; }
+            .main-nav { display: flex; align-items: center; gap: 2rem; position: absolute; left: 50%; transform: translateX(-50%); }
+            .main-nav a { text-decoration: none; color: #CBD5E1; transition: color 0.3s ease; white-space: nowrap; }
+            .main-nav a:hover { color: white; }
+            .header-cta { display: flex; }
+
+            h1.hero-title { font-size: 3.75rem; }
+            p.hero-subtitle { font-size: 1.25rem; }
+            .logo-scroller-inner > div { margin: 0 2rem; }
+            .logo-scroller-inner i { font-size: 2.25rem; }
+
             .features-grid { grid-template-columns: repeat(2, 1fr); }
             .how-it-works-flow { flex-direction: row; gap: 2rem; }
             .flow-connector { width: auto; flex-grow: 1; }
             .testimonials-grid { grid-template-columns: repeat(2, 1fr); }
             .pricing-grid { grid-template-columns: repeat(2, 1fr); }
+            
             .footer-grid { grid-template-columns: repeat(4, 1fr); }
-            .footer-about { grid-column: span 1 / span 1; margin-bottom: 0; }
-            .section-title { font-size: 2.25rem; }
+            .footer-about { margin-bottom: 0; }
         }
 
         @media (min-width: 1024px) { /* lg */
             .container { max-width: 1024px; }
-            .hero-title { font-size: 4.5rem; }
+            h1.hero-title { font-size: 4.5rem; }
             .features-grid { grid-template-columns: repeat(3, 1fr); }
             .testimonials-grid { grid-template-columns: repeat(3, 1fr); }
         }
         @media (min-width: 1280px) { /* xl */
             .container { max-width: 1280px; }
         }
-
-
     </style>
 </head>
 <body>
@@ -466,11 +358,11 @@
         <div class="aurora-shape shape3"></div>
     </div>
 
-    <div class="main-wrapper">
+    <div class="main-content">
         <header id="header">
             <div class="container">
-                <div class="header-container" style="padding: 1rem 0;">
-                    <a href="#" class="logo-link">
+                <div class="header-content">
+                    <a href="#" class="logo">
                         <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo">
                         <span>Zeeploy</span>
                     </a>
@@ -484,17 +376,17 @@
 
                     <div class="header-cta">
                         <div class="login-buttons">
-                            <a href="/auth/google" class="btn btn-secondary">
+                            <a href="/auth/google" class="btn-secondary">
                                 <i class="fab fa-google"></i>
                                 <span>Google</span>
                             </a>
-                            <a href="/auth/github" class="btn btn-primary">
+                            <a href="/auth/github" class="btn-primary">
                                 <i class="fab fa-github"></i>
                                 <span>GitHub</span>
                                 <span class="shine"></span>
                             </a>
                         </div>
-                        <a href="/dashboard" class="btn btn-primary" id="dashboard-btn-header">
+                        <a href="/dashboard" class="btn-primary" id="dashboard-btn-header">
                             <span>Go to Dashboard</span>
                             <i class="fas fa-arrow-right" style="margin-left: 0.5rem;"></i>
                             <span class="shine"></span>
@@ -506,25 +398,25 @@
                     </button>
                 </div>
             </div>
-            <div id="mobile-menu" class="hidden">
+            <div id="mobile-menu">
                 <a href="#features">Features</a>
                 <a href="#pricing">Pricing</a>
                 <a href="#testimonials">Testimonials</a>
                 <a href="about.html">About Us</a>
-                <div style="border-top: 1px solid var(--slate-700); margin: 0.5rem 0;"></div>
-                <div id="mobile-cta-container">
+                <div style="border-top: 1px solid #334155; margin: 0.5rem 0;"></div>
+                <div class="cta-container">
                      <div class="login-buttons">
-                         <a href="/auth/google" class="btn btn-secondary" style="width: 100%;">
+                         <a href="/auth/google" class="btn-secondary">
                              <i class="fab fa-google"></i>
                              <span>Login with Google</span>
                          </a>
-                         <a href="/auth/github" class="btn btn-primary" style="width: 100%;">
+                         <a href="/auth/github" class="btn-primary">
                              <i class="fab fa-github"></i>
                              <span>Login with GitHub</span>
                              <span class="shine"></span>
                          </a>
                      </div>
-                     <a href="/dashboard" class="btn btn-primary" id="dashboard-btn-mobile" style="width: 100%;">
+                     <a href="/dashboard" class="btn-primary" id="dashboard-btn-mobile">
                          <span>Go to Dashboard</span>
                          <i class="fas fa-arrow-right" style="margin-left: 0.5rem;"></i>
                          <span class="shine"></span>
@@ -534,10 +426,10 @@
         </header>
 
         <main>
-            <section class="hero-section">
+            <section class="hero">
                 <div class="animated-grid"></div>
                 <div class="container">
-                    <div class="hero-container">
+                    <div class="hero-content">
                         <h1 class="hero-title fade-in-up">
                             From <span class="gradient-text">Code to Cloud</span>, Instantly.
                         </h1>
@@ -546,17 +438,17 @@
                         </p>
                         <div class="hero-cta fade-in-up" style="transition-delay: 0.4s;">
                             <div class="login-buttons">
-                                <a href="/auth/google" class="btn btn-secondary">
+                                <a href="/auth/google" class="btn-secondary">
                                     <i class="fab fa-google"></i>
                                     <span>Start with Google</span>
                                 </a>
-                                <a href="/auth/github" class="btn btn-primary">
+                                <a href="/auth/github" class="btn-primary">
                                     <i class="fab fa-github"></i>
                                     <span>Start with GitHub</span>
                                     <span class="shine"></span>
                                 </a>
                             </div>
-                             <a href="/dashboard" class="btn btn-primary" id="dashboard-btn-hero">
+                             <a href="/dashboard" class="btn-primary" id="dashboard-btn-hero">
                                  <span>Go to Dashboard</span>
                                  <i class="fas fa-arrow-right" style="margin-left: 0.5rem;"></i>
                                  <span class="shine"></span>
@@ -564,24 +456,24 @@
                         </div>
 
                         <div class="tech-stack fade-in-up" style="transition-delay: 0.6s;">
-                            <h2 class="tech-stack-title">SUPPORTED TECH STACK</h2>
+                            <h2>SUPPORTED TECH STACK</h2>
                             <div class="logo-scroller">
                                 <div class="logo-scroller-inner">
-                                    <div class="logo-item"><i class="fab fa-node-js" style="color: #4ADE80" title="Node.js"></i></div>
-                                    <div class="logo-item"><i class="fab fa-python" style="color: #60A5FA" title="Python"></i></div>
-                                    <div class="logo-item"><i class="fab fa-golang" style="color: #22D3EE" title="Go"></i></div>
-                                    <div class="logo-item"><i class="fab fa-php" style="color: #818CF8" title="PHP"></i></div>
-                                    <div class="logo-item"><i class="fas fa-file-code" style="color: #9CA3AF" title="Static Sites"></i></div>
-                                    <div class="logo-item"><i class="fab fa-html5" style="color: #F97316" title="HTML5"></i></div>
-                                    <div class="logo-item"><i class="fab fa-js-square" style="color: #FACC15" title="JavaScript"></i></div>
+                                    <div><i class="fab fa-node-js" style="color: #4ADE80" title="Node.js"></i></div>
+                                    <div><i class="fab fa-python" style="color: #60A5FA" title="Python"></i></div>
+                                    <div><i class="fab fa-golang" style="color: #22D3EE" title="Go"></i></div>
+                                    <div><i class="fab fa-php" style="color: #818CF8" title="PHP"></i></div>
+                                    <div><i class="fas fa-file-code" style="color: #9CA3AF" title="Static Sites"></i></div>
+                                    <div><i class="fab fa-html5" style="color: #F97316" title="HTML5"></i></div>
+                                    <div><i class="fab fa-js-square" style="color: #FACC15" title="JavaScript"></i></div>
                                     <!-- Duplicate for seamless scroll -->
-                                    <div class="logo-item"><i class="fab fa-node-js" style="color: #4ADE80" title="Node.js"></i></div>
-                                    <div class="logo-item"><i class="fab fa-python" style="color: #60A5FA" title="Python"></i></div>
-                                    <div class="logo-item"><i class="fab fa-golang" style="color: #22D3EE" title="Go"></i></div>
-                                    <div class="logo-item"><i class="fab fa-php" style="color: #818CF8" title="PHP"></i></div>
-                                    <div class="logo-item"><i class="fas fa-file-code" style="color: #9CA3AF" title="Static Sites"></i></div>
-                                    <div class="logo-item"><i class="fab fa-html5" style="color: #F97316" title="HTML5"></i></div>
-                                    <div class="logo-item"><i class="fab fa-js-square" style="color: #FACC15" title="JavaScript"></i></div>
+                                    <div><i class="fab fa-node-js" style="color: #4ADE80" title="Node.js"></i></div>
+                                    <div><i class="fab fa-python" style="color: #60A5FA" title="Python"></i></div>
+                                    <div><i class="fab fa-golang" style="color: #22D3EE" title="Go"></i></div>
+                                    <div><i class="fab fa-php" style="color: #818CF8" title="PHP"></i></div>
+                                    <div><i class="fas fa-file-code" style="color: #9CA3AF" title="Static Sites"></i></div>
+                                    <div><i class="fab fa-html5" style="color: #F97316" title="HTML5"></i></div>
+                                    <div><i class="fab fa-js-square" style="color: #FACC15" title="JavaScript"></i></div>
                                 </div>
                             </div>
                         </div>
@@ -591,52 +483,52 @@
 
             <section id="features">
                 <div class="container">
-                    <div class="section-heading">
-                        <h2 class="section-title fade-in-up">The Ultimate Developer Experience</h2>
-                        <p class="section-subtitle fade-in-up" style="transition-delay: 0.2s;">Everything you need to build, ship, and scale your applications with zero configuration.</p>
+                    <div class="section-header">
+                        <h2 class="fade-in-up">The Ultimate Developer Experience</h2>
+                        <p class="fade-in-up" style="transition-delay: 0.2s;">Everything you need to build, ship, and scale your applications with zero configuration.</p>
                     </div>
                     <div class="features-grid">
-                        <div class="glass-card fade-in-up">
-                            <div class="feature-card-icon-wrapper" style="background-color: rgba(139, 92, 246, 0.1);">
-                                <i class="fab fa-github" style="color: var(--violet-400);"></i>
+                        <div class="glass-card feature-card fade-in-up">
+                            <div class="icon-wrapper" style="background-color: rgba(139, 92, 246, 0.1);">
+                                <i class="fab fa-github" style="color: #A78BFA;"></i>
                             </div>
-                            <h3 class="feature-card-title">Instant GitHub Deploys</h3>
-                            <p class="feature-card-description">Connect your repository, and we automatically build and deploy every push. Preview deployments for every branch.</p>
+                            <h3>Instant GitHub Deploys</h3>
+                            <p>Connect your repository, and we automatically build and deploy every push. Preview deployments for every branch.</p>
                         </div>
-                        <div class="glass-card fade-in-up" style="transition-delay: 0.1s;">
-                            <div class="feature-card-icon-wrapper" style="background-color: rgba(236, 72, 153, 0.1);">
-                                <i class="fas fa-rocket" style="color: var(--pink-400);"></i>
+                        <div class="glass-card feature-card fade-in-up" style="transition-delay: 0.1s;">
+                            <div class="icon-wrapper" style="background-color: rgba(236, 72, 153, 0.1);">
+                                <i class="fas fa-rocket" style="color: #F472B6;"></i>
                             </div>
-                            <h3 class="feature-card-title">Automatic Scaling</h3>
-                            <p class="feature-card-description">Our serverless infrastructure scales with your traffic, so you're always ready for production workloads without over-provisioning.</p>
+                            <h3>Automatic Scaling</h3>
+                            <p>Our serverless infrastructure scales with your traffic, so you're always ready for production workloads without over-provisioning.</p>
                         </div>
-                        <div class="glass-card fade-in-up" style="transition-delay: 0.2s;">
-                             <div class="feature-card-icon-wrapper" style="background-color: rgba(14, 165, 233, 0.1);">
-                                <i class="fas fa-lock" style="color: var(--sky-400);"></i>
+                        <div class="glass-card feature-card fade-in-up" style="transition-delay: 0.2s;">
+                             <div class="icon-wrapper" style="background-color: rgba(14, 165, 233, 0.1);">
+                                <i class="fas fa-lock" style="color: #38BDF8;"></i>
                             </div>
-                            <h3 class="feature-card-title">Custom Domains & SSL</h3>
-                            <p class="feature-card-description">Easily add your custom domain. We provide free, automated SSL certificates for every deployment to keep your site secure.</p>
+                            <h3>Custom Domains & SSL</h3>
+                            <p>Easily add your custom domain. We provide free, automated SSL certificates for every deployment to keep your site secure.</p>
                         </div>
-                        <div class="glass-card fade-in-up" style="transition-delay: 0.3s;">
-                            <div class="feature-card-icon-wrapper" style="background-color: rgba(16, 185, 129, 0.1);">
-                                <i class="fas fa-code" style="color: var(--emerald-400);"></i>
+                        <div class="glass-card feature-card fade-in-up" style="transition-delay: 0.3s;">
+                            <div class="icon-wrapper" style="background-color: rgba(16, 185, 129, 0.1);">
+                                <i class="fas fa-code" style="color: #34D399;"></i>
                             </div>
-                            <h3 class="feature-card-title">Environment Variables</h3>
-                            <p class="feature-card-description">Securely manage API keys, tokens, and other secrets. Easily add environment variables through our dashboard.</p>
+                            <h3>Environment Variables</h3>
+                            <p>Securely manage API keys, tokens, and other secrets. Easily add environment variables through our dashboard.</p>
                         </div>
-                        <div class="glass-card fade-in-up" style="transition-delay: 0.4s;">
-                            <div class="feature-card-icon-wrapper" style="background-color: rgba(245, 158, 11, 0.1);">
-                                <i class="fas fa-terminal" style="color: var(--amber-400);"></i>
+                        <div class="glass-card feature-card fade-in-up" style="transition-delay: 0.4s;">
+                            <div class="icon-wrapper" style="background-color: rgba(245, 158, 11, 0.1);">
+                                <i class="fas fa-terminal" style="color: #FBBF24;"></i>
                             </div>
-                            <h3 class="feature-card-title">Real-time Logs</h3>
-                            <p class="feature-card-description">Stream your application's logs in real-time directly from our dashboard to debug issues and monitor performance.</p>
+                            <h3>Real-time Logs</h3>
+                            <p>Stream your application's logs in real-time directly from our dashboard to debug issues and monitor performance.</p>
                         </div>
-                        <div class="glass-card fade-in-up" style="transition-delay: 0.5s;">
-                            <div class="feature-card-icon-wrapper" style="background-color: rgba(225, 29, 72, 0.1);">
-                               <i class="fas fa-cubes" style="color: var(--rose-400);"></i>
+                        <div class="glass-card feature-card fade-in-up" style="transition-delay: 0.5s;">
+                            <div class="icon-wrapper" style="background-color: rgba(225, 29, 72, 0.1);">
+                               <i class="fas fa-cubes" style="color: #F472B6;"></i>
                             </div>
-                            <h3 class="feature-card-title">Broad Language Support</h3>
-                            <p class="feature-card-description">We offer first-class support for Node.js, Python, Go, PHP, and Static sites. You can also run any other language that works with a start command.</p>
+                            <h3>Broad Language Support</h3>
+                            <p>We offer first-class support for Node.js, Python, Go, PHP, and Static sites. You can also run any other language that works with a start command.</p>
                         </div>
                     </div>
                 </div>
@@ -644,17 +536,17 @@
             
             <section>
                 <div class="container">
-                    <div class="section-heading">
-                        <h2 class="section-title fade-in-up">How Zeeploy Works</h2>
-                        <p class="section-subtitle fade-in-up" style="transition-delay: 0.2s;">An automated, visual pipeline from your code to the world.</p>
+                    <div class="section-header">
+                        <h2 class="fade-in-up">How Zeeploy Works</h2>
+                        <p class="fade-in-up" style="transition-delay: 0.2s;">An automated, visual pipeline from your code to the world.</p>
                     </div>
                     <div class="how-it-works-flow fade-in-up">
                         <div class="flow-step">
-                            <div class="flow-step-icon-wrapper">
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--violet-400);"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6.1a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.7 2.7 5.8 5.5 6.1-.6.5-.9 1.2-.9 2.2v3.5"></path></svg>
+                            <div class="icon-wrapper">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: #A78BFA;"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6.1a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.7 2.7 5.8 5.5 6.1-.6.5-.9 1.2-.9 2.2v3.5"></path></svg>
                             </div>
-                            <h3 class="flow-step-title">1. Push to GitHub</h3>
-                            <p class="flow-step-description">Commit your code to your repository.</p>
+                            <h3>1. Push to GitHub</h3>
+                            <p>Commit your code to your repository.</p>
                         </div>
 
                         <div class="flow-connector">
@@ -664,11 +556,11 @@
                         </div>
 
                         <div class="flow-step">
-                            <div class="flow-step-icon-wrapper">
-                               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--pink-400);"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                            <div class="icon-wrapper">
+                               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: #F472B6;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
                             </div>
-                            <h3 class="flow-step-title">2. We Build & Deploy</h3>
-                            <p class="flow-step-description">Zeeploy automatically builds and deploys it.</p>
+                            <h3>2. We Build & Deploy</h3>
+                            <p>Zeeploy automatically builds and deploys it.</p>
                         </div>
                         
                         <div class="flow-connector">
@@ -678,11 +570,11 @@
                         </div>
                         
                         <div class="flow-step">
-                            <div class="flow-step-icon-wrapper">
-                               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--sky-400);"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
+                            <div class="icon-wrapper">
+                               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: #38BDF8;"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
                             </div>
-                            <h3 class="flow-step-title">3. App is Live</h3>
-                            <p class="flow-step-description">Your app is live on our global network.</p>
+                            <h3>3. App is Live</h3>
+                            <p>Your app is live on our global network.</p>
                         </div>
                     </div>
                 </div>
@@ -690,14 +582,14 @@
 
             <section>
                 <div class="container">
-                    <div class="code-terminal fade-in-up glass-card" style="padding: 0;">
+                    <div class="code-terminal glass-card fade-in-up">
                         <div class="terminal-header">
                             <div class="terminal-dots">
                                 <div style="background-color: #EF4444;"></div>
                                 <div style="background-color: #FBBF24;"></div>
                                 <div style="background-color: #22C55E;"></div>
                             </div>
-                            <p class="terminal-title">bash -- Zeeploy</p>
+                            <p>bash -- Zeeploy</p>
                         </div>
                         <div class="terminal-body">
                             <span id="terminal-output"></span><span class="cursor">&nbsp;</span>
@@ -708,38 +600,38 @@
 
             <section id="testimonials">
                 <div class="container">
-                    <div class="section-heading">
-                        <h2 class="section-title fade-in-up">Loved by Developers Worldwide</h2>
-                        <p class="section-subtitle fade-in-up" style="transition-delay: 0.2s;">Don't just take our word for it. Here's what our users are saying.</p>
+                    <div class="section-header">
+                        <h2 class="fade-in-up">Loved by Developers Worldwide</h2>
+                        <p class="fade-in-up" style="transition-delay: 0.2s;">Don't just take our word for it. Here's what our users are saying.</p>
                     </div>
                     <div class="testimonials-grid">
-                        <div class="glass-card fade-in-up">
-                            <p class="testimonial-text">"Zeeploy has completely changed my workflow. I can push to GitHub and see my changes live in seconds. It's magical."</p>
-                            <div class="testimonial-author">
+                        <div class="glass-card testimonial-card fade-in-up">
+                            <p>"Zeeploy has completely changed my workflow. I can push to GitHub and see my changes live in seconds. It's magical."</p>
+                            <div class="author">
                                 <img loading="lazy" decoding="async" src="https://i.pravatar.cc/48?u=1" alt="Avatar of Sarah D.">
                                 <div>
-                                    <p class="author-name">Sarah D.</p>
-                                    <p class="author-title">Frontend Developer</p>
+                                    <p class="name">Sarah D.</p>
+                                    <p class="title">Frontend Developer</p>
                                 </div>
                             </div>
                         </div>
-                        <div class="glass-card fade-in-up" style="transition-delay: 0.2s;">
-                            <p class="testimonial-text">"The simplicity is unmatched. I've tried other platforms, but Zeeploy's zero-config approach is a game-changer for my side projects."</p>
-                           <div class="testimonial-author">
+                        <div class="glass-card testimonial-card fade-in-up" style="transition-delay: 0.2s;">
+                            <p>"The simplicity is unmatched. I've tried other platforms, but Zeeploy's zero-config approach is a game-changer for my side projects."</p>
+                           <div class="author">
                                <img loading="lazy" decoding="async" src="https://i.pravatar.cc/48?u=2" alt="Avatar of Mike R.">
                                <div>
-                                   <p class="author-name">Mike R.</p>
-                                   <p class="author-title">Indie Hacker</p>
+                                   <p class="name">Mike R.</p>
+                                   <p class="title">Indie Hacker</p>
                                </div>
                            </div>
                         </div>
-                        <div class="glass-card fade-in-up" style="transition-delay: 0.4s;">
-                             <p class="testimonial-text">"Finally, a PaaS that doesn't require a DevOps degree to use. The UI is intuitive, and the performance is fantastic."</p>
-                            <div class="testimonial-author">
+                        <div class="glass-card testimonial-card fade-in-up" style="transition-delay: 0.4s;">
+                             <p>"Finally, a PaaS that doesn't require a DevOps degree to use. The UI is intuitive, and the performance is fantastic."</p>
+                            <div class="author">
                                 <img loading="lazy" decoding="async" src="https://i.pravatar.cc/48?u=3" alt="Avatar of Chen W.">
                                 <div>
-                                    <p class="author-name">Chen W.</p>
-                                    <p class="author-title">Backend Engineer</p>
+                                    <p class="name">Chen W.</p>
+                                    <p class="title">Backend Engineer</p>
                                 </div>
                             </div>
                         </div>
@@ -749,36 +641,36 @@
 
             <section id="pricing">
                 <div class="container">
-                    <div class="section-heading">
-                        <h2 class="section-title fade-in-up">Simple, Transparent Pricing</h2>
-                        <p class="section-subtitle fade-in-up" style="transition-delay: 0.2s;">Start for free, and scale as you grow. No hidden fees.</p>
+                    <div class="section-header">
+                        <h2 class="fade-in-up">Simple, Transparent Pricing</h2>
+                        <p class="fade-in-up" style="transition-delay: 0.2s;">Start for free, and scale as you grow. No hidden fees.</p>
                     </div>
                     <div class="pricing-grid">
                         <div class="glass-card pricing-card fade-in-up">
-                            <h3 class="pricing-card-title">Trial</h3>
-                            <p class="pricing-card-description">Perfect for personal projects and experiments.</p>
+                            <h3>Trial</h3>
+                            <p>Perfect for personal projects and experiments.</p>
                             <div class="price">
                                 <span class="price-amount">$0</span>
                                 <span class="price-period">/ forever</span>
                             </div>
-                            <ul class="features-list">
+                            <ul class="features">
                                 <li><i class="fas fa-check-circle"></i><span>Supports <strong>Node.js, Python, Go, PHP, Static</strong></span></li>
                                 <li><i class="fas fa-check-circle"></i>Deploy 1 Project</li>
                                 <li><i class="fas fa-check-circle"></i>GitHub Integration</li>
                                 <li><i class="fas fa-check-circle"></i>2GB Bandwidth / month</li>
                                 <li><i class="fas fa-check-circle"></i>Community Support</li>
                             </ul>
-                            <a href="/auth/github" class="btn btn-secondary">Start for Free</a>
+                            <a href="/auth/github" class="btn-secondary">Start for Free</a>
                         </div>
                         <div class="glass-card pricing-card popular fade-in-up" style="transition-delay: 0.2s;">
                             <div class="popular-badge">MOST POPULAR</div>
-                            <h3 class="pricing-card-title">Pro</h3>
-                            <p class="pricing-card-description">For production applications that need to scale.</p>
+                            <h3>Pro</h3>
+                            <p>For production applications that need to scale.</p>
                             <div class="price">
                                 <span class="price-amount">$3</span>
                                 <span class="price-period">/ month</span>
                             </div>
-                            <ul class="features-list">
+                            <ul class="features">
                                 <li><i class="fas fa-check-circle"></i>Everything in Trial, plus:</li>
                                 <li><i class="fas fa-check-circle"></i>Code editor</li>
                                 <li><i class="fas fa-check-circle"></i>Deploy up to 5 Projects</li>
@@ -786,7 +678,7 @@
                                 <li><i class="fas fa-check-circle"></i>Custom Domains</li>
                                 <li><i class="fas fa-check-circle"></i>Priority Email Support</li>
                             </ul>
-                            <a href="/auth/github" class="btn btn-primary">Go Pro <span class="shine"></span></a>
+                            <a href="/auth/github" class="btn-primary">Go Pro <span class="shine"></span></a>
                         </div>
                     </div>
                 </div>
@@ -794,9 +686,9 @@
             
             <section>
                 <div class="container">
-                    <div class="section-heading">
-                        <h2 class="section-title fade-in-up">Blazing Fast Global Network</h2>
-                        <p class="section-subtitle fade-in-up" style="transition-delay: 0.2s;">Deploy your applications close to your users for the lowest latency.</p>
+                    <div class="section-header">
+                        <h2 class="fade-in-up">Blazing Fast Global Network</h2>
+                        <p class="fade-in-up" style="transition-delay: 0.2s;">Deploy your applications close to your users for the lowest latency.</p>
                     </div>
                     <div class="map-container fade-in-up" style="transition-delay: 0.4s;">
                          <img loading="lazy" decoding="async" src="https://upload.wikimedia.org/wikipedia/commons/e/ec/World_map_blank_without_borders.svg" alt="World Map showing deployment locations.">
@@ -813,22 +705,22 @@
 
             <section>
                 <div class="container">
-                    <div class="final-cta-card glass-card fade-in-up">
-                        <h2 class="final-cta-title">Ready to Deploy?</h2>
-                        <p class="final-cta-text">Join thousands of developers who trust Zeeploy to host their applications. Create an account and deploy your first project in minutes.</p>
+                    <div class="final-cta glass-card fade-in-up">
+                        <h2>Ready to Deploy?</h2>
+                        <p>Join thousands of developers who trust Zeeploy to host their applications. Create an account and deploy your first project in minutes.</p>
                         <div class="final-cta-buttons">
                             <div class="login-buttons">
-                                <a href="/auth/google" class="btn btn-secondary">
+                                <a href="/auth/google" class="btn-secondary">
                                     <i class="fab fa-google"></i>
                                     <span>Start with Google</span>
                                 </a>
-                                <a href="/auth/github" class="btn btn-primary">
+                                <a href="/auth/github" class="btn-primary">
                                     <i class="fab fa-github"></i>
                                     <span>Start with GitHub</span>
                                     <span class="shine"></span>
                                 </a>
                             </div>
-                            <a href="/dashboard" class="btn btn-primary" id="dashboard-btn-final">
+                            <a href="/dashboard" class="btn-primary" id="dashboard-btn-final">
                                 <span>Go to Dashboard</span>
                                 <i class="fas fa-arrow-right" style="margin-left: 0.5rem;"></i>
                                 <span class="shine"></span>
@@ -843,28 +735,28 @@
             <div class="container footer-content">
                 <div class="footer-grid">
                     <div class="footer-about">
-                         <a href="#" class="logo-link">
+                         <a href="#" class="logo">
                              <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo">
                              <span>Zeeploy</span>
                          </a>
                          <p>The easiest way to go from code to cloud.</p>
                     </div>
-                    <div>
-                        <h3 class="footer-links-title">Product</h3>
-                        <ul class="footer-links">
+                    <div class="footer-links">
+                        <h3>Product</h3>
+                        <ul>
                             <li><a href="#features">Features</a></li>
                             <li><a href="#pricing">Pricing</a></li>
                         </ul>
                     </div>
-                    <div>
-                        <h3 class="footer-links-title">Resources</h3>
-                        <ul class="footer-links">
+                    <div class="footer-links">
+                        <h3>Resources</h3>
+                        <ul>
                             <li><a href="/dashboard">Support</a></li>
                         </ul>
                     </div>
-                    <div>
-                        <h3 class="footer-links-title">Company</h3>
-                        <ul class="footer-links">
+                    <div class="footer-links">
+                        <h3>Company</h3>
+                        <ul>
                             <li><a href="about.html">About Us</a></li>
                             <li><a href="https://t.me/aminulzisan">Contact</a></li>
                         </ul>
@@ -897,10 +789,10 @@
 
             const updateUIsForLoggedInUser = () => {
                 document.querySelectorAll('.login-buttons').forEach(el => el.style.display = 'none');
-                document.getElementById('dashboard-btn-header').style.display = 'inline-flex';
-                document.getElementById('dashboard-btn-mobile').style.display = 'inline-flex';
-                document.getElementById('dashboard-btn-hero').style.display = 'inline-flex';
-                document.getElementById('dashboard-btn-final').style.display = 'inline-flex';
+                document.getElementById('dashboard-btn-header').style.display = 'flex';
+                document.getElementById('dashboard-btn-mobile').style.display = 'flex';
+                document.getElementById('dashboard-btn-hero').style.display = 'flex';
+                document.getElementById('dashboard-btn-final').style.display = 'flex';
             };
             
             checkAuthStatus();
@@ -908,7 +800,8 @@
             const mobileMenuButton = document.getElementById('mobile-menu-button');
             const mobileMenu = document.getElementById('mobile-menu');
             mobileMenuButton.addEventListener('click', () => {
-                mobileMenu.classList.toggle('hidden');
+                const isHidden = mobileMenu.style.display === 'none' || mobileMenu.style.display === '';
+                mobileMenu.style.display = isHidden ? 'block' : 'none';
             });
 
             const header = document.getElementById('header');
@@ -1004,3 +897,4 @@
     </script>
 </body>
 </html>
+
