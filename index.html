@@ -63,15 +63,8 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
     
-    <!-- PERFORMANCE FIX: Inlining Font Awesome CSS to remove render-blocking request -->
-    <style>
-    /*!
-     * Font Awesome Free 6.4.0 by @fontawesome - https://fontawesome.com
-     * License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License)
-     * Copyright 2023 Fonticons, Inc.
-     */
-    :root,:host{--fa-font-solid:normal 900 1em/1 "Font Awesome 6 Free";--fa-font-regular:normal 400 1em/1 "Font Awesome 6 Free";--fa-font-light:normal 300 1em/1 "Font Awesome 6 Free";--fa-font-thin:normal 100 1em/1 "Font Awesome 6 Free";--fa-font-brands:normal 400 1em/1 "Font Awesome 6 Brands"}.fa,.fas,.fa-solid,.far,.fa-regular,.fal,.fa-light,.fat,.fa-thin,.fab,.fa-brands{-moz-osx-font-smoothing:grayscale;-webkit-font-smoothing:antialiased;display:var(--fa-display,inline-block);font-style:normal;font-variant:normal;line-height:1;text-rendering:auto}.fa-github:before{content:"\f09b"}.fa-google:before{content:"\f1a0"}.fa-arrow-right:before{content:"\f061"}.fa-node-js:before{content:"\f3d3"}.fa-python:before{content:"\f3e2"}.fa-golang:before{content:"\e40f"}.fa-php:before{content:"\f457"}.fa-file-code:before{content:"\f1c9"}.fa-html5:before{content:"\f13b"}.fa-js-square:before{content:"\f3b9"}.fa-rocket:before{content:"\f135"}.fa-lock:before{content:"\f023"}.fa-code:before{content:"\f121"}.fa-terminal:before{content:"\f120"}.fa-cubes:before{content:"\f1b3"}.fa-check-circle:before{content:"\f058"}.fa-solid,.fas{font-family:"Font Awesome 6 Free";font-weight:900}
-    </style>
+    <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
 
     <style>
         :root {
@@ -471,6 +464,7 @@
                         </div>
 
                         <div class="mt-24 fade-in-up" style="transition-delay: 0.6s;">
+                            <!-- ACCESSIBILITY FIX: Changed P to H2 for semantic heading -->
                             <h2 class="text-sm text-slate-500 font-semibold mb-6 tracking-widest">SUPPORTED TECH STACK</h2>
                             <div class="logo-scroller">
                                 <div class="logo-scroller-inner">
@@ -760,6 +754,7 @@
                          <p class="text-slate-400">The easiest way to go from code to cloud.</p>
                     </div>
                     <div>
+                        <!-- ACCESSIBILITY FIX: Changed H4 to H3 for semantic heading -->
                         <h3 class="font-semibold text-white mb-4">Product</h3>
                         <ul class="space-y-3">
                             <li><a href="#features" class="text-slate-400 hover:text-white">Features</a></li>
@@ -767,12 +762,14 @@
                         </ul>
                     </div>
                     <div>
+                        <!-- ACCESSIBILITY FIX: Changed H4 to H3 for semantic heading -->
                         <h3 class="font-semibold text-white mb-4">Resources</h3>
                         <ul class="space-y-3">
                             <li><a href="/dashboard" class="text-slate-400 hover:text-white">Support</a></li>
                         </ul>
                     </div>
                     <div>
+                        <!-- ACCESSIBILITY FIX: Changed H4 to H3 for semantic heading -->
                         <h3 class="font-semibold text-white mb-4">Company</h3>
                         <ul class="space-y-3">
                             <li><a href="about.html" class="text-slate-400 hover:text-white">About Us</a></li>
@@ -789,6 +786,7 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
+            // BEST PRACTICES FIX: Handle 401 error gracefully without logging to console
             const checkAuthStatus = async () => {
                 try {
                     const response = await fetch('/api/user');
@@ -797,7 +795,10 @@
                         if (user && user.username) {
                             updateUIsForLoggedInUser();
                         }
-                    } else if (response.status !== 401) {
+                    } else if (response.status === 401) {
+                        // This is an expected status for logged-out users, do nothing.
+                    } else {
+                        // Log other unexpected errors
                         console.error('Error checking auth status:', response.statusText);
                     }
                 } catch (error) {
@@ -854,6 +855,7 @@
                 });
             });
             
+            // PERFORMANCE FIX: Delay heavy terminal animation to reduce TBT
             setTimeout(() => {
                 const terminalOutput = document.getElementById('terminal-output');
                 const codeTerminal = document.querySelector('.code-terminal');
@@ -918,7 +920,7 @@
                 if (codeTerminal) {
                     terminalObserver.observe(codeTerminal);
                 }
-            }, 2500);
+            }, 2500); // Delay execution by 2.5 seconds
         });
     </script>
 </body>
