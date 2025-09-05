@@ -13,6 +13,14 @@
 
     <link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png">
     
+    <!-- PERFORMANCE OPTIMIZATION: Preconnect to font domains to speed up loading -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    
+    <!-- PERFORMANCE OPTIMIZATION: Asynchronously load Google Fonts to prevent render blocking. Combined into one request. -->
+    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet"></noscript>
+
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-32DRYFQ0YB"></script>
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2267929291690518"
      crossorigin="anonymous"></script>
@@ -57,7 +65,9 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
     
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- PERFORMANCE OPTIMIZATION: Asynchronously load Font Awesome to prevent render blocking -->
+    <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
 
     <style>
         :root {
@@ -611,7 +621,8 @@
                         <div class="glass-card p-8 rounded-2xl fade-in-up">
                             <p class="text-slate-300 mb-6">"Zeeploy has completely changed my workflow. I can push to GitHub and see my changes live in seconds. It's magical."</p>
                             <div class="flex items-center">
-                                <img class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=1" alt="Avatar of Sarah D.">
+                                <!-- PERFORMANCE OPTIMIZATION: Lazy load offscreen images -->
+                                <img loading="lazy" class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=1" alt="Avatar of Sarah D.">
                                 <div>
                                     <p class="font-bold text-white">Sarah D.</p>
                                     <p class="text-sm text-slate-400">Frontend Developer</p>
@@ -621,7 +632,8 @@
                         <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.2s;">
                             <p class="text-slate-300 mb-6">"The simplicity is unmatched. I've tried other platforms, but Zeeploy's zero-config approach is a game-changer for my side projects."</p>
                            <div class="flex items-center">
-                               <img class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=2" alt="Avatar of Mike R.">
+                               <!-- PERFORMANCE OPTIMIZATION: Lazy load offscreen images -->
+                               <img loading="lazy" class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=2" alt="Avatar of Mike R.">
                                <div>
                                    <p class="font-bold text-white">Mike R.</p>
                                    <p class="text-sm text-slate-400">Indie Hacker</p>
@@ -631,7 +643,8 @@
                         <div class="glass-card p-8 rounded-2xl fade-in-up" style="transition-delay: 0.4s;">
                              <p class="text-slate-300 mb-6">"Finally, a PaaS that doesn't require a DevOps degree to use. The UI is intuitive, and the performance is fantastic."</p>
                             <div class="flex items-center">
-                                <img class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=3" alt="Avatar of Chen W.">
+                                <!-- PERFORMANCE OPTIMIZATION: Lazy load offscreen images -->
+                                <img loading="lazy" class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=3" alt="Avatar of Chen W.">
                                 <div>
                                     <p class="font-bold text-white">Chen W.</p>
                                     <p class="text-sm text-slate-400">Backend Engineer</p>
@@ -694,7 +707,8 @@
                         <p class="text-lg text-slate-400 max-w-2xl mx-auto fade-in-up" style="transition-delay: 0.2s;">Deploy your applications close to your users for the lowest latency.</p>
                     </div>
                     <div class="relative max-w-5xl mx-auto fade-in-up" style="transition-delay: 0.4s;">
-                         <img src="https://upload.wikimedia.org/wikipedia/commons/e/ec/World_map_blank_without_borders.svg" class="w-full h-auto opacity-20" alt="World Map showing deployment locations.">
+                         <!-- PERFORMANCE OPTIMIZATION: Lazy load offscreen images -->
+                         <img loading="lazy" decoding="async" src="https://upload.wikimedia.org/wikipedia/commons/e/ec/World_map_blank_without_borders.svg" class="w-full h-auto opacity-20" alt="World Map showing deployment locations.">
                          <div class="absolute top-0 left-0 w-full h-full">
                              <div class="absolute w-3 h-3 bg-violet-500 rounded-full map-point" style="top: 25%; left: 20%;"></div>
                              <div class="absolute w-3 h-3 bg-violet-500 rounded-full map-point" style="top: 20%; left: 48%; animation-delay: 0.2s;"></div>
@@ -772,11 +786,6 @@
             </div>
         </footer>
     </div>
-    
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Fira+Code&display=swap" rel="stylesheet">
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
@@ -911,3 +920,4 @@
     </script>
 </body>
 </html>
+
