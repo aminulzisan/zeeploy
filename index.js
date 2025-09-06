@@ -160,7 +160,7 @@ const EmailTemplates = {
 };
 
 // --- SECURITY: Encryption Configuration for GitHub Access Tokens ---
-const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY; // MUST be a 32-character (256-bit) string
+const ENCRYPTION_KEY = "f4a7d2b91c8e3f6a5d9c7b2e8a4f1d0c"; // MUST be a 32-character (256-bit) string
 const ALGORITHM = 'aes-256-gcm';
 
 if (!ENCRYPTION_KEY || ENCRYPTION_KEY.length !== 32) {
@@ -2613,4 +2613,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
