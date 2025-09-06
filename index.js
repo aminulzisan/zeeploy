@@ -58,7 +58,7 @@ const GITHUB_WEBHOOK_SECRET = 'REDACTED';
 const TRIAL_DAYS = 3;
 
 // --- Admin Configuration ---
-const ADMIN_GITHUB_IDS = ['113408314']; 
+const ADMIN_GITHUB_IDS = ['113408314'];
 
 
 // --- NOWPayments API Details ---
@@ -159,6 +159,61 @@ const EmailTemplates = {
     }),
 };
 
+// --- SECURITY: Encryption Configuration for GitHub Access Tokens ---
+const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY; // MUST be a 32-character (256-bit) string
+const ALGORITHM = 'aes-256-gcm';
+
+if (!ENCRYPTION_KEY || ENCRYPTION_KEY.length !== 32) {
+    console.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+    console.error("!! FATAL SECURITY ERROR: ENCRYPTION_KEY environment variable is not set     !!");
+    console.error("!! or is not 32 characters long. GitHub tokens will not be encrypted.       !!");
+    console.warn("!! For production, generate a secure random 32-character string and set it. !!");
+    console.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+    process.exit(1);
+}
+
+/**
+ * Encrypts a string using AES-256-GCM.
+ * @param {string} text The text to encrypt.
+ * @returns {string|null} The encrypted string in 'iv:authTag:encrypted' format, or null if input is falsy.
+ */
+function encrypt(text) {
+    if (!text) return null;
+    const iv = crypto.randomBytes(16);
+    const cipher = crypto.createCipheriv(ALGORITHM, ENCRYPTION_KEY, iv);
+    const encrypted = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+    const authTag = cipher.getAuthTag();
+    // Store IV and authTag with the encrypted data, separated by colons
+    return `${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted.toString('hex')}`;
+}
+
+/**
+ * Decrypts a string that was encrypted with the encrypt function.
+ * @param {string} hash The encrypted string in 'iv:authTag:encrypted' format.
+ * @returns {string|null} The decrypted string, or null if decryption fails.
+ */
+function decrypt(hash) {
+    if (!hash) return null;
+    try {
+        const parts = hash.split(':');
+        if (parts.length !== 3) {
+            throw new Error('Invalid encrypted hash format. Expected 3 parts separated by colons.');
+        }
+        const [ivHex, authTagHex, encryptedHex] = parts;
+        const iv = Buffer.from(ivHex, 'hex');
+        const authTag = Buffer.from(authTagHex, 'hex');
+        const encrypted = Buffer.from(encryptedHex, 'hex');
+        const decipher = crypto.createDecipheriv(ALGORITHM, ENCRYPTION_KEY, iv);
+        decipher.setAuthTag(authTag);
+        const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
+        return decrypted.toString('utf8');
+    } catch (error) {
+        console.error(`Decryption failed: ${error.message}. Hash: ${hash}`);
+        // Return null on failure to prevent application crashes from corrupted data
+        return null;
+    }
+}
+
 
 // --- Database Schemas ---
 const UserSchema = new mongoose.Schema({
@@ -166,7 +221,8 @@ const UserSchema = new mongoose.Schema({
     githubId: { type: String, unique: true, sparse: true },
     username: { type: String, required: true },
     email: { type: String, unique: true, sparse: true },
-    accessToken: { type: String, }, // Specific to GitHub for API calls
+    // SECURITY: The accessToken is now stored encrypted in 'iv:authTag:encrypted' format
+    accessToken: { type: String, },
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
     trialEnds: { type: Date },
     nowPaymentsInvoiceId: { type: String },
@@ -330,17 +386,28 @@ io.on('connection', (socket) => {
 
 
 // --- Helper Functions ---
-
+/**
+ * SECURITY: Constructs a safe file path within a user's repository directory
+ * and prevents path traversal attacks.
+ * @param {string} userId The user's ID.
+ * @param {string} repoName The repository name.
+ * @param {string} relativePath The relative path inside the repository.
+ * @returns {string} The resolved, safe absolute path.
+ */
 function getSafePath(userId, repoName, relativePath = '') {
+    // Normalize repoName to prevent directory traversal characters (e.g., ../)
     const safeRepoName = path.normalize(repoName).replace(/^(\.\.[\/\\])+/, '');
     if (safeRepoName.includes('..')) {
         throw new Error('Invalid repository name format.');
     }
 
+    // Define the absolute base directory for this user's repository
     const userRepoBaseDir = path.resolve(REPOS_DIR, userId.toString(), safeRepoName);
 
+    // Resolve the final path based on the relative path provided
     const finalPath = path.resolve(userRepoBaseDir, relativePath);
 
+    // Crucial security check: Ensure the final path is still within the user's repo directory
     if (!finalPath.startsWith(userRepoBaseDir)) {
         throw new Error('Access denied: Path traversal attempt detected.');
     }
@@ -440,6 +507,9 @@ passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
     clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
     callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
+    // SECURITY NOTE: The 'repo' scope grants full read/write access to all of a user's repositories.
+    // This is a high level of privilege. For enhanced security in the future, consider migrating
+    // to a GitHub App, which allows for more granular, repository-specific permissions.
     scope: ['repo', 'user:email']
 },
 async (accessToken, refreshToken, profile, done) => {
@@ -449,11 +519,14 @@ async (accessToken, refreshToken, profile, done) => {
         
         const role = ADMIN_GITHUB_IDS.includes(profile.id) ? 'admin' : 'user';
 
+        // SECURITY: Encrypt the access token before storing it.
+        const encryptedAccessToken = encrypt(accessToken);
+
         let user = await User.findOne({ githubId: profile.id });
         if (user) {
             console.log(`[GitHub Auth] Found existing user by GitHub ID: ${user.username}`);
             user.username = profile.username;
-            user.accessToken = accessToken;
+            user.accessToken = encryptedAccessToken; // Store encrypted token
             user.role = role;
             if (email) user.email = email;
             await user.save();
@@ -466,7 +539,7 @@ async (accessToken, refreshToken, profile, done) => {
             if (user) {
                 console.log(`[GitHub Auth] Found existing user by email: ${user.username}. Linking GitHub account.`);
                 user.githubId = profile.id;
-                user.accessToken = accessToken;
+                user.accessToken = encryptedAccessToken; // Store encrypted token
                 user.role = role;
                 await user.save();
                 return done(null, user);
@@ -478,7 +551,7 @@ async (accessToken, refreshToken, profile, done) => {
             githubId: profile.id,
             username: profile.username,
             email: email,
-            accessToken,
+            accessToken: encryptedAccessToken, // Store encrypted token
             role,
             trialEnds: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
         });
@@ -924,6 +997,7 @@ app.get('/api/user', async (req, res) => {
                 user.subscriptionStatus = 'inactive';
             }
             const userObject = user.toObject();
+            // SECURITY: Never send the encrypted access token to the client.
             delete userObject.accessToken;
             res.json(userObject);
         } else {
@@ -955,7 +1029,10 @@ app.post('/api/user/email', ensureApiAuthenticated, async (req, res) => {
         const { subject, html } = EmailTemplates.welcome(user.username);
         await sendEmail({ to: user.email, subject, html });
 
-        res.json({ success: true, message: 'Email updated successfully.', user });
+        // SECURITY: Don't send the full user object back, especially the accessToken.
+        const userObject = user.toObject();
+        delete userObject.accessToken;
+        res.json({ success: true, message: 'Email updated successfully.', user: userObject });
 
     } catch (error) {
         if (error.code === 11000) {
@@ -1137,14 +1214,21 @@ app.get('/api/deployments', ensureApiAuthenticated, checkSubscriptionStatus, asy
 
 app.get('/api/repos', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
     try {
+        // SECURITY: Decrypt the access token before using it.
+        const decryptedToken = decrypt(req.user.accessToken);
+        if (!decryptedToken) {
+            return res.status(500).json({ error: 'Failed to authenticate with GitHub. Please try logging out and back in.' });
+        }
+        
         const response = await axios.get('https://api.github.com/user/repos?type=all&sort=updated&per_page=100', {
             headers: {
-                'Authorization': `token ${req.user.accessToken}`,
+                'Authorization': `token ${decryptedToken}`,
                 'User-Agent': 'Zeeploy-App'
             }
         });
         res.json(response.data);
     } catch (error) {
+        console.error('GitHub repo fetch error:', error.message);
         res.status(500).json({ error: 'Failed to fetch repositories from GitHub.' });
     }
 });
@@ -1187,7 +1271,8 @@ app.post('/api/deploy', ensureApiAuthenticated, checkSubscriptionStatus, async (
         timestamp: Date.now()
     });
 
-    triggerDirectExecutionDeployment(req.user, repoUrl, buildCommand, startCommand, customDomain)
+    // Pass the full user object from the DB, which contains the encrypted token
+    triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain)
         .catch(err => {
             console.error(`[FATAL] Unhandled error in deployment trigger for ${repoUrl}:`, err);
             io.to(userSpecificRoom).emit('deployment-failed', {
@@ -1266,7 +1351,15 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     const deploymentAttemptId = Date.now();
 
     const cloneRepo = async () => {
-        const authenticatedUrl = repoUrl.replace('https://', `https://${user.accessToken}@`);
+        // SECURITY: Decrypt the user's access token to use for cloning.
+        const decryptedToken = decrypt(user.accessToken);
+        if (!decryptedToken) {
+            // Log and throw error to stop deployment if token can't be decrypted
+            appendToLog('FATAL ERROR: Could not decrypt access token. The user may need to re-authenticate with GitHub.');
+            throw new Error('Failed to decrypt GitHub access token for cloning.');
+        }
+
+        const authenticatedUrl = repoUrl.replace('https://', `https://${decryptedToken}@`);
         appendToLog(`Cloning repository from: ${repoUrl}...`);
         
         await fs.promises.mkdir(path.dirname(projectRoot), { recursive: true });
@@ -2520,6 +2613,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
 
