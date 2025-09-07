@@ -1726,43 +1726,47 @@
                 buildInput.value = '';
                 startInput.value = '';
                 
-                if (language) {
-                    switch(language.toLowerCase()) {
-                        case 'javascript':
-                        case 'typescript':
-                            buildInput.placeholder = 'e.g., npm install && npm run build';
-                            startInput.placeholder = 'e.g., npm start';
-                            buildInput.value = 'npm install';
-                            startInput.value = 'npm start';
-                            break;
-                        case 'python':
-                            buildInput.placeholder = 'e.g., pip install -r requirements.txt';
-                            startInput.placeholder = 'e.g., python app.py';
-                            buildInput.value = 'pip install -r requirements.txt';
-                            startInput.value = 'python main.py';
-                            break;
-                        case 'go':
-                            buildInput.placeholder = 'e.g., go build ./...';
-                            startInput.placeholder = 'e.g., ./your-executable-name';
-                            buildInput.value = 'go build -o main .';
-                            startInput.value = './main';
-                            break;
-                        case 'php':
-                             buildInput.placeholder = 'e.g., composer install';
-                             startInput.placeholder = 'Auto-detected by Zeeploy';
-                             buildInput.value = 'composer install';
-                             startInput.value = ''; // Backend will handle this
-                            break;
-                        case 'html': // for static sites
-                             buildInput.placeholder = 'No build command needed';
-                             startInput.placeholder = 'Auto-detected by Zeeploy';
-                             buildInput.value = '';
-                             startInput.value = '';
-                            break;
-                    }
-                } else {
-                     buildInput.placeholder = 'e.g., npm install && npm run build';
-                     startInput.placeholder = 'e.g., npm start or node dist/index.js';
+                const lang = language ? language.toLowerCase() : 'unknown';
+
+                switch(lang) {
+                    case 'javascript':
+                    case 'typescript':
+                    case 'node':
+                        buildInput.placeholder = 'e.g., npm install && npm run build';
+                        startInput.placeholder = 'e.g., npm start';
+                        buildInput.value = 'npm install';
+                        startInput.value = 'npm start';
+                        break;
+                    case 'python':
+                        buildInput.placeholder = 'e.g., pip install -r requirements.txt';
+                        startInput.placeholder = 'e.g., python app.py';
+                        buildInput.value = 'pip install -r requirements.txt';
+                        startInput.value = 'python main.py';
+                        break;
+                    case 'go':
+                        buildInput.placeholder = 'e.g., go build ./...';
+                        startInput.placeholder = 'e.g., ./your-executable-name';
+                        buildInput.value = 'go build -o main .';
+                        startInput.value = './main';
+                        break;
+                    case 'php':
+                         buildInput.placeholder = 'e.g., composer install';
+                         startInput.placeholder = 'Auto-detected by Zeeploy';
+                         buildInput.value = 'composer install';
+                         startInput.value = ''; // Backend will handle this
+                        break;
+                    case 'html': // for static sites
+                         buildInput.placeholder = 'No build command needed';
+                         startInput.placeholder = 'Auto-detected by Zeeploy';
+                         buildInput.value = '';
+                         startInput.value = '';
+                        break;
+                    default: // This will catch 'unknown' and others
+                         buildInput.placeholder = 'e.g., npm install && npm run build';
+                         startInput.placeholder = 'e.g., npm start or node index.js';
+                         buildInput.value = ''; // Leave empty for user to fill
+                         startInput.value = ''; // Leave empty for user to fill
+                         break;
                 }
 
                 const deployBtn = document.getElementById('deploy-redeploy-btn');
@@ -2439,5 +2443,6 @@
     </script>
 </body>
 </html>
+
 
 
