@@ -1515,7 +1515,21 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         appendToLog(`Detected language: ${detectedLanguage}`);
 
         let finalStartCommand = startCommand;
+        let finalBuildCommand = buildCommand;
         let isStatic = false;
+
+        // --- FIX: Automatically infer default commands on the backend if not provided ---
+        if (detectedLanguage === 'nodejs') {
+            if (!finalBuildCommand || finalBuildCommand.trim() === '') {
+                finalBuildCommand = 'npm install';
+                appendToLog(`No build command provided. Defaulting to: '${finalBuildCommand}'`);
+            }
+            if (!finalStartCommand || finalStartCommand.trim() === '') {
+                finalStartCommand = 'npm start';
+                appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
+            }
+        }
+        // --- END OF FIX ---
 
         // --- FIX: The condition `!startCommand` was the problem on redeploy. ---
         // The new logic checks if the language is PHP and if the existing start command
@@ -1555,20 +1569,19 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog(`Serving files from: '${documentRoot}'`);
             
             finalStartCommand = `npx serve -l ${newPort} ${documentRoot}`;
-        } else if (!startCommand) {
-            if (detectedLanguage === 'nodejs') throw new Error("Start command is required. Try: 'npm start' or 'node server.js'");
-            else if (detectedLanguage === 'python') throw new Error("Start command is required. Try: 'python app.py' or 'gunicorn app:app'");
-            else throw new Error("Start command is required for this project type.");
+        } else if (!finalStartCommand && !isStatic) {
+             throw new Error("Could not determine a start command for this project type. Please provide one in the build settings.");
         }
 
         deployment.language = detectedLanguage;
         deployment.isStatic = isStatic;
         deployment.startCommand = finalStartCommand;
+        deployment.buildCommand = finalBuildCommand;
         await deployment.save();
 
-        if (buildCommand && buildCommand.trim() !== '' && needsRebuild) {
-            appendToLog(`Running build command: ${buildCommand}`);
-            const buildProcess = spawn(buildCommand, { cwd: projectRoot, shell: true });
+        if (finalBuildCommand && finalBuildCommand.trim() !== '' && needsRebuild) {
+            appendToLog(`Running build command: ${finalBuildCommand}`);
+            const buildProcess = spawn(finalBuildCommand, { cwd: projectRoot, shell: true });
 
             buildProcess.stdout.on('data', (data) => appendToLog(data.toString()));
             buildProcess.stderr.on('data', (data) => appendToLog(data.toString()));
@@ -2619,4 +2632,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
