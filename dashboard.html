@@ -1510,11 +1510,39 @@
                     modalContent.parentElement.classList.add('hidden');
                 }, { once: true });
             };
+
             const showConfirmationModal = (title, message, onConfirm) => {
                 const modalContent = document.getElementById('modal-content');
                 document.getElementById('modal-title').textContent = title;
                 document.getElementById('modal-message').textContent = message;
-                confirmCallback = onConfirm;
+
+                const confirmBtn = document.getElementById('modal-confirm-btn');
+                const cancelBtn = document.getElementById('modal-cancel-btn');
+                const overlay = confirmationModal.querySelector('.bg-black\\/70');
+
+                // Clone and replace to remove any old listeners, preventing bugs
+                const newConfirmBtn = confirmBtn.cloneNode(true);
+                confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
+
+                const newCancelBtn = cancelBtn.cloneNode(true);
+                cancelBtn.parentNode.replaceChild(newCancelBtn, cancelBtn);
+
+                const handleConfirm = () => {
+                    if (onConfirm) {
+                        onConfirm();
+                    }
+                    hideModal(confirmationModal); // Always hide after action
+                };
+
+                const handleCancel = () => {
+                    hideModal(confirmationModal);
+                };
+
+                // Add fresh, single-use listeners
+                newConfirmBtn.addEventListener('click', handleConfirm, { once: true });
+                newCancelBtn.addEventListener('click', handleCancel, { once: true });
+                overlay.addEventListener('click', handleCancel, { once: true });
+
                 animateModalIn(modalContent);
             };
             
@@ -1822,7 +1850,7 @@
 
             const handleDelete = () => {
                 showConfirmationModal('Delete Project?', `This will permanently delete ${currentRepo.repoName}.`, async () => {
-                    hideModal(confirmationModal);
+                    // Modal hiding is now handled by showConfirmationModal, so we just do the API call.
                     try {
                         await api.deleteDeployment(currentRepo.repoName);
                         showNotification('Project has been deleted', 'info');
@@ -2173,8 +2201,8 @@
 
             // Event listeners
             const eventListeners = [
-                { id: 'modal-confirm-btn', event: 'click', handler: () => { if (confirmCallback) confirmCallback(); } },
-                { id: 'modal-cancel-btn', event: 'click', handler: () => hideModal(confirmationModal) },
+                // { id: 'modal-confirm-btn', event: 'click', handler: () => { if (confirmCallback) confirmCallback(); } }, // REMOVED - Handled dynamically now
+                // { id: 'modal-cancel-btn', event: 'click', handler: () => hideModal(confirmationModal) }, // REMOVED - Handled dynamically now
                 { id: 'subscription-cancel-btn', event: 'click', handler: () => hideModal(subscriptionModal) },
                 { id: 'plan-details-close-btn', event: 'click', handler: () => hideModal(planDetailsModal) },
                 { id: 'plan-details-overlay', event: 'click', handler: () => hideModal(planDetailsModal) },
@@ -2397,3 +2425,4 @@
     </script>
 </body>
 </html>
+
