@@ -1833,13 +1833,6 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
             delete activeDeployments[deployment.repoUrl];
         }
 
-        if (deployment.subdomain) {
-            delete proxyCache[`${deployment.subdomain}.${BASE_DOMAIN}`];
-        }
-        if (deployment.customDomain) {
-            delete proxyCache[deployment.customDomain];
-        }
-
         const cloneDir = getSafePath(req.user.id, repoName);
         const logFilePath = path.join(LOGS_DIR, req.user.id.toString(), `${repoName}.log`);
 
@@ -2613,5 +2606,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
