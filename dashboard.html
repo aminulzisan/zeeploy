@@ -1822,9 +1822,14 @@
 
             const handleDelete = () => {
                 showConfirmationModal('Delete Project?', `This will permanently delete ${currentRepo.repoName}.`, async () => {
-                    await api.deleteDeployment(currentRepo.repoName);
-                    showNotification('Project has been deleted', 'info');
-                    fetchAndRenderDashboard();
+                    hideModal(confirmationModal);
+                    try {
+                        await api.deleteDeployment(currentRepo.repoName);
+                        showNotification('Project has been deleted', 'info');
+                        await fetchAndRenderDashboard();
+                    } catch(e) {
+                         showNotification(`Error deleting project: ${e.message}`, 'error');
+                    }
                 });
             };
 
@@ -2168,7 +2173,7 @@
 
             // Event listeners
             const eventListeners = [
-                { id: 'modal-confirm-btn', event: 'click', handler: () => { if (confirmCallback) confirmCallback(); hideModal(confirmationModal); } },
+                { id: 'modal-confirm-btn', event: 'click', handler: () => { if (confirmCallback) confirmCallback(); } },
                 { id: 'modal-cancel-btn', event: 'click', handler: () => hideModal(confirmationModal) },
                 { id: 'subscription-cancel-btn', event: 'click', handler: () => hideModal(subscriptionModal) },
                 { id: 'plan-details-close-btn', event: 'click', handler: () => hideModal(planDetailsModal) },
@@ -2392,4 +2397,3 @@
     </script>
 </body>
 </html>
-
