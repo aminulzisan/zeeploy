@@ -1815,53 +1815,66 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
     try {
         const { repoName } = req.params;
         const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
-        if (!deployment) return res.status(404).json({ error: 'Deployment not found' });
+        if (!deployment) {
+            return res.status(404).json({ error: 'Deployment not found' });
+        }
 
-        const active = activeDeployments[deployment.repoUrl];
-        if (active && active.process) {
+        // Immediately respond to the client to make the UI feel instant
+        res.status(202).json({ message: 'Deletion process initiated.' });
+
+        // Perform slow cleanup tasks in the background
+        setImmediate(async () => {
             try {
-                if(active.monitorInterval) clearInterval(active.monitorInterval);
-                process.kill(-active.process.pid, 'SIGTERM');
-                if (active.port) releasePort(active.port);
-            } catch (err) {
-                try {
-                    active.process.kill('SIGKILL');
-                } catch (killErr) {
-                    console.error('Error force killing process:', killErr);
+                console.log(`Starting background cleanup for project: ${repoName}`);
+
+                const active = activeDeployments[deployment.repoUrl];
+                if (active && active.process) {
+                    try {
+                        if(active.monitorInterval) clearInterval(active.monitorInterval);
+                        // Kill the entire process group
+                        process.kill(-active.process.pid, 'SIGTERM');
+                        if (active.port) releasePort(active.port);
+                        console.log(`Stopped running process for ${repoName}`);
+                    } catch (err) {
+                        console.warn(`Could not terminate process for ${repoName}. It might have already stopped. Error: ${err.message}`);
+                    }
+                    delete activeDeployments[deployment.repoUrl];
                 }
+
+                const cloneDir = getSafePath(req.user.id, repoName);
+                const logFilePath = path.join(LOGS_DIR, req.user.id.toString(), `${repoName}.log`);
+
+                // Asynchronously remove files and directories without waiting
+                fs.promises.rm(cloneDir, { recursive: true, force: true })
+                    .then(() => console.log(`Deleted project directory: ${cloneDir}`))
+                    .catch(err => console.warn(`Failed to remove clone directory ${cloneDir}:`, err));
+
+                if (fs.existsSync(logFilePath)) {
+                    fs.promises.unlink(logFilePath)
+                        .then(() => console.log(`Deleted log file: ${logFilePath}`))
+                        .catch(err => console.warn(`Failed to remove log file ${logFilePath}:`, err));
+                }
+
+                // Await database cleanup
+                await AnalyticsEvent.deleteMany({ deploymentId: deployment._id });
+                await EnvironmentVariable.deleteMany({ deploymentId: deployment._id });
+                await Deployment.findByIdAndDelete(deployment._id);
+                console.log(`Successfully cleaned up database records for project: ${repoName}`);
+
+            } catch (cleanupError) {
+                console.error(`[FATAL] Error during background cleanup for ${repoName}:`, cleanupError);
             }
-            delete activeDeployments[deployment.repoUrl];
-        }
+        });
 
-        const cloneDir = getSafePath(req.user.id, repoName);
-        const logFilePath = path.join(LOGS_DIR, req.user.id.toString(), `${repoName}.log`);
-
-        try {
-            await fs.promises.rm(cloneDir, { recursive: true, force: true });
-        } catch (err) {
-            console.warn('Failed to remove clone directory:', err);
-        }
-
-        try {
-            if (fs.existsSync(logFilePath)) {
-                await fs.promises.unlink(logFilePath);
-            }
-        } catch (err) {
-            console.warn('Failed to remove log file:', err);
-        }
-
-        await AnalyticsEvent.deleteMany({ deploymentId: deployment._id });
-        await EnvironmentVariable.deleteMany({ deploymentId: deployment._id });
-        await Deployment.findByIdAndDelete(deployment._id);
-
-        res.json({ message: 'Deployment deleted successfully.' });
     } catch (error) {
+        // This catch block handles errors before the initial response is sent
         if (error.message.includes('Access denied')) {
             return res.status(403).json({ error: error.message });
         }
-        res.status(500).json({ error: 'Failed to delete deployment.' });
+        res.status(500).json({ error: 'Failed to initiate deployment deletion.' });
     }
 });
+
 
 app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
     const { domain } = req.params;
@@ -2606,3 +2619,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
