@@ -233,7 +233,7 @@ const User = mongoose.model('User', UserSchema);
 
 const DeploymentSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    repoUrl: { type: String, required: true }, // Note: This is not unique anymore across all users
+    repoUrl: { type: String, required: true },
     repoName: { type: String, required: true },
     source: { type: String, default: 'github', enum: ['github', 'manual'] },
     buildCommand: { type: String },
@@ -246,8 +246,9 @@ const DeploymentSchema = new mongoose.Schema({
     customDomain: { type: String, unique: true, sparse: true },
 }, {
     timestamps: true,
-    // SECURITY: Create a compound index to ensure a user can't have two deployments with the same repoName
-    indexes: [{ fields: { userId: 1, repoName: 1 }, unique: true }]
+    // FIX: The unique constraint should be on the combination of a user and their repository URL.
+    // This allows different users to deploy the same public repository, which was the source of the E11000 error.
+    indexes: [{ fields: { userId: 1, repoUrl: 1 }, unique: true }]
 });
 const Deployment = mongoose.model('Deployment', DeploymentSchema);
 
@@ -1391,7 +1392,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         activeDeployments[repoUrl] = { status: 'deploying', port: newPort, attemptId: deploymentAttemptId, repoName: repoName, userId: user.id.toString() };
         
-        deployment = await Deployment.findOne({ repoName, userId: user._id });
+        deployment = await Deployment.findOne({ repoUrl, userId: user._id });
 
        if (!deployment) {
             if (isManualUpload) throw new Error('Manual deployment record not found. This should not happen.');
@@ -1874,7 +1875,6 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
         res.status(500).json({ error: 'Failed to initiate deployment deletion.' });
     }
 });
-
 
 app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
     const { domain } = req.params;
