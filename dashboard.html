@@ -1849,15 +1849,29 @@
             };
 
             const handleDelete = () => {
-                showConfirmationModal('Delete Project?', `This will permanently delete ${currentRepo.repoName}.`, async () => {
-                    // Modal hiding is now handled by showConfirmationModal, so we just do the API call.
-                    try {
-                        await api.deleteDeployment(currentRepo.repoName);
-                        showNotification('Project has been deleted', 'info');
-                        await fetchAndRenderDashboard();
-                    } catch(e) {
-                         showNotification(`Error deleting project: ${e.message}`, 'error');
-                    }
+                showConfirmationModal('Delete Project?', `This will permanently delete ${currentRepo.repoName}.`, () => {
+                    // Optimistically update the UI for a faster user experience
+                    const repoNameToDelete = currentRepo.repoName;
+                    
+                    // 1. Immediately remove the project from the local array
+                    allDeployments = allDeployments.filter(d => d._id !== currentRepo._id);
+                    // 2. Re-render the dashboard with the project gone
+                    renderDeployments(allDeployments);
+                    // 3. Navigate back to the main dashboard view
+                    navigateTo('dashboard');
+                    
+                    // 4. Send the delete request to the server in the background
+                    api.deleteDeployment(repoNameToDelete)
+                        .then(() => {
+                            // The server will handle the slow cleanup. The UI is already updated.
+                            showNotification(`Deletion of '${repoNameToDelete}' has started.`, 'info');
+                        })
+                        .catch(e => {
+                            // If the initial request fails, show an error and refresh to get the real state back.
+                            showNotification(`Failed to start deletion: ${e.message}`, 'error');
+                            // Refresh the dashboard to undo the optimistic update
+                            fetchAndRenderDashboard();
+                        });
                 });
             };
 
@@ -2425,4 +2439,5 @@
     </script>
 </body>
 </html>
+
 
