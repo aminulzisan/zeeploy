@@ -1528,6 +1528,24 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 finalStartCommand = 'npm start';
                 appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
             }
+        } else if (detectedLanguage === 'python') {
+            if (!finalBuildCommand || finalBuildCommand.trim() === '') {
+                finalBuildCommand = 'pip install -r requirements.txt';
+                 appendToLog(`No build command provided. Defaulting to: '${finalBuildCommand}'`);
+            }
+            if (!finalStartCommand || finalStartCommand.trim() === '') {
+                finalStartCommand = 'python main.py';
+                 appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
+            }
+        } else if (detectedLanguage === 'go') {
+             if (!finalBuildCommand || finalBuildCommand.trim() === '') {
+                finalBuildCommand = 'go build -o main .';
+                 appendToLog(`No build command provided. Defaulting to: '${finalBuildCommand}'`);
+            }
+            if (!finalStartCommand || finalStartCommand.trim() === '') {
+                finalStartCommand = './main';
+                 appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
+            }
         }
         // --- END OF FIX ---
 
@@ -2632,5 +2650,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
 
