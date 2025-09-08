@@ -140,6 +140,12 @@
         .log-line.warning { border-left-color: rgba(250, 204, 21, 0.5); color: #facc15; }
         .log-line.error { border-left-color: rgba(248, 113, 113, 0.5); color: #f87171; background-color: rgba(248, 113, 113, 0.05);}
         .log-line.deployment { border-left-color: #a78bfa; background-color: rgba(167, 139, 250, 0.1); color: #a78bfa; font-weight: bold; }
+        .log-line.redeploy { 
+            border-left-color: #A78BFA; /* Violet */
+            background-color: rgba(167, 139, 250, 0.1); 
+            color: #c4b5fd; /* Lighter violet */
+            font-weight: 500;
+        }
         .log-line:hover { background: rgba(255, 255, 255, 0.03); }
 
         /* --- Modern IDE Editor Styles --- */
@@ -1000,7 +1006,8 @@
 
                     // Auto-detect type if it's generic 'info'
                     if (type === 'info') {
-                        if (log.message.includes('ERR') || log.message.includes('Error') || log.message.includes('error') || log.message.includes('FAIL') || log.message.includes('failed')) type = 'error';
+                        if (log.message.includes('Redeploy triggered')) type = 'redeploy';
+                        else if (log.message.includes('ERR') || log.message.includes('Error') || log.message.includes('error') || log.message.includes('FAIL') || log.message.includes('failed')) type = 'error';
                         else if (log.message.includes('WARN') || log.message.includes('Warning') || log.message.includes('warning')) type = 'warning';
                         else if (log.message.includes('SUCCESS') || log.message.includes('Success') || log.message.includes('✅') || log.message.includes('🚀') || log.message.includes('complete')) type = 'success';
                         else if (log.message.includes('---') && log.message.includes('DEPLOYMENT')) type = 'deployment';
@@ -2444,6 +2451,7 @@
     </script>
 </body>
 </html>
+
 
 
 
