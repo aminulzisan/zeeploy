@@ -1391,10 +1391,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
     try {
         appendToLog(`--- NEW DEPLOYMENT: ${new Date().toISOString()} ---`);
-        appendToLog(`Starting deployment for ${repoName} on port ${newPort}...`);
-
+        
         if (activeDeployments[repoUrl] && activeDeployments[repoUrl].process) {
-            appendToLog(`A new deployment has been triggered. Terminating the previous process (PID: ${activeDeployments[repoUrl].process.pid})...`);
+            appendToLog(`🔄 Redeploy triggered. Stopping the old version (PID: ${activeDeployments[repoUrl].process.pid})...`);
             try {
                 const oldDeployment = activeDeployments[repoUrl];
                 if (oldDeployment.monitorInterval) clearInterval(oldDeployment.monitorInterval);
@@ -1410,6 +1409,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             }
             delete activeDeployments[repoUrl];
         }
+
+        appendToLog(`Starting deployment for ${repoName} on port ${newPort}...`);
 
         activeDeployments[repoUrl] = { status: 'deploying', port: newPort, attemptId: deploymentAttemptId, repoName: repoName, userId: user.id.toString() };
         
@@ -1688,13 +1689,18 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         newProcess.on('close', async (code, signal) => {
             appendToLog(`Process exited with code ${code}, signal ${signal}`);
             const currentActive = activeDeployments[repoUrl];
+            
+            // FIX: Only mark as failed if the process that just closed is the one we currently consider active.
+            // If a new deployment has started, the PIDs won't match, and this block will be skipped for the old process.
             if (currentActive && currentActive.process && currentActive.process.pid === newProcess.pid) {
                 if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
                 delete activeDeployments[repoUrl];
                 releasePort(newPort);
                 await Deployment.updateOne({ _id: deployment._id }, { status: 'failed' });
-                appendToLog(`Deployment status set to 'failed'.`);
+                appendToLog(`❌ Deployment status set to 'failed' because the active process terminated unexpectedly.`);
                 io.to(`${user.id}-${repoName}`).emit('deployment-failed', { log: `Process exited unexpectedly with code ${code}` });
+            } else {
+                 appendToLog(`ℹ️ An old process (PID: ${newProcess.pid}) has finished shutting down.`);
             }
         });
 
@@ -2671,6 +2677,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
