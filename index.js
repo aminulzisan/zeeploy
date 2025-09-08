@@ -16,6 +16,7 @@ const { createProxyMiddleware } = require('http-proxy-middleware');
 const dns = require('dns');
 const nodemailer = require('nodemailer');
 const http = require('http');
+const net = require('net'); // For TCP-based health checks
 const { Server } = require("socket.io");
 const multer = require('multer');
 const AdmZip = require('adm-zip');
@@ -1173,8 +1174,8 @@ async function generateUniqueSubdomain(baseName) {
 }
 
 async function performHealthCheck(port, appendToLog, repoUrl, expectedAttemptId, retries = 30, delay = 5000) {
-    // FIX: Add a small initial delay to give the app a moment to start up before the first check.
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    // Give the application a moment to initialize before the first check.
+    await new Promise(resolve => setTimeout(resolve, 2500));
 
     for (let i = 1; i <= retries; i++) {
         const currentDeployment = activeDeployments[repoUrl];
@@ -1183,17 +1184,33 @@ async function performHealthCheck(port, appendToLog, repoUrl, expectedAttemptId,
             return false;
         }
 
-        try {
-            // FIX: Use the explicit IP '127.0.0.1' instead of 'localhost' for reliability.
-            await axios.get(`http://127.0.0.1:${port}`, { timeout: 4000 });
-            appendToLog(`✅ Health check passed on attempt ${i}/${retries}.`);
+        // Use a more compatible TCP socket check instead of a strict HTTP GET.
+        // This verifies the process is running and listening on the port, which is
+        // how platforms like Render and Railway confirm a successful start.
+        const isPortOpen = await new Promise((resolve) => {
+            const socket = new net.Socket();
+            const onError = () => {
+                socket.destroy();
+                resolve(false);
+            };
+            socket.setTimeout(4000);
+            socket.once('error', onError);
+            socket.once('timeout', onError);
+            socket.connect(port, '127.0.0.1', () => {
+                socket.end();
+                resolve(true);
+            });
+        });
+
+        if (isPortOpen) {
+            appendToLog(`✅ Health check passed. Application is listening on port ${port}.`);
             return true;
-        } catch (error) {
+        } else {
             if (i < retries) {
                 appendToLog(`Health check attempt ${i}/${retries} failed. Retrying in ${delay / 1000}s...`);
                 await new Promise(resolve => setTimeout(resolve, delay));
             } else {
-                appendToLog(`❌ Health check failed after ${retries} attempts.`);
+                appendToLog(`❌ Health check failed after ${retries} attempts. The application did not respond on the assigned port.`);
             }
         }
     }
@@ -2654,5 +2671,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
