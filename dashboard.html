@@ -649,6 +649,7 @@
                                             <label for="start-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-play text-xs opacity-70"></i><span>Start Command</span></label>
                                             <input type="text" id="start-command-input" placeholder="e.g., npm start or node dist/index.js" class="input-field w-full px-4 py-3 rounded-lg">
                                             <p class="mt-1 text-xs text-slate-500">Required to start your application</p>
+                                            <p class="mt-2 text-xs text-amber-400/80 bg-amber-500/10 p-2 rounded-md"><i class="fas fa-info-circle mr-1"></i><strong>Important:</strong> Your application must listen on the port provided by the <code>PORT</code> environment variable (e.g., <code>process.env.PORT</code> in Node.js).</p>
                                         </div>
                                     </div>
                                     <div class="mt-6 flex justify-end">
@@ -2443,6 +2444,7 @@
     </script>
 </body>
 </html>
+
 
 
 
