@@ -1173,6 +1173,9 @@ async function generateUniqueSubdomain(baseName) {
 }
 
 async function performHealthCheck(port, appendToLog, repoUrl, expectedAttemptId, retries = 30, delay = 5000) {
+    // FIX: Add a small initial delay to give the app a moment to start up before the first check.
+    await new Promise(resolve => setTimeout(resolve, 2000));
+
     for (let i = 1; i <= retries; i++) {
         const currentDeployment = activeDeployments[repoUrl];
         if (!currentDeployment || currentDeployment.attemptId !== expectedAttemptId) {
@@ -1181,15 +1184,16 @@ async function performHealthCheck(port, appendToLog, repoUrl, expectedAttemptId,
         }
 
         try {
-            await axios.get(`http://localhost:${port}`, { timeout: 4000 });
-            appendToLog(`Health check passed on attempt ${i}/${retries}.`);
+            // FIX: Use the explicit IP '127.0.0.1' instead of 'localhost' for reliability.
+            await axios.get(`http://127.0.0.1:${port}`, { timeout: 4000 });
+            appendToLog(`✅ Health check passed on attempt ${i}/${retries}.`);
             return true;
         } catch (error) {
             if (i < retries) {
                 appendToLog(`Health check attempt ${i}/${retries} failed. Retrying in ${delay / 1000}s...`);
                 await new Promise(resolve => setTimeout(resolve, delay));
             } else {
-                appendToLog(`Health check failed after ${retries} attempts.`);
+                appendToLog(`❌ Health check failed after ${retries} attempts.`);
             }
         }
     }
@@ -2650,4 +2654,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
