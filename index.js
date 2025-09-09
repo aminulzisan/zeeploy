@@ -96,7 +96,7 @@ const transporter = nodemailer.createTransport({
     secure: true,
     auth: {
         user: "REDACTED",
-        pass: "ZISAN#3344",
+        pass: "REDACTED",
     },
 });
 
@@ -2735,3 +2735,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
