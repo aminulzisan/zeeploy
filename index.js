@@ -1720,18 +1720,32 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         newProcess.on('close', async (code, signal) => {
             appendToLog(`Process exited with code ${code}, signal ${signal}`);
             const currentActive = activeDeployments[repoUrl];
-            
-            // FIX: Only mark as failed if the process that just closed is the one we currently consider active.
-            // If a new deployment has started, the PIDs won't match, and this block will be skipped for the old process.
-            if (currentActive && currentActive.process && currentActive.process.pid === newProcess.pid) {
+        
+            // ROBUSTNESS FIX: Check against the unique attemptId of the deployment.
+            // This prevents an old, intentionally killed process from marking the new, active deployment as failed.
+            if (currentActive && currentActive.attemptId === deploymentAttemptId) {
+                // The currently active deployment attempt is the one that just closed. This is a genuine failure.
                 if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
                 delete activeDeployments[repoUrl];
                 releasePort(newPort);
                 await Deployment.updateOne({ _id: deployment._id }, { status: 'failed' });
-                appendToLog(`❌ Deployment status set to 'failed' because the active process terminated unexpectedly.`);
-                io.to(`${user.id}-${repoName}`).emit('deployment-failed', { log: `Process exited unexpectedly with code ${code}` });
+                
+                const failureMessage = `Deployment failed: The application process terminated unexpectedly.`;
+                appendToLog(`❌ ${failureMessage}`);
+                io.to(`${user.id}-${repoName}`).emit('deployment-failed', { 
+                    log: failureMessage,
+                    error: `Process exited with code ${code}, signal ${signal}`
+                });
             } else {
-                 appendToLog(`ℹ️ An old process (PID: ${newProcess.pid}) has finished shutting down.`);
+                // The process that closed was from a previous deployment attempt. This is expected during a redeploy.
+                const logMessage = `An old process (PID: ${newProcess.pid}) has finished shutting down as part of a redeploy. This is a normal step.`;
+                appendToLog(`ℹ️ ${logMessage}`);
+                
+                // Also inform the user on the frontend that this is a normal part of the process.
+                io.to(`${user.id}-${repoName}`).emit('log', {
+                    log: logMessage,
+                    timestamp: Date.now()
+                });
             }
         });
 
@@ -2710,4 +2724,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
