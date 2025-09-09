@@ -1718,33 +1718,44 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         activeDeployments[repoUrl] = { process: newProcess, port: newPort, status: 'starting', attemptId: deploymentAttemptId, repoName: repoName, userId: user.id.toString(), monitorInterval };
 
         newProcess.on('close', async (code, signal) => {
-            appendToLog(`Process exited with code ${code}, signal ${signal}`);
             const currentActive = activeDeployments[repoUrl];
-        
-            // ROBUSTNESS FIX: Check against the unique attemptId of the deployment.
-            // This prevents an old, intentionally killed process from marking the new, active deployment as failed.
-            if (currentActive && currentActive.attemptId === deploymentAttemptId) {
-                // The currently active deployment attempt is the one that just closed. This is a genuine failure.
-                if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
-                delete activeDeployments[repoUrl];
-                releasePort(newPort);
-                await Deployment.updateOne({ _id: deployment._id }, { status: 'failed' });
-                
-                const failureMessage = `Deployment failed: The application process terminated unexpectedly.`;
+
+            // This 'close' event is for an old process that was intentionally stopped during a redeploy.
+            // This is expected and normal. We can log it for clarity.
+            if (!currentActive || currentActive.attemptId !== deploymentAttemptId) {
+                 const logMessage = `An old deployment process has successfully shut down to make way for the new version.`;
+                 appendToLog(`ℹ️ ${logMessage}`);
+                 io.to(`${user.id}-${repoName}`).emit('log', {
+                     log: logMessage,
+                     timestamp: Date.now()
+                 });
+                 return; // Stop further processing for this old process event
+            }
+            
+            // If we reach here, it means the *active* deployment process has just closed.
+            // We need to determine if it was a crash or a graceful shutdown.
+
+            // Cleanup resources for the closed active process
+            if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
+            delete activeDeployments[repoUrl];
+            releasePort(newPort);
+
+            const isGracefulShutdown = (signal === 'SIGTERM' || signal === 'SIGINT');
+
+            if (isGracefulShutdown) {
+                // It was a planned shutdown (e.g., from the host platform). Don't mark as failed.
+                const shutdownMessage = `Application stopped (signal: ${signal}). This is part of a normal redeploy or shutdown.`;
+                appendToLog(`ℹ️ ${shutdownMessage}`);
+                await Deployment.updateOne({ _id: deployment._id }, { status: 'paused' });
+                io.to(`${user.id}-${repoName}`).emit('log', { log: shutdownMessage, timestamp: Date.now() });
+            } else {
+                // It was an unexpected crash. Mark as failed.
+                const failureMessage = `Deployment failed: The application process terminated unexpectedly (code: ${code}, signal: ${signal}).`;
                 appendToLog(`❌ ${failureMessage}`);
-                io.to(`${user.id}-${repoName}`).emit('deployment-failed', { 
+                await Deployment.updateOne({ _id: deployment._id }, { status: 'failed' });
+                io.to(`${user.id}-${repoName}`).emit('deployment-failed', {
                     log: failureMessage,
                     error: `Process exited with code ${code}, signal ${signal}`
-                });
-            } else {
-                // The process that closed was from a previous deployment attempt. This is expected during a redeploy.
-                const logMessage = `An old process (PID: ${newProcess.pid}) has finished shutting down as part of a redeploy. This is a normal step.`;
-                appendToLog(`ℹ️ ${logMessage}`);
-                
-                // Also inform the user on the frontend that this is a normal part of the process.
-                io.to(`${user.id}-${repoName}`).emit('log', {
-                    log: logMessage,
-                    timestamp: Date.now()
                 });
             }
         });
