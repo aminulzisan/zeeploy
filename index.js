@@ -1858,11 +1858,13 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, checkSubsc
 
             try {
                 const cnameRecords = await dnsPromises.resolveCname(trimmedDomain);
-                if (!cnameRecords.includes(previewUrl) && !cnameRecords.includes(MAIN_APP_DOMAIN)) {
-                     return res.status(400).json({ error: `CNAME record for ${trimmedDomain} does not point to ${previewUrl}.` });
+                const isValid = cnameRecords.includes(previewUrl);
+
+                if (!isValid) {
+                    return res.status(400).json({ error: `CNAME record for ${trimmedDomain} must point to ${previewUrl}.` });
                 }
             } catch (error) {
-                 return res.status(400).json({ error: `Could not verify CNAME record for ${trimmedDomain}. Please ensure it is set up correctly.` });
+                 return res.status(400).json({ error: `Could not verify CNAME record for ${trimmedDomain}. This can happen due to DNS propagation delays. Please ensure the record is set up correctly and try again in a few minutes.` });
             }
 
             const oldDomain = deployment.customDomain;
