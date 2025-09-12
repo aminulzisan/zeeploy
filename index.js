@@ -122,20 +122,20 @@ const EmailTemplates = {
     welcome: (username) => ({
         subject: '🎉 Welcome to Zeeploy!',
         html: `
-            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                <div style="background-color: #8B5CF6; color: white; padding: 20px; text-align: center;">
-                    <img src="https://i.postimg.cc/XvvmSmQY/20250822-164412.png" alt="Zeeploy Logo" style="max-width: 150px; margin-bottom: 10px;">
-                    <h1 style="margin: 0; font-size: 24px;">Welcome Aboard!</h1>
-                </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #8B5CF6;">Hi ${username},</h2>
-                    <p>We're thrilled to have you at Zeeploy! You're now ready to deploy your projects with ease and efficiency.</p>
-                    <p>To get started, simply log in to your dashboard and connect your first repository. Our goal is to make your deployment process as smooth as possible.</p>
-                    <a href="https://${MAIN_APP_DOMAIN}/dashboard" style="display: inline-block; padding: 12px 20px; margin-top: 15px; background-color: #8B5CF6; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Go to Dashboard</a>
-                    <p style="margin-top: 20px; font-size: 0.9em; color: #777;">If you have any questions, feel free to check out our documentation or reach out to our support team.</p>
-                </div>
-                <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
-                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+            <div style="font-family: 'Montserrat', Arial, sans-serif; background-color: #111827; color: #E2E8F0; line-height: 1.6; margin: 0; padding: 0;">
+                <div style="max-width: 600px; margin: 20px auto; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1);">
+                    <div style="padding: 20px; text-align: center; background: linear-gradient(90deg, #1F2937, #111827);">
+                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" style="max-width: 150px; margin-bottom: 10px;">
+                    </div>
+                    <div style="padding: 30px;">
+                        <h1 style="font-family: 'Prompt', sans-serif; font-size: 24px; color: #FFFFFF; margin: 0 0 15px 0;">Welcome Aboard, ${username}!</h1>
+                        <p style="margin-bottom: 15px; color: #9CA3AF;">We're thrilled to have you at Zeeploy! You're now ready to take your projects from code to cloud, instantly.</p>
+                        <p style="margin-bottom: 25px; color: #9CA3AF;">To get started, simply log in to your dashboard and connect your first repository. Our goal is to make your deployment process as smooth as possible.</p>
+                        <a href="https://${MAIN_APP_DOMAIN}/dashboard" style="display: inline-block; padding: 12px 25px; background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; text-decoration: none; border-radius: 5px; font-weight: bold; box-shadow: 0 0 15px rgba(139, 92, 246, 0.5);">Go to Dashboard</a>
+                    </div>
+                    <div style="background-color: #1F2937; padding: 15px; text-align: center; font-size: 0.8em; color: #4B5563;">
+                        &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+                    </div>
                 </div>
             </div>
         `
@@ -143,20 +143,20 @@ const EmailTemplates = {
     deploymentSuccess: (username, repoName, url) => ({
         subject: `🚀 Deployment Successful: ${repoName}`,
         html: `
-            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                <div style="background-color: #10B981; color: white; padding: 20px; text-align: center;">
-                     <img src="https://i.postimg.cc/XvvmSmQY/20250822-164412.png" alt="Zeeploy Logo" style="max-width: 150px; margin-bottom: 10px;">
-                    <h1 style="margin: 0; font-size: 24px;">Deployment Successful!</h1>
-                </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #10B981;">Congratulations, ${username}!</h2>
-                    <p>Your project, <strong>${repoName}</strong>, has been successfully deployed and is now live.</p>
-                    <p>You can access your application at the following URL:</p>
-                    <a href="${url}" style="display: inline-block; padding: 12px 20px; margin-top: 10px; background-color: #10B981; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">View Your Live Site</a>
-                    <p style="margin-top: 20px; font-size: 0.9em; color: #777;">You can manage your deployment settings and view logs from your dashboard.</p>
-                </div>
-                <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
-                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+            <div style="font-family: 'Montserrat', Arial, sans-serif; background-color: #111827; color: #E2E8F0; line-height: 1.6; margin: 0; padding: 0;">
+                <div style="max-width: 600px; margin: 20px auto; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1);">
+                    <div style="padding: 20px; text-align: center; background-color: #059669;">
+                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" style="max-width: 150px;">
+                    </div>
+                    <div style="padding: 30px;">
+                        <h1 style="font-family: 'Prompt', sans-serif; font-size: 24px; color: #34D399; margin: 0 0 15px 0;">Deployment Successful!</h1>
+                        <p style="color: #9CA3AF;">Congratulations, ${username}!</p>
+                        <p style="margin-bottom: 25px; color: #9CA3AF;">Your project, <strong>${repoName}</strong>, has been successfully deployed and is now live.</p>
+                        <a href="${url}" style="display: inline-block; padding: 12px 25px; background-color: #10B981; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">View Your Live Site</a>
+                    </div>
+                    <div style="background-color: #1F2937; padding: 15px; text-align: center; font-size: 0.8em; color: #4B5563;">
+                        &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+                    </div>
                 </div>
             </div>
         `
@@ -164,20 +164,20 @@ const EmailTemplates = {
     deploymentFailed: (username, repoName, logUrl) => ({
         subject: `❌ Deployment Failed: ${repoName}`,
         html: `
-            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                <div style="background-color: #EF4444; color: white; padding: 20px; text-align: center;">
-                     <img src="https://i.postimg.cc/XvvmSmQY/20250822-164412.png" alt="Zeeploy Logo" style="max-width: 150px; margin-bottom: 10px;">
-                    <h1 style="margin: 0; font-size: 24px;">Deployment Failed</h1>
-                </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #EF4444;">Hi ${username},</h2>
-                    <p>We're sorry, but the deployment for your project, <strong>${repoName}</strong>, encountered an error and could not be completed.</p>
-                    <p>Please review the deployment logs to diagnose the issue. Our team is here to help if you get stuck.</p>
-                    <a href="${logUrl}" style="display: inline-block; padding: 12px 20px; margin-top: 10px; background-color: #EF4444; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">View Deployment Logs</a>
-                    <p style="margin-top: 20px; font-size: 0.9em; color: #777;">Common issues include missing dependencies, incorrect build commands, or application startup errors.</p>
-                </div>
-                <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
-                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+            <div style="font-family: 'Montserrat', Arial, sans-serif; background-color: #111827; color: #E2E8F0; line-height: 1.6; margin: 0; padding: 0;">
+                <div style="max-width: 600px; margin: 20px auto; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1);">
+                    <div style="padding: 20px; text-align: center; background-color: #B91C1C;">
+                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" style="max-width: 150px;">
+                    </div>
+                    <div style="padding: 30px;">
+                        <h1 style="font-family: 'Prompt', sans-serif; font-size: 24px; color: #F87171; margin: 0 0 15px 0;">Deployment Failed</h1>
+                        <p style="color: #9CA3AF;">Hi ${username},</p>
+                        <p style="margin-bottom: 25px; color: #9CA3AF;">The deployment for <strong>${repoName}</strong> encountered an error. Please review the logs to diagnose the issue.</p>
+                        <a href="${logUrl}" style="display: inline-block; padding: 12px 25px; background-color: #EF4444; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">View Deployment Logs</a>
+                    </div>
+                    <div style="background-color: #1F2937; padding: 15px; text-align: center; font-size: 0.8em; color: #4B5563;">
+                        &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+                    </div>
                 </div>
             </div>
         `
@@ -185,19 +185,20 @@ const EmailTemplates = {
     domainConnected: (username, repoName, customDomain) => ({
         subject: `✅ Domain Connected: ${customDomain}`,
         html: `
-             <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                <div style="background-color: #3B82F6; color: white; padding: 20px; text-align: center;">
-                     <img src="https://i.postimg.cc/XvvmSmQY/20250822-164412.png" alt="Zeeploy Logo" style="max-width: 150px; margin-bottom: 10px;">
-                    <h1 style="margin: 0; font-size: 24px;">Domain Connected!</h1>
-                </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #3B82F6;">Hi ${username},</h2>
-                    <p>Your custom domain, <strong>${customDomain}</strong>, has been successfully connected to your project, <strong>${repoName}</strong>.</p>
-                    <p>Please allow some time for DNS propagation. Your site should be accessible at the new domain shortly.</p>
-                    <a href="https://${customDomain}" style="display: inline-block; padding: 12px 20px; margin-top: 10px; background-color: #3B82F6; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Visit Your Domain</a>
-                </div>
-                <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
-                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+            <div style="font-family: 'Montserrat', Arial, sans-serif; background-color: #111827; color: #E2E8F0; line-height: 1.6; margin: 0; padding: 0;">
+                <div style="max-width: 600px; margin: 20px auto; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1);">
+                    <div style="padding: 20px; text-align: center; background-color: #1D4ED8;">
+                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" style="max-width: 150px;">
+                    </div>
+                    <div style="padding: 30px;">
+                        <h1 style="font-family: 'Prompt', sans-serif; font-size: 24px; color: #60A5FA; margin: 0 0 15px 0;">Domain Connected!</h1>
+                        <p style="color: #9CA3AF;">Hi ${username},</p>
+                        <p style="margin-bottom: 25px; color: #9CA3AF;">Your custom domain <strong>${customDomain}</strong> is now connected to <strong>${repoName}</strong>.</p>
+                        <a href="https://${customDomain}" style="display: inline-block; padding: 12px 25px; background-color: #3B82F6; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Visit Your Domain</a>
+                    </div>
+                    <div style="background-color: #1F2937; padding: 15px; text-align: center; font-size: 0.8em; color: #4B5563;">
+                        &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+                    </div>
                 </div>
             </div>
         `
@@ -205,20 +206,20 @@ const EmailTemplates = {
     passwordReset: (username, resetLink) => ({
         subject: '🔒 Your Password Reset Request',
         html: `
-            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                <div style="background-color: #6B7280; color: white; padding: 20px; text-align: center;">
-                     <img src="https://i.postimg.cc/XvvmSmQY/20250822-164412.png" alt="Zeeploy Logo" style="max-width: 150px; margin-bottom: 10px;">
-                    <h1 style="margin: 0; font-size: 24px;">Password Reset</h1>
-                </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #6B7280;">Hi ${username},</h2>
-                    <p>We received a request to reset your password. Click the button below to choose a new one.</p>
-                    <p>This link will expire in 1 hour.</p>
-                    <a href="${resetLink}" style="display: inline-block; padding: 12px 20px; margin-top: 10px; background-color: #6B7280; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Reset Your Password</a>
-                    <p style="margin-top: 20px; font-size: 0.9em; color: #777;">If you did not request a password reset, you can safely ignore this email.</p>
-                </div>
-                 <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
-                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+            <div style="font-family: 'Montserrat', Arial, sans-serif; background-color: #111827; color: #E2E8F0; line-height: 1.6; margin: 0; padding: 0;">
+                <div style="max-width: 600px; margin: 20px auto; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1);">
+                     <div style="padding: 20px; text-align: center; background: linear-gradient(90deg, #1F2937, #111827);">
+                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" style="max-width: 150px;">
+                    </div>
+                    <div style="padding: 30px;">
+                        <h1 style="font-family: 'Prompt', sans-serif; font-size: 24px; color: #FFFFFF; margin: 0 0 15px 0;">Password Reset</h1>
+                        <p style="color: #9CA3AF;">Hi ${username},</p>
+                        <p style="margin-bottom: 25px; color: #9CA3AF;">We received a request to reset your password. Click the button below to choose a new one. This link will expire in 1 hour.</p>
+                        <a href="${resetLink}" style="display: inline-block; padding: 12px 25px; background-color: #4B5563; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Reset Your Password</a>
+                    </div>
+                    <div style="background-color: #1F2937; padding: 15px; text-align: center; font-size: 0.8em; color: #4B5563;">
+                        &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+                    </div>
                 </div>
             </div>
         `
@@ -226,20 +227,20 @@ const EmailTemplates = {
      trialExpirationWarning: (username, daysLeft) => ({
         subject: `Your Zeeploy Trial is Ending in ${daysLeft} Days!`,
         html: `
-            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                <div style="background-color: #F59E0B; color: white; padding: 20px; text-align: center;">
-                     <img src="https://i.postimg.cc/XvvmSmQY/20250822-164412.png" alt="Zeeploy Logo" style="max-width: 150px; margin-bottom: 10px;">
-                    <h1 style="margin: 0; font-size: 24px;">Your Trial is Ending Soon!</h1>
-                </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #F59E0B;">Hi ${username},</h2>
-                    <p>Just a friendly reminder that your Zeeploy free trial will expire in <strong>${daysLeft} days</strong>.</p>
-                    <p>To ensure your projects remain online and to unlock all of our premium features, please upgrade your plan.</p>
-                    <a href="https://${MAIN_APP_DOMAIN}/pricing" style="display: inline-block; padding: 12px 20px; margin-top: 10px; background-color: #8B5CF6; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Upgrade to Pro</a>
-                     <p style="margin-top: 20px; font-size: 0.9em; color: #777;">If you don't upgrade, your running projects will be paused at the end of the trial period.</p>
-                </div>
-                <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
-                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+            <div style="font-family: 'Montserrat', Arial, sans-serif; background-color: #111827; color: #E2E8F0; line-height: 1.6; margin: 0; padding: 0;">
+                <div style="max-width: 600px; margin: 20px auto; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1);">
+                    <div style="padding: 20px; text-align: center; background-color: #D97706;">
+                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" style="max-width: 150px;">
+                    </div>
+                    <div style="padding: 30px;">
+                        <h1 style="font-family: 'Prompt', sans-serif; font-size: 24px; color: #FBBF24; margin: 0 0 15px 0;">Your Trial is Ending Soon!</h1>
+                        <p style="color: #9CA3AF;">Hi ${username},</p>
+                        <p style="margin-bottom: 25px; color: #9CA3AF;">Your Zeeploy free trial will expire in <strong>${daysLeft} days</strong>. To ensure your projects remain online, please upgrade your plan.</p>
+                        <a href="https://${MAIN_APP_DOMAIN}/pricing" style="display: inline-block; padding: 12px 25px; background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Upgrade to Pro</a>
+                    </div>
+                    <div style="background-color: #1F2937; padding: 15px; text-align: center; font-size: 0.8em; color: #4B5563;">
+                        &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+                    </div>
                 </div>
             </div>
         `
@@ -247,16 +248,17 @@ const EmailTemplates = {
     newTicketAdminNotification: (username, ticketSubject, ticketId) => ({
         subject: `[New Support Ticket] - ${ticketSubject}`,
         html: `
-            <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px;">
-                <div style="padding: 20px;">
-                    <h2 style="color: #8B5CF6;">New Support Ticket Created</h2>
-                    <p>A new support ticket has been submitted by user <strong>${username}</strong>.</p>
-                    <ul style="list-style-type: none; padding: 0;">
-                        <li><strong>Ticket ID:</strong> #${ticketId.slice(-6)}</li>
-                        <li><strong>Subject:</strong> ${ticketSubject}</li>
-                    </ul>
-                    <p>Please log in to the admin dashboard to review and respond to the ticket.</p>
-                    <a href="https://${MAIN_APP_DOMAIN}/support" style="display: inline-block; padding: 10px 15px; background-color: #8B5CF6; color: white; text-decoration: none; border-radius: 5px;">View Ticket</a>
+            <div style="font-family: 'Montserrat', Arial, sans-serif; background-color: #111827; color: #E2E8F0; line-height: 1.6; margin: 0; padding: 0;">
+                <div style="max-width: 600px; margin: 20px auto; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1);">
+                    <div style="padding: 30px;">
+                        <h1 style="font-family: 'Prompt', sans-serif; font-size: 24px; color: #A78BFA; margin: 0 0 15px 0;">New Support Ticket</h1>
+                        <p style="color: #9CA3AF;">A new ticket has been submitted by user <strong>${username}</strong>.</p>
+                        <div style="background-color: #1F2937; border-radius: 5px; padding: 15px; margin: 20px 0;">
+                            <p style="margin: 0 0 5px 0; color: #9CA3AF;"><strong>Ticket ID:</strong> #${ticketId.slice(-6)}</p>
+                            <p style="margin: 0; color: #9CA3AF;"><strong>Subject:</strong> ${ticketSubject}</p>
+                        </div>
+                        <a href="https://${MAIN_APP_DOMAIN}/support" style="display: inline-block; padding: 10px 20px; background-color: #7C3AED; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">View Ticket</a>
+                    </div>
                 </div>
             </div>
         `
@@ -264,25 +266,25 @@ const EmailTemplates = {
     newReplyUserNotification: (username, ticketSubject, ticketId) => ({
         subject: `[Admin Reply] - ${ticketSubject}`,
         html: `
-            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                 <div style="background-color: #8B5CF6; color: white; padding: 20px; text-align: center;">
-                     <img src="https://i.postimg.cc/XvvmSmQY/20250822-164412.png" alt="Zeeploy Logo" style="max-width: 150px; margin-bottom: 10px;">
-                    <h1 style="margin: 0; font-size: 24px;">We've Replied to Your Ticket</h1>
-                </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #8B5CF6;">Hi ${username},</h2>
-                    <p>We've updated your support ticket (<strong>#${ticketId.slice(-6)}</strong>) regarding: "<strong>${ticketSubject}</strong>".</p>
-                    <p>Please log in to view the response from our team and continue the conversation.</p>
-                    <a href="https://${MAIN_APP_DOMAIN}/support" style="display: inline-block; padding: 12px 20px; margin-top: 10px; background-color: #8B5CF6; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">View Reply</a>
-                </div>
-                <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
-                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+            <div style="font-family: 'Montserrat', Arial, sans-serif; background-color: #111827; color: #E2E8F0; line-height: 1.6; margin: 0; padding: 0;">
+                <div style="max-width: 600px; margin: 20px auto; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1);">
+                    <div style="padding: 20px; text-align: center; background: linear-gradient(90deg, #1F2937, #111827);">
+                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" style="max-width: 150px;">
+                    </div>
+                    <div style="padding: 30px;">
+                        <h1 style="font-family: 'Prompt', sans-serif; font-size: 24px; color: #FFFFFF; margin: 0 0 15px 0;">We've Replied to Your Ticket</h1>
+                        <p style="color: #9CA3AF;">Hi ${username},</p>
+                        <p style="margin-bottom: 25px; color: #9CA3AF;">We've updated your support ticket (<strong>#${ticketId.slice(-6)}</strong>) regarding: "<strong>${ticketSubject}</strong>".</p>
+                        <a href="https://${MAIN_APP_DOMAIN}/support" style="display: inline-block; padding: 12px 25px; background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">View Reply</a>
+                    </div>
+                    <div style="background-color: #1F2937; padding: 15px; text-align: center; font-size: 0.8em; color: #4B5563;">
+                        &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+                    </div>
                 </div>
             </div>
         `
     }),
 };
-
 
 // --- SECURITY: Encryption Configuration for GitHub Access Tokens ---
 const ENCRYPTION_KEY = "f4a7d2b91c8e3f6a5d9c7b2e8a4f1d0c"; // MUST be a 32-character (256-bit) string
@@ -2859,5 +2861,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
