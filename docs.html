@@ -43,10 +43,6 @@
             padding-bottom: 0.5rem;
             border-bottom: 1px solid rgba(255, 255, 255, 0.05);
         }
-         .prose h4 {
-            font-size: 1.25rem;
-            margin-top: 2rem;
-        }
         .prose p, .prose ol, .prose ul {
             font-size: 1.125rem;
             line-height: 1.75;
@@ -155,7 +151,6 @@
                     <a href="#domains" class="sidebar-link">Domains & URLs</a>
                     <a href="#auto-deployment" class="sidebar-link">Auto-Deployment (CI/CD)</a>
                     <a href="#billing" class="sidebar-link">Plans & Billing</a>
-                    <a href="#advanced-guides" class="sidebar-link">Advanced Guides</a>
                     <a href="#troubleshooting" class="sidebar-link">Troubleshooting</a>
                     <a href="#support" class="sidebar-link">Support</a>
                 </nav>
@@ -293,110 +288,6 @@ Value: your-project-name.zeeploy.xyz</code></pre>
 
                     <hr class="section-divider">
 
-                    <section id="advanced-guides">
-                        <h2><i class="fas fa-tools mr-4 text-violet-400"></i>Advanced Guides</h2>
-                        <p>This section covers more specific use cases and advanced configurations for your applications on Zeeploy.</p>
-
-                        <h3>Using Browser Automation (Puppeteer, Playwright, Selenium, etc.)</h3>
-                        <p>
-                            If your application needs to perform browser automation tasks like web scraping or generating PDFs, you can use various automation libraries. Zeeploy provides a pre-installed, stable version of Chromium on all deployment environments to ensure reliability and security.
-                        </p>
-                        <p>
-                            The key is to configure your tool of choice to launch this specific browser instance instead of downloading its own. You do this by setting the browser's executable path to <code>/usr/bin/chromium-browser</code>.
-                        </p>
-                        
-                        <h4>Example: Node.js with Puppeteer</h4>
-                        <blockquote>
-                            <strong>Note:</strong> You must include <code>puppeteer</code> as a dependency in your <code>package.json</code> file.
-                        </blockquote>
-                        <p>Here is the required configuration for launching Puppeteer on Zeeploy:</p>
-                        <pre><code class="language-javascript">const puppeteer = require('puppeteer');
-
-async function launchBrowserOnZeeploy() {
-  console.log('Launching browser on Zeeploy environment...');
-
-  const options = {
-    // This is the crucial part:
-    // It points Puppeteer to the stable version of Chromium provided by the Zeeploy platform.
-    executablePath: '/usr/bin/chromium-browser',
-
-    // These arguments are essential for running Puppeteer in a Linux/Docker environment.
-    args: [
-      '--no-sandbox', // Disables the Chrome sandbox, required in most containerized environments.
-      '--disable-setuid-sandbox', // Also for compatibility with Linux environments.
-      '--disable-dev-shm-usage', // Overcomes limitations of shared memory in Docker.
-      '--single-process', // May help in resource-constrained environments.
-    ]
-  };
-
-  const browser = await puppeteer.launch(options);
-  console.log('Browser launched successfully!');
-
-  const page = await browser.newPage();
-  await page.goto('https://www.google.com');
-  console.log(`Page title: ${await page.title()}`);
-
-  await browser.close();
-  console.log('Browser closed.');
-}
-
-launchBrowserOnZeeploy().catch(error => {
-  console.error('An error occurred during the browser automation task:', error);
-});</code></pre>
-
-                        <h4>Example: Python with Selenium</h4>
-                        <blockquote>
-                            <strong>Note:</strong> You must include <code>selenium</code> as a dependency in your <code>requirements.txt</code> file.
-                        </blockquote>
-                        <p>For Python projects using Selenium, you need to configure the Chrome options to point to the correct browser binary.</p>
-                        <pre><code class="language-python">from selenium import webdriver
-from selenium.webdriver.chrome.options import Options
-
-# Create an Options object
-chrome_options = Options()
-
-# This is the crucial part:
-# Point Selenium to the browser's location on the Zeeploy server
-chrome_options.binary_location = '/usr/bin/chromium-browser'
-
-# These arguments are essential for running Selenium in a headless server environment
-chrome_options.add_argument("--headless")
-chrome_options.add_argument("--no-sandbox")
-chrome_options.add_argument("--disable-dev-shm-usage")
-chrome_options.add_argument("--disable-gpu")
-chrome_options.add_argument("--window-size=1920,1080")
-
-# Initialize the driver with the specified options
-driver = webdriver.Chrome(options=chrome_options)
-
-try:
-    print("Navigating to example.com...")
-    driver.get("http://example.com")
-    print(f"Page title: {driver.title}")
-finally:
-    print("Closing the browser.")
-    driver.quit()
-</code></pre>
-
-                        <h4>Other Tools (like Playwright)</h4>
-                        <p>
-                            The principle remains the same for other automation frameworks like Playwright. You need to find the specific option that allows you to define a browser executable path and set it to <code>/usr/bin/chromium-browser</code>. For Playwright, this is done in the <code>launch</code> options:
-                        </p>
-                        <pre><code class="language-javascript">// Example for Playwright
-const { chromium } = require('playwright');
-
-(async () => {
-  const browser = await chromium.launch({
-    executablePath: '/usr/bin/chromium-browser',
-    args: ['--no-sandbox'] // Add necessary sandbox flags
-  });
-  // ... your code
-  await browser.close();
-})();</code></pre>
-                    </section>
-
-                    <hr class="section-divider">
-
                     <section id="troubleshooting">
                         <h2><i class="fas fa-exclamation-triangle mr-4 text-violet-400"></i>Troubleshooting</h2>
                         <h3>Common Deployment Failures</h3>
@@ -449,4 +340,3 @@ const { chromium } = require('playwright');
     </script>
 </body>
 </html>
-
