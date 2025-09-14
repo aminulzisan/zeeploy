@@ -1545,12 +1545,14 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             try {
                 const oldDeployment = activeDeployments[repoUrl];
                 if (oldDeployment.monitorInterval) clearInterval(oldDeployment.monitorInterval);
-                process.kill(-oldDeployment.process.pid, 'SIGTERM');
+                // FIX: Kill the entire process group by using a negative PID
+                process.kill(-oldDeployment.process.pid, 'SIGTERM'); 
                 if (oldDeployment.port) {
                     releasePort(oldDeployment.port);
                     appendToLog(`Released old port: ${oldDeployment.port}`);
                 }
-                await new Promise(resolve => setTimeout(resolve, 2000));
+                // FIX: Add a small delay to allow the OS to terminate the process
+                await new Promise(resolve => setTimeout(resolve, 2000)); 
                 appendToLog('Previous process terminated.');
             } catch (e) {
                 appendToLog(`Could not terminate the previous process: ${e.message}. It might have already finished.`);
@@ -1626,10 +1628,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                     appendToLog('Successfully pulled latest changes.');
 
                     try {
-                        // FIX: Use ORIG_HEAD instead of HEAD~1.
-                        // The repository is a shallow clone (--depth 1), so HEAD~1 (the parent commit)
-                        // often does not exist, causing an error. `git pull` sets ORIG_HEAD to point
-                        // to the commit before the pull, making this a reliable way to diff the changes.
                         const { stdout: diffOutput } = await execPromise('git diff --name-only ORIG_HEAD HEAD', { cwd: projectRoot });
                         const changedFiles = diffOutput.split('\n').filter(Boolean);
                         appendToLog(`Files changed in last commit: ${changedFiles.join(', ')}`);
@@ -1688,7 +1686,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         let finalBuildCommand = buildCommand;
         let isStatic = false;
 
-        // --- FIX: Automatically infer default commands on the backend if not provided ---
         if (detectedLanguage === 'nodejs') {
             if (!finalBuildCommand || finalBuildCommand.trim() === '') {
                 finalBuildCommand = 'npm install';
@@ -1717,15 +1714,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                  appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
             }
         }
-        // --- END OF FIX ---
-
-        // --- FIX: The condition `!startCommand` was the problem on redeploy. ---
-        // The new logic checks if the language is PHP and if the existing start command
-        // is the default one we auto-generate. If so, it FORCES a regeneration of
-        // the command using the NEW port, solving the health check failure.
-        // Custom user commands (e.g., `php artisan serve`) are not affected.
+        
         if (detectedLanguage === 'php' && (!startCommand || startCommand.includes('php -S 0.0.0.0:'))) {
-            const phpExecutablePath = "/usr/bin/php"; // Common path for PHP
+            const phpExecutablePath = "/usr/bin/php"; 
 
             if (fs.existsSync(phpExecutablePath)) {
                 appendToLog(`PHP executable found at: ${phpExecutablePath}. Starting PHP development server on new port ${newPort}.`);
@@ -1820,7 +1811,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         newProcess = spawn(finalStartCommand, [], {
             cwd: projectRoot, env: processEnv, shell: true,
-            detached: true, stdio: ['ignore', 'pipe', 'pipe']
+            detached: true, stdio: ['ignore', 'pipe', 'pipe'] // FIX: Use detached mode
         });
 
         if (!newProcess || !newProcess.pid) throw new Error('Failed to spawn application process');
@@ -1837,8 +1828,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         newProcess.on('close', async (code, signal) => {
             const currentActive = activeDeployments[repoUrl];
 
-            // This 'close' event is for an old process that was intentionally stopped during a redeploy.
-            // This is expected and normal. We can log it for clarity.
             if (!currentActive || currentActive.attemptId !== deploymentAttemptId) {
                  const logMessage = `An old deployment process has successfully shut down to make way for the new version.`;
                  appendToLog(`ℹ️ ${logMessage}`);
@@ -1846,13 +1835,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                      log: logMessage,
                      timestamp: Date.now()
                  });
-                 return; // Stop further processing for this old process event
+                 return;
             }
             
-            // If we reach here, it means the *active* deployment process has just closed.
-            // We need to determine if it was a crash or a graceful shutdown.
-
-            // Cleanup resources for the closed active process
             if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
             delete activeDeployments[repoUrl];
             releasePort(newPort);
@@ -1860,13 +1845,11 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             const isGracefulShutdown = (signal === 'SIGTERM' || signal === 'SIGINT');
 
             if (isGracefulShutdown) {
-                // It was a planned shutdown (e.g., from the host platform). Don't mark as failed.
                 const shutdownMessage = `Application stopped (signal: ${signal}). This is part of a normal redeploy or shutdown.`;
                 appendToLog(`ℹ️ ${shutdownMessage}`);
                 await Deployment.updateOne({ _id: deployment._id }, { status: 'paused' });
                 io.to(`${user.id}-${repoName}`).emit('log', { log: shutdownMessage, timestamp: Date.now() });
             } else {
-                // It was an unexpected crash. Mark as failed.
                 const failureMessage = `Deployment failed: The application process terminated unexpectedly (code: ${code}, signal: ${signal}).`;
                 appendToLog(`❌ ${failureMessage}`);
                 await Deployment.updateOne({ _id: deployment._id }, { status: 'failed' });
@@ -1932,16 +1915,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         if (newProcess && newProcess.pid) {
             try {
-                process.kill(-newProcess.pid, 'SIGTERM');
+                process.kill(-newProcess.pid, 'SIGTERM'); // FIX: Kill the entire process group
                 appendToLog('Terminated failed process.');
             } catch (e) {
                 console.error('Error killing failed process:', e);
-                try {
-                    process.kill(newProcess.pid, 'SIGKILL');
-                    appendToLog('Force killed failed process.');
-                } catch (e2) {
-                    console.error('Error force killing failed process:', e2);
-                }
             }
         }
         
@@ -2053,10 +2030,8 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
             return res.status(404).json({ error: 'Deployment not found' });
         }
 
-        // Immediately respond to the client to make the UI feel instant
         res.status(202).json({ message: 'Deletion process initiated.' });
 
-        // Perform slow cleanup tasks in the background
         setImmediate(async () => {
             try {
                 console.log(`Starting background cleanup for project: ${repoName}`);
@@ -2065,8 +2040,7 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                 if (active && active.process) {
                     try {
                         if(active.monitorInterval) clearInterval(active.monitorInterval);
-                        // Kill the entire process group
-                        process.kill(-active.process.pid, 'SIGTERM');
+                        process.kill(-active.process.pid, 'SIGTERM'); // FIX: Kill the entire process group
                         if (active.port) releasePort(active.port);
                         console.log(`Stopped running process for ${repoName}`);
                     } catch (err) {
@@ -2078,7 +2052,6 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                 const cloneDir = getSafePath(req.user.id, repoName);
                 const logFilePath = path.join(LOGS_DIR, req.user.id.toString(), `${repoName}.log`);
 
-                // Asynchronously remove files and directories without waiting
                 fs.promises.rm(cloneDir, { recursive: true, force: true })
                     .then(() => console.log(`Deleted project directory: ${cloneDir}`))
                     .catch(err => console.warn(`Failed to remove clone directory ${cloneDir}:`, err));
@@ -2089,7 +2062,6 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                         .catch(err => console.warn(`Failed to remove log file ${logFilePath}:`, err));
                 }
 
-                // Await database cleanup
                 await AnalyticsEvent.deleteMany({ deploymentId: deployment._id });
                 await EnvironmentVariable.deleteMany({ deploymentId: deployment._id });
                 await Deployment.findByIdAndDelete(deployment._id);
@@ -2101,7 +2073,6 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
         });
 
     } catch (error) {
-        // This catch block handles errors before the initial response is sent
         if (error.message.includes('Access denied')) {
             return res.status(403).json({ error: error.message });
         }
@@ -2654,7 +2625,7 @@ async function stopAllUserApps(userId) {
             console.log(`Stopping process for ${deployment.repoName} (PID: ${active.process.pid})`);
             try {
                 if(active.monitorInterval) clearInterval(active.monitorInterval);
-                process.kill(-active.process.pid, 'SIGTERM');
+                process.kill(-active.process.pid, 'SIGTERM'); // FIX: Kill the entire process group
                 if (active.port) releasePort(active.port);
             } catch (err) {
                  console.error(`Failed to stop process for ${deployment.repoName}: ${err.message}`);
@@ -2791,7 +2762,7 @@ const cleanup = async () => {
         if (dep.process) {
             try {
                 if(dep.monitorInterval) clearInterval(dep.monitorInterval);
-                process.kill(-dep.process.pid, 'SIGTERM');
+                process.kill(-dep.process.pid, 'SIGTERM'); // FIX: Kill the entire process group
             } catch (e) {
                 console.error('Error terminating process during cleanup:', e);
             }
@@ -2852,7 +2823,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
-
-
