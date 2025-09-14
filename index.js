@@ -1917,9 +1917,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         activeDeployments[repoUrl].status = 'running';
 
         const subdomainUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
-            ? `https://${deployment.customDomain}`
-            : subdomainUrl;
-
+        
         let successLog;
         if (isBackendOnlyService) {
             successLog = `🚀 Deployment successful! Your backend service '${repoName}' is now running.`;
@@ -2903,6 +2901,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
 
