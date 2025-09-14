@@ -1871,16 +1871,44 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         appendToLog(`Application process started. Waiting for it to bind to port ${newPort}...`);
 
-        const isHealthy = await performHealthCheck(newPort, appendToLog, repoUrl, deploymentAttemptId);
+        let isHealthy = await performHealthCheck(newPort, appendToLog, repoUrl, deploymentAttemptId);
+        let isBackendOnlyService = false;
 
+        // If the standard port-based health check fails, we check if the process is still running.
+        // This handles backend-only services (like workers) that don't bind to an HTTP port.
         if (!isHealthy) {
             const currentDeployment = activeDeployments[repoUrl];
-            if (currentDeployment && currentDeployment.attemptId === deploymentAttemptId) {
-                 throw new Error(`Application failed health check on port ${newPort}. Please check your start command and ensure your app listens on the PORT environment variable. Review the logs for startup errors.`);
-            } else {
-                appendToLog('This deployment attempt was superseded. Halting execution.');
-                return;
+            // Abort if a newer deployment has started in the meantime
+            if (!currentDeployment || currentDeployment.attemptId !== deploymentAttemptId) {
+                 appendToLog('This deployment attempt was superseded during health check. Halting execution.');
+                 return;
             }
+            
+            appendToLog('Port health check failed. Checking if this is a persistent backend service...');
+            await new Promise(resolve => setTimeout(resolve, 5000));
+
+            try {
+                // process.kill with signal 0 doesn't kill the process but throws an error if it doesn't exist.
+                process.kill(newProcess.pid, 0); 
+                appendToLog('✅ Process is still running. Marking as a healthy backend service.');
+                isHealthy = true;
+                isBackendOnlyService = true;
+            } catch (e) {
+                // If an error is caught, the process does not exist.
+                appendToLog('❌ Process has terminated after failing the port check.');
+                isHealthy = false;
+            }
+        }
+
+        if (!isHealthy) {
+            // By this point, we know the deployment attempt is still the current one, but it's not healthy.
+            throw new Error(`Application failed to become healthy. It did not respond on the designated port and the process may have crashed. Please review the logs for startup errors.`);
+        }
+        
+        // If it's a backend-only service, it won't serve traffic, so we nullify the port in the DB.
+        if (isBackendOnlyService) {
+            appendToLog('This is a backend-only service. No port will be exposed to the proxy.');
+            deployment.port = null;
         }
 
         deployment.status = 'running';
@@ -1889,22 +1917,31 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         activeDeployments[repoUrl].status = 'running';
 
         const subdomainUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
-        appendToLog('Health check passed successfully!');
-        appendToLog(`Deployment completed successfully. Application is live at: ${finalUrl}`);
+        const finalUrl = deployment.customDomain
+            ? `https://${deployment.customDomain}`
+            : subdomainUrl;
 
-        if (sendSuccessEmail && user.email) {
-            try {
-                const { subject, html } = EmailTemplates.deploymentSuccess(user.username, repoName, finalUrl);
-                await sendEmail({ to: user.email, subject, html });
-                appendToLog('Success email sent.');
-            } catch (emailError) {
-                appendToLog(`Warning: Could not send success email: ${emailError.message}`);
+        let successLog;
+        if (isBackendOnlyService) {
+            successLog = `🚀 Deployment successful! Your backend service '${repoName}' is now running.`;
+            appendToLog('Deployment completed successfully. Backend service is running.');
+        } else {
+            successLog = `🚀 Deployment successful! Your app is now live at: ${finalUrl}`;
+            appendToLog(`Deployment completed successfully. Application is live at: ${finalUrl}`);
+             if (sendSuccessEmail && user.email) {
+                try {
+                    const { subject, html } = EmailTemplates.deploymentSuccess(user.username, repoName, finalUrl);
+                    await sendEmail({ to: user.email, subject, html });
+                    appendToLog('Success email sent.');
+                } catch (emailError) {
+                    appendToLog(`Warning: Could not send success email: ${emailError.message}`);
+                }
             }
         }
-
+       
         io.to(`${user.id}-${repoName}`).emit('deployment-success', {
-            log: `🚀 Deployment successful! Your app is now live at: ${finalUrl}`,
-            deployment: { ...deployment.toObject(), subdomainUrl }
+            log: successLog,
+            deployment: { ...deployment.toObject(), subdomainUrl: isBackendOnlyService ? null : subdomainUrl }
         });
 
         appendToLog('Deployment process completed successfully.');
@@ -2867,3 +2904,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
