@@ -2433,6 +2433,50 @@ app.put('/api/tickets/:id/status', ensureApiAuthenticated, ensureAdmin, async (r
     }
 });
 
+// --- Admin Analytics Route ---
+app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        const totalUsers = await User.countDocuments();
+        const userStats = await User.aggregate([
+            { $group: { _id: '$subscriptionStatus', count: { $sum: 1 } } }
+        ]);
+
+        const totalDeployments = await Deployment.countDocuments();
+        const deploymentStats = await Deployment.aggregate([
+            { $group: { _id: '$status', count: { $sum: 1 } } }
+        ]);
+
+        const openTickets = await Ticket.countDocuments({ status: { $in: ['open', 'in-progress'] } });
+        
+        const recentDeployments = await Deployment.find()
+            .sort({ createdAt: -1 })
+            .limit(5)
+            .populate('userId', 'username');
+
+        const activeProcesses = Object.keys(activeDeployments).length;
+
+        res.json({
+            totalUsers,
+            usersByStatus: userStats.reduce((acc, stat) => {
+                acc[stat._id] = stat.count;
+                return acc;
+            }, {}),
+            totalDeployments,
+            deploymentsByStatus: deploymentStats.reduce((acc, stat) => {
+                acc[stat._id] = stat.count;
+                return acc;
+            }, {}),
+            openTickets,
+            activeProcesses,
+            recentDeployments,
+        });
+
+    } catch (error) {
+        console.error('Admin stats error:', error);
+        res.status(500).json({ error: 'Failed to retrieve platform statistics.' });
+    }
+});
+
 // --- File Management API Routes ---
 app.post('/api/files/:repoName/new-file', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
     const { repoName } = req.params;
