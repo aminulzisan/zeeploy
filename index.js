@@ -1321,51 +1321,6 @@ async function generateUniqueSubdomain(baseName) {
     return uniqueSubdomain;
 }
 
-async function performHealthCheck(port, appendToLog, repoUrl, expectedAttemptId, retries = 30, delay = 5000) {
-    // Give the application a moment to initialize before the first check.
-    await new Promise(resolve => setTimeout(resolve, 2500));
-
-    for (let i = 1; i <= retries; i++) {
-        const currentDeployment = activeDeployments[repoUrl];
-        if (!currentDeployment || currentDeployment.attemptId !== expectedAttemptId) {
-            appendToLog(`Health check cancelled by a newer deployment.`);
-            return false;
-        }
-
-        // Use a more compatible TCP socket check instead of a strict HTTP GET.
-        // This verifies the process is running and listening on the port, which is
-        // how platforms like Render and Railway confirm a successful start.
-        const isPortOpen = await new Promise((resolve) => {
-            const socket = new net.Socket();
-            const onError = () => {
-                socket.destroy();
-                resolve(false);
-            };
-            socket.setTimeout(4000);
-            socket.once('error', onError);
-            socket.once('timeout', onError);
-            socket.connect(port, '127.0.0.1', () => {
-                socket.end();
-                resolve(true);
-            });
-        });
-
-        if (isPortOpen) {
-            appendToLog(`✅ Health check passed. Application is listening on port ${port}.`);
-            return true;
-        } else {
-            if (i < retries) {
-                appendToLog(`Health check attempt ${i}/${retries} failed. Retrying in ${delay / 1000}s...`);
-                await new Promise(resolve => setTimeout(resolve, delay));
-            } else {
-                appendToLog(`❌ Health check failed after ${retries} attempts. The application did not respond on the assigned port.`);
-            }
-        }
-    }
-    return false;
-}
-
-
 app.get('/api/deployments', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
     try {
         const deployments = await Deployment.find({ userId: req.user._id });
@@ -1868,43 +1823,56 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             releasePort(newPort);
             io.to(`${user.id}-${repoName}`).emit('deployment-failed', { log: `Process error: ${err.message}` });
         });
+        
+        appendToLog(`Application process started. Performing health check...`);
 
-        appendToLog(`Application process started. Waiting for it to bind to port ${newPort}...`);
+        // Give the app a generous 15 seconds to start up.
+        await new Promise(resolve => setTimeout(resolve, 15000));
 
-        let isHealthy = await performHealthCheck(newPort, appendToLog, repoUrl, deploymentAttemptId);
+        const currentDeployment = activeDeployments[repoUrl];
+        if (!currentDeployment || currentDeployment.attemptId !== deploymentAttemptId) {
+            appendToLog('This deployment attempt was superseded during startup. Halting execution.');
+            return; // A newer deployment has started, so we stop.
+        }
+
+        let isHealthy = false;
         let isBackendOnlyService = false;
 
-        // If the standard port-based health check fails, we check if the process is still running.
-        // This handles backend-only services (like workers) that don't bind to an HTTP port.
-        if (!isHealthy) {
-            const currentDeployment = activeDeployments[repoUrl];
-            // Abort if a newer deployment has started in the meantime
-            if (!currentDeployment || currentDeployment.attemptId !== deploymentAttemptId) {
-                 appendToLog('This deployment attempt was superseded during health check. Halting execution.');
-                 return;
-            }
-            
-            appendToLog('Port health check failed. Checking if this is a persistent backend service...');
-            await new Promise(resolve => setTimeout(resolve, 5000));
+        // First, check if it's a web service that has bound to the port.
+        const isPortOpen = await new Promise((resolve) => {
+            const socket = new net.Socket();
+            const onError = () => { socket.destroy(); resolve(false); };
+            socket.setTimeout(4000);
+            socket.once('error', onError);
+            socket.once('timeout', onError);
+            socket.connect(newPort, '127.0.0.1', () => {
+                socket.end();
+                resolve(true);
+            });
+        });
 
+        if (isPortOpen) {
+            appendToLog(`✅ Health check passed. Application is listening on port ${newPort}.`);
+            isHealthy = true;
+        } else {
+            appendToLog(`Application is not listening on port ${newPort}. Checking if it's a running background service...`);
+            
+            // If port is not open, check if the process itself is still running.
             try {
-                // process.kill with signal 0 doesn't kill the process but throws an error if it doesn't exist.
-                process.kill(newProcess.pid, 0); 
+                process.kill(newProcess.pid, 0); // Signal 0 is a health check for the process
                 appendToLog('✅ Process is still running. Marking as a healthy backend service.');
                 isHealthy = true;
                 isBackendOnlyService = true;
             } catch (e) {
-                // If an error is caught, the process does not exist.
-                appendToLog('❌ Process has terminated after failing the port check.');
+                appendToLog('❌ Process has terminated. This is a failed deployment.');
                 isHealthy = false;
             }
         }
 
         if (!isHealthy) {
-            // By this point, we know the deployment attempt is still the current one, but it's not healthy.
-            throw new Error(`Application failed to become healthy. It did not respond on the designated port and the process may have crashed. Please review the logs for startup errors.`);
+            throw new Error(`Application failed to become healthy. Review the logs for startup errors.`);
         }
-        
+
         // If it's a backend-only service, it won't serve traffic, so we nullify the port in the DB.
         if (isBackendOnlyService) {
             appendToLog('This is a backend-only service. No port will be exposed to the proxy.');
