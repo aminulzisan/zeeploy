@@ -1917,7 +1917,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         activeDeployments[repoUrl].status = 'running';
 
         const subdomainUrl = `https://${deployment.subdomain}.${BASE_DOMAIN}`;
-        const finalUrl = deployment.customDomain
             ? `https://${deployment.customDomain}`
             : subdomainUrl;
 
@@ -2904,5 +2903,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
