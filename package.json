@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start:app": "node index.js",
-    "start:proxy": "node proxy.js",
+    "start:proxy": "node index.js",
     "start": "npm-run-all --parallel start:app start:proxy"
   },
   "author": "",
