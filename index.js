@@ -1996,12 +1996,41 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         
         appendToLog(`Application process started. Performing health check...`);
 
-        // Give the app a generous amount of time to start up. n8n can be slow.
-        const startupDelay = isN8nProject ? 45000 : 15000;
-        if (isN8nProject) {
-            appendToLog(`n8n project detected, extending startup health check delay to ${startupDelay / 1000} seconds.`);
-        }
-        await new Promise(resolve => setTimeout(resolve, startupDelay));
+        // Health check with polling to handle slow-starting apps like n8n
+        const healthCheckTimeout = isN8nProject ? 60000 : 20000; // n8n gets 60s, others get 20s
+        const pollInterval = 3000; // Check every 3 seconds
+
+        appendToLog(`Performing health check by polling port ${newPort} for up to ${healthCheckTimeout / 1000} seconds...`);
+        
+        const isPortOpen = await new Promise((resolve) => {
+            const endTime = Date.now() + healthCheckTimeout;
+
+            const tryConnect = () => {
+                const currentDeploymentCheck = activeDeployments[repoUrl];
+                if (!currentDeploymentCheck || currentDeploymentCheck.attemptId !== deploymentAttemptId) {
+                    appendToLog('Deployment was superseded during health check. Halting execution.');
+                    return resolve(false);
+                }
+
+                if (Date.now() > endTime) {
+                    return resolve(false); // Timeout reached
+                }
+
+                const socket = new net.Socket();
+                const onError = () => {
+                    socket.destroy();
+                    setTimeout(tryConnect, pollInterval); // Try again
+                };
+                socket.setTimeout(2000);
+                socket.once('error', onError);
+                socket.once('timeout', onError);
+                socket.connect(newPort, '127.0.0.1', () => {
+                    socket.end();
+                    resolve(true); // Success
+                });
+            };
+            tryConnect();
+        });
 
         const currentDeployment = activeDeployments[repoUrl];
         if (!currentDeployment || currentDeployment.attemptId !== deploymentAttemptId) {
@@ -2011,19 +2040,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         let isHealthy = false;
         let isBackendOnlyService = false;
-
-        // First, check if it's a web service that has bound to the port.
-        const isPortOpen = await new Promise((resolve) => {
-            const socket = new net.Socket();
-            const onError = () => { socket.destroy(); resolve(false); };
-            socket.setTimeout(4000);
-            socket.once('error', onError);
-            socket.once('timeout', onError);
-            socket.connect(newPort, '127.0.0.1', () => {
-                socket.end();
-                resolve(true);
-            });
-        });
 
         if (isPortOpen) {
             appendToLog(`✅ Health check passed. Application is listening on port ${newPort}.`);
@@ -3077,6 +3093,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
