@@ -1936,16 +1936,31 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         };
         
         if (isN8nProject) {
-            appendToLog('Applying n8n-specific environment variables.');
+            appendToLog('Applying n8n-specific environment variables based on official documentation.');
             processEnv.N8N_PORT = newPort.toString();
             processEnv.WEBHOOK_URL = finalUrl;
+            
+            // Add settings from the official n8n Docker docs for improved stability and security
+            processEnv.N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS = 'true';
+            processEnv.N8N_RUNNERS_ENABLED = 'true'; // Recommended for all modern n8n instances
+            
+            // Set a default timezone. Users can override this with their own TZ/GENERIC_TIMEZONE env vars.
+            if (!userEnv.GENERIC_TIMEZONE && !userEnv.TZ) {
+                appendToLog('[INFO] Setting default timezone to America/New_York. This can be changed by setting GENERIC_TIMEZONE and TZ environment variables.');
+                processEnv.GENERIC_TIMEZONE = 'America/New_York';
+                processEnv.TZ = 'America/New_York';
+            }
+
+            // Other recommended settings to avoid potential issues or deprecation warnings
             processEnv.DB_SQLITE_POOL_SIZE = '10';
-            processEnv.N8N_RUNNERS_ENABLED = 'true';
             processEnv.N8N_BLOCK_ENV_ACCESS_IN_NODE = 'false';
             processEnv.N8N_GIT_NODE_DISABLE_BARE_REPOS = 'true';
+
             if (n8nEncryptionKey) {
                 processEnv.N8N_ENCRYPTION_KEY = n8nEncryptionKey;
             }
+            
+            // Adapt to the user's custom volume mount path if provided
             if (startCommand && (startCommand.includes(':/root/.n8n') || startCommand.includes('target=/root/.n8n'))) {
                 appendToLog('[INFO] Custom mount to "/root/.n8n" detected. Setting N8N_USER_FOLDER to match.');
                 processEnv.N8N_USER_FOLDER = '/root/.n8n';
@@ -3246,4 +3261,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
