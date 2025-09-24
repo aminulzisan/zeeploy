@@ -1937,7 +1937,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         
         if (isN8nProject) {
             appendToLog('Applying n8n-specific environment variables based on official documentation.');
-            processEnv.N8N_PORT = newPort.toString();
             processEnv.WEBHOOK_URL = finalUrl;
             
             // Add settings from the official n8n Docker docs for improved stability and security
@@ -2067,11 +2066,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                  return;
             }
 
-            // If a detached Docker container is launched, the spawn process will exit with code 0 almost immediately.
-            // This is NOT a failure. We should wait for the health check to determine the status.
             if (currentActive.isDocker && code === 0) {
                 appendToLog(`Docker run command sent. Waiting for container to become healthy...`);
-                return; // Do not treat this as a process exit/failure
+                return; 
             }
             
             if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
@@ -2105,16 +2102,12 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             io.to(`${user.id}-${repoName}`).emit('deployment-failed', { log: `Process error: ${err.message}` });
         });
         
-        // --- REAL-TIME CONTAINER LOGGING ---
         if (detectedLanguage === 'docker' && containerName) {
-            // Give the Docker daemon a moment to create the container entity before we try to get logs.
             await new Promise(resolve => setTimeout(resolve, 1500)); 
             appendToLog(`[INFO] Attaching to real-time logs for container '${containerName}'...`);
             
-            // Spawn a 'docker logs' process to follow the container's output.
             const logProcess = spawn(`docker logs -f --tail 50 "${containerName}"`, { shell: true });
 
-            // Pipe the container's stdout and stderr directly to the user's log view.
             logProcess.stdout.on('data', data => appendToLog(data.toString()));
             logProcess.stderr.on('data', data => appendToLog(data.toString()));
             
@@ -2122,7 +2115,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 appendToLog(`[INFO] Container '${containerName}' has stopped. The log stream has ended.`);
             });
 
-            // Store the log process so we can clean it up properly during a redeploy or shutdown.
             if (activeDeployments[repoUrl]) {
                 activeDeployments[repoUrl].logProcess = logProcess;
             }
@@ -2130,11 +2122,11 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         
         appendToLog(`Application process started. Performing health check...`);
 
-        // FIX: Replaced TCP health check with a more reliable HTTP check
         const healthCheckTimeout = isN8nProject ? 90000 : 30000;
         const pollInterval = 3000;
+        const healthCheckEndpoint = isN8nProject ? '/healthz' : '/';
 
-        appendToLog(`Performing HTTP health check by polling http://localhost:${newPort}/ for up to ${healthCheckTimeout / 1000} seconds...`);
+        appendToLog(`Performing HTTP health check by polling http://localhost:${newPort}${healthCheckEndpoint} for up to ${healthCheckTimeout / 1000} seconds...`);
         
         const isAppReady = await new Promise((resolve) => {
             const endTime = Date.now() + healthCheckTimeout;
@@ -2151,17 +2143,12 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 }
 
                 try {
-                    // A generic check to see if the server responds to HTTP requests at all.
-                    // We treat any status code as a success for the health check itself,
-                    // as it proves the server is up and listening.
-                    await axios.get(`http://localhost:${newPort}/`, {
+                    await axios.get(`http://localhost:${newPort}${healthCheckEndpoint}`, {
                         timeout: 2500,
                         validateStatus: () => true, 
                     });
                     resolve(true);
                 } catch (error) {
-                    // This will catch network errors like ECONNREFUSED.
-                    // We'll wait and try again.
                     setTimeout(poll, pollInterval);
                 }
             };
