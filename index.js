@@ -1940,6 +1940,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         };
         
         if (isN8nProject) {
+            processEnv.N8N_EXECUTION_MODE = userEnv.N8N_EXECUTION_MODE || 'main';
             appendToLog('Applying n8n-specific environment variables (N8N_ENCRYPTION_KEY, GENERIC_TIMEZONE, etc.).');
         }
 
@@ -2078,15 +2079,16 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         
         appendToLog(`Application process started. Performing health check...`);
 
-        const healthCheckTimeout = isN8nProject ? 90000 : 30000; // n8n gets 90s, others get 30s
-        const pollInterval = 3000; // Check every 3 seconds
+        // FIX: Replaced TCP health check with a more reliable HTTP check
+        const healthCheckTimeout = isN8nProject ? 90000 : 30000;
+        const pollInterval = 3000;
 
-        appendToLog(`Performing health check by polling port ${newPort} for up to ${healthCheckTimeout / 1000} seconds...`);
+        appendToLog(`Performing HTTP health check by polling http://localhost:${newPort}/ for up to ${healthCheckTimeout / 1000} seconds...`);
         
-        const isPortOpen = await new Promise((resolve) => {
+        const isAppReady = await new Promise((resolve) => {
             const endTime = Date.now() + healthCheckTimeout;
 
-            const tryConnect = () => {
+            const poll = async () => {
                 const currentDeploymentCheck = activeDeployments[repoUrl];
                 if (!currentDeploymentCheck || currentDeploymentCheck.attemptId !== deploymentAttemptId) {
                     appendToLog('Deployment was superseded during health check. Halting execution.');
@@ -2097,20 +2099,22 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                     return resolve(false); // Timeout reached
                 }
 
-                const socket = new net.Socket();
-                const onError = () => {
-                    socket.destroy();
-                    setTimeout(tryConnect, pollInterval); // Try again
-                };
-                socket.setTimeout(2000);
-                socket.once('error', onError);
-                socket.once('timeout', onError);
-                socket.connect(newPort, '127.0.0.1', () => {
-                    socket.end();
-                    resolve(true); // Success
-                });
+                try {
+                    // A generic check to see if the server responds to HTTP requests at all.
+                    // We treat any status code as a success for the health check itself,
+                    // as it proves the server is up and listening.
+                    await axios.get(`http://localhost:${newPort}/`, {
+                        timeout: 2500,
+                        validateStatus: () => true, 
+                    });
+                    resolve(true);
+                } catch (error) {
+                    // This will catch network errors like ECONNREFUSED.
+                    // We'll wait and try again.
+                    setTimeout(poll, pollInterval);
+                }
             };
-            tryConnect();
+            poll();
         });
 
         const currentDeployment = activeDeployments[repoUrl];
@@ -2122,11 +2126,11 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         let isHealthy = false;
         let isBackendOnlyService = false;
 
-        if (isPortOpen) {
-            appendToLog(`✅ Health check passed. Application is listening on port ${newPort}.`);
+        if (isAppReady) {
+            appendToLog(`✅ Health check passed. Application is responding to HTTP requests on port ${newPort}.`);
             isHealthy = true;
         } else {
-            appendToLog(`Application is not listening on port ${newPort}. Checking if it's a running background service...`);
+            appendToLog(`Application is not responding to HTTP requests on port ${newPort}. Checking if it's a running background service...`);
             
             try {
                 if (detectedLanguage === 'docker' && containerName) {
@@ -3202,3 +3206,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
