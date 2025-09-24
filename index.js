@@ -1907,9 +1907,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             : `https://${deployment.subdomain}.${BASE_DOMAIN}`;
 
         const userEnv = envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {});
-        
-        // N8N FIX: Add a unique, persistent encryption key for each n8n deployment
-        let n8nEncryptionKey = userEnv.N8N_ENCRYPTION_KEY;
+
+        const processEnv = {
+            // Start with a minimal, safe set of variables from the host
         if (isN8nProject && !n8nEncryptionKey) {
             // If the user hasn't set one, create a stable one based on the deployment ID.
             n8nEncryptionKey = crypto.createHash('sha256').update(deployment._id.toString() + ENCRYPTION_KEY).digest('hex').substring(0, 32);
@@ -1920,24 +1920,20 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             PATH: process.env.PATH,
             HOME: process.env.HOME,
             USER: process.env.USER,
+            
+            // Add our platform-specific variables
             PORT: newPort.toString(),
             NODE_ENV: 'production',
-            ...userEnv, // User variables come first, so they can override our defaults
-            
+
             // n8n specific environment variables
-            // N8N_FIX: Use the correct internal port for n8n
-            N8N_PORT: isN8nProject ? '5678' : newPort.toString(),
+            N8N_PORT: newPort.toString(),
             WEBHOOK_URL: finalUrl,
-            // N8N_FIX: Add essential environment variables for stability and security
-            N8N_ENCRYPTION_KEY: n8nEncryptionKey,
-            GENERIC_TIMEZONE: userEnv.GENERIC_TIMEZONE || 'UTC', // Default to UTC if not set
             // Set recommended values to avoid deprecation warnings for n8n
             DB_SQLITE_POOL_SIZE: '10',
             N8N_RUNNERS_ENABLED: 'true',
             N8N_BLOCK_ENV_ACCESS_IN_NODE: 'false',
             N8N_GIT_NODE_DISABLE_BARE_REPOS: 'true',
-            
-            // Generic URL variables for other frameworks
+
             ZEEPLOY_URL: finalUrl,
             URL: finalUrl,
             HOST: finalUrl,
@@ -1950,32 +1946,49 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             RENDER_EXTERNAL_URL: finalUrl,
             DEPLOY_URL: finalUrl,
             RAILWAY_STATIC_URL: finalUrl,
+
+            // Finally, add the user-defined variables, allowing them to override defaults
+            ...userEnv,
         };
         
         if (isN8nProject) {
-            processEnv.N8N_EXECUTION_MODE = userEnv.N8N_EXECUTION_MODE || 'main';
             appendToLog('Applying n8n-specific environment variables (N8N_ENCRYPTION_KEY, GENERIC_TIMEZONE, etc.).');
+            // FIX: Explicitly tell n8n which user folder to use.
+            // This adapts to the user's custom volume mount if they are using one.
+            if (startCommand && (startCommand.includes(':/root/.n8n') || startCommand.includes('target=/root/.n8n'))) {
+                appendToLog('[INFO] Custom start command mounts a volume to "/root/.n8n".');
+                appendToLog('[INFO] Setting N8N_USER_FOLDER=/root/.n8n to match the volume mount point.');
+                processEnv.N8N_USER_FOLDER = '/root/.n8n';
+            } else {
+                appendToLog('[INFO] Using default n8n data directory: /home/node/.n8n');
+                processEnv.N8N_USER_FOLDER = '/home/node/.n8n';
+            }
         }
 
+        // --- Adjust build/start commands based on detected language ---
         if (detectedLanguage === 'docker') {
             const envFlags = Object.entries(processEnv)
                 .map(([key, value]) => `-e "${key}=${String(value).replace(/"/g, '\\"')}"`)
                 .join(' ');
 
             if (startCommand) {
-                // Inject the env flags right after 'docker run'
-                finalStartCommand = startCommand.replace(/^docker run/i, `docker run ${envFlags}`);
+                // Check if a volume is already specified by the user
+                if (!startCommand.includes('-v') && !startCommand.includes('--volume') && !startCommand.includes('--mount')) {
+                    const n8nUserFolder = processEnv.N8N_USER_FOLDER || '/home/node/.n8n';
+                    startCommand = startCommand.replace(/^docker run/i, `docker run -v ${n8nDataVolumeName}:${n8nUserFolder}`);
+                    appendToLog(`Injecting n8n data volume ('${n8nDataVolumeName}') into custom start command, mounting to '${n8nUserFolder}'.`);
+                } else {
+                    appendToLog('Custom start command already includes a volume. Skipping automatic volume injection.');
+                }
+                // Inject the env flags right after 'docker run' and any volume flags
+                finalStartCommand = startCommand.replace(/^(docker run\s*(?:\S+\s+)*?)(--name|--rm|-p|-d)/i, `$1 ${envFlags} $2`);
                 appendToLog('Injecting environment variables into custom Docker start command.');
             } else {
-                const containerPort = isN8nProject ? 5678 : 3000;
-                let volumeMount = '';
-                if (isN8nProject) {
-                    const volumeName = `zeeploy-n8n-data-${deployment._id}`;
-                    volumeMount = `-v ${volumeName}:/home/node/.n8n`;
-                }
-                // N8N FIX: Removed --rm, added -d
-                finalStartCommand = `docker run -d --name ${containerName} ${volumeMount} -p ${newPort}:${containerPort} ${envFlags} ${imageName}`;
-                appendToLog(`Using default start command: '${finalStartCommand}'`);
+                 // This block is for the default command when the user provides none.
+                 // We add the env flags here as well.
+                const containerPort = newPort; 
+                finalStartCommand = `docker run --name ${containerName} -d -p ${newPort}:${containerPort} ${envFlags} ${imageName}`;
+                appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
             }
         }
 
@@ -3246,6 +3259,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
