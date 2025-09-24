@@ -1646,6 +1646,23 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         const detectedLanguage = await detectLanguage(projectRoot);
         appendToLog(`Detected language: ${detectedLanguage}`);
 
+        let isN8nProject = false;
+        if (detectedLanguage === 'nodejs') {
+            try {
+                const pkgPath = path.join(projectRoot, 'package.json');
+                if (fs.existsSync(pkgPath)) {
+                    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+                    const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+                    if (deps['n8n']) {
+                        isN8nProject = true;
+                        appendToLog('n8n project detected from package.json dependencies.');
+                    }
+                }
+            } catch (e) {
+                appendToLog(`Could not parse package.json to check for n8n: ${e.message}`);
+            }
+        }
+
         let commitHash = 'latest';
         if (!isManualUpload) {
              try {
@@ -1836,9 +1853,18 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             ? `https://${deployment.customDomain}`
             : `https://${deployment.subdomain}.${BASE_DOMAIN}`;
 
+        const userEnv = envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {});
+
         const processEnv = {
-            ...process.env,
+            // Start with a minimal, safe set of variables from the host
+            PATH: process.env.PATH,
+            HOME: process.env.HOME,
+            USER: process.env.USER,
+            
+            // Add our platform-specific variables
             PORT: newPort.toString(),
+            NODE_ENV: 'production',
+
             // n8n specific environment variables
             N8N_PORT: newPort.toString(),
             WEBHOOK_URL: finalUrl,
@@ -1847,8 +1873,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             N8N_RUNNERS_ENABLED: 'true',
             N8N_BLOCK_ENV_ACCESS_IN_NODE: 'false',
             N8N_GIT_NODE_DISABLE_BARE_REPOS: 'true',
-
-            NODE_ENV: 'production',
 
             ZEEPLOY_URL: finalUrl,
             URL: finalUrl,
@@ -1863,8 +1887,34 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             DEPLOY_URL: finalUrl,
             RAILWAY_STATIC_URL: finalUrl,
 
-            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
+            // Finally, add the user-defined variables, allowing them to override defaults
+            ...userEnv,
         };
+        
+        if (isN8nProject) {
+            appendToLog('Applying n8n-specific environment variables (N8N_PORT, WEBHOOK_URL, etc.).');
+        }
+
+        if (detectedLanguage === 'docker') {
+             if (!finalStartCommand || finalStartCommand.trim() === '') {
+                // The process inside the container will listen on `newPort` because of the PORT/N8N_PORT env var.
+                // So, we map the host's `newPort` to the container's `newPort`.
+                const containerPort = newPort;
+
+                // Construct the environment variable flags for the docker run command.
+                // This injects variables like PORT, N8N_PORT, WEBHOOK_URL and any user-defined vars into the container.
+                const envFlags = Object.entries(processEnv)
+                    .map(([key, value]) => `-e "${key}=${String(value).replace(/"/g, '\\"')}"`)
+                    .join(' ');
+                
+                const imageName = `zeeploy-img-${deployment._id}`;
+                const fullImageName = `${imageName}:${commitHash}`;
+
+                finalStartCommand = `docker run --name ${containerName} --rm -p ${newPort}:${containerPort} ${envFlags} ${fullImageName}`;
+                appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
+            }
+        }
+
 
         newProcess = spawn(finalStartCommand, [], {
             cwd: projectRoot, 
@@ -1946,8 +1996,12 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         
         appendToLog(`Application process started. Performing health check...`);
 
-        // Give the app a generous 15 seconds to start up.
-        await new Promise(resolve => setTimeout(resolve, 15000));
+        // Give the app a generous amount of time to start up. n8n can be slow.
+        const startupDelay = isN8nProject ? 45000 : 15000;
+        if (isN8nProject) {
+            appendToLog(`n8n project detected, extending startup health check delay to ${startupDelay / 1000} seconds.`);
+        }
+        await new Promise(resolve => setTimeout(resolve, startupDelay));
 
         const currentDeployment = activeDeployments[repoUrl];
         if (!currentDeployment || currentDeployment.attemptId !== deploymentAttemptId) {
@@ -3023,6 +3077,8 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
+
 
 
 
