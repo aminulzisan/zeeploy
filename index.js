@@ -563,6 +563,7 @@ function releasePort(port) {
 
 async function detectLanguage(projectPath) {
     const files = await fs.promises.readdir(projectPath);
+    if (files.includes('Dockerfile')) return 'docker';
     if (files.includes('package.json')) return 'nodejs';
     if (files.includes('requirements.txt') || files.includes('Pipfile') || files.includes('setup.py')) return 'python';
     if (files.includes('go.mod')) return 'go';
@@ -1643,7 +1644,21 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         let finalBuildCommand = buildCommand;
         let isStatic = false;
 
-        if (detectedLanguage === 'nodejs') {
+        if (detectedLanguage === 'docker') {
+            const imageName = repoName.toLowerCase().replace(/[^a-z0-9-]/g, '');
+            appendToLog(`Docker project detected. Using image name: ${imageName}`);
+            if (!finalBuildCommand || finalBuildCommand.trim() === '') {
+                finalBuildCommand = `docker build -t ${imageName} .`;
+                appendToLog(`No build command provided. Defaulting to: '${finalBuildCommand}'`);
+            }
+            if (!finalStartCommand || finalStartCommand.trim() === '') {
+                // This assumes the container exposes port 3000. For a more robust solution,
+                // you might parse the Dockerfile for the EXPOSE instruction.
+                const containerPort = 3000; 
+                finalStartCommand = `docker run -d --rm -p ${newPort}:${containerPort} ${imageName}`;
+                appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
+            }
+        } else if (detectedLanguage === 'nodejs') {
             if (!finalBuildCommand || finalBuildCommand.trim() === '') {
                 finalBuildCommand = 'npm install';
                 appendToLog(`No build command provided. Defaulting to: '${finalBuildCommand}'`);
@@ -2871,3 +2886,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
