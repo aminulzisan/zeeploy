@@ -1498,29 +1498,33 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     try {
         appendToLog(`--- NEW DEPLOYMENT: ${new Date().toISOString()} ---`);
         
-        if (activeDeployments[repoUrl] && activeDeployments[repoUrl].process) {
-            appendToLog(`🔄 Redeploy triggered. Stopping the old version (PID: ${activeDeployments[repoUrl].process.pid})...`);
-            try {
-                const oldDeployment = activeDeployments[repoUrl];
-                if (oldDeployment.monitorInterval) clearInterval(oldDeployment.monitorInterval);
-                // FIX: Kill the entire process group by using a negative PID
-                process.kill(-oldDeployment.process.pid, 'SIGTERM'); 
-                if (oldDeployment.port) {
-                    releasePort(oldDeployment.port);
-                    appendToLog(`Released old port: ${oldDeployment.port}`);
+        if (activeDeployments[repoUrl]) {
+            appendToLog(`🔄 Redeploy triggered. Stopping the old version...`);
+            const oldDeployment = activeDeployments[repoUrl];
+            if (oldDeployment.monitorInterval) clearInterval(oldDeployment.monitorInterval);
+
+            if (oldDeployment.isDocker && oldDeployment.containerName) {
+                await execPromise(`docker stop ${oldDeployment.containerName}`).catch(e => appendToLog(`Note: Could not stop old container: ${e.message}`));
+                appendToLog(`Previous Docker container stopped.`);
+            } else if (oldDeployment.process) {
+                try {
+                    // FIX: Kill the entire process group by using a negative PID
+                    process.kill(-oldDeployment.process.pid, 'SIGTERM'); 
+                    if (oldDeployment.port) {
+                        releasePort(oldDeployment.port);
+                        appendToLog(`Released old port: ${oldDeployment.port}`);
+                    }
+                    // FIX: Add a small delay to allow the OS to terminate the process
+                    await new Promise(resolve => setTimeout(resolve, 2000)); 
+                    appendToLog('Previous process terminated.');
+                } catch (e) {
+                     appendToLog(`Could not terminate the previous process: ${e.message}. It might have already finished.`);
                 }
-                // FIX: Add a small delay to allow the OS to terminate the process
-                await new Promise(resolve => setTimeout(resolve, 2000)); 
-                appendToLog('Previous process terminated.');
-            } catch (e) {
-                appendToLog(`Could not terminate the previous process: ${e.message}. It might have already finished.`);
             }
             delete activeDeployments[repoUrl];
         }
 
         appendToLog(`Starting deployment for ${repoName} on port ${newPort}...`);
-
-        activeDeployments[repoUrl] = { status: 'deploying', port: newPort, attemptId: deploymentAttemptId, repoName: repoName, userId: user.id.toString() };
         
         deployment = await Deployment.findOne({ repoUrl, userId: user._id });
 
@@ -1568,6 +1572,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog('Deployment record updated.');
         }
 
+        activeDeployments[repoUrl] = { status: 'deploying', port: newPort, attemptId: deploymentAttemptId, repoName: repoName, userId: user.id.toString(), deploymentId: deployment._id };
+
         const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
         appendToLog(`Found ${envVars.length} environment variables.`);
 
@@ -1587,38 +1593,38 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
                     try {
                         const { stdout: diffOutput } = await execPromise('git diff --name-only ORIG_HEAD HEAD', { cwd: projectRoot });
-                        const changedFiles = diffOutput.split('\n').filter(Boolean);
-                        appendToLog(`Files changed in last commit: ${changedFiles.join(', ')}`);
+                    const changedFiles = diffOutput.split('\n').filter(Boolean);
+                    appendToLog(`Files changed in last commit: ${changedFiles.join(', ')}`);
 
-                        const detectedLanguage = await detectLanguage(projectRoot);
-                        const dependencyFiles = {
-                            nodejs: ['package.json', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml'],
-                            python: ['requirements.txt', 'Pipfile', 'Pipfile.lock', 'pyproject.toml'],
-                            go: ['go.mod', 'go.sum'],
-                            php: ['composer.json', 'composer.lock']
-                        };
+                    const detectedLanguage = await detectLanguage(projectRoot);
+                    const dependencyFiles = {
+                        nodejs: ['package.json', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml'],
+                        python: ['requirements.txt', 'Pipfile', 'Pipfile.lock', 'pyproject.toml'],
+                        go: ['go.mod', 'go.sum'],
+                        php: ['composer.json', 'composer.lock']
+                    };
 
-                        if (dependencyFiles[detectedLanguage] && changedFiles.some(file => dependencyFiles[detectedLanguage].includes(path.basename(file)))) {
-                            needsRebuild = true;
-                            appendToLog(`Dependency file changed. A full clean and rebuild is required.`);
-                        }
-                    } catch (diffError) {
-                        appendToLog(`Could not determine file changes: ${diffError.message}. Defaulting to rebuild.`);
+                    if (dependencyFiles[detectedLanguage] && changedFiles.some(file => dependencyFiles[detectedLanguage].includes(path.basename(file)))) {
                         needsRebuild = true;
+                        appendToLog(`Dependency file changed. A full clean and rebuild is required.`);
                     }
+                } catch (diffError) {
+                    appendToLog(`Could not determine file changes: ${diffError.message}. Defaulting to rebuild.`);
+                    needsRebuild = true;
+                }
 
-                    if (needsRebuild) {
-                        appendToLog('Cleaning workspace for rebuild...');
-                        await execPromise('git clean -fdx', { cwd: projectRoot });
-                        appendToLog('Workspace cleaned.');
-                    } else {
-                        appendToLog('No dependency changes. Resetting tracked files only.');
-                        await execPromise('git reset --hard HEAD', { cwd: projectRoot });
-                    }
+                if (needsRebuild) {
+                    appendToLog('Cleaning workspace for rebuild...');
+                    await execPromise('git clean -fdx', { cwd: projectRoot });
+                    appendToLog('Workspace cleaned.');
+                } else {
+                    appendToLog('No dependency changes. Resetting tracked files only.');
+                    await execPromise('git reset --hard HEAD', { cwd: projectRoot });
+                }
 
-                } catch (gitError) {
-                    appendToLog(`Git operation failed: ${gitError.message}. Deleting directory and re-cloning as a fallback.`);
-                    await fs.promises.rm(projectRoot, { recursive: true, force: true });
+            } catch (gitError) {
+                appendToLog(`Git operation failed: ${gitError.message}. Deleting directory and re-cloning as a fallback.`);
+                await fs.promises.rm(projectRoot, { recursive: true, force: true });
                     await cloneRepo();
                     needsRebuild = true;
                 }
@@ -1640,25 +1646,95 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         const detectedLanguage = await detectLanguage(projectRoot);
         appendToLog(`Detected language: ${detectedLanguage}`);
 
+        let commitHash = 'latest';
+        if (!isManualUpload) {
+             try {
+                const { stdout } = await execPromise('git rev-parse --short HEAD', { cwd: projectRoot });
+                commitHash = stdout.trim();
+                appendToLog(`Current commit hash: ${commitHash}`);
+            } catch (e) {
+                appendToLog(`Could not get git commit hash: ${e.message}. Will use 'latest' tag.`);
+            }
+        }
+        
         let finalStartCommand = startCommand;
         let finalBuildCommand = buildCommand;
         let isStatic = false;
+        let containerName = null;
 
         if (detectedLanguage === 'docker') {
-            const imageName = repoName.toLowerCase().replace(/[^a-z0-9-]/g, '');
-            appendToLog(`Docker project detected. Using image name: ${imageName}`);
+            const { stdout: dockerVersion, stderr: dockerErr } = await execPromise('docker --version').catch(e => ({ stdout: '', stderr: e }));
+            if (dockerErr || !dockerVersion) {
+                throw new Error('Docker is not installed or not available in the system PATH. Please install Docker to proceed with this deployment.');
+            }
+            appendToLog(`Docker version found: ${dockerVersion.trim()}`);
+            
+            const imageName = `zeeploy-img-${deployment._id}`;
+            const fullImageName = `${imageName}:${commitHash}`;
+            containerName = `zeeploy-container-${deployment._id}`;
+            appendToLog(`Docker project detected. Using image: ${fullImageName} and container name: ${containerName}`);
+            
+            await execPromise(`docker stop ${containerName} || true`).catch(() => {});
+            await execPromise(`docker rm ${containerName} || true`).catch(() => {});
+            appendToLog(`Cleaned up any previous container named ${containerName}.`);
+
+            let imageExists = false;
+            try {
+                await execPromise(`docker image inspect ${fullImageName}`);
+                appendToLog(`Docker image ${fullImageName} already exists. Skipping build.`);
+                imageExists = true;
+            } catch (e) {
+                appendToLog(`Docker image ${fullImageName} not found. Proceeding with build.`);
+            }
+
+            if (!imageExists) {
+                needsRebuild = true;
+            }
+
             if (!finalBuildCommand || finalBuildCommand.trim() === '') {
-                finalBuildCommand = `docker build -t ${imageName} .`;
+                finalBuildCommand = `docker build -t ${fullImageName} .`;
                 appendToLog(`No build command provided. Defaulting to: '${finalBuildCommand}'`);
             }
             if (!finalStartCommand || finalStartCommand.trim() === '') {
-                // This assumes the container exposes port 3000. For a more robust solution,
-                // you might parse the Dockerfile for the EXPOSE instruction.
-                const containerPort = 3000; 
-                finalStartCommand = `docker run -d --rm -p ${newPort}:${containerPort} ${imageName}`;
+                const containerPort = 3000;
+                finalStartCommand = `docker run --name ${containerName} --rm -p ${newPort}:${containerPort} ${fullImageName}`;
                 appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
             }
         } else if (detectedLanguage === 'nodejs') {
+            if (needsRebuild) {
+                appendToLog('Attempting to pre-populate node_modules from server cache...');
+                try {
+                    const mainNodeModules = path.join(__dirname, 'node_modules');
+                    const projectNodeModules = path.join(projectRoot, 'node_modules');
+                    if (!fs.existsSync(projectNodeModules)) {
+                        fs.mkdirSync(projectNodeModules, { recursive: true });
+                    }
+
+                    const projectPackageJsonPath = path.join(projectRoot, 'package.json');
+                    if (fs.existsSync(projectPackageJsonPath)) {
+                        const packageJson = JSON.parse(fs.readFileSync(projectPackageJsonPath, 'utf-8'));
+                        const allDependencies = { ...(packageJson.dependencies || {}), ...(packageJson.devDependencies || {}) };
+                        let copiedCount = 0;
+
+                        for (const moduleName of Object.keys(allDependencies)) {
+                            const sourceModulePath = path.join(mainNodeModules, moduleName);
+                            const destModulePath = path.join(projectNodeModules, moduleName);
+
+                            if (fs.existsSync(sourceModulePath) && !fs.existsSync(destModulePath)) {
+                                fs.cpSync(sourceModulePath, destModulePath, { recursive: true });
+                                copiedCount++;
+                            }
+                        }
+                        if (copiedCount > 0) {
+                             appendToLog(`Copied ${copiedCount} modules from cache. Running 'npm install' to fetch the rest.`);
+                        }
+                    } else {
+                         appendToLog('No package.json found, skipping module pre-population.');
+                    }
+                } catch (copyError) {
+                    appendToLog(`Warning: Could not pre-populate modules from cache: ${copyError.message}`);
+                }
+            }
             if (!finalBuildCommand || finalBuildCommand.trim() === '') {
                 finalBuildCommand = 'npm install';
                 appendToLog(`No build command provided. Defaulting to: '${finalBuildCommand}'`);
@@ -1751,7 +1827,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         } else if (buildCommand && buildCommand.trim() !== '') {
             appendToLog('Build command specified, but no dependency changes detected. Skipping build phase.');
         } else {
-            appendToLog('No build command specified, skipping build phase.');
+            appendToLog('No build command specified or image already exists, skipping build phase.');
         }
 
         appendToLog(`Starting application with command: ${finalStartCommand}`);
@@ -1763,6 +1839,15 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         const processEnv = {
             ...process.env,
             PORT: newPort.toString(),
+            // n8n specific environment variables
+            N8N_PORT: newPort.toString(),
+            WEBHOOK_URL: finalUrl,
+            // Set recommended values to avoid deprecation warnings for n8n
+            DB_SQLITE_POOL_SIZE: '10',
+            N8N_RUNNERS_ENABLED: 'true',
+            N8N_BLOCK_ENV_ACCESS_IN_NODE: 'false',
+            N8N_GIT_NODE_DISABLE_BARE_REPOS: 'true',
+
             NODE_ENV: 'production',
 
             ZEEPLOY_URL: finalUrl,
@@ -1782,20 +1867,38 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         };
 
         newProcess = spawn(finalStartCommand, [], {
-            cwd: projectRoot, env: processEnv, shell: true,
-            detached: true, stdio: ['ignore', 'pipe', 'pipe'] // FIX: Use detached mode
+            cwd: projectRoot, 
+            env: detectedLanguage === 'docker' ? process.env : processEnv,
+            shell: true,
+            detached: detectedLanguage !== 'docker', 
+            stdio: ['ignore', 'pipe', 'pipe']
         });
 
         if (!newProcess || !newProcess.pid) throw new Error('Failed to spawn application process');
 
         appendToLog(`Process started with PID: ${newProcess.pid}`);
         
-        const monitorInterval = monitorProcess(newProcess.pid, deployment._id);
+        let monitorInterval = null;
+        if (detectedLanguage !== 'docker') {
+            monitorInterval = monitorProcess(newProcess.pid, deployment._id);
+        } else {
+            appendToLog('Note: Detailed CPU/Memory monitoring is not available for Docker deployments.');
+        }
 
         newProcess.stdout.on('data', (data) => appendToLog(data.toString()));
         newProcess.stderr.on('data', (data) => appendToLog(data.toString()));
 
-        activeDeployments[repoUrl] = { process: newProcess, port: newPort, status: 'starting', attemptId: deploymentAttemptId, repoName: repoName, userId: user.id.toString(), monitorInterval };
+        activeDeployments[repoUrl] = { 
+            process: newProcess, 
+            port: newPort, 
+            status: 'starting', 
+            attemptId: deploymentAttemptId, 
+            repoName: repoName, 
+            userId: user.id.toString(), 
+            monitorInterval,
+            isDocker: detectedLanguage === 'docker',
+            containerName
+        };
 
         newProcess.on('close', async (code, signal) => {
             const currentActive = activeDeployments[repoUrl];
@@ -1874,11 +1977,21 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         } else {
             appendToLog(`Application is not listening on port ${newPort}. Checking if it's a running background service...`);
             
-            // If port is not open, check if the process itself is still running.
             try {
-                process.kill(newProcess.pid, 0); // Signal 0 is a health check for the process
-                appendToLog('✅ Process is still running. Marking as a healthy backend service.');
-                isHealthy = true;
+                if (detectedLanguage === 'docker' && containerName) {
+                    const { stdout } = await execPromise(`docker ps -q -f name=${containerName}`);
+                    if (stdout.trim() !== '') {
+                        isHealthy = true;
+                        appendToLog('✅ Docker container is running. Marking as a healthy backend service.');
+                    } else {
+                        isHealthy = false;
+                        appendToLog('❌ Docker container has terminated.');
+                    }
+                } else {
+                    process.kill(newProcess.pid, 0); // Signal 0 is a health check for the process
+                    isHealthy = true;
+                    appendToLog('✅ Process is still running. Marking as a healthy backend service.');
+                }
                 isBackendOnlyService = true;
             } catch (e) {
                 appendToLog('❌ Process has terminated. This is a failed deployment.');
@@ -1934,8 +2047,12 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         if (newProcess && newProcess.pid) {
             try {
-                process.kill(-newProcess.pid, 'SIGTERM'); // FIX: Kill the entire process group
-                appendToLog('Terminated failed process.');
+                if (detectedLanguage === 'docker' && activeDeployments[repoUrl]?.containerName) {
+                    await execPromise(`docker stop ${activeDeployments[repoUrl].containerName}`).catch(()=>{});
+                } else {
+                     process.kill(-newProcess.pid, 'SIGTERM');
+                }
+                appendToLog('Terminated failed process/container.');
             } catch (e) {
                 console.error('Error killing failed process:', e);
             }
@@ -2056,16 +2173,30 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                 console.log(`Starting background cleanup for project: ${repoName}`);
 
                 const active = activeDeployments[deployment.repoUrl];
-                if (active && active.process) {
-                    try {
-                        if(active.monitorInterval) clearInterval(active.monitorInterval);
-                        process.kill(-active.process.pid, 'SIGTERM'); // FIX: Kill the entire process group
-                        if (active.port) releasePort(active.port);
-                        console.log(`Stopped running process for ${repoName}`);
-                    } catch (err) {
-                        console.warn(`Could not terminate process for ${repoName}. It might have already stopped. Error: ${err.message}`);
+                if (active) {
+                    if (active.isDocker && active.containerName) {
+                        await execPromise(`docker stop ${active.containerName} || true`).catch(() => {});
+                        await execPromise(`docker rm ${active.containerName} || true`).catch(() => {});
+                         console.log(`Stopped and removed Docker container for ${repoName}`);
+                    } else if (active.process) {
+                        try {
+                            if(active.monitorInterval) clearInterval(active.monitorInterval);
+                            process.kill(-active.process.pid, 'SIGTERM');
+                            if (active.port) releasePort(active.port);
+                            console.log(`Stopped running process for ${repoName}`);
+                        } catch (err) {
+                            console.warn(`Could not terminate process for ${repoName}. It might have already stopped. Error: ${err.message}`);
+                        }
                     }
                     delete activeDeployments[deployment.repoUrl];
+                }
+
+                if (deployment.language === 'docker') {
+                    const imageName = `zeeploy-img-${deployment._id}`;
+                    await execPromise(`docker rmi $(docker images ${imageName} -q) || true`).catch((err) => {
+                        console.warn(`Could not remove all docker images for ${imageName}: ${err.message}`);
+                    });
+                    console.log(`Removed Docker images for ${repoName}`);
                 }
 
                 const cloneDir = getSafePath(req.user.id, repoName);
@@ -2684,14 +2815,18 @@ async function stopAllUserApps(userId) {
 
     for (const deployment of deploymentsToStop) {
         const active = activeDeployments[deployment.repoUrl];
-        if (active && active.process) {
-            console.log(`Stopping process for ${deployment.repoName} (PID: ${active.process.pid})`);
-            try {
-                if(active.monitorInterval) clearInterval(active.monitorInterval);
-                process.kill(-active.process.pid, 'SIGTERM'); // FIX: Kill the entire process group
-                if (active.port) releasePort(active.port);
-            } catch (err) {
-                 console.error(`Failed to stop process for ${deployment.repoName}: ${err.message}`);
+        if (active) {
+            if (active.isDocker && active.containerName) {
+                await execPromise(`docker stop ${active.containerName} || true`).catch(() => {});
+            } else if (active.process) {
+                console.log(`Stopping process for ${deployment.repoName} (PID: ${active.process.pid})`);
+                try {
+                    if(active.monitorInterval) clearInterval(active.monitorInterval);
+                    process.kill(-active.process.pid, 'SIGTERM');
+                    if (active.port) releasePort(active.port);
+                } catch (err) {
+                     console.error(`Failed to stop process for ${deployment.repoName}: ${err.message}`);
+                }
             }
              delete activeDeployments[deployment.repoUrl];
         }
@@ -2822,10 +2957,12 @@ const cleanup = async () => {
     console.log('Shutting down gracefully...');
 
     Object.values(activeDeployments).forEach(dep => {
-        if (dep.process) {
+        if (dep.isDocker && dep.containerName) {
+            exec(`docker stop ${dep.containerName}`, () => {});
+        } else if (dep.process) {
             try {
                 if(dep.monitorInterval) clearInterval(dep.monitorInterval);
-                process.kill(-dep.process.pid, 'SIGTERM'); // FIX: Kill the entire process group
+                process.kill(-dep.process.pid, 'SIGTERM');
             } catch (e) {
                 console.error('Error terminating process during cleanup:', e);
             }
@@ -2886,4 +3023,8 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
+
+
+
 
