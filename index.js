@@ -2136,18 +2136,18 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 }
 
                 try {
-        appendToLog(`--- NEW DEPLOYMENT: ${new Date().toISOString()} ---`);
-        
-        if (activeDeployments[repoUrl]) {
-            appendToLog(`🔄 Redeploy triggered. Stopping the old version...`);
-            const oldDeployment = activeDeployments[repoUrl];
-            if (oldDeployment.monitorInterval) clearInterval(oldDeployment.monitorInterval);
-            if (oldDeployment.logProcess) {
-                oldDeployment.logProcess.kill();
-            }
-
-            if (oldDeployment.isDocker && oldDeployment.containerName) {
-                await execPromise(`docker stop ${oldDeployment.containerName}`).catch(e => appendToLog(`Note: Could not stop old container: ${e.message}`));
+                    // A generic check to see if the server responds to HTTP requests at all.
+                    // We treat any status code as a success for the health check itself,
+                    // as it proves the server is up and listening.
+                    await axios.get(`http://localhost:${newPort}/`, {
+                        timeout: 2500,
+                        validateStatus: () => true, 
+                    });
+                    resolve(true);
+                } catch (error) {
+                    // This will catch network errors like ECONNREFUSED.
+                    // We'll wait and try again.
+                    setTimeout(poll, pollInterval);
                 }
             };
             poll();
@@ -3246,6 +3246,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
