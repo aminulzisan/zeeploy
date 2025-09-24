@@ -2145,16 +2145,25 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 }
 
                 if (Date.now() > endTime) {
+                    appendToLog(`[Health Check] Timed out after ${healthCheckTimeout / 1000} seconds. The application did not become healthy.`);
                     return resolve(false); // Timeout reached
                 }
 
                 try {
                     await axios.get(`http://localhost:${newPort}${healthCheckEndpoint}`, {
                         timeout: 2500,
-                        validateStatus: () => true, 
+                        validateStatus: (status) => status >= 200 && status < 300, 
                     });
+                    appendToLog(`[Health Check] Success: Received a 2xx response from ${healthCheckEndpoint}.`);
                     resolve(true);
                 } catch (error) {
+                    if (error.code) {
+                        appendToLog(`[Health Check] Attempt failed: ${error.code}. Retrying in ${pollInterval / 1000}s...`);
+                    } else if (error.response) {
+                         appendToLog(`[Health Check] Attempt failed with status ${error.response.status}. Retrying in ${pollInterval / 1000}s...`);
+                    } else {
+                        appendToLog(`[Health Check] Attempt failed: ${error.message}. Retrying in ${pollInterval / 1000}s...`);
+                    }
                     setTimeout(poll, pollInterval);
                 }
             };
@@ -3254,6 +3263,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
