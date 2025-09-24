@@ -1519,6 +1519,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog(`🔄 Redeploy triggered. Stopping the old version...`);
             const oldDeployment = activeDeployments[repoUrl];
             if (oldDeployment.monitorInterval) clearInterval(oldDeployment.monitorInterval);
+            if (oldDeployment.logProcess) {
+                oldDeployment.logProcess.kill();
+            }
 
             if (oldDeployment.isDocker && oldDeployment.containerName) {
                 await execPromise(`docker stop ${oldDeployment.containerName}`).catch(e => appendToLog(`Note: Could not stop old container: ${e.message}`));
@@ -1707,6 +1710,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         let isStatic = false;
         let containerName = null;
         let imageName = null; // Will hold the name of the image to run
+        let n8nDataVolumeName = null;
 
         if (detectedLanguage === 'docker') {
             const { stdout: dockerVersion, stderr: dockerErr } = await execPromise('docker --version').catch(e => ({ stdout: '', stderr: e }));
@@ -1744,10 +1748,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
             // N8N FIX: Manage a persistent volume for n8n data
             if (isN8nProject) {
-                const volumeName = `zeeploy-n8n-data-${deployment._id}`;
-                appendToLog(`Ensuring Docker volume '${volumeName}' exists for n8n data...`);
-                await execPromise(`docker volume create ${volumeName}`);
-                appendToLog(`Volume '${volumeName}' is ready.`);
+                n8nDataVolumeName = `zeeploy-n8n-data-${deployment._id}`;
+                appendToLog(`Ensuring Docker volume '${n8nDataVolumeName}' exists for n8n data...`);
+                await execPromise(`docker volume create ${n8nDataVolumeName}`);
+                appendToLog(`Volume '${n8nDataVolumeName}' is ready.`);
             }
             
             // --- Logic for build command and image name ---
@@ -1785,14 +1789,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             if (!finalStartCommand) {
                 const containerPort = isN8nProject ? 5678 : 3000; // n8n uses 5678 by default
                 let volumeMount = '';
-                // N8N FIX: Add the volume mount to the start command
                 if (isN8nProject) {
-                    const volumeName = `zeeploy-n8n-data-${deployment._id}`;
-                    // Mount the volume to the standard n8n data directory
-                    volumeMount = `-v ${volumeName}:/home/node/.n8n`; 
+                    volumeMount = `-v ${n8nDataVolumeName}:/home/node/.n8n`; 
                     appendToLog(`Mounting volume to /home/node/.n8n for data persistence.`);
                 }
-                // N8N FIX: Removed the "--rm" flag and added "-d" for detached mode
                 finalStartCommand = `docker run -d --name ${containerName} ${volumeMount} -p ${newPort}:${containerPort} ${imageName}`;
                 appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
             }
@@ -1908,10 +1908,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         const userEnv = envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {});
 
-        const processEnv = {
-            // Start with a minimal, safe set of variables from the host
+        let n8nEncryptionKey = userEnv.N8N_ENCRYPTION_KEY;
         if (isN8nProject && !n8nEncryptionKey) {
-            // If the user hasn't set one, create a stable one based on the deployment ID.
             n8nEncryptionKey = crypto.createHash('sha256').update(deployment._id.toString() + ENCRYPTION_KEY).digest('hex').substring(0, 32);
             appendToLog('Generated a stable N8N_ENCRYPTION_KEY for credential security.');
         }
@@ -1920,20 +1918,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             PATH: process.env.PATH,
             HOME: process.env.HOME,
             USER: process.env.USER,
-            
-            // Add our platform-specific variables
             PORT: newPort.toString(),
             NODE_ENV: 'production',
-
-            // n8n specific environment variables
-            N8N_PORT: newPort.toString(),
-            WEBHOOK_URL: finalUrl,
-            // Set recommended values to avoid deprecation warnings for n8n
-            DB_SQLITE_POOL_SIZE: '10',
-            N8N_RUNNERS_ENABLED: 'true',
-            N8N_BLOCK_ENV_ACCESS_IN_NODE: 'false',
-            N8N_GIT_NODE_DISABLE_BARE_REPOS: 'true',
-
             ZEEPLOY_URL: finalUrl,
             URL: finalUrl,
             HOST: finalUrl,
@@ -1946,18 +1932,22 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             RENDER_EXTERNAL_URL: finalUrl,
             DEPLOY_URL: finalUrl,
             RAILWAY_STATIC_URL: finalUrl,
-
-            // Finally, add the user-defined variables, allowing them to override defaults
             ...userEnv,
         };
         
         if (isN8nProject) {
-            appendToLog('Applying n8n-specific environment variables (N8N_ENCRYPTION_KEY, GENERIC_TIMEZONE, etc.).');
-            // FIX: Explicitly tell n8n which user folder to use.
-            // This adapts to the user's custom volume mount if they are using one.
+            appendToLog('Applying n8n-specific environment variables.');
+            processEnv.N8N_PORT = newPort.toString();
+            processEnv.WEBHOOK_URL = finalUrl;
+            processEnv.DB_SQLITE_POOL_SIZE = '10';
+            processEnv.N8N_RUNNERS_ENABLED = 'true';
+            processEnv.N8N_BLOCK_ENV_ACCESS_IN_NODE = 'false';
+            processEnv.N8N_GIT_NODE_DISABLE_BARE_REPOS = 'true';
+            if (n8nEncryptionKey) {
+                processEnv.N8N_ENCRYPTION_KEY = n8nEncryptionKey;
+            }
             if (startCommand && (startCommand.includes(':/root/.n8n') || startCommand.includes('target=/root/.n8n'))) {
-                appendToLog('[INFO] Custom start command mounts a volume to "/root/.n8n".');
-                appendToLog('[INFO] Setting N8N_USER_FOLDER=/root/.n8n to match the volume mount point.');
+                appendToLog('[INFO] Custom mount to "/root/.n8n" detected. Setting N8N_USER_FOLDER to match.');
                 processEnv.N8N_USER_FOLDER = '/root/.n8n';
             } else {
                 appendToLog('[INFO] Using default n8n data directory: /home/node/.n8n');
@@ -1972,21 +1962,18 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 .join(' ');
 
             if (startCommand) {
-                // Check if a volume is already specified by the user
-                if (!startCommand.includes('-v') && !startCommand.includes('--volume') && !startCommand.includes('--mount')) {
+                let tempStartCommand = startCommand;
+                if (isN8nProject && !tempStartCommand.includes('-v') && !tempStartCommand.includes('--volume') && !tempStartCommand.includes('--mount')) {
                     const n8nUserFolder = processEnv.N8N_USER_FOLDER || '/home/node/.n8n';
-                    startCommand = startCommand.replace(/^docker run/i, `docker run -v ${n8nDataVolumeName}:${n8nUserFolder}`);
+                    tempStartCommand = tempStartCommand.replace(/^docker run/i, `docker run -v ${n8nDataVolumeName}:${n8nUserFolder}`);
                     appendToLog(`Injecting n8n data volume ('${n8nDataVolumeName}') into custom start command, mounting to '${n8nUserFolder}'.`);
-                } else {
+                } else if (isN8nProject) {
                     appendToLog('Custom start command already includes a volume. Skipping automatic volume injection.');
                 }
-                // Inject the env flags right after 'docker run' and any volume flags
-                finalStartCommand = startCommand.replace(/^(docker run\s*(?:\S+\s+)*?)(--name|--rm|-p|-d)/i, `$1 ${envFlags} $2`);
+                finalStartCommand = tempStartCommand.replace(/^(docker run\s*(?:[^\s-]\S+\s+)*?)((?:-[a-zA-Z-]+\s*)*?)(--name|--rm|-p|-d)/i, `$1$2 ${envFlags} $3`);
                 appendToLog('Injecting environment variables into custom Docker start command.');
             } else {
-                 // This block is for the default command when the user provides none.
-                 // We add the env flags here as well.
-                const containerPort = newPort; 
+                const containerPort = isN8nProject ? 5678 : newPort; 
                 finalStartCommand = `docker run --name ${containerName} -d -p ${newPort}:${containerPort} ${envFlags} ${imageName}`;
                 appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
             }
@@ -2402,7 +2389,7 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                 }
                 
                 // N8N FIX: Also remove the associated Docker volume on deletion
-                if (deployment.language === 'docker' && isN8nProject(deployment)) { // Assuming a helper to re-check if it was an n8n project
+                if (deployment.language === 'docker' && await isN8nProject(deployment)) { 
                     const volumeName = `zeeploy-n8n-data-${deployment._id}`;
                     await execPromise(`docker volume rm ${volumeName} || true`).catch(err => {
                         console.warn(`Could not remove n8n data volume ${volumeName}: ${err.message}`);
@@ -3259,8 +3246,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
-
-
 
