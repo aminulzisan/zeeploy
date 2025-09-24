@@ -2090,6 +2090,29 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             io.to(`${user.id}-${repoName}`).emit('deployment-failed', { log: `Process error: ${err.message}` });
         });
         
+        // --- REAL-TIME CONTAINER LOGGING ---
+        if (detectedLanguage === 'docker' && containerName) {
+            // Give the Docker daemon a moment to create the container entity before we try to get logs.
+            await new Promise(resolve => setTimeout(resolve, 1500)); 
+            appendToLog(`[INFO] Attaching to real-time logs for container '${containerName}'...`);
+            
+            // Spawn a 'docker logs' process to follow the container's output.
+            const logProcess = spawn(`docker logs -f --tail 50 "${containerName}"`, { shell: true });
+
+            // Pipe the container's stdout and stderr directly to the user's log view.
+            logProcess.stdout.on('data', data => appendToLog(data.toString()));
+            logProcess.stderr.on('data', data => appendToLog(data.toString()));
+            
+            logProcess.on('close', (code) => {
+                appendToLog(`[INFO] Container '${containerName}' has stopped. The log stream has ended.`);
+            });
+
+            // Store the log process so we can clean it up properly during a redeploy or shutdown.
+            if (activeDeployments[repoUrl]) {
+                activeDeployments[repoUrl].logProcess = logProcess;
+            }
+        }
+        
         appendToLog(`Application process started. Performing health check...`);
 
         // FIX: Replaced TCP health check with a more reliable HTTP check
@@ -2113,18 +2136,18 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 }
 
                 try {
-                    // A generic check to see if the server responds to HTTP requests at all.
-                    // We treat any status code as a success for the health check itself,
-                    // as it proves the server is up and listening.
-                    await axios.get(`http://localhost:${newPort}/`, {
-                        timeout: 2500,
-                        validateStatus: () => true, 
-                    });
-                    resolve(true);
-                } catch (error) {
-                    // This will catch network errors like ECONNREFUSED.
-                    // We'll wait and try again.
-                    setTimeout(poll, pollInterval);
+        appendToLog(`--- NEW DEPLOYMENT: ${new Date().toISOString()} ---`);
+        
+        if (activeDeployments[repoUrl]) {
+            appendToLog(`🔄 Redeploy triggered. Stopping the old version...`);
+            const oldDeployment = activeDeployments[repoUrl];
+            if (oldDeployment.monitorInterval) clearInterval(oldDeployment.monitorInterval);
+            if (oldDeployment.logProcess) {
+                oldDeployment.logProcess.kill();
+            }
+
+            if (oldDeployment.isDocker && oldDeployment.containerName) {
+                await execPromise(`docker stop ${oldDeployment.containerName}`).catch(e => appendToLog(`Note: Could not stop old container: ${e.message}`));
                 }
             };
             poll();
@@ -2213,6 +2236,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         console.error(`[DEPLOYMENT ERROR] ${repoUrl}:`, error);
 
         const activeDeployment = activeDeployments[repoUrl];
+
+        if (activeDeployment?.logProcess) {
+            activeDeployment.logProcess.kill();
+        }
 
         if (newProcess && newProcess.pid) {
             try {
@@ -3219,5 +3246,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
