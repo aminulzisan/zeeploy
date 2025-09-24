@@ -572,38 +572,61 @@ async function detectLanguage(projectPath) {
     return 'unknown';
 }
 
-// --- UPDATED Proxy Middleware ---
+// --- REFACTORED AND SIMPLIFIED PROXY MIDDLEWARE ---
 app.use(async (req, res, next) => {
     try {
         const hostname = req.hostname;
 
+        // Let requests for the main marketing site and localhost pass through
         if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost') {
             return next();
         }
 
-        let runningDeployment;
-        let nonRunningDeployment;
+        let deployment;
 
-        // First, check for a running deployment
+        // --- Simplified Lookup Logic ---
         if (!hostname.endsWith('.' + BASE_DOMAIN)) {
-            runningDeployment = await Deployment.findOne({ customDomain: hostname, status: 'running' }).populate('userId');
+            // This is a custom domain
+            deployment = await Deployment.findOne({ customDomain: hostname }).populate('userId');
         } else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
+            // This is a subdomain of our service
             const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
             if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
-                runningDeployment = await Deployment.findOne({ subdomain: subdomain, status: 'running' }).populate('userId');
+                deployment = await Deployment.findOne({ subdomain: subdomain }).populate('userId');
+            } else {
+                // It's www.zeeploy.xyz or api.zeeploy.xyz, let the static handler take it.
+                return next();
             }
+        } else {
+             // Not a custom domain and not a subdomain, let static handler decide.
+             return next();
         }
 
-        // If a running deployment is found, proxy to it
-        if (runningDeployment && runningDeployment.port) {
-            const user = runningDeployment.userId;
-            
-            if (user && user.subscriptionStatus === 'inactive') {
-                 return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused. Please upgrade your plan to reactivate it.</p>');
-            }
 
+        // --- Handle the lookup result ---
+        if (!deployment) {
+            // We've determined this is a domain we should handle, but found no matching deployment.
+            // This correctly shows a 404 page instead of the main website.
+            return res.status(404).send(`
+            <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
+                <h1>404 Not Found</h1>
+                <p>The domain <strong>${hostname}</strong> is not configured correctly or no deployment was found.</p>
+                <p>Please check your settings in the Zeeploy dashboard.</p>
+            </div>
+        `);
+        }
+
+        // Check subscription status
+        const user = deployment.userId;
+        if (user && user.subscriptionStatus === 'inactive') {
+            return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused. Please upgrade your plan to reactivate it.</p>');
+        }
+
+        // Check deployment status
+        if (deployment.status === 'running' && deployment.port) {
+            // The deployment is live, proxy the request.
             const proxy = createProxyMiddleware({
-                target: `http://localhost:${runningDeployment.port}`,
+                target: `http://localhost:${deployment.port}`,
                 changeOrigin: true,
                 ws: true,
                 logLevel: 'warn',
@@ -614,38 +637,16 @@ app.use(async (req, res, next) => {
                     }
                 }
             });
-
             return proxy(req, res, next);
-        }
-
-        // If no running deployment is found, check if ANY deployment (paused, failed, etc.) exists for this domain.
-        if (!hostname.endsWith('.' + BASE_DOMAIN)) {
-             nonRunningDeployment = await Deployment.findOne({ customDomain: hostname });
-        } else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
-            const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
-            if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
-                nonRunningDeployment = await Deployment.findOne({ subdomain: subdomain });
-            }
-        }
-
-        // If a non-running deployment exists, serve the custom offline page.
-        if (nonRunningDeployment) {
+        } else {
+            // The deployment exists but is not running (e.g., paused, failed)
             return res.status(503).sendFile(path.join(__dirname, 'offline.html'));
         }
-
-        // If no deployment whatsoever is found for the domain, serve a generic 404.
-        res.status(404).send(`
-            <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
-                <h1>404 Not Found</h1>
-                <p>The domain <strong>${hostname}</strong> is not configured correctly or no deployment was found.</p>
-                <p>Please check your settings in the Zeeploy dashboard.</p>
-            </div>
-        `);
 
     } catch (error) {
         console.error('[Proxy] Middleware error:', error);
         if (!res.headersSent) {
-            res.status(500).send('<h1>500 Internal Server Error</h1><p>An error occurred in the proxy.</p>');
+            return res.status(500).send('<h1>500 Internal Server Error</h1><p>An error occurred in the proxy.</p>');
         }
     }
 });
@@ -3140,6 +3141,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
