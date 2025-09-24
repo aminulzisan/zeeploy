@@ -577,52 +577,55 @@ app.use(async (req, res, next) => {
     try {
         const hostname = req.hostname;
 
-        // Let requests for the main marketing site and localhost pass through
+        // 1. Let requests for the main marketing site and localhost pass through immediately.
         if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost') {
             return next();
         }
 
         let deployment;
 
-        // --- Simplified Lookup Logic ---
+        // 2. Determine if it's a custom domain or one of our subdomains.
         if (!hostname.endsWith('.' + BASE_DOMAIN)) {
-            // This is a custom domain
+            // This is a custom domain.
             deployment = await Deployment.findOne({ customDomain: hostname }).populate('userId');
-        } else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
-            // This is a subdomain of our service
-            const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
-            if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
-                deployment = await Deployment.findOne({ subdomain: subdomain }).populate('userId');
-            } else {
-                // It's www.zeeploy.xyz or api.zeeploy.xyz, let the static handler take it.
+        } else {
+            // This is a subdomain of our service.
+            let subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
+            
+            // Strip leading 'www.' so that www.myapp.zeeploy.xyz works correctly.
+            if (subdomain.startsWith('www.')) {
+                subdomain = subdomain.substring(4);
+            }
+
+            // If it's a core subdomain like 'www' or 'api', pass it through to the main site.
+            if (!subdomain || subdomain === 'www' || subdomain === 'api') {
                 return next();
             }
-        } else {
-             // Not a custom domain and not a subdomain, let static handler decide.
-             return next();
+            
+            // Look for the deployment matching the cleaned subdomain.
+            deployment = await Deployment.findOne({ subdomain: subdomain }).populate('userId');
         }
 
+        // --- 3. Handle the result of the lookup. From this point on, we MUST handle the request. ---
 
-        // --- Handle the lookup result ---
         if (!deployment) {
-            // We've determined this is a domain we should handle, but found no matching deployment.
+            // If we're here, it's a domain we should handle, but no deployment was found.
             // This correctly shows a 404 page instead of the main website.
             return res.status(404).send(`
-            <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
-                <h1>404 Not Found</h1>
-                <p>The domain <strong>${hostname}</strong> is not configured correctly or no deployment was found.</p>
-                <p>Please check your settings in the Zeeploy dashboard.</p>
-            </div>
-        `);
+                <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
+                    <h1>404 Not Found</h1>
+                    <p>The domain <strong>${hostname}</strong> is not configured correctly or no deployment was found.</p>
+                    <p>Please check your settings in the Zeeploy dashboard.</p>
+                </div>
+            `);
         }
 
-        // Check subscription status
+        // 4. A deployment was found, now check its status.
         const user = deployment.userId;
         if (user && user.subscriptionStatus === 'inactive') {
             return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused. Please upgrade your plan to reactivate it.</p>');
         }
 
-        // Check deployment status
         if (deployment.status === 'running' && deployment.port) {
             // The deployment is live, proxy the request.
             const proxy = createProxyMiddleware({
@@ -639,7 +642,7 @@ app.use(async (req, res, next) => {
             });
             return proxy(req, res, next);
         } else {
-            // The deployment exists but is not running (e.g., paused, failed)
+            // The deployment exists but is not running (e.g., paused, failed).
             return res.status(503).sendFile(path.join(__dirname, 'offline.html'));
         }
 
@@ -3141,6 +3144,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
