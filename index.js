@@ -24,7 +24,7 @@ const pidusage = require('pidusage');
 const pidtree = require('pidtree');
 // SECURITY: Import helmet to set various secure HTTP headers
 const helmet = require('helmet');
-// SECURITY: Import rate-limiter to prevent brute-fofrce attacks
+// SECURITY: Import rate-limiter to prevent brute-force attacks
 const rateLimit = require('express-rate-limit');
 
 
@@ -2159,16 +2159,20 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         appendToLog(`DEPLOYMENT FAILED: ${error.message}`);
         console.error(`[DEPLOYMENT ERROR] ${repoUrl}:`, error);
 
+        const activeDeployment = activeDeployments[repoUrl];
+
         if (newProcess && newProcess.pid) {
             try {
-                if (detectedLanguage === 'docker' && activeDeployments[repoUrl]?.containerName) {
-                    await execPromise(`docker stop ${activeDeployments[repoUrl].containerName}`).catch(()=>{});
+                // FIX: Use the 'isDocker' flag from the active deployment record for safer cleanup.
+                if (activeDeployment?.isDocker && activeDeployment?.containerName) {
+                    await execPromise(`docker stop ${activeDeployment.containerName}`).catch(()=>{});
+                    appendToLog('Terminated failed container.');
                 } else {
                      process.kill(-newProcess.pid, 'SIGTERM');
+                     appendToLog('Terminated failed process.');
                 }
-                appendToLog('Terminated failed process/container.');
             } catch (e) {
-                console.error('Error killing failed process:', e);
+                console.error('Error killing failed process/container:', e);
             }
         }
         
