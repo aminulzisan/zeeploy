@@ -1860,32 +1860,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         deployment.buildCommand = finalBuildCommand;
         await deployment.save();
 
-        if (finalBuildCommand && finalBuildCommand.trim() !== '' && needsRebuild) {
-            appendToLog(`Running build command: ${finalBuildCommand}`);
-            const buildProcess = spawn(finalBuildCommand, { cwd: projectRoot, shell: true });
-
-            buildProcess.stdout.on('data', (data) => appendToLog(data.toString()));
-            buildProcess.stderr.on('data', (data) => appendToLog(data.toString()));
-
-            await new Promise((resolve, reject) => {
-                buildProcess.on('close', code => {
-                    if (code === 0) {
-                        appendToLog('Build completed successfully.');
-                        resolve();
-                    } else {
-                        reject(new Error(`Build process failed with exit code ${code}`));
-                    }
-                });
-                buildProcess.on('error', err => reject(new Error(`Build process error: ${err.message}`)));
-            });
-        } else if (buildCommand && buildCommand.trim() !== '') {
-            appendToLog('Build command specified, but no dependency changes detected. Skipping build phase.');
-        } else {
-            appendToLog('No build command specified or image already exists, skipping build phase.');
-        }
-
-        appendToLog(`Starting application with command: ${finalStartCommand}`);
-
         const finalUrl = deployment.customDomain
             ? `https://${deployment.customDomain}`
             : `https://${deployment.subdomain}.${BASE_DOMAIN}`;
@@ -1932,29 +1906,54 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog('Applying n8n-specific environment variables (N8N_PORT, WEBHOOK_URL, etc.).');
         }
 
+        // --- Adjust build/start commands based on detected language ---
         if (detectedLanguage === 'docker') {
-             if (!finalStartCommand || finalStartCommand.trim() === '') {
-                // The process inside the container will listen on `newPort` because of the PORT/N8N_PORT env var.
-                // So, we map the host's `newPort` to the container's `newPort`.
-                const containerPort = newPort;
+            const envFlags = Object.entries(processEnv)
+                .map(([key, value]) => `-e "${key}=${String(value).replace(/"/g, '\\"')}"`)
+                .join(' ');
 
-                // Construct the environment variable flags for the docker run command.
-                // This injects variables like PORT, N8N_PORT, WEBHOOK_URL and any user-defined vars into the container.
-                const envFlags = Object.entries(processEnv)
-                    .map(([key, value]) => `-e "${key}=${String(value).replace(/"/g, '\\"')}"`)
-                    .join(' ');
-                
-                const imageName = `zeeploy-img-${deployment._id}`;
-                const fullImageName = `${imageName}:${commitHash}`;
-
-                finalStartCommand = `docker run --name ${containerName} --rm -p ${newPort}:${containerPort} ${envFlags} ${fullImageName}`;
+            if (startCommand) {
+                // Inject the env flags right after 'docker run'
+                finalStartCommand = startCommand.replace(/^docker run/i, `docker run ${envFlags}`);
+                appendToLog('Injecting environment variables into custom Docker start command.');
+            } else {
+                 // This block is for the default command when the user provides none.
+                 // We add the env flags here as well.
+                const containerPort = newPort; 
+                finalStartCommand = `docker run --name ${containerName} --rm -p ${newPort}:${containerPort} ${envFlags} ${imageName}`;
                 appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
             }
         }
 
+        if (finalBuildCommand && finalBuildCommand.trim() !== '' && needsRebuild) {
+            appendToLog(`Running build command: ${finalBuildCommand}`);
+            const buildProcess = spawn(finalBuildCommand, { cwd: projectRoot, shell: true });
+
+            buildProcess.stdout.on('data', (data) => appendToLog(data.toString()));
+            buildProcess.stderr.on('data', (data) => appendToLog(data.toString()));
+
+            await new Promise((resolve, reject) => {
+                buildProcess.on('close', code => {
+                    if (code === 0) {
+                        appendToLog('Build completed successfully.');
+                        resolve();
+                    } else {
+                        reject(new Error(`Build process failed with exit code ${code}`));
+                    }
+                });
+                buildProcess.on('error', err => reject(new Error(`Build process error: ${err.message}`)));
+            });
+        } else if (buildCommand && buildCommand.trim() !== '') {
+            appendToLog('Build command specified, but no dependency changes detected. Skipping build phase.');
+        } else {
+            appendToLog('No build command specified or image already exists, skipping build phase.');
+        }
+
+        appendToLog(`Starting application with command: ${finalStartCommand}`);
 
         newProcess = spawn(finalStartCommand, [], {
-            cwd: projectRoot, 
+            cwd: projectRoot,
+            // For Docker, env vars are in the command string. For others, they're passed here.
             env: detectedLanguage === 'docker' ? process.env : processEnv,
             shell: true,
             detached: detectedLanguage !== 'docker', 
@@ -3141,6 +3140,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
