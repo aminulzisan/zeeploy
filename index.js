@@ -1651,6 +1651,17 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         appendToLog(`Detected language: ${detectedLanguage}`);
 
         let isN8nProject = false;
+        if (detectedLanguage === 'docker') {
+            // A more robust way to detect n8n in Docker is to check the Dockerfile content
+            const dockerfilePath = path.join(projectRoot, 'Dockerfile');
+            if (fs.existsSync(dockerfilePath)) {
+                const dockerfileContent = fs.readFileSync(dockerfilePath, 'utf-8');
+                if (dockerfileContent.includes('n8n-community/n8n') || dockerfileContent.includes('n8nio/n8n')) {
+                    isN8nProject = true;
+                    appendToLog('n8n project detected from Dockerfile.');
+                }
+            }
+        }
         if (detectedLanguage === 'nodejs') {
             try {
                 const pkgPath = path.join(projectRoot, 'package.json');
@@ -1701,15 +1712,14 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                     appendToLog(`Custom container name '${containerName}' detected in start command.`);
                 }
                 
-                // Regex to find the host port in -p [host_ip:]host_port:container_port
                 const portMatch = startCommand.match(/(?:-p|--publish)\s+.*?(\d+):\d+/);
                 if (portMatch && portMatch[1]) {
                     const hostPort = parseInt(portMatch[1], 10);
                     if (hostPort !== newPort) {
                         appendToLog(`Custom host port '${hostPort}' detected in start command. The health check will use this port.`);
-                        releasePort(newPort); // Release the original random port
-                        newPort = hostPort;   // And use the custom one instead
-                        portRegistry.add(newPort); // Ensure it's tracked
+                        releasePort(newPort); 
+                        newPort = hostPort;   
+                        portRegistry.add(newPort); 
                     }
                 }
             }
@@ -1718,6 +1728,14 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             await execPromise(`docker stop ${containerName} || true`).catch(() => {});
             await execPromise(`docker rm ${containerName} || true`).catch(() => {});
             appendToLog(`Cleaned up any previous container named ${containerName}.`);
+
+            // N8N FIX: Manage a persistent volume for n8n data
+            if (isN8nProject) {
+                const volumeName = `zeeploy-n8n-data-${deployment._id}`;
+                appendToLog(`Ensuring Docker volume '${volumeName}' exists for n8n data...`);
+                await execPromise(`docker volume create ${volumeName}`);
+                appendToLog(`Volume '${volumeName}' is ready.`);
+            }
             
             // --- Logic for build command and image name ---
             if (buildCommand) {
@@ -1725,11 +1743,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 if (tagMatch && tagMatch[1]) {
                     imageName = tagMatch[1];
                     appendToLog(`Custom image name '${imageName}' detected in build command.`);
-                    needsRebuild = true; // Always rebuild if custom build command is provided
+                    needsRebuild = true; 
                 }
             }
             
-            // If no custom build command or image name was found, use our caching logic
             if (!imageName) {
                 const baseImageName = `zeeploy-img-${deployment._id}`;
                 imageName = `${baseImageName}:${commitHash}`;
@@ -1748,14 +1765,22 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 }
             }
 
-            // Set default build/start commands if they weren't provided
             if (!finalBuildCommand) {
                 finalBuildCommand = `docker build -t ${imageName} .`;
                 appendToLog(`No build command provided. Defaulting to: '${finalBuildCommand}'`);
             }
             if (!finalStartCommand) {
-                const containerPort = 3000; // A sensible default internal port
-                finalStartCommand = `docker run --name ${containerName} --rm -p ${newPort}:${containerPort} ${imageName}`;
+                const containerPort = isN8nProject ? 5678 : 3000; // n8n uses 5678 by default
+                let volumeMount = '';
+                // N8N FIX: Add the volume mount to the start command
+                if (isN8nProject) {
+                    const volumeName = `zeeploy-n8n-data-${deployment._id}`;
+                    // Mount the volume to the standard n8n data directory
+                    volumeMount = `-v ${volumeName}:/home/node/.n8n`; 
+                    appendToLog(`Mounting volume to /home/node/.n8n for data persistence.`);
+                }
+                // N8N FIX: Removed the "--rm" flag and added "-d" for detached mode
+                finalStartCommand = `docker run -d --name ${containerName} ${volumeMount} -p ${newPort}:${containerPort} ${imageName}`;
                 appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
             }
         } else if (detectedLanguage === 'nodejs') {
@@ -1869,26 +1894,37 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             : `https://${deployment.subdomain}.${BASE_DOMAIN}`;
 
         const userEnv = envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {});
+        
+        // N8N FIX: Add a unique, persistent encryption key for each n8n deployment
+        let n8nEncryptionKey = userEnv.N8N_ENCRYPTION_KEY;
+        if (isN8nProject && !n8nEncryptionKey) {
+            // If the user hasn't set one, create a stable one based on the deployment ID.
+            n8nEncryptionKey = crypto.createHash('sha256').update(deployment._id.toString() + ENCRYPTION_KEY).digest('hex').substring(0, 32);
+            appendToLog('Generated a stable N8N_ENCRYPTION_KEY for credential security.');
+        }
 
         const processEnv = {
-            // Start with a minimal, safe set of variables from the host
             PATH: process.env.PATH,
             HOME: process.env.HOME,
             USER: process.env.USER,
-            
-            // Add our platform-specific variables
             PORT: newPort.toString(),
             NODE_ENV: 'production',
-
+            ...userEnv, // User variables come first, so they can override our defaults
+            
             // n8n specific environment variables
-            N8N_PORT: newPort.toString(),
+            // N8N_FIX: Use the correct internal port for n8n
+            N8N_PORT: isN8nProject ? '5678' : newPort.toString(),
             WEBHOOK_URL: finalUrl,
+            // N8N_FIX: Add essential environment variables for stability and security
+            N8N_ENCRYPTION_KEY: n8nEncryptionKey,
+            GENERIC_TIMEZONE: userEnv.GENERIC_TIMEZONE || 'UTC', // Default to UTC if not set
             // Set recommended values to avoid deprecation warnings for n8n
             DB_SQLITE_POOL_SIZE: '10',
             N8N_RUNNERS_ENABLED: 'true',
             N8N_BLOCK_ENV_ACCESS_IN_NODE: 'false',
             N8N_GIT_NODE_DISABLE_BARE_REPOS: 'true',
-
+            
+            // Generic URL variables for other frameworks
             ZEEPLOY_URL: finalUrl,
             URL: finalUrl,
             HOST: finalUrl,
@@ -1901,16 +1937,12 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             RENDER_EXTERNAL_URL: finalUrl,
             DEPLOY_URL: finalUrl,
             RAILWAY_STATIC_URL: finalUrl,
-
-            // Finally, add the user-defined variables, allowing them to override defaults
-            ...userEnv,
         };
         
         if (isN8nProject) {
-            appendToLog('Applying n8n-specific environment variables (N8N_PORT, WEBHOOK_URL, etc.).');
+            appendToLog('Applying n8n-specific environment variables (N8N_ENCRYPTION_KEY, GENERIC_TIMEZONE, etc.).');
         }
 
-        // --- Adjust build/start commands based on detected language ---
         if (detectedLanguage === 'docker') {
             const envFlags = Object.entries(processEnv)
                 .map(([key, value]) => `-e "${key}=${String(value).replace(/"/g, '\\"')}"`)
@@ -1921,11 +1953,15 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 finalStartCommand = startCommand.replace(/^docker run/i, `docker run ${envFlags}`);
                 appendToLog('Injecting environment variables into custom Docker start command.');
             } else {
-                 // This block is for the default command when the user provides none.
-                 // We add the env flags here as well.
-                const containerPort = newPort; 
-                finalStartCommand = `docker run --name ${containerName} --rm -p ${newPort}:${containerPort} ${envFlags} ${imageName}`;
-                appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
+                const containerPort = isN8nProject ? 5678 : 3000;
+                let volumeMount = '';
+                if (isN8nProject) {
+                    const volumeName = `zeeploy-n8n-data-${deployment._id}`;
+                    volumeMount = `-v ${volumeName}:/home/node/.n8n`;
+                }
+                // N8N FIX: Removed --rm, added -d
+                finalStartCommand = `docker run -d --name ${containerName} ${volumeMount} -p ${newPort}:${containerPort} ${envFlags} ${imageName}`;
+                appendToLog(`Using default start command: '${finalStartCommand}'`);
             }
         }
 
@@ -1957,7 +1993,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         newProcess = spawn(finalStartCommand, [], {
             cwd: projectRoot,
-            // For Docker, env vars are in the command string. For others, they're passed here.
             env: detectedLanguage === 'docker' ? process.env : processEnv,
             shell: true,
             detached: detectedLanguage !== 'docker', 
@@ -2043,8 +2078,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         
         appendToLog(`Application process started. Performing health check...`);
 
-        // Health check with polling to handle slow-starting apps like n8n
-        const healthCheckTimeout = isN8nProject ? 60000 : 20000; // n8n gets 60s, others get 20s
+        const healthCheckTimeout = isN8nProject ? 90000 : 30000; // n8n gets 90s, others get 30s
         const pollInterval = 3000; // Check every 3 seconds
 
         appendToLog(`Performing health check by polling port ${newPort} for up to ${healthCheckTimeout / 1000} seconds...`);
@@ -2082,7 +2116,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         const currentDeployment = activeDeployments[repoUrl];
         if (!currentDeployment || currentDeployment.attemptId !== deploymentAttemptId) {
             appendToLog('This deployment attempt was superseded during startup. Halting execution.');
-            return; // A newer deployment has started, so we stop.
+            return;
         }
 
         let isHealthy = false;
@@ -2120,7 +2154,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             throw new Error(`Application failed to become healthy. Review the logs for startup errors.`);
         }
 
-        // If it's a backend-only service, it won't serve traffic, so we nullify the port in the DB.
         if (isBackendOnlyService) {
             appendToLog('This is a backend-only service. No port will be exposed to the proxy.');
             deployment.port = null;
@@ -2166,7 +2199,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         if (newProcess && newProcess.pid) {
             try {
-                // FIX: Use the 'isDocker' flag from the active deployment record for safer cleanup.
                 if (activeDeployment?.isDocker && activeDeployment?.containerName) {
                     await execPromise(`docker stop ${activeDeployment.containerName}`).catch(()=>{});
                     appendToLog('Terminated failed container.');
@@ -2311,6 +2343,16 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                     }
                     delete activeDeployments[deployment.repoUrl];
                 }
+                
+                // N8N FIX: Also remove the associated Docker volume on deletion
+                if (deployment.language === 'docker' && isN8nProject(deployment)) { // Assuming a helper to re-check if it was an n8n project
+                    const volumeName = `zeeploy-n8n-data-${deployment._id}`;
+                    await execPromise(`docker volume rm ${volumeName} || true`).catch(err => {
+                        console.warn(`Could not remove n8n data volume ${volumeName}: ${err.message}`);
+                    });
+                    console.log(`Removed n8n data volume for ${repoName}`);
+                }
+
 
                 if (deployment.language === 'docker') {
                     const imageName = `zeeploy-img-${deployment._id}`;
@@ -2350,6 +2392,22 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
         res.status(500).json({ error: 'Failed to initiate deployment deletion.' });
     }
 });
+
+// Helper function for deletion logic
+async function isN8nProject(deployment) {
+    try {
+        const projectPath = getSafePath(deployment.userId.toString(), deployment.repoName);
+        const dockerfilePath = path.join(projectPath, 'Dockerfile');
+        if (fs.existsSync(dockerfilePath)) {
+            const dockerfileContent = fs.readFileSync(dockerfilePath, 'utf-8');
+            return dockerfileContent.includes('n8n-community/n8n') || dockerfileContent.includes('n8nio/n8n');
+        }
+    } catch (e) {
+        return false;
+    }
+    return false;
+}
+
 
 app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
     const { domain } = req.params;
@@ -3144,16 +3202,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
-
-
-
-
-
-
-
-
-
-
-
