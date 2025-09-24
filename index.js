@@ -1678,6 +1678,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         let finalBuildCommand = buildCommand;
         let isStatic = false;
         let containerName = null;
+        let imageName = null; // Will hold the name of the image to run
 
         if (detectedLanguage === 'docker') {
             const { stdout: dockerVersion, stderr: dockerErr } = await execPromise('docker --version').catch(e => ({ stdout: '', stderr: e }));
@@ -1688,6 +1689,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             
             containerName = `zeeploy-container-${deployment._id}`; // Default unique name
 
+            // --- Logic for custom user commands ---
             if (startCommand) {
                  const nameMatch = startCommand.match(/--name\s+([^\s]+)/);
                 if (nameMatch && nameMatch[1]) {
@@ -1695,50 +1697,61 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                     appendToLog(`Custom container name '${containerName}' detected in start command.`);
                 }
                 
-                // This regex handles `ip:hostPort:containerPort` and `hostPort:containerPort`
-                const portMatch = startCommand.match(/(?:-p|--publish)\s+(?:[0-9.]+:)?(\d+):\d+/);
+                // Regex to find the host port in -p [host_ip:]host_port:container_port
+                const portMatch = startCommand.match(/(?:-p|--publish)\s+.*?(\d+):\d+/);
                 if (portMatch && portMatch[1]) {
                     const hostPort = parseInt(portMatch[1], 10);
                     if (hostPort !== newPort) {
-                        appendToLog(`Custom host port '${hostPort}' detected. This port will be used instead of the generated port ${newPort}.`);
+                        appendToLog(`Custom host port '${hostPort}' detected in start command. The health check will use this port.`);
                         releasePort(newPort); // Release the original random port
                         newPort = hostPort;   // And use the custom one instead
-                        if (!portRegistry.has(newPort)) {
-                             portRegistry.add(newPort); // Ensure it's tracked
-                        }
+                        portRegistry.add(newPort); // Ensure it's tracked
                     }
                 }
             }
-
-            const imageName = `zeeploy-img-${deployment._id}`;
-            const fullImageName = `${imageName}:${commitHash}`;
-            appendToLog(`Docker project detected. Using image: ${fullImageName} and container name: ${containerName}`);
             
             appendToLog(`Attempting to stop and remove existing container named ${containerName}...`);
             await execPromise(`docker stop ${containerName} || true`).catch(() => {});
             await execPromise(`docker rm ${containerName} || true`).catch(() => {});
             appendToLog(`Cleaned up any previous container named ${containerName}.`);
+            
+            // --- Logic for build command and image name ---
+            if (buildCommand) {
+                const tagMatch = buildCommand.match(/(?:-t|--tag)\s+([^\s]+)/);
+                if (tagMatch && tagMatch[1]) {
+                    imageName = tagMatch[1];
+                    appendToLog(`Custom image name '${imageName}' detected in build command.`);
+                    needsRebuild = true; // Always rebuild if custom build command is provided
+                }
+            }
+            
+            // If no custom build command or image name was found, use our caching logic
+            if (!imageName) {
+                const baseImageName = `zeeploy-img-${deployment._id}`;
+                imageName = `${baseImageName}:${commitHash}`;
+                appendToLog(`Using standard image name for caching: ${imageName}`);
 
-            let imageExists = false;
-            try {
-                await execPromise(`docker image inspect ${fullImageName}`);
-                appendToLog(`Docker image ${fullImageName} already exists. Skipping build.`);
-                imageExists = true;
-            } catch (e) {
-                appendToLog(`Docker image ${fullImageName} not found. Proceeding with build.`);
+                let imageExists = false;
+                try {
+                    await execPromise(`docker image inspect ${imageName}`);
+                    appendToLog(`Docker image ${imageName} already exists. Skipping build.`);
+                    imageExists = true;
+                } catch (e) {
+                    appendToLog(`Docker image ${imageName} not found. Proceeding with build.`);
+                }
+                if (!imageExists) {
+                    needsRebuild = true;
+                }
             }
 
-            if (!imageExists) {
-                needsRebuild = true;
-            }
-
-            if (!finalBuildCommand || finalBuildCommand.trim() === '') {
-                finalBuildCommand = `docker build -t ${fullImageName} .`;
+            // Set default build/start commands if they weren't provided
+            if (!finalBuildCommand) {
+                finalBuildCommand = `docker build -t ${imageName} .`;
                 appendToLog(`No build command provided. Defaulting to: '${finalBuildCommand}'`);
             }
-            if (!finalStartCommand || finalStartCommand.trim() === '') {
-                const containerPort = 3000;
-                finalStartCommand = `docker run --name ${containerName} --rm -p ${newPort}:${containerPort} ${fullImageName}`;
+            if (!finalStartCommand) {
+                const containerPort = 3000; // A sensible default internal port
+                finalStartCommand = `docker run --name ${containerName} --rm -p ${newPort}:${containerPort} ${imageName}`;
                 appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
             }
         } else if (detectedLanguage === 'nodejs') {
@@ -1985,6 +1998,13 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                      timestamp: Date.now()
                  });
                  return;
+            }
+
+            // If a detached Docker container is launched, the spawn process will exit with code 0 almost immediately.
+            // This is NOT a failure. We should wait for the health check to determine the status.
+            if (currentActive.isDocker && code === 0) {
+                appendToLog(`Docker run command sent. Waiting for container to become healthy...`);
+                return; // Do not treat this as a process exit/failure
             }
             
             if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
@@ -3117,6 +3137,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
