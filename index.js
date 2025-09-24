@@ -1937,6 +1937,12 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         
         if (isN8nProject) {
             appendToLog('Applying n8n-specific environment variables based on official documentation.');
+            // FIX: Remove the PORT variable for n8n Docker deployments.
+            // This allows n8n to use its default internal port (5678), which correctly
+            // matches the port mapping in the 'docker run' command. Setting this
+            // variable was causing a port mismatch inside the container.
+            delete processEnv.PORT;
+
             processEnv.WEBHOOK_URL = finalUrl;
             
             // Add settings from the official n8n Docker docs for improved stability and security
@@ -3248,5 +3254,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
