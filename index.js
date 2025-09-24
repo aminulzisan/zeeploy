@@ -1476,6 +1476,19 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
     const appendToLog = createLogAppender(logFilePath, user.id, repoName);
 
+    // --- DEPLOYMENT LOCK ---
+    // Check if a deployment for this exact repository URL is already in progress.
+    if (activeDeployments[repoUrl] && (activeDeployments[repoUrl].status === 'deploying' || activeDeployments[repoUrl].status === 'starting')) {
+        const message = `Deployment for ${repoName} is already in progress. New request has been ignored.`;
+        // Log to both the server console and the user's log stream.
+        console.log(`[DEPLOYMENT LOCK] ${message}`);
+        appendToLog(`[INFO] ${message}`);
+        // Also emit a specific event to the client to potentially update the UI.
+        io.to(`${user.id}-${repoName}`).emit('deployment-locked', { log: message });
+        // Abort the current function execution to prevent concurrent deployments.
+        return;
+    }
+
     let deployment;
     let newProcess = null;
     let newPort = generateRandomPort(); // Generate a default port. This will be the port we use unless overridden by a custom command.
@@ -3206,4 +3219,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
