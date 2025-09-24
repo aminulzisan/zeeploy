@@ -1474,7 +1474,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
     let deployment;
     let newProcess = null;
-    const newPort = generateRandomPort();
+    let newPort = generateRandomPort(); // Generate a default port. This will be the port we use unless overridden by a custom command.
 
     const deploymentAttemptId = Date.now();
 
@@ -1686,11 +1686,35 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             }
             appendToLog(`Docker version found: ${dockerVersion.trim()}`);
             
+            containerName = `zeeploy-container-${deployment._id}`; // Default unique name
+
+            if (startCommand) {
+                 const nameMatch = startCommand.match(/--name\s+([^\s]+)/);
+                if (nameMatch && nameMatch[1]) {
+                    containerName = nameMatch[1];
+                    appendToLog(`Custom container name '${containerName}' detected in start command.`);
+                }
+                
+                // This regex handles `ip:hostPort:containerPort` and `hostPort:containerPort`
+                const portMatch = startCommand.match(/(?:-p|--publish)\s+(?:[0-9.]+:)?(\d+):\d+/);
+                if (portMatch && portMatch[1]) {
+                    const hostPort = parseInt(portMatch[1], 10);
+                    if (hostPort !== newPort) {
+                        appendToLog(`Custom host port '${hostPort}' detected. This port will be used instead of the generated port ${newPort}.`);
+                        releasePort(newPort); // Release the original random port
+                        newPort = hostPort;   // And use the custom one instead
+                        if (!portRegistry.has(newPort)) {
+                             portRegistry.add(newPort); // Ensure it's tracked
+                        }
+                    }
+                }
+            }
+
             const imageName = `zeeploy-img-${deployment._id}`;
             const fullImageName = `${imageName}:${commitHash}`;
-            containerName = `zeeploy-container-${deployment._id}`;
             appendToLog(`Docker project detected. Using image: ${fullImageName} and container name: ${containerName}`);
             
+            appendToLog(`Attempting to stop and remove existing container named ${containerName}...`);
             await execPromise(`docker stop ${containerName} || true`).catch(() => {});
             await execPromise(`docker rm ${containerName} || true`).catch(() => {});
             appendToLog(`Cleaned up any previous container named ${containerName}.`);
@@ -3093,6 +3117,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
