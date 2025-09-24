@@ -414,6 +414,8 @@ const apiLimiter = rateLimit({
     max: 100, // Limit each IP to 100 requests per windowMs
     standardHeaders: true,
     legacyHeaders: false,
+    // FIX: Return a JSON response on rate limit to prevent client-side parsing errors.
+    message: { error: 'Too many requests, please try again later.' },
 });
 app.use('/api/', apiLimiter);
 
@@ -2869,4 +2871,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
