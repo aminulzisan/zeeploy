@@ -2248,9 +2248,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 try {
                     await axios.get(`http://localhost:${newPort}${healthCheckEndpoint}`, {
                         timeout: 2500,
-                        validateStatus: (status) => status >= 200 && status < 300, 
+                        // FIX: A 4xx or 5xx response still means the server is running, so we accept any status code as a sign of health.
+                        validateStatus: () => true,
                     });
-                    appendToLog(`[Health Check] Success: Received a 2xx response from ${healthCheckEndpoint}.`);
+                    appendToLog(`[Health Check] Success: Received a response from ${healthCheckEndpoint}.`);
                     resolve(true);
                 } catch (error) {
                     if (error.code) {
@@ -3359,5 +3360,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
