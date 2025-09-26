@@ -2155,18 +2155,32 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
             const discoveredPort = await new Promise((resolve) => {
                 let resolved = false;
-                // Regex to find common "listening on port XXXX" messages.
-                const portRegex = /(?:listening on|running at|starting server on|port:|port |port=)\s*(?:http:\/\/)?(?:localhost|127\.0\.0\.1|0\.0\.0\.0)?:?(\d{4,5})/i;
+                // An array of regexes to find common "listening on port XXXX" messages from various frameworks.
+                const portRegexes = [
+                    // Flask, Gunicorn, etc. (e.g., "Running on http://127.0.0.1:5000")
+                    /Running on https?:\/\/[^\s:]+:(\d{4,5})/i,
+                    /Listening at: https?:\/\/[^\s:]+:(\d{4,5})/i,
+                    // Node.js, Express, etc. (e.g., "server is listening on port 3000")
+                    /server is listening on port (\d{4,5})/i,
+                    /server is running on port (\d{4,5})/i,
+                    /listening on port (\d{4,5})/i,
+                    // Generic key-value (e.g., "port: 8000" or "port=8000")
+                    /port[=:]\s*(\d{4,5})/i,
+                ];
 
                 const onData = (data) => {
                     if (resolved) return;
                     const logLine = data.toString();
-                    const match = logLine.match(portRegex);
-                    if (match && match[1]) {
-                        const potentialPort = parseInt(match[1], 10);
-                        if (potentialPort > 1024 && potentialPort < 65536) {
-                            cleanup();
-                            resolve(potentialPort);
+                    
+                    for (const regex of portRegexes) {
+                        const match = logLine.match(regex);
+                        if (match && match[1]) {
+                            const potentialPort = parseInt(match[1], 10);
+                            if (potentialPort > 1024 && potentialPort < 65536) {
+                                cleanup();
+                                resolve(potentialPort);
+                                return; // Stop checking other regexes
+                            }
                         }
                     }
                 };
@@ -3345,4 +3359,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
