@@ -1477,19 +1477,21 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     const appendToLog = createLogAppender(logFilePath, user.id, repoName);
 
     // --- DEPLOYMENT LOCK ---
+    // Check if a deployment for this exact repository URL is already in progress.
     if (activeDeployments[repoUrl] && (activeDeployments[repoUrl].status === 'deploying' || activeDeployments[repoUrl].status === 'starting')) {
         const message = `Deployment for ${repoName} is already in progress. New request has been ignored.`;
+        // Log to both the server console and the user's log stream.
         console.log(`[DEPLOYMENT LOCK] ${message}`);
         appendToLog(`[INFO] ${message}`);
+        // Also emit a specific event to the client to potentially update the UI.
         io.to(`${user.id}-${repoName}`).emit('deployment-locked', { log: message });
+        // Abort the current function execution to prevent concurrent deployments.
         return;
     }
 
     let deployment;
     let newProcess = null;
-    let newPort; // Port is determined below
-    let isPortUserDefined = false;
-
+    let newPort = generateRandomPort(); // Generate a default port. This will be the port we use unless overridden by a custom command.
 
     const deploymentAttemptId = Date.now();
 
@@ -1497,6 +1499,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         // SECURITY: Decrypt the user's access token to use for cloning.
         const decryptedToken = decrypt(user.accessToken);
         if (!decryptedToken) {
+            // Log and throw error to stop deployment if token can't be decrypted
             appendToLog('FATAL ERROR: Could not decrypt access token. The user may need to re-authenticate with GitHub.');
             throw new Error('Failed to decrypt GitHub access token for cloning.');
         }
@@ -1525,11 +1528,13 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 appendToLog(`Previous Docker container stopped.`);
             } else if (oldDeployment.process) {
                 try {
+                    // FIX: Kill the entire process group by using a negative PID
                     process.kill(-oldDeployment.process.pid, 'SIGTERM'); 
                     if (oldDeployment.port) {
                         releasePort(oldDeployment.port);
                         appendToLog(`Released old port: ${oldDeployment.port}`);
                     }
+                    // FIX: Add a small delay to allow the OS to terminate the process
                     await new Promise(resolve => setTimeout(resolve, 2000)); 
                     appendToLog('Previous process terminated.');
                 } catch (e) {
@@ -1539,88 +1544,50 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             delete activeDeployments[repoUrl];
         }
 
-        // --- START PORT DETERMINATION ---
-        deployment = await Deployment.findOne({ repoUrl, userId: user._id });
-        const envVarsForPortCheck = deployment ? await EnvironmentVariable.find({ deploymentId: deployment._id }) : [];
-        const userEnvForPortCheck = envVarsForPortCheck.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {});
-
-        if (userEnvForPortCheck.PORT && /^\d+$/.test(userEnvForPortCheck.PORT)) {
-            const userPort = parseInt(userEnvForPortCheck.PORT, 10);
-            if (userPort > 1023 && userPort < 65536) {
-                if (portRegistry.has(userPort)) {
-                    appendToLog(`[WARNING] Port ${userPort} from environment variables is already in use. A random port will be assigned.`);
-                } else {
-                    newPort = userPort;
-                    isPortUserDefined = true;
-                    appendToLog(`Using user-defined port ${newPort} from environment variables.`);
-                }
-            } else {
-                 appendToLog(`[WARNING] Invalid port '${userEnvForPortCheck.PORT}' in environment variables. A random port will be assigned.`);
-            }
-        }
-
-        if (newPort === undefined && startCommand) {
-            const portRegex = /(?:--port(?:=|\s+)|(?:-p|-l|--listen)(?:\s+))(\d{4,5})\b|:(\d{4,5})\b/;
-            const portMatch = startCommand.match(portRegex);
-            const potentialPort = portMatch ? (portMatch[1] || portMatch[2]) : null;
-
-            if (potentialPort) {
-                const userPort = parseInt(potentialPort, 10);
-                 if (userPort > 1023 && userPort < 65536) {
-                    if (portRegistry.has(userPort)) {
-                        appendToLog(`[WARNING] Port ${userPort} from start command is already in use. A random port will be assigned.`);
-                    } else {
-                        newPort = userPort;
-                        isPortUserDefined = true;
-                        appendToLog(`Using user-defined port ${newPort} from start command.`);
-                    }
-                } else {
-                    appendToLog(`[WARNING] Invalid port '${potentialPort}' in start command. A random port will be assigned.`);
-                }
-            }
-        }
-
-        if (newPort === undefined) {
-            newPort = generateRandomPort();
-            appendToLog(`No user-defined port found. Assigned random port: ${newPort}`);
-        } else {
-            portRegistry.add(newPort);
-        }
-        // --- END PORT DETERMINATION ---
-
         appendToLog(`Starting deployment for ${repoName} on port ${newPort}...`);
         
+        deployment = await Deployment.findOne({ repoUrl, userId: user._id });
+
        if (!deployment) {
             if (isManualUpload) throw new Error('Manual deployment record not found. This should not happen.');
+
             appendToLog('Creating new deployment record...');
+
             if (customDomain && customDomain.trim() !== '') {
                 const existingDomainDeployment = await Deployment.findOne({ customDomain: customDomain.trim() });
                 if (existingDomainDeployment) throw new Error(`Custom domain '${customDomain.trim()}' is already in use.`);
             }
+
             const subdomain = await generateUniqueSubdomain(repoName);
             const newDeploymentData = {
                 userId: user._id, repoUrl, repoName, subdomain,
                 buildCommand: buildCommand || null, startCommand: startCommand || null,
                 status: 'deploying', port: newPort, source: 'github'
             };
+
             if (customDomain && customDomain.trim() !== '') newDeploymentData.customDomain = customDomain.trim();
+
             deployment = await Deployment.create(newDeploymentData);
             appendToLog(`Deployment record created with subdomain: ${subdomain}`);
         } else {
             appendToLog('Updating existing deployment record...');
+
             if (customDomain && customDomain.trim() !== '') {
                 const existingDomainDeployment = await Deployment.findOne({
                     customDomain: customDomain.trim(), _id: { $ne: deployment._id }
                 });
                 if (existingDomainDeployment) throw new Error(`Custom domain '${customDomain.trim()}' is already in use.`);
             }
+
             deployment.buildCommand = buildCommand || deployment.buildCommand;
             deployment.startCommand = startCommand || deployment.startCommand;
             deployment.status = 'deploying';
             deployment.port = newPort;
+
             if (customDomain !== undefined) {
                 deployment.customDomain = (customDomain && customDomain.trim() !== '') ? customDomain.trim() : undefined;
             }
+
             await deployment.save();
             appendToLog('Deployment record updated.');
         }
@@ -1629,6 +1596,27 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
         appendToLog(`Found ${envVars.length} environment variables.`);
+
+        // --- ADDED LOGIC FOR USER-DEFINED PORT ---
+        const userPortVar = envVars.find(v => v.key === 'PORT');
+        if (userPortVar && userPortVar.value) {
+            const userDefinedPort = parseInt(userPortVar.value, 10);
+            if (!isNaN(userDefinedPort) && userDefinedPort > 0 && userDefinedPort < 65536) {
+                 if (portRegistry.has(userDefinedPort)) {
+                    // If the port is already taken by another active deployment, fail fast.
+                    throw new Error(`The specified port ${userDefinedPort} is already in use by another application.`);
+                }
+                appendToLog(`User-defined PORT environment variable found. Attempting to use port ${userDefinedPort}.`);
+                // Release the previously generated random port and use the user's port.
+                releasePort(newPort);
+                newPort = userDefinedPort;
+                portRegistry.add(newPort);
+                deployment.port = newPort; // Update the deployment object with the new port
+            } else {
+                 appendToLog(`Warning: Invalid PORT environment variable value "${userPortVar.value}". Using a random port instead.`);
+            }
+        }
+        // --- END OF ADDED LOGIC ---
 
         let needsRebuild = false;
 
@@ -1701,6 +1689,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         let isN8nProject = false;
         if (detectedLanguage === 'docker') {
+            // A more robust way to detect n8n in Docker is to check the Dockerfile content
             const dockerfilePath = path.join(projectRoot, 'Dockerfile');
             if (fs.existsSync(dockerfilePath)) {
                 const dockerfileContent = fs.readFileSync(dockerfilePath, 'utf-8');
@@ -1741,7 +1730,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         let finalBuildCommand = buildCommand;
         let isStatic = false;
         let containerName = null;
-        let imageName = null;
+        let imageName = null; // Will hold the name of the image to run
         let n8nDataVolumeName = null;
 
         if (detectedLanguage === 'docker') {
@@ -1751,8 +1740,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             }
             appendToLog(`Docker version found: ${dockerVersion.trim()}`);
             
-            containerName = `zeeploy-container-${deployment._id}`;
+            containerName = `zeeploy-container-${deployment._id}`; // Default unique name
 
+            // --- Logic for custom user commands ---
             if (startCommand) {
                  const nameMatch = startCommand.match(/--name\s+([^\s]+)/);
                 if (nameMatch && nameMatch[1]) {
@@ -1764,12 +1754,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 if (portMatch && portMatch[1]) {
                     const hostPort = parseInt(portMatch[1], 10);
                     if (hostPort !== newPort) {
-                        appendToLog(`Custom host port '${hostPort}' in start command overrides previously determined port. Health check will use this port.`);
+                        appendToLog(`Custom host port '${hostPort}' detected in start command. The health check will use this port.`);
                         releasePort(newPort); 
                         newPort = hostPort;   
                         portRegistry.add(newPort); 
-                        deployment.port = newPort;
-                        await deployment.save();
                     }
                 }
             }
@@ -1779,6 +1767,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             await execPromise(`docker rm ${containerName} || true`).catch(() => {});
             appendToLog(`Cleaned up any previous container named ${containerName}.`);
 
+            // N8N FIX: Manage a persistent volume for n8n data
             if (isN8nProject) {
                 n8nDataVolumeName = `zeeploy-n8n-data-${deployment._id}`;
                 appendToLog(`Ensuring Docker volume '${n8nDataVolumeName}' exists for n8n data...`);
@@ -1786,6 +1775,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 appendToLog(`Volume '${n8nDataVolumeName}' is ready.`);
             }
             
+            // --- Logic for build command and image name ---
             if (buildCommand) {
                 const tagMatch = buildCommand.match(/(?:-t|--tag)\s+([^\s]+)/);
                 if (tagMatch && tagMatch[1]) {
@@ -1818,7 +1808,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 appendToLog(`No build command provided. Defaulting to: '${finalBuildCommand}'`);
             }
             if (!finalStartCommand) {
-                const containerPort = isN8nProject ? 5678 : 3000;
+                const containerPort = isN8nProject ? 5678 : 3000; // n8n uses 5678 by default
                 let volumeMount = '';
                 if (isN8nProject) {
                     volumeMount = `-v ${n8nDataVolumeName}:/home/node/.n8n`; 
@@ -1891,22 +1881,19 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         }
         
         if (detectedLanguage === 'php' && (!startCommand || startCommand.includes('php -S 0.0.0.0:'))) {
-            if (isPortUserDefined && startCommand) {
-                appendToLog(`Using user-provided start command for PHP: ${startCommand}`);
-                finalStartCommand = startCommand;
+            const phpExecutablePath = "/usr/bin/php"; 
+
+            if (fs.existsSync(phpExecutablePath)) {
+                appendToLog(`PHP executable found at: ${phpExecutablePath}. Starting PHP development server on new port ${newPort}.`);
+                const publicDirExists = fs.existsSync(path.join(projectRoot, 'public'));
+                const documentRoot = publicDirExists ? 'public' : '.';
+                appendToLog(`Serving files from document root: '${documentRoot}'`);
+                finalStartCommand = `${phpExecutablePath} -S 0.0.0.0:${newPort} -t ${documentRoot}`;
             } else {
-                const phpExecutablePath = "/usr/bin/php";
-                if (fs.existsSync(phpExecutablePath)) {
-                    appendToLog(`PHP executable found. Starting PHP development server on assigned port ${newPort}.`);
-                    const publicDirExists = fs.existsSync(path.join(projectRoot, 'public'));
-                    const documentRoot = publicDirExists ? 'public' : '.';
-                    appendToLog(`Serving files from document root: '${documentRoot}'`);
-                    finalStartCommand = `${phpExecutablePath} -S 0.0.0.0:${newPort} -t ${documentRoot}`;
-                } else {
-                    throw new Error(
-                        `PHP application detected, but the PHP executable was not found. Please provide a custom start command or ensure PHP is installed.`
-                    );
-                }
+                throw new Error(
+                    `PHP application detected, but the PHP executable was not found at '${phpExecutablePath}'. ` +
+                    "Please provide a custom start command or ensure PHP is installed in the environment."
+                );
             }
         } else if (detectedLanguage === 'static' && !startCommand) {
             isStatic = true;
@@ -1971,19 +1958,26 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         
         if (isN8nProject) {
             appendToLog('Applying n8n-specific environment variables based on official documentation.');
+            // FIX: Remove the PORT variable for n8n Docker deployments.
+            // This allows n8n to use its default internal port (5678), which correctly
+            // matches the port mapping in the 'docker run' command. Setting this
+            // variable was causing a port mismatch inside the container.
             delete processEnv.PORT;
 
             processEnv.WEBHOOK_URL = finalUrl;
             
+            // Add settings from the official n8n Docker docs for improved stability and security
             processEnv.N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS = 'true';
-            processEnv.N8N_RUNNERS_ENABLED = 'true';
+            processEnv.N8N_RUNNERS_ENABLED = 'true'; // Recommended for all modern n8n instances
             
+            // Set a default timezone. Users can override this with their own TZ/GENERIC_TIMEZONE env vars.
             if (!userEnv.GENERIC_TIMEZONE && !userEnv.TZ) {
                 appendToLog('[INFO] Setting default timezone to America/New_York. This can be changed by setting GENERIC_TIMEZONE and TZ environment variables.');
                 processEnv.GENERIC_TIMEZONE = 'America/New_York';
                 processEnv.TZ = 'America/New_York';
             }
 
+            // Other recommended settings to avoid potential issues or deprecation warnings
             processEnv.DB_SQLITE_POOL_SIZE = '10';
             processEnv.N8N_BLOCK_ENV_ACCESS_IN_NODE = 'false';
             processEnv.N8N_GIT_NODE_DISABLE_BARE_REPOS = 'true';
@@ -1992,6 +1986,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 processEnv.N8N_ENCRYPTION_KEY = n8nEncryptionKey;
             }
             
+            // Adapt to the user's custom volume mount path if provided
             if (startCommand && (startCommand.includes(':/root/.n8n') || startCommand.includes('target=/root/.n8n'))) {
                 appendToLog('[INFO] Custom mount to "/root/.n8n" detected. Setting N8N_USER_FOLDER to match.');
                 processEnv.N8N_USER_FOLDER = '/root/.n8n';
@@ -2001,6 +1996,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             }
         }
 
+        // --- Adjust build/start commands based on detected language ---
         if (detectedLanguage === 'docker') {
             const envFlags = Object.entries(processEnv)
                 .map(([key, value]) => `-e "${key}=${String(value).replace(/"/g, '\\"')}"`)
@@ -2151,6 +2147,67 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             }
         }
         
+        // --- PORT DISCOVERY FROM LOGS ---
+        // This allows user applications that hardcode a port to be detected.
+        if (detectedLanguage !== 'docker') { // Port mapping is explicit in Docker, so we only do this for direct processes.
+            const portDiscoveryTimeout = 15000; // 15 seconds to discover port from logs
+            appendToLog(`[Port Discovery] Scanning startup logs for a custom port for ${portDiscoveryTimeout / 1000} seconds...`);
+
+            const discoveredPort = await new Promise((resolve) => {
+                let resolved = false;
+                // Regex to find common "listening on port XXXX" messages.
+                const portRegex = /(?:listening on|running at|starting server on|port:|port |port=)\s*(?:http:\/\/)?(?:localhost|127\.0\.0\.1|0\.0\.0\.0)?:?(\d{4,5})/i;
+
+                const onData = (data) => {
+                    if (resolved) return;
+                    const logLine = data.toString();
+                    const match = logLine.match(portRegex);
+                    if (match && match[1]) {
+                        const potentialPort = parseInt(match[1], 10);
+                        if (potentialPort > 1024 && potentialPort < 65536) {
+                            cleanup();
+                            resolve(potentialPort);
+                        }
+                    }
+                };
+
+                const cleanup = () => {
+                    if (resolved) return;
+                    resolved = true;
+                    newProcess.stdout.removeListener('data', onData);
+                    newProcess.stderr.removeListener('data', onData);
+                    clearTimeout(timeoutId);
+                };
+
+                const timeoutId = setTimeout(() => {
+                    appendToLog(`[Port Discovery] No custom port found in logs. Will use the system-assigned port: ${newPort}.`);
+                    cleanup();
+                    resolve(null); // Resolve with null if no port is found
+                }, portDiscoveryTimeout);
+
+                newProcess.stdout.on('data', onData);
+                newProcess.stderr.on('data', onData);
+            });
+
+            if (discoveredPort && discoveredPort !== newPort) {
+                appendToLog(`[Port Discovery] Detected application listening on port ${discoveredPort}. Overriding system port ${newPort}.`);
+                
+                if (portRegistry.has(discoveredPort)) {
+                    throw new Error(`Application tried to start on port ${discoveredPort}, which is already in use by another service on this platform.`);
+                }
+
+                releasePort(newPort); 
+                newPort = discoveredPort; 
+                portRegistry.add(newPort); 
+
+                deployment.port = newPort;
+                if (activeDeployments[repoUrl]) {
+                    activeDeployments[repoUrl].port = newPort;
+                }
+            }
+        }
+        // --- END OF PORT DISCOVERY ---
+        
         appendToLog(`Application process started. Performing health check...`);
 
         const healthCheckTimeout = isN8nProject ? 90000 : 30000;
@@ -2208,59 +2265,27 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog(`✅ Health check passed. Application is responding to HTTP requests on port ${newPort}.`);
             isHealthy = true;
         } else {
-            appendToLog(`[Health Check] Initial check failed on port ${newPort}. Trying common default ports as a fallback for misconfigured apps...`);
-            const commonPorts = [3000, 5000, 8000, 8080, 3001, 5001];
-            let foundPort = null;
-
-            for (const port of commonPorts) {
-                if (port === newPort) continue;
-                appendToLog(`[Health Check] Fallback: Probing http://localhost:${port}...`);
-                try {
-                    await axios.get(`http://localhost:${port}${healthCheckEndpoint}`, {
-                        timeout: 1500,
-                        validateStatus: (status) => status >= 200 && status < 300,
-                    });
-                    appendToLog(`✅ [Health Check] Success on fallback port ${port}! It seems the application is hard-coded to this port.`);
-                    appendToLog(`[INFO] Reconfiguring deployment to use port ${port}. Please consider using the PORT environment variable for better compatibility.`);
-                    foundPort = port;
-                    break;
-                } catch (fallbackError) {
-                    // Expected if port is not open
-                }
-            }
-
-            if (foundPort) {
-                releasePort(newPort);
-                portRegistry.add(foundPort);
-                newPort = foundPort;
-                deployment.port = newPort;
-                await deployment.save();
-                if (activeDeployments[repoUrl]) {
-                    activeDeployments[repoUrl].port = newPort;
-                }
-                isHealthy = true;
-            } else {
-                appendToLog(`Application is not responding to HTTP requests on port ${newPort} or common ports. Checking if it's a running background service...`);
-                try {
-                    if (detectedLanguage === 'docker' && containerName) {
-                        const { stdout } = await execPromise(`docker ps -q -f name=${containerName}`);
-                        if (stdout.trim() !== '') {
-                            isHealthy = true;
-                            appendToLog('✅ Docker container is running. Marking as a healthy backend service.');
-                        } else {
-                            isHealthy = false;
-                            appendToLog('❌ Docker container has terminated.');
-                        }
-                    } else if (newProcess && newProcess.pid) {
-                        process.kill(newProcess.pid, 0); // Signal 0 is a health check for the process
+            appendToLog(`Application is not responding to HTTP requests on port ${newPort}. Checking if it's a running background service...`);
+            
+            try {
+                if (detectedLanguage === 'docker' && containerName) {
+                    const { stdout } = await execPromise(`docker ps -q -f name=${containerName}`);
+                    if (stdout.trim() !== '') {
                         isHealthy = true;
-                        appendToLog('✅ Process is still running. Marking as a healthy backend service.');
+                        appendToLog('✅ Docker container is running. Marking as a healthy backend service.');
+                    } else {
+                        isHealthy = false;
+                        appendToLog('❌ Docker container has terminated.');
                     }
-                    isBackendOnlyService = isHealthy;
-                } catch (e) {
-                    appendToLog('❌ Process has terminated. This is a failed deployment.');
-                    isHealthy = false;
+                } else {
+                    process.kill(newProcess.pid, 0); // Signal 0 is a health check for the process
+                    isHealthy = true;
+                    appendToLog('✅ Process is still running. Marking as a healthy backend service.');
                 }
+                isBackendOnlyService = true;
+            } catch (e) {
+                appendToLog('❌ Process has terminated. This is a failed deployment.');
+                isHealthy = false;
             }
         }
 
@@ -2333,7 +2358,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             clearInterval(activeDeployments[repoUrl].monitorInterval);
         }
 
-        if (newPort) releasePort(newPort);
+        releasePort(newPort);
 
         if (deployment) {
             await Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' });
