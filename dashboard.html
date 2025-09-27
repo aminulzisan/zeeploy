@@ -349,7 +349,7 @@
             left: 0;
             right: 0;
             bottom: 0;
-            height: auto;
+            height: 100%; /* FIX: Changed from auto to 100% to fill container */
             background: transparent;
             font-family: 'Fira Code', monospace;
             font-size: 14px;
@@ -1014,10 +1014,11 @@
                     }
                     
                     row.className = `log-line ${type}`;
+                    // FIX: Added whitespace-pre-wrap to preserve newlines in logs
                     row.innerHTML = `
                         <div class="flex items-start space-x-2">
                             <span class="text-xs text-slate-500 flex-shrink-0 font-mono">[${log.timeStr}]</span>
-                            <div class="break-all flex-1">${formattedMessage}</div>
+                            <div class="break-all flex-1 whitespace-pre-wrap">${formattedMessage}</div>
                         </div>
                     `;
                     fragment.appendChild(row);
@@ -1805,7 +1806,7 @@
                     }
                     statusIndicator.innerHTML = `<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`;
                 } catch (e) {
-                    statusIndicator.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas fa-times-circle mr-2"></i>Error</span>`;
+                    statusIndicator.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>Error</span>`;
                 }
             };
 
