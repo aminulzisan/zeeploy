@@ -1673,9 +1673,9 @@
             };
 
             const renderRepoSelection = async () => {
-                if (currentUser.role !== 'admin') { // Check if the user is NOT an admin
-                    if (currentUser.subscriptionStatus !== 'active' && allDeployments.length >= 1) {
-                        showNotification('Upgrade to deploy more projects.', 'warning');
+                if (currentUser.role !== 'admin') {
+                    if (currentUser.subscriptionStatus === 'trial' && allDeployments.length >= 1) {
+                        showNotification('Trial plan is limited to 1 project. Please upgrade.', 'warning');
                         showSubscriptionModal();
                         return;
                     }
@@ -1683,10 +1683,6 @@
                         showNotification('You have reached the maximum number of deployments for the Pro plan.', 'warning');
                         return;
                     }
-                }
-                if (currentUser.subscriptionStatus === 'active' && allDeployments.length >= 5) {
-                    showNotification('You have reached the maximum number of deployments for the Pro plan.', 'warning');
-                    return;
                 }
                 navigateTo('repoSelection');
                 const list = document.getElementById('repos-list');
@@ -2298,6 +2294,17 @@
                 }},
                 { id: 'connect-github-btn', event: 'click', handler: handleConnectGitHub },
                 { id: 'upload-manual-btn', event: 'click', handler: () => {
+                    if (currentUser.role !== 'admin') {
+                        if (currentUser.subscriptionStatus === 'trial' && allDeployments.length >= 1) {
+                            showNotification('Trial plan is limited to 1 project. Please upgrade.', 'warning');
+                            showSubscriptionModal();
+                            return;
+                        }
+                        if (currentUser.subscriptionStatus === 'active' && allDeployments.length >= 5) {
+                            showNotification('You have reached the maximum number of deployments for the Pro plan.', 'warning');
+                            return;
+                        }
+                    }
                     hideModal(createProjectModal);
                     animateModalIn(document.getElementById('manual-upload-modal-content'));
                 }},
@@ -2458,3 +2465,4 @@
     </script>
 </body>
 </html>
+
