@@ -1090,8 +1090,13 @@ app.post('/api/upload/manual', ensureApiAuthenticated, checkSubscriptionStatus, 
     const user = req.user;
     
     const existingDeployments = await Deployment.countDocuments({ userId: user._id });
-    if (user.role !== 'admin' && user.subscriptionStatus === 'trial' && existingDeployments >= 1) {
-        return res.status(403).json({ error: 'Trial plan is limited to 1 project. Please upgrade.' });
+    if (user.role !== 'admin') {
+        if (user.subscriptionStatus === 'trial' && existingDeployments >= 1) {
+            return res.status(403).json({ error: 'Trial plan is limited to 1 project. Please upgrade.' });
+        }
+        if (user.subscriptionStatus === 'active' && existingDeployments >= 5) {
+            return res.status(403).json({ error: 'You have reached the maximum number of deployments for the Pro plan.' });
+        }
     }
 
     if (!projectName || !req.file) {
@@ -1378,8 +1383,13 @@ app.post('/api/deploy', ensureApiAuthenticated, checkSubscriptionStatus, async (
     const existingDeployments = await Deployment.countDocuments({ userId: user._id });
     const isNewDeployment = !(await Deployment.findOne({ repoUrl: repoUrl, userId: user._id }));
 
-    if (user.role !== 'admin' && user.subscriptionStatus === 'trial' && isNewDeployment && existingDeployments >= 1) {
-        return res.status(403).json({ error: 'Trial plan is limited to 1 project. Please upgrade.' });
+    if (user.role !== 'admin' && isNewDeployment) {
+        if (user.subscriptionStatus === 'trial' && existingDeployments >= 1) {
+            return res.status(403).json({ error: 'Trial plan is limited to 1 project. Please upgrade.' });
+        }
+        if (user.subscriptionStatus === 'active' && existingDeployments >= 5) {
+            return res.status(403).json({ error: 'You have reached the maximum number of deployments for the Pro plan.' });
+        }
     }
 
 
@@ -3360,3 +3370,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
