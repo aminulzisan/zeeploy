@@ -1089,8 +1089,8 @@ app.post('/api/upload/manual', ensureApiAuthenticated, checkSubscriptionStatus, 
     const { projectName } = req.body;
     const user = req.user;
     
-     const existingDeployments = await Deployment.countDocuments({ userId: user._id });
-    if (user.subscriptionStatus === 'trial' && existingDeployments >= 1) {
+    const existingDeployments = await Deployment.countDocuments({ userId: user._id });
+    if (user.role !== 'admin' && user.subscriptionStatus === 'trial' && existingDeployments >= 1) {
         return res.status(403).json({ error: 'Trial plan is limited to 1 project. Please upgrade.' });
     }
 
@@ -1378,7 +1378,7 @@ app.post('/api/deploy', ensureApiAuthenticated, checkSubscriptionStatus, async (
     const existingDeployments = await Deployment.countDocuments({ userId: user._id });
     const isNewDeployment = !(await Deployment.findOne({ repoUrl: repoUrl, userId: user._id }));
 
-    if (user.subscriptionStatus === 'trial' && isNewDeployment && existingDeployments >= 1) {
+    if (user.role !== 'admin' && user.subscriptionStatus === 'trial' && isNewDeployment && existingDeployments >= 1) {
         return res.status(403).json({ error: 'Trial plan is limited to 1 project. Please upgrade.' });
     }
 
@@ -3360,6 +3360,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
-
