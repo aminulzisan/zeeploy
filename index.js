@@ -682,6 +682,17 @@ async (accessToken, refreshToken, profile, done) => {
         let user = await User.findOne({ githubId: profile.id });
         if (user) {
             console.log(`[GitHub Auth] Found existing user by GitHub ID: ${user.username}`);
+
+            // FIX: Before updating email, check if it's already taken by another account.
+            if (email && user.email !== email) {
+                const existingUserWithEmail = await User.findOne({ email });
+                if (existingUserWithEmail && existingUserWithEmail.id.toString() !== user.id.toString()) {
+                    const errorMsg = `The email ${email} is already associated with another account. Please sign in with your original method to change your email.`;
+                    console.error(`[GitHub Auth] Conflict: ${errorMsg}`);
+                    return done(new Error(errorMsg), null);
+                }
+            }
+
             user.username = profile.username;
             user.accessToken = encryptedAccessToken; // Store encrypted token
             user.role = role;
@@ -712,18 +723,6 @@ async (accessToken, refreshToken, profile, done) => {
             role,
             trialEnds: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
         });
-        
-        // After creating a new user, send a welcome email if their email is available.
-        if (newUser.email) {
-            try {
-                const { subject, html } = EmailTemplates.welcome(newUser.username);
-                await sendEmail({ to: newUser.email, subject, html });
-                console.log(`[Welcome Email] Sent to new user: ${newUser.email}`);
-            } catch (emailError) {
-                console.error(`[Welcome Email] Failed to send to ${newUser.email}:`, emailError);
-            }
-        }
-        
         console.log(`[GitHub Auth] New user created: ${newUser.username}`);
         return done(null, newUser);
 
@@ -747,14 +746,21 @@ async (accessToken, refreshToken, profile, done) => {
             return done(new Error('No email found in your Google profile.'), null);
         }
 
-        // FIX: Add a fallback for the username in case displayName is not provided by Google.
-        // This prevents a database error if 'username' is required and displayName is null.
-        const username = profile.displayName || (email ? email.split('@')[0] : profile.id);
-
         let user = await User.findOne({ googleId: profile.id });
         if (user) {
             console.log(`[Google Auth] Found existing user by Google ID: ${user.username}`);
-            user.username = username; // Use the safe username
+
+            // FIX: Before updating email, check if it's already taken by another account.
+            if (email && user.email !== email) {
+                const existingUserWithEmail = await User.findOne({ email });
+                if (existingUserWithEmail && existingUserWithEmail.id.toString() !== user.id.toString()) {
+                    const errorMsg = `The email ${email} is already associated with another account. Please sign in with your original method to change your email.`;
+                    console.error(`[Google Auth] Conflict: ${errorMsg}`);
+                    return done(new Error(errorMsg), null);
+                }
+            }
+            
+            user.username = profile.displayName;
             user.email = email;
             await user.save();
             return done(null, user);
@@ -765,8 +771,6 @@ async (accessToken, refreshToken, profile, done) => {
         if (user) {
             console.log(`[Google Auth] Found existing user by email: ${user.username}. Linking Google account.`);
             user.googleId = profile.id;
-            // Also update username for consistency if it's available from Google.
-            user.username = username || user.username;
             await user.save();
             return done(null, user);
         }
@@ -774,22 +778,10 @@ async (accessToken, refreshToken, profile, done) => {
         console.log(`[Google Auth] No existing user found. Creating a new user.`);
         const newUser = await User.create({
             googleId: profile.id,
-            username: username, // Use the safe username
+            username: profile.displayName,
             email: email,
             trialEnds: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
         });
-
-        // After creating a new user, send a welcome email if their email is available.
-        if (newUser.email) {
-            try {
-                const { subject, html } = EmailTemplates.welcome(newUser.username);
-                await sendEmail({ to: newUser.email, subject, html });
-                console.log(`[Welcome Email] Sent to new user: ${newUser.email}`);
-            } catch (emailError) {
-                console.error(`[Welcome Email] Failed to send to ${newUser.email}:`, emailError);
-            }
-        }
-
         console.log(`[Google Auth] New user created: ${newUser.username}`);
         return done(null, newUser);
 
