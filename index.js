@@ -335,10 +335,34 @@ function decrypt(hash) {
 
 // --- Database Schemas ---
 const UserSchema = new mongoose.Schema({
-    googleId: { type: String, unique: true, sparse: true },
-    githubId: { type: String, unique: true, sparse: true },
+    googleId: {
+        type: String,
+        // Using a partial index for more robust uniqueness. This ensures the
+        // unique constraint is only applied when the field exists and is a string.
+        index: {
+            unique: true,
+            partialFilterExpression: { googleId: { $type: 'string' } }
+        }
+    },
+    githubId: {
+        type: String,
+        // This prevents errors when multiple users sign up with one provider (e.g., Google),
+        // which would otherwise result in multiple documents with a 'null' githubId,
+        // violating a simple unique index.
+        index: {
+            unique: true,
+            partialFilterExpression: { githubId: { $type: 'string' } }
+        }
+    },
     username: { type: String, required: true },
-    email: { type: String, unique: true, sparse: true },
+    email: {
+        type: String,
+        // Applying the same partial index strategy to email for consistency.
+        index: {
+            unique: true,
+            partialFilterExpression: { email: { $type: 'string' } }
+        }
+    },
     // SECURITY: The accessToken is now stored encrypted in 'iv:authTag:encrypted' format
     accessToken: { type: String, },
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
@@ -3408,4 +3432,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
