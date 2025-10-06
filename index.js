@@ -373,6 +373,44 @@ const UserSchema = new mongoose.Schema({
 });
 const User = mongoose.model('User', UserSchema);
 
+// --- Function to Synchronize Database Indexes ---
+// This function will run on startup to ensure the database indexes match the schema,
+// preventing duplicate key errors when users sign up with different OAuth providers.
+async function syncUserIndexes() {
+    try {
+        console.log('[DB Sync] Starting user index synchronization...');
+
+        // Mongoose's syncIndexes() can be unreliable. We will manually drop and create.
+        const userIndexes = await User.listIndexes();
+
+        // Check for the old, problematic indexes and drop them.
+        if (userIndexes.some(index => index.name === 'githubId_1')) {
+            console.log('[DB Sync] Dropping old githubId_1 index...');
+            await User.collection.dropIndex('githubId_1');
+        }
+        if (userIndexes.some(index => index.name === 'googleId_1')) {
+            console.log('[DB Sync] Dropping old googleId_1 index...');
+            await User.collection.dropIndex('googleId_1');
+        }
+        if (userIndexes.some(index => index.name === 'email_1')) {
+            console.log('[DB Sync] Dropping old email_1 index...');
+            await User.collection.dropIndex('email_1');
+        }
+
+        // Now, create the correct partial indexes defined in the schema.
+        console.log('[DB Sync] Ensuring correct partial indexes exist...');
+        await User.ensureIndexes();
+        
+        console.log('[DB Sync] User index synchronization complete.');
+
+    } catch (error) {
+        console.error('[DB Sync] Error synchronizing user indexes:', error);
+        // We will not exit the process, but this is a critical warning.
+        // The application might be unstable with OAuth sign-ups.
+    }
+}
+
+
 const DeploymentSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     repoUrl: { type: String, required: true },
@@ -3403,6 +3441,9 @@ async function startServer() {
         });
         console.log('MongoDB connected successfully.');
 
+        // --- ADDED: Run Index Synchronization after DB connection ---
+        await syncUserIndexes();
+
         transporter.verify(function (error, success) {
             if (error) {
                 console.error("SMTP Connection Error:", error);
@@ -3432,5 +3473,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
