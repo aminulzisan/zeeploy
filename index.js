@@ -949,6 +949,10 @@ app.get('/ads.txt', (req, res) => {
   res.type('text/plain');
   res.sendFile(path.join(__dirname, 'ads.txt'));
 });
+app.get('/sw.js', (req, res) => {
+  res.type('application/javascript');
+  res.sendFile(path.join(__dirname, 'sw.js'));
+});
 app.get('/robots.txt', (req, res) => {
   res.type('text/plain');
   res.send(`User-agent: *
@@ -3473,6 +3477,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
