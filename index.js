@@ -1951,9 +1951,22 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         const dockerfileContent = `
 FROM node:20-alpine
 RUN apk add --no-cache build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev python3 make py3-setuptools
+
+# Create a dedicated, non-root user for the application
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
 WORKDIR /app
 COPY . .
+
+# Install dependencies as root before switching user
 ${finalBuildCommand ? `RUN ${finalBuildCommand}` : ''}
+
+# Change ownership of the app directory to the new user
+RUN chown -R appuser:appgroup /app
+
+# Switch to the non-root user
+USER appuser
+
 EXPOSE 8080
 ENV PORT=8080 
 ${envVars.map(v => `ENV ${v.key}="${v.value}"`).join('\n')}
@@ -3323,6 +3336,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
