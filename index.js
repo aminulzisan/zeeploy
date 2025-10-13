@@ -1806,23 +1806,25 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
     try {
         appendToLog(`--- NEW DEPLOYMENT: ${new Date().toISOString()} ---`);
-        // Stop and remove existing container if it exists
-        if (activeDeployments[repoUrl] && activeDeployments[repoUrl].containerId) {
-            appendToLog(`🔄 Redeploy triggered. Stopping the old container...`);
-            try {
-                await execPromise(`docker stop ${activeDeployments[repoUrl].containerName}`);
-                await execPromise(`docker rm ${activeDeployments[repoUrl].containerName}`);
-                appendToLog('Previous container stopped and removed.');
-            } catch (e) {
-                appendToLog(`Could not stop/remove previous container: ${e.message}. It might have already been removed.`);
-            }
-             if (activeDeployments[repoUrl].port) {
-                    releasePort(activeDeployments[repoUrl].port);
-                    appendToLog(`Released old port: ${activeDeployments[repoUrl].port}`);
+        
+        // Forcefully remove any container with the same name to prevent conflicts.
+        try {
+            appendToLog(`Ensuring no old container named '${containerName}' exists...`);
+            await execPromise(`docker rm -f ${containerName}`);
+            appendToLog(`Cleanup successful. Any pre-existing container was removed.`);
+        } catch (err) {
+            // This error is expected if the container doesn't exist, so we can safely ignore it.
+            appendToLog(`No old container found. Ready to proceed.`);
+        }
+        
+        // Clean up the in-memory record for the old deployment if it exists.
+        if (activeDeployments[repoUrl]) {
+            if (activeDeployments[repoUrl].port) {
+                releasePort(activeDeployments[repoUrl].port);
+                appendToLog(`Released old port from registry: ${activeDeployments[repoUrl].port}`);
             }
             delete activeDeployments[repoUrl];
         }
-
 
         appendToLog(`Starting deployment for ${repoName} on port ${newPort}...`);
 
@@ -3285,4 +3287,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
