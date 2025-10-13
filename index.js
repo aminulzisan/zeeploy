@@ -1945,7 +1945,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         
         // --- Dockerfile Generation ---
         const dockerfileContent = `
-FROM node:18-alpine
+FROM node:20-alpine
 RUN apk add --no-cache build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev python3 make py3-setuptools
 WORKDIR /app
 COPY . .
@@ -3299,6 +3299,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
