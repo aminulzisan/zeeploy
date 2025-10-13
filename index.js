@@ -1722,9 +1722,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
              throw new Error("Could not determine a start command for this project type. Please provide one in the build settings.");
         }
         
-        // SECURITY FIX: For Node.js deployments, inject NODE_OPTIONS to enable the permission
-        // model, which sandboxes the process. This prevents the user's code from accessing
-        // files outside of its own project directory.
+        // SECURITY FIX: The previous method of using NODE_OPTIONS is disallowed by Node.js for --experimental-permission.
+        // Instead, we now inject the permission flags directly into the command string before execution.
+        let executableCommand = finalStartCommand;
         if (detectedLanguage === 'nodejs' && !isStatic) {
             const flags = [
                 '--experimental-permission',
@@ -1736,11 +1736,25 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 '--allow-net',
                 '--allow-worker'
             ].join(' ');
+            appendToLog(`SECURITY: Applying Node.js permission model sandbox.`);
 
-            // Safely append to existing NODE_OPTIONS if they exist
-            processEnv.NODE_OPTIONS = `${processEnv.NODE_OPTIONS || ''} ${flags}`.trim();
-            appendToLog(`SECURITY: Applying Node.js permission model sandbox via NODE_OPTIONS.`);
-            appendToLog(`NODE_OPTIONS set to: ${processEnv.NODE_OPTIONS}`);
+            const commandParts = finalStartCommand.trim().split(/\s+/);
+            const baseCommand = commandParts[0];
+            const args = commandParts.slice(1).join(' ');
+
+            // Use the idiomatic --node-options flag for package managers
+            if (['npm', 'npx', 'pnpm', 'yarn'].includes(baseCommand)) {
+                executableCommand = `${baseCommand} --node-options="${flags}" ${args}`;
+                appendToLog(`Using '${baseCommand}' with node options to apply sandbox.`);
+            
+            // For direct node calls, inject the flags right after 'node'
+            } else if (baseCommand === 'node') {
+                executableCommand = `node ${flags} ${args}`;
+                appendToLog(`Injecting sandbox flags directly into 'node' command.`);
+
+            } else {
+                appendToLog(`WARNING: Could not apply Node.js security sandbox. Unsupported start command for sandboxing: '${baseCommand}'.`);
+            }
         }
 
         deployment.language = detectedLanguage;
@@ -1773,9 +1787,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog('No build command specified, skipping build phase.');
         }
 
-        appendToLog(`Starting application with command: ${finalStartCommand}`);
+        appendToLog(`Starting application with command: ${executableCommand}`);
 
-        newProcess = spawn(finalStartCommand, [], {
+        newProcess = spawn(executableCommand, [], {
             cwd: projectRoot, env: processEnv, shell: true,
             detached: true, stdio: ['ignore', 'pipe', 'pipe'] // FIX: Use detached mode
         });
@@ -2880,3 +2894,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
