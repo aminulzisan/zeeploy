@@ -1858,12 +1858,14 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             }
         } else if (detectedLanguage === 'python') {
             if (!finalBuildCommand || finalBuildCommand.trim() === '') {
-                finalBuildCommand = 'pip install -r requirements.txt';
-                 appendToLog(`No build command provided. Defaulting to: '${finalBuildCommand}'`);
+                // Create a virtual environment and install dependencies in it
+                finalBuildCommand = 'python3 -m venv venv && venv/bin/pip install -r requirements.txt';
+                appendToLog(`No build command provided. Defaulting to creating a venv and installing requirements: '${finalBuildCommand}'`);
             }
             if (!finalStartCommand || finalStartCommand.trim() === '') {
-                finalStartCommand = 'python main.py';
-                 appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
+                // Run the application using the python from the virtual environment
+                finalStartCommand = 'venv/bin/python main.py';
+                appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
             }
         } else if (detectedLanguage === 'go') {
              if (!finalBuildCommand || finalBuildCommand.trim() === '') {
@@ -3302,3 +3304,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
