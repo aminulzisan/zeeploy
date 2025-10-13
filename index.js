@@ -1472,7 +1472,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     let deployment;
     let newProcess = null;
     const newPort = generateRandomPort();
-
+    let isDeclaredHealthy = false; // Flag to track if the deployment has passed its health check.
     const deploymentAttemptId = Date.now();
 
     const cloneRepo = async () => {
@@ -1794,34 +1794,37 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             if (!currentActive || currentActive.attemptId !== deploymentAttemptId) {
                  const logMessage = `An old deployment process has successfully shut down to make way for the new version.`;
                  appendToLog(`ℹ️ ${logMessage}`);
-                 io.to(`${user.id}-${repoName}`).emit('log', {
-                     log: logMessage,
-                     timestamp: Date.now()
-                 });
+                 io.to(`${user.id}-${repoName}`).emit('log', { log: logMessage, timestamp: Date.now() });
                  return;
             }
             
-            const isGracefulShutdown = (signal === 'SIGTERM' || signal === 'SIGINT');
-
-            if (isGracefulShutdown) {
+            // If the process closes before being declared healthy, it's a definitive startup failure.
+            // This is the primary mechanism to catch crashes like segmentation faults.
+            if (!isDeclaredHealthy) {
                 if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
                 delete activeDeployments[repoUrl];
                 releasePort(newPort);
-                const shutdownMessage = `Application stopped (signal: ${signal}). This is part of a normal redeploy or shutdown.`;
-                appendToLog(`ℹ️ ${shutdownMessage}`);
-                await Deployment.updateOne({ _id: deployment._id }, { status: 'paused' });
-                io.to(`${user.id}-${repoName}`).emit('log', { log: shutdownMessage, timestamp: Date.now() });
-            } else if (code !== 0) {
-                if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
-                delete activeDeployments[repoUrl];
-                releasePort(newPort);
-                const failureMessage = `Deployment failed: The application process terminated unexpectedly (code: ${code}, signal: ${signal}).`;
+                
+                const failureMessage = `Deployment failed: The application process terminated prematurely during startup (code: ${code}, signal: ${signal}). This is often caused by a segmentation fault or an error in the application's code.`;
                 appendToLog(`❌ ${failureMessage}`);
                 await Deployment.updateOne({ _id: deployment._id }, { status: 'failed' });
                 io.to(`${user.id}-${repoName}`).emit('deployment-failed', {
                     log: failureMessage,
                     error: `Process exited with code ${code}, signal ${signal}`
                 });
+                return; // End execution here.
+            }
+
+            // If the process was healthy and receives a shutdown signal, it's a graceful stop.
+            const isGracefulShutdown = (signal === 'SIGTERM' || signal === 'SIGINT');
+            if (isGracefulShutdown) {
+                if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
+                delete activeDeployments[repoUrl];
+                releasePort(newPort);
+                const shutdownMessage = `Application stopped gracefully (signal: ${signal}).`;
+                appendToLog(`ℹ️ ${shutdownMessage}`);
+                await Deployment.updateOne({ _id: deployment._id }, { status: 'paused' });
+                io.to(`${user.id}-${repoName}`).emit('log', { log: shutdownMessage, timestamp: Date.now() });
             }
         });
 
@@ -1834,27 +1837,16 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             io.to(`${user.id}-${repoName}`).emit('deployment-failed', { log: `Process error: ${err.message}` });
         });
         
-        appendToLog(`Application process started. Waiting for initial startup...`);
+        appendToLog(`Application process started. Performing health check in 15 seconds...`);
 
-        // Wait a very short period to see if the process crashes immediately.
-        await new Promise(resolve => setTimeout(resolve, 2000));
-
-        try {
-             // This doesn't kill the process, just checks if it exists. Throws an error if it doesn't.
-            process.kill(newProcess.pid, 0);
-        } catch (e) {
-            throw new Error(`The application process exited prematurely. Please check the logs above for application-specific startup errors.`);
-        }
-        
-        appendToLog(`Application is running. Performing health check in 13 seconds...`);
-
-        // Give the app the remaining time to start up before the health check.
-        await new Promise(resolve => setTimeout(resolve, 13000));
+        // Give the app a generous 15 seconds to start up.
+        await new Promise(resolve => setTimeout(resolve, 15000));
 
         const currentDeployment = activeDeployments[repoUrl];
+        // If the deployment was already marked as failed by the 'close' event, stop here.
         if (!currentDeployment || currentDeployment.attemptId !== deploymentAttemptId) {
-            appendToLog('This deployment attempt was superseded during startup. Halting execution.');
-            return; // A newer deployment has started, so we stop.
+            appendToLog('Deployment was terminated during startup. Halting health check.');
+            return;
         }
 
         let isHealthy = false;
@@ -1879,21 +1871,27 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         } else {
             appendToLog(`Application is not listening on port ${newPort}. Checking if it's a running background service...`);
             
-            // If port is not open, check if the process itself is still running.
+            // If the port isn't open, we verify the process is still alive. If so, we assume it's a healthy backend service.
+            // If it has died, the 'close' event handler above will have already failed the deployment.
             try {
-                process.kill(newProcess.pid, 0); // Signal 0 is a health check for the process
+                process.kill(newProcess.pid, 0); // This will throw an error if the PID doesn't exist.
                 appendToLog('✅ Process is still running. Marking as a healthy backend service.');
                 isHealthy = true;
                 isBackendOnlyService = true;
             } catch (e) {
-                appendToLog('❌ Process has terminated. This is a failed deployment.');
+                // This block will now only be reached if the process dies in the exact moment between the 'close'
+                // event firing and this check. We fail the deployment as a fallback.
                 isHealthy = false;
+                 appendToLog('❌ Process has terminated. This is a failed deployment.');
             }
         }
 
         if (!isHealthy) {
             throw new Error(`Application failed to become healthy. Review the logs for startup errors.`);
         }
+
+        // --- If we reach here, the deployment is considered successful ---
+        isDeclaredHealthy = true; // Set the flag to prevent future 'close' events from being treated as failures.
 
         // If it's a backend-only service, it won't serve traffic, so we nullify the port in the DB.
         if (isBackendOnlyService) {
@@ -2893,6 +2891,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
