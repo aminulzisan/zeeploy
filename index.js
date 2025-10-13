@@ -1807,6 +1807,19 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     try {
         appendToLog(`--- NEW DEPLOYMENT: ${new Date().toISOString()} ---`);
         
+        // Clean up the in-memory record for the old deployment if it exists.
+        const oldDeployment = activeDeployments[repoUrl];
+        if (oldDeployment) {
+            if (oldDeployment.logStreamProcess) {
+                oldDeployment.logStreamProcess.kill('SIGTERM');
+                appendToLog('Stopped previous log stream.');
+            }
+            if (oldDeployment.port) {
+                releasePort(oldDeployment.port);
+                appendToLog(`Released old port from registry: ${oldDeployment.port}`);
+            }
+        }
+        
         // Forcefully remove any container with the same name to prevent conflicts.
         try {
             appendToLog(`Ensuring no old container named '${containerName}' exists...`);
@@ -1815,15 +1828,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         } catch (err) {
             // This error is expected if the container doesn't exist, so we can safely ignore it.
             appendToLog(`No old container found. Ready to proceed.`);
-        }
-        
-        // Clean up the in-memory record for the old deployment if it exists.
-        if (activeDeployments[repoUrl]) {
-            if (activeDeployments[repoUrl].port) {
-                releasePort(activeDeployments[repoUrl].port);
-                appendToLog(`Released old port from registry: ${activeDeployments[repoUrl].port}`);
-            }
-            delete activeDeployments[repoUrl];
         }
 
         appendToLog(`Starting deployment for ${repoName} on port ${newPort}...`);
@@ -1971,10 +1975,17 @@ CMD ["/bin/sh", "-c", "${finalStartCommand}"]
         if (!containerId) throw new Error('Failed to start Docker container.');
 
         appendToLog(`Container started with ID: ${containerId}`);
+        
+        // --- Start Log Streaming ---
+        const logStreamProcess = spawn('docker', ['logs', '-f', containerName]);
+        logStreamProcess.stdout.on('data', (data) => appendToLog(data.toString()));
+        logStreamProcess.stderr.on('data', (data) => appendToLog(data.toString()));
+        
         activeDeployments[repoUrl] = {
             ...activeDeployments[repoUrl],
             containerId,
-            containerName
+            containerName,
+            logStreamProcess // Store the process to be able to kill it later
         };
 
         // --- Health Check ---
@@ -2032,6 +2043,11 @@ CMD ["/bin/sh", "-c", "${finalStartCommand}"]
     } catch (error) {
         appendToLog(`❌ DEPLOYMENT FAILED: ${error.message}`);
         console.error(`[DEPLOYMENT ERROR] ${repoUrl}:`, error);
+
+        const currentDeployment = activeDeployments[repoUrl];
+        if (currentDeployment && currentDeployment.logStreamProcess) {
+            currentDeployment.logStreamProcess.kill('SIGTERM');
+        }
 
         if (containerName) {
             try {
@@ -2188,12 +2204,18 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                 console.log(`Starting background cleanup for project: ${repoName}`);
 
                 const active = activeDeployments[deployment.repoUrl];
-                if (active && active.containerName) {
-                    try {
-                        await execPromise(`docker stop ${active.containerName}`);
-                         console.log(`Stopped container for ${repoName}`);
-                    } catch (err) {
-                        console.warn(`Could not stop container for ${repoName}: ${err.message}`);
+                if (active) {
+                    if (active.logStreamProcess) {
+                        active.logStreamProcess.kill('SIGTERM');
+                        console.log(`Stopped log stream for ${repoName}`);
+                    }
+                    if (active.containerName) {
+                        try {
+                            await execPromise(`docker stop ${active.containerName}`);
+                             console.log(`Stopped container for ${repoName}`);
+                        } catch (err) {
+                            console.warn(`Could not stop container for ${repoName}: ${err.message}`);
+                        }
                     }
                      if (active.port) releasePort(active.port);
                     delete activeDeployments[deployment.repoUrl];
@@ -3235,12 +3257,14 @@ const cleanup = async () => {
     console.log('Shutting down gracefully...');
 
     Object.values(activeDeployments).forEach(dep => {
-        if (dep.process) {
+        if (dep.logStreamProcess) {
+            dep.logStreamProcess.kill('SIGTERM');
+        }
+        if (dep.containerName) {
             try {
-                if (dep.monitorInterval) clearInterval(dep.monitorInterval);
-                process.kill(-dep.process.pid, 'SIGTERM'); // FIX: Kill the entire process group
+                 exec(`docker stop ${dep.containerName}`);
             } catch (e) {
-                console.error('Error terminating process during cleanup:', e);
+                console.error('Error stopping container during cleanup:', e);
             }
         }
     });
@@ -3299,6 +3323,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
