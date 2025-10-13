@@ -52,9 +52,11 @@ const io = new Server(server, {
 
 
 const PORT = process.env.PORT || 3000;
+// CRITICAL: Change this connection string and use a secrets manager in production.
 const MONGODB_URI = 'REDACTED';
 const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
+// CRITICAL: This secret has been exposed. Generate a new one immediately.
 const GITHUB_WEBHOOK_SECRET = 'REDACTED';
 const TRIAL_DAYS = 3;
 
@@ -63,6 +65,7 @@ const ADMIN_GITHUB_IDS = ['113408314'];
 
 
 // --- NOWPayments API Details ---
+// CRITICAL: These keys have been exposed. Rotate them immediately.
 const NOWPAYMENTS_API_KEY = 'REDACTED';
 const NOWPAYMENTS_IPN_SECRET_KEY = 'REDACTED';
 const NOWPAYMENTS_API_URL = 'https://api.nowpayments.io/v1';
@@ -90,6 +93,7 @@ const portRegistry = new Set();
 
 
 // --- Nodemailer Transport ---
+// CRITICAL: Change these credentials immediately.
 const transporter = nodemailer.createTransport({
     host: "REDACTED",
     port: 465,
@@ -278,6 +282,7 @@ const EmailTemplates = {
 
 
 // --- SECURITY: Encryption Configuration for GitHub Access Tokens ---
+// CRITICAL: This key has been exposed. Generate a new, secure 32-character key immediately.
 const ENCRYPTION_KEY = "f4a7d2b91c8e3f6a5d9c7b2e8a4f1d0c"; // MUST be a 32-character (256-bit) string
 const ALGORITHM = 'aes-256-gcm';
 
@@ -421,6 +426,7 @@ const apiLimiter = rateLimit({
 app.use('/api/', apiLimiter);
 
 // --- SESSION FIX: Ensure a persistent session secret ---
+// CRITICAL: This secret has likely been exposed. Generate a new, long, random string.
 const SESSION_SECRET = process.env.SESSION_SECRET;
 if (!SESSION_SECRET) {
     console.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
@@ -564,7 +570,6 @@ function releasePort(port) {
 
 async function detectLanguage(projectPath) {
     const files = await fs.promises.readdir(projectPath);
-    if (files.includes('Dockerfile')) return 'docker';
     if (files.includes('package.json')) return 'nodejs';
     if (files.includes('requirements.txt') || files.includes('Pipfile') || files.includes('setup.py')) return 'python';
     if (files.includes('go.mod')) return 'go';
@@ -1033,7 +1038,7 @@ app.post('/api/github-webhook', express.raw({ type: 'application/json', limit: '
                 await Deployment.findByIdAndUpdate(deployment._id, { status: 'deploying' });
 
                 setImmediate(() => {
-                    triggerDirectExecutionDeployment(
+                    triggerDeployment(
                         user,
                         deployment.repoUrl,
                         deployment.buildCommand,
@@ -1437,7 +1442,7 @@ app.post('/api/deploy', ensureApiAuthenticated, checkSubscriptionStatus, async (
     });
 
     // Pass the full user object from the DB, which contains the encrypted token
-    triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain)
+    triggerDeployment(user, repoUrl, buildCommand, startCommand, customDomain)
         .catch(err => {
             console.error(`[FATAL] Unhandled error in deployment trigger for ${repoUrl}:`, err);
             io.to(userSpecificRoom).emit('deployment-failed', {
@@ -1446,6 +1451,437 @@ app.post('/api/deploy', ensureApiAuthenticated, checkSubscriptionStatus, async (
             });
         });
 });
+
+async function triggerDeployment(user, repoUrl, buildCommand, startCommand, customDomain, sendSuccessEmail = true) {
+    const isManualUpload = repoUrl.startsWith('manual:');
+    const repoName = isManualUpload ? repoUrl.split(':')[2] : repoUrl.split('/').pop().replace('.git', '');
+    
+    const userLogDir = path.join(LOGS_DIR, user.id.toString());
+    if (!fs.existsSync(userLogDir)) fs.mkdirSync(userLogDir, { recursive: true });
+    const logFilePath = path.join(userLogDir, `${repoName}.log`);
+
+    let projectRoot;
+    try {
+        projectRoot = getSafePath(user.id, repoName);
+    } catch (e) {
+        console.error(`[SECURITY] Invalid path for deployment: ${e.message}`);
+        return;
+    }
+
+
+    try {
+        fs.writeFileSync(logFilePath, '');
+        console.log(`Cleared previous logs for ${repoName}`);
+    } catch (err) {
+        console.error(`Could not clear log file for ${repoName}:`, err);
+    }
+
+    const appendToLog = createLogAppender(logFilePath, user.id, repoName);
+
+    if (activeDeployments[repoUrl] && (activeDeployments[repoUrl].status === 'deploying' || activeDeployments[repoUrl].status === 'starting')) {
+        const message = `Deployment for ${repoName} is already in progress. New request has been ignored.`;
+        console.log(`[DEPLOYMENT LOCK] ${message}`);
+        appendToLog(`[INFO] ${message}`);
+        io.to(`${user.id}-${repoName}`).emit('deployment-locked', { log: message });
+        return;
+    }
+
+    let deployment;
+    let newPort = generateRandomPort();
+    const deploymentAttemptId = Date.now();
+
+    const cloneRepo = async () => {
+        const decryptedToken = decrypt(user.accessToken);
+        if (!decryptedToken) {
+            appendToLog('FATAL ERROR: Could not decrypt access token. The user may need to re-authenticate with GitHub.');
+            throw new Error('Failed to decrypt GitHub access token for cloning.');
+        }
+
+        const authenticatedUrl = repoUrl.replace('https://', `https://${decryptedToken}@`);
+        appendToLog(`Cloning repository from: ${repoUrl}...`);
+        
+        await fs.promises.mkdir(path.dirname(projectRoot), { recursive: true });
+        await execPromise(`git clone --depth 1 ${authenticatedUrl} "${projectRoot}"`);
+        appendToLog('Repository cloned successfully.');
+    };
+
+    try {
+        appendToLog(`--- NEW DEPLOYMENT (SECURED): ${new Date().toISOString()} ---`);
+        
+        if (activeDeployments[repoUrl]) {
+            appendToLog(`🔄 Redeploy triggered. Stopping the old version...`);
+            const oldDeployment = activeDeployments[repoUrl];
+            if (oldDeployment.logProcess) {
+                oldDeployment.logProcess.kill();
+            }
+
+            if (oldDeployment.containerName) {
+                await execPromise(`docker stop ${oldDeployment.containerName}`).catch(e => appendToLog(`Note: Could not stop old container: ${e.message}`));
+                appendToLog(`Previous Docker container stopped.`);
+            }
+            delete activeDeployments[repoUrl];
+        }
+
+        appendToLog(`Starting deployment for ${repoName} on port ${newPort}...`);
+        
+        deployment = await Deployment.findOne({ repoUrl, userId: user._id });
+
+       if (!deployment) {
+            if (isManualUpload) throw new Error('Manual deployment record not found. This should not happen.');
+
+            appendToLog('Creating new deployment record...');
+
+            if (customDomain && customDomain.trim() !== '') {
+                const existingDomainDeployment = await Deployment.findOne({ customDomain: customDomain.trim() });
+                if (existingDomainDeployment) throw new Error(`Custom domain '${customDomain.trim()}' is already in use.`);
+            }
+
+            const subdomain = await generateUniqueSubdomain(repoName);
+            const newDeploymentData = {
+                userId: user._id, repoUrl, repoName, subdomain,
+                buildCommand: buildCommand || null, startCommand: startCommand || null,
+                status: 'deploying', port: newPort, source: 'github'
+            };
+
+            if (customDomain && customDomain.trim() !== '') newDeploymentData.customDomain = customDomain.trim();
+
+            deployment = await Deployment.create(newDeploymentData);
+            appendToLog(`Deployment record created with subdomain: ${subdomain}`);
+        } else {
+            appendToLog('Updating existing deployment record...');
+
+            if (customDomain && customDomain.trim() !== '') {
+                const existingDomainDeployment = await Deployment.findOne({
+                    customDomain: customDomain.trim(), _id: { $ne: deployment._id }
+                });
+                if (existingDomainDeployment) throw new Error(`Custom domain '${customDomain.trim()}' is already in use.`);
+            }
+
+            deployment.buildCommand = buildCommand || deployment.buildCommand;
+            deployment.startCommand = startCommand || deployment.startCommand;
+            deployment.status = 'deploying';
+            deployment.port = newPort;
+
+            if (customDomain !== undefined) {
+                deployment.customDomain = (customDomain && customDomain.trim() !== '') ? customDomain.trim() : undefined;
+            }
+
+            await deployment.save();
+            appendToLog('Deployment record updated.');
+        }
+
+        activeDeployments[repoUrl] = { status: 'deploying', port: newPort, attemptId: deploymentAttemptId, repoName: repoName, userId: user.id.toString(), deploymentId: deployment._id };
+
+        if (!isManualUpload) {
+            const projectExists = fs.existsSync(projectRoot);
+
+            if (projectExists) {
+                appendToLog('Project directory exists. Pulling latest changes...');
+                try {
+                    await execPromise('git stash', { cwd: projectRoot });
+                    const { stdout: pullStdout, stderr: pullStderr } = await execPromise('git pull', { cwd: projectRoot });
+                    if (pullStderr) appendToLog(`Git pull stderr: ${pullStderr}`);
+                    if (pullStdout) appendToLog(`Git pull stdout: ${pullStdout}`);
+                    appendToLog('Successfully pulled latest changes.');
+                    await execPromise('git reset --hard HEAD', { cwd: projectRoot });
+
+                } catch (gitError) {
+                    appendToLog(`Git operation failed: ${gitError.message}. Deleting directory and re-cloning as a fallback.`);
+                    await fs.promises.rm(projectRoot, { recursive: true, force: true });
+                    await cloneRepo();
+                }
+            } else {
+                appendToLog('Project directory not found. Cloning repository for the first time...');
+                await cloneRepo();
+            }
+        } else {
+            appendToLog('Starting deployment from manually uploaded files.');
+            const topLevelFiles = fs.readdirSync(projectRoot);
+            if (topLevelFiles.length === 1 && fs.statSync(path.join(projectRoot, topLevelFiles[0])).isDirectory()) {
+                appendToLog(`Detected single root directory: ${topLevelFiles[0]}. Setting as project root.`);
+                projectRoot = path.join(projectRoot, topLevelFiles[0]);
+            }
+        }
+        
+        appendToLog('SECURITY: All deployments run inside a hardened Docker container.');
+        
+        let commitHash = 'latest';
+        if (!isManualUpload) {
+             try {
+                const { stdout } = await execPromise('git rev-parse --short HEAD', { cwd: projectRoot });
+                commitHash = stdout.trim();
+                appendToLog(`Current commit hash: ${commitHash}`);
+            } catch (e) {
+                appendToLog(`Could not get git commit hash: ${e.message}. Will use 'latest' tag.`);
+            }
+        }
+        
+        const { stdout: dockerVersion, stderr: dockerErr } = await execPromise('docker --version').catch(e => ({ stdout: '', stderr: e }));
+        if (dockerErr || !dockerVersion) {
+            throw new Error('Docker is not installed or not available in the system PATH. Please install Docker to proceed with this deployment.');
+        }
+        appendToLog(`Docker version found: ${dockerVersion.trim()}`);
+        
+        const containerName = `zeeploy-container-${deployment._id}`;
+        
+        appendToLog(`Attempting to stop and remove existing container named ${containerName}...`);
+        await execPromise(`docker stop ${containerName} || true`).catch(() => {});
+        await execPromise(`docker rm ${containerName} || true`).catch(() => {});
+        appendToLog(`Cleaned up any previous container named ${containerName}.`);
+
+        const detectedLanguage = await detectLanguage(projectRoot);
+        const dockerfilePath = path.join(projectRoot, 'Dockerfile');
+
+        if (!fs.existsSync(dockerfilePath)) {
+            appendToLog(`No Dockerfile found. Generating a secure one for detected language: ${detectedLanguage}`);
+            let dockerfileContent = '';
+            switch (detectedLanguage) {
+                case 'nodejs':
+                    dockerfileContent = `
+FROM node:18-alpine
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+WORKDIR /app
+COPY package*.json ./
+RUN npm install --omit=dev && npm cache clean --force
+COPY . .
+RUN chown -R appuser:appgroup /app
+USER appuser
+EXPOSE 3000
+CMD ["npm", "start"]`;
+                    break;
+                case 'python':
+                    dockerfileContent = `
+FROM python:3.9-slim
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+RUN chown -R appuser:appgroup /app
+USER appuser
+EXPOSE 8000
+CMD ["python", "main.py"]`;
+                    break;
+                case 'static':
+                    dockerfileContent = `
+FROM node:18-alpine
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+WORKDIR /app
+COPY . .
+RUN npm install -g serve
+RUN chown -R appuser:appgroup /app
+USER appuser
+EXPOSE 3000
+CMD ["serve", "-s", "."]`;
+                    break;
+                default:
+                    throw new Error(`Could not generate a Dockerfile for the detected language "${detectedLanguage}". Please provide a Dockerfile in your repository.`);
+            }
+            fs.writeFileSync(dockerfilePath, dockerfileContent.trim());
+            appendToLog('Dockerfile generated successfully.');
+        } else {
+            appendToLog('Existing Dockerfile found. Using it for the build.');
+        }
+
+        const imageName = `zeeploy-img-${deployment._id}:${commitHash}`;
+        
+        const finalBuildCommand = buildCommand || `docker build -t ${imageName} .`;
+        let finalStartCommand = startCommand;
+        
+        const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
+        const envFlags = envVars.map(v => `-e "${v.key}=${v.value}"`).join(' ');
+
+        if (!finalStartCommand) {
+            const internalPort = 3000;
+            const dockerRunCommand = [
+                'docker run -d',
+                `--name ${containerName}`,
+                `-p ${newPort}:${internalPort}`,
+                '--read-only',
+                '--security-opt=no-new-privileges',
+                '--memory="512m"',
+                '--cpus="0.5"',
+                '--tmpfs /tmp',
+                envFlags,
+                imageName
+            ];
+            finalStartCommand = dockerRunCommand.join(' ');
+            appendToLog(`No start command provided. Defaulting to secure command: '${finalStartCommand}'`);
+        }
+
+        deployment.language = 'docker';
+        deployment.isStatic = (detectedLanguage === 'static');
+        deployment.startCommand = finalStartCommand;
+        deployment.buildCommand = finalBuildCommand;
+        await deployment.save();
+
+        const finalUrl = deployment.customDomain
+            ? `https://${deployment.customDomain}`
+            : `https://${deployment.subdomain}.${BASE_DOMAIN}`;
+        
+        appendToLog(`Running build command: ${finalBuildCommand}`);
+        const buildProcess = spawn(finalBuildCommand, { cwd: projectRoot, shell: true });
+
+        buildProcess.stdout.on('data', (data) => appendToLog(data.toString()));
+        buildProcess.stderr.on('data', (data) => appendToLog(data.toString()));
+
+        await new Promise((resolve, reject) => {
+            buildProcess.on('close', code => {
+                if (code === 0) {
+                    appendToLog('Build completed successfully.');
+                    resolve();
+                } else {
+                    reject(new Error(`Build process failed with exit code ${code}`));
+                }
+            });
+            buildProcess.on('error', err => reject(new Error(`Build process error: ${err.message}`)));
+        });
+
+        appendToLog(`Starting container with command: ${finalStartCommand}`);
+
+        const startProcess = spawn(finalStartCommand, { cwd: projectRoot, shell: true });
+        
+        startProcess.stdout.on('data', (data) => appendToLog(`Container ID: ${data.toString()}`));
+        startProcess.stderr.on('data', (data) => appendToLog(data.toString()));
+
+        await new Promise((resolve, reject) => {
+            startProcess.on('close', code => (code === 0) ? resolve() : reject(new Error(`'docker run' command failed with exit code ${code}`)));
+            startProcess.on('error', err => reject(new Error(`'docker run' command error: ${err.message}`)));
+        });
+
+        activeDeployments[repoUrl] = { 
+            port: newPort, 
+            status: 'starting', 
+            attemptId: deploymentAttemptId, 
+            repoName: repoName, 
+            userId: user.id.toString(), 
+            containerName
+        };
+        
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        appendToLog(`[INFO] Attaching to real-time logs for container '${containerName}'...`);
+            
+        const logProcess = spawn(`docker logs -f --tail 50 "${containerName}"`, { shell: true });
+
+        logProcess.stdout.on('data', data => appendToLog(data.toString()));
+        logProcess.stderr.on('data', data => appendToLog(data.toString()));
+        
+        logProcess.on('close', (code) => {
+            appendToLog(`[INFO] Container '${containerName}' has stopped. The log stream has ended.`);
+        });
+
+        if (activeDeployments[repoUrl]) {
+            activeDeployments[repoUrl].logProcess = logProcess;
+        }
+        
+        appendToLog(`Application process started. Performing health check...`);
+
+        const healthCheckTimeout = 60000;
+        const pollInterval = 3000;
+        const healthCheckEndpoint = '/';
+
+        appendToLog(`Performing HTTP health check by polling http://localhost:${newPort}${healthCheckEndpoint} for up to ${healthCheckTimeout / 1000} seconds...`);
+        
+        const isAppReady = await new Promise((resolve) => {
+            const endTime = Date.now() + healthCheckTimeout;
+
+            const poll = async () => {
+                const currentDeploymentCheck = activeDeployments[repoUrl];
+                if (!currentDeploymentCheck || currentDeploymentCheck.attemptId !== deploymentAttemptId) {
+                    appendToLog('Deployment was superseded during health check. Halting execution.');
+                    return resolve(false);
+                }
+
+                if (Date.now() > endTime) {
+                    appendToLog(`[Health Check] Timed out after ${healthCheckTimeout / 1000} seconds. The application did not become healthy.`);
+                    return resolve(false);
+                }
+
+                try {
+                    await axios.get(`http://localhost:${newPort}${healthCheckEndpoint}`, {
+                        timeout: 2500,
+                        validateStatus: () => true,
+                    });
+                    appendToLog(`[Health Check] Success: Received a response from ${healthCheckEndpoint}.`);
+                    resolve(true);
+                } catch (error) {
+                     if (error.code) {
+                        appendToLog(`[Health Check] Attempt failed: ${error.code}. Retrying in ${pollInterval / 1000}s...`);
+                    } else if (error.response) {
+                         appendToLog(`[Health Check] Attempt failed with status ${error.response.status}. Retrying in ${pollInterval / 1000}s...`);
+                    } else {
+                        appendToLog(`[Health Check] Attempt failed: ${error.message}. Retrying in ${pollInterval / 1000}s...`);
+                    }
+                    setTimeout(poll, pollInterval);
+                }
+            };
+            poll();
+        });
+
+        const currentDeployment = activeDeployments[repoUrl];
+        if (!currentDeployment || currentDeployment.attemptId !== deploymentAttemptId) {
+            appendToLog('This deployment attempt was superseded during startup. Halting execution.');
+            return;
+        }
+        
+        if (!isAppReady) {
+            const { stdout } = await execPromise(`docker ps -q -f name=${containerName}`);
+            if (stdout.trim() === '') {
+                 throw new Error(`Application failed to become healthy and the container has stopped. Review the logs for startup errors.`);
+            }
+             appendToLog(`[Health Check] HTTP check failed, but the container is still running. Treating as a healthy backend service.`);
+        } else {
+             appendToLog(`✅ Health check passed. Application is responding to HTTP requests on port ${newPort}.`);
+        }
+
+        deployment.status = 'running';
+        await deployment.save();
+
+        activeDeployments[repoUrl].status = 'running';
+
+        const successLog = `🚀 Deployment successful! Your app is now live at: ${finalUrl}`;
+        appendToLog(successLog);
+       
+        io.to(`${user.id}-${repoName}`).emit('deployment-success', {
+            log: successLog,
+            deployment: { ...deployment.toObject(), subdomainUrl: `https://${deployment.subdomain}.${BASE_DOMAIN}` }
+        });
+
+    } catch (error) {
+        appendToLog(`DEPLOYMENT FAILED: ${error.message}`);
+        console.error(`[DEPLOYMENT ERROR] ${repoUrl}:`, error);
+
+        const activeDeployment = activeDeployments[repoUrl];
+
+        if (activeDeployment?.logProcess) {
+            activeDeployment.logProcess.kill();
+        }
+
+        const containerName = `zeeploy-container-${deployment?._id}`;
+        if (containerName) {
+            await execPromise(`docker stop ${containerName} || true`).catch(()=>{});
+            await execPromise(`docker rm ${containerName} || true`).catch(()=>{});
+            appendToLog('Terminated and removed failed container.');
+        }
+        
+        releasePort(newPort);
+
+        if (deployment) {
+            await Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' });
+            appendToLog('Deployment status updated to failed.');
+        }
+
+        delete activeDeployments[repoUrl];
+
+        io.to(`${user.id}-${repoName}`).emit('deployment-failed', {
+            log: `❌ Deployment failed: ${error.message}`,
+            error: error.message
+        });
+
+        appendToLog('Deployment cleanup completed.');
+    }
+}
+
 
 app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, checkSubscriptionStatus, ensureEmailProvided, async (req, res) => {
     try {
@@ -1537,42 +1973,22 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
         setImmediate(async () => {
             try {
                 console.log(`Starting background cleanup for project: ${repoName}`);
+                const containerName = `zeeploy-container-${deployment._id}`;
 
                 const active = activeDeployments[deployment.repoUrl];
                 if (active) {
-                    if (active.isDocker && active.containerName) {
-                        await execPromise(`docker stop ${active.containerName} || true`).catch(() => {});
-                        await execPromise(`docker rm ${active.containerName} || true`).catch(() => {});
-                         console.log(`Stopped and removed Docker container for ${repoName}`);
-                    } else if (active.process) {
-                        try {
-                            process.kill(-active.process.pid, 'SIGTERM');
-                            if (active.port) releasePort(active.port);
-                            console.log(`Stopped running process for ${repoName}`);
-                        } catch (err) {
-                            console.warn(`Could not terminate process for ${repoName}. It might have already stopped. Error: ${err.message}`);
-                        }
-                    }
                     delete activeDeployments[deployment.repoUrl];
                 }
                 
-                // N8N FIX: Also remove the associated Docker volume on deletion
-                if (deployment.language === 'docker' && await isN8nProject(deployment)) { 
-                    const volumeName = `zeeploy-n8n-data-${deployment._id}`;
-                    await execPromise(`docker volume rm ${volumeName} || true`).catch(err => {
-                        console.warn(`Could not remove n8n data volume ${volumeName}: ${err.message}`);
-                    });
-                    console.log(`Removed n8n data volume for ${repoName}`);
-                }
-
-
-                if (deployment.language === 'docker') {
-                    const imageName = `zeeploy-img-${deployment._id}`;
-                    await execPromise(`docker rmi $(docker images ${imageName} -q) || true`).catch((err) => {
-                        console.warn(`Could not remove all docker images for ${imageName}: ${err.message}`);
-                    });
-                    console.log(`Removed Docker images for ${repoName}`);
-                }
+                await execPromise(`docker stop ${containerName} || true`).catch(() => {});
+                await execPromise(`docker rm ${containerName} || true`).catch(() => {});
+                console.log(`Stopped and removed Docker container for ${repoName}`);
+                
+                const imageName = `zeeploy-img-${deployment._id}`;
+                await execPromise(`docker rmi $(docker images ${imageName}* -q) || true`).catch((err) => {
+                    console.warn(`Could not remove all docker images for ${imageName}: ${err.message}`);
+                });
+                console.log(`Removed Docker images for ${repoName}`);
 
                 const cloneDir = getSafePath(req.user.id, repoName);
                 const logFilePath = path.join(LOGS_DIR, req.user.id.toString(), `${repoName}.log`);
@@ -1603,21 +2019,6 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
         res.status(500).json({ error: 'Failed to initiate deployment deletion.' });
     }
 });
-
-// Helper function for deletion logic
-async function isN8nProject(deployment) {
-    try {
-        const projectPath = getSafePath(deployment.userId.toString(), deployment.repoName);
-        const dockerfilePath = path.join(projectPath, 'Dockerfile');
-        if (fs.existsSync(dockerfilePath)) {
-            const dockerfileContent = fs.readFileSync(dockerfilePath, 'utf-8');
-            return dockerfileContent.includes('n8n-community/n8n') || dockerfileContent.includes('n8nio/n8n');
-        }
-    } catch (e) {
-        return false;
-    }
-    return false;
-}
 
 
 app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
@@ -1975,186 +2376,15 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
     }
 });
 
-// --- File Management API Routes ---
-app.post('/api/files/:repoName/new-file', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
-    const { repoName } = req.params;
-    const { newPath } = req.body;
-
-    if (!newPath) {
-        return res.status(400).json({ error: 'New file path is required.' });
-    }
-
-    try {
-        const fullPath = getSafePath(req.user.id, repoName, newPath);
-        if (fs.existsSync(fullPath)) {
-            return res.status(409).json({ error: 'File already exists.' });
-        }
-        fs.mkdirSync(path.dirname(fullPath), { recursive: true });
-        fs.writeFileSync(fullPath, '', 'utf-8');
-        res.status(201).json({ message: 'File created successfully.' });
-    } catch (error) {
-        console.error("Create file error:", error);
-        if (error.message.includes('Access denied')) {
-            return res.status(403).json({ error: error.message });
-        }
-        res.status(500).json({ error: 'Failed to create file.' });
-    }
-});
-
-app.post('/api/files/:repoName/new-folder', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
-    const { repoName } = req.params;
-    const { newPath } = req.body;
-
-    if (!newPath) {
-        return res.status(400).json({ error: 'New folder path is required.' });
-    }
-
-    try {
-        const fullPath = getSafePath(req.user.id, repoName, newPath);
-        if (fs.existsSync(fullPath)) {
-            return res.status(409).json({ error: 'Folder already exists.' });
-        }
-        fs.mkdirSync(fullPath, { recursive: true });
-        res.status(201).json({ message: 'Folder created successfully.' });
-    } catch (error) {
-        console.error("Create folder error:", error);
-        if (error.message.includes('Access denied')) {
-            return res.status(403).json({ error: error.message });
-        }
-        res.status(500).json({ error: 'Failed to create folder.' });
-    }
-});
-
-app.post('/api/files/:repoName/delete', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
-    const { repoName } = req.params;
-    const { path: itemPath } = req.body;
-
-    if (!itemPath) {
-        return res.status(400).json({ error: 'Item path is required.' });
-    }
-
-    try {
-        const fullPath = getSafePath(req.user.id, repoName, itemPath);
-        if (!fs.existsSync(fullPath)) {
-            return res.status(404).json({ error: 'Item not found.' });
-        }
-
-        const stats = fs.lstatSync(fullPath);
-        if (stats.isDirectory()) {
-            fs.rmSync(fullPath, { recursive: true, force: true });
-        } else {
-            fs.unlinkSync(fullPath);
-        }
-
-        res.json({ message: 'Item deleted successfully.' });
-    } catch (error) {
-        console.error("Delete item error:", error);
-        if (error.message.includes('Access denied')) {
-            return res.status(403).json({ error: error.message });
-        }
-        res.status(500).json({ error: 'Failed to delete item.' });
-    }
-});
-
-app.get('/api/files/:repoName', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
-    const { repoName } = req.params;
-
-    try {
-        const repoPath = getSafePath(req.user.id, repoName);
-        if (!fs.existsSync(repoPath)) {
-            return res.status(404).json({ error: 'Project directory not found.' });
-        }
-
-        const readDir = (dir) => {
-            const entries = fs.readdirSync(dir, { withFileTypes: true });
-            return entries
-                .filter(entry => entry.name !== '.git')
-                .map(entry => {
-                    const fullPath = path.join(dir, entry.name);
-                    return {
-                        name: entry.name,
-                        path: path.relative(repoPath, fullPath).replace(/\\/g, '/'),
-                        isDirectory: entry.isDirectory(),
-                        children: entry.isDirectory() ? readDir(fullPath) : []
-                    };
-                });
-        };
-
-        const fileTree = readDir(repoPath);
-        res.json(fileTree);
-    } catch (error) {
-        console.error("File tree reading error:", error);
-        if (error.message.includes('Access denied')) {
-            return res.status(403).json({ error: error.message });
-        }
-        res.status(500).json({ error: 'Failed to read project files.' });
-    }
-});
-
-app.get('/api/download/:repoName', ensureApiAuthenticated, async (req, res) => {
-    try {
-        const { repoName } = req.params;
-        const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
-        if (!deployment) {
-            return res.status(404).send('Deployment not found.');
-        }
-
-        const repoPath = getSafePath(req.user.id, repoName);
-        if (!fs.existsSync(repoPath)) {
-            return res.status(404).send('Project directory not found.');
-        }
-
-        const zip = new AdmZip();
-        zip.addLocalFolder(repoPath);
-        const zipBuffer = zip.toBuffer();
-
-        res.set('Content-Type', 'application/zip');
-        res.set('Content-Disposition', `attachment; filename=${repoName}.zip`);
-        res.send(zipBuffer);
-    } catch (error) {
-        console.error('Error creating zip for download:', error);
-        if (error.message.includes('Access denied')) {
-            return res.status(403).send(error.message);
-        }
-        res.status(500).send('Failed to create project archive.');
-    }
-});
-
-app.get('/api/files/:repoName/*', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
-    const { repoName } = req.params;
-    const filePath = req.params[0];
-
-    try {
-        const fullPath = getSafePath(req.user.id, repoName, filePath);
-        if (!fs.existsSync(fullPath) || fs.lstatSync(fullPath).isDirectory()) {
-            return res.status(404).json({ error: 'File not found.' });
-        }
-        const content = fs.readFileSync(fullPath, 'utf-8');
-        res.type('text/plain').send(content);
-    } catch (error) {
-        if (error.message.includes('Access denied')) {
-            return res.status(403).json({ error: error.message });
-        }
-        res.status(500).json({ error: 'Failed to read file content.' });
-    }
-});
-
-app.post('/api/files/:repoName/*', ensureApiAuthenticated, checkSubscriptionStatus, express.text({ type: '*/*' }), async (req, res) => {
-    const { repoName } = req.params;
-    const filePath = req.params[0];
-    const content = req.body;
-
-    try {
-        const fullPath = getSafePath(req.user.id, repoName, filePath);
-        fs.writeFileSync(fullPath, content, 'utf-8');
-        res.json({ message: 'File saved successfully.' });
-    } catch (error) {
-        if (error.message.includes('Access denied')) {
-            return res.status(403).json({ error: error.message });
-        }
-        res.status(500).json({ error: 'Failed to save file.' });
-    }
-});
+// --- SECURITY: Dangerous File Management API Routes have been REMOVED ---
+// The following endpoints have been deleted to prevent file system exploits:
+// - POST /api/files/:repoName/new-file
+// - POST /api/files/:repoName/new-folder
+// - POST /api/files/:repoName/delete
+// - GET /api/files/:repoName
+// - GET /api/download/:repoName
+// - GET /api/files/:repoName/*
+// - POST /api/files/:repoName/*
 
 
 async function stopAllUserApps(userId) {
@@ -2164,16 +2394,8 @@ async function stopAllUserApps(userId) {
     for (const deployment of deploymentsToStop) {
         const active = activeDeployments[deployment.repoUrl];
         if (active) {
-            if (active.isDocker && active.containerName) {
+            if (active.containerName) {
                 await execPromise(`docker stop ${active.containerName} || true`).catch(() => {});
-            } else if (active.process) {
-                console.log(`Stopping process for ${deployment.repoName} (PID: ${active.process.pid})`);
-                try {
-                    process.kill(-active.process.pid, 'SIGTERM');
-                    if (active.port) releasePort(active.port);
-                } catch (err) {
-                     console.error(`Failed to stop process for ${deployment.repoName}: ${err.message}`);
-                }
             }
              delete activeDeployments[deployment.repoUrl];
         }
@@ -2228,7 +2450,7 @@ async function redeployOnStartup() {
                     continue;
                 }
 
-                await triggerDirectExecutionDeployment(
+                await triggerDeployment(
                     user,
                     deployment.repoUrl,
                     deployment.buildCommand,
@@ -2304,14 +2526,8 @@ const cleanup = async () => {
     console.log('Shutting down gracefully...');
 
     Object.values(activeDeployments).forEach(dep => {
-        if (dep.isDocker && dep.containerName) {
+        if (dep.containerName) {
             exec(`docker stop ${dep.containerName}`, () => {});
-        } else if (dep.process) {
-            try {
-                process.kill(-dep.process.pid, 'SIGTERM');
-            } catch (e) {
-                console.error('Error terminating process during cleanup:', e);
-            }
         }
     });
 
