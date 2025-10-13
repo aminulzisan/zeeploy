@@ -38,7 +38,7 @@ const server = http.createServer(app);
 // We assign a unique path to the platform's internal Socket.IO server.
 // This prevents it from conflicting with the default '/socket.io/' path
 // used by the applications your users deploy.
-const io = new new Server(server, {
+const io = new Server(server, {
     path: "/platform-socket/", // Use a dedicated path for the platform's dashboard communication
     cors: {
         origin: "*",
@@ -2869,4 +2869,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
