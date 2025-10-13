@@ -12,7 +12,7 @@
     <link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com"></script> <!-- NOTE: For production, you should buildd and purge your CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet">
@@ -20,31 +20,12 @@
     
     <!-- Custom Styles -->
     <style>
-        :root {
-            --background: #0A0A0A;
-            --surface-1: rgba(255, 255, 255, 0.03);
-            --surface-2: rgba(255, 255, 255, 0.05);
-            --border: rgba(255, 255, 255, 0.1);
-            --primary: #9333ea; /* Purple 600 */
-            --primary-hover: #a855f7; /* Purple 500 */
-            --gradient-from: #a855f7; /* Purple 500 */
-            --gradient-to: #f43f5e; /* Rose 500 */
-            --text-primary: #E2E8F0;
-            --text-secondary: #9ca3af; /* Slate 400 */
-            --danger: #ef4444; /* Red 500 */
-            --success: #22c55e; /* Green 500 */
-            --warning: #f59e0b; /* Amber 500 */
-            --info: #3b82f6; /* Blue 500 */
-        }
-
         body {
             font-family: 'Montserrat', sans-serif;
-            background-color: var(--background);
-            color: var(--text-primary);
-            -webkit-font-smoothing: antialiased;
-            -moz-osx-font-smoothing: grayscale;
+            background-color: #0A0A0A;
+            color: #E2E8F0;
         }
-        
+
         h1, h2, h3, h4, h5, h6 {
             font-family: 'Prompt', sans-serif;
         }
@@ -56,96 +37,72 @@
             background: radial-gradient(circle, rgba(167, 139, 250, 0.15) 0%, rgba(167, 139, 250, 0) 70%);
             z-index: -1;
             pointer-events: none;
-            transition: opacity 0.5s ease;
         }
 
         .theme-card {
-            background: var(--surface-1);
-            border: 1px solid var(--border);
-            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-            transform: translateZ(0); /* Promotes to its own layer for smoother animations */
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
         }
         .theme-card:hover {
-            background: var(--surface-2);
-            border-color: var(--primary);
-            transform: translateY(-4px) translateZ(0);
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.2);
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(167, 139, 250, 0.5);
+            transform: translateY(-5px);
         }
         
-        .btn {
-            transition: all 0.2s ease-in-out;
-            border-radius: 0.5rem;
-            font-weight: 600;
-            padding: 0.75rem 1.25rem;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.5rem;
-            transform: translateZ(0);
-        }
-        .btn:focus-visible {
-            outline: none;
-            box-shadow: 0 0 0 3px var(--surface-1), 0 0 0 5px var(--primary);
-        }
-
         .btn-primary {
-            background: linear-gradient(90deg, var(--gradient-from), var(--gradient-to));
-            color: white;
+            background: linear-gradient(90deg, #8B5CF6, #EC4899);
+            transition: all 0.3s ease;
         }
         .btn-primary:hover {
+            box-shadow: 0 0 20px rgba(139, 92, 246, 0.5);
             transform: translateY(-2px);
-            box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
         }
-
         .btn-secondary {
-            background-color: var(--surface-2);
-            border: 1px solid var(--border);
-            color: var(--text-primary);
+            background-color: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: background-color 0.3s ease;
         }
         .btn-secondary:hover {
-             background-color: #30363d;
+             background-color: rgba(255, 255, 255, 0.15);
         }
 
         .gradient-text {
-            background: linear-gradient(90deg, var(--primary), var(--gradient-to));
+            background: linear-gradient(90deg, #A78BFA, #F472B6);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
         
         .input-field { 
-            background: var(--surface-1); 
-            border: 1px solid var(--border); 
-            transition: all 0.2s ease;
-            border-radius: 0.5rem;
-            color: var(--text-primary);
-        }
-        .input-field::placeholder {
-            color: var(--text-secondary);
+            background: rgba(255, 255, 255, 0.05); 
+            border: 1px solid rgba(255, 255, 255, 0.1); 
+            transition: all 0.3s ease; 
         }
         .input-field:focus { 
-            border-color: var(--primary); 
+            border-color: #a78bfa; 
             box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.3);
             background: rgba(255, 255, 255, 0.07);
         }
-        
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
         .fade-in-up {
             opacity: 0;
-            animation: fadeIn 0.5s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+            transform: translateY(20px);
+            animation: fadeIn 0.6s ease-out forwards;
         }
         
-        .status-badge { border: 1px solid; padding: 4px 10px; border-radius: 9999px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 500; }
-        .status-running { background: rgba(52, 211, 153, 0.1); color: var(--success); border-color: rgba(52, 211, 153, 0.2); }
-        .status-paused { background: rgba(251, 191, 36, 0.1); color: var(--warning); border-color: rgba(251, 191, 36, 0.2); }
-        .status-failed { background: rgba(248, 81, 73, 0.1); color: var(--danger); border-color: rgba(248, 81, 73, 0.2); }
-        .status-deploying { background: rgba(96, 165, 250, 0.1); color: var(--info); border-color: rgba(96, 165, 250, 0.2); }
+        .status-badge { border: 1px solid; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.25rem;}
+        .status-running { background: rgba(74, 222, 128, 0.1); color: #4ade80; border-color: rgba(74, 222, 128, 0.2); }
+        .status-paused { background: rgba(250, 204, 21, 0.1); color: #facc15; border-color: rgba(250, 204, 21, 0.2); }
+        .status-failed { background: rgba(248, 113, 113, 0.1); color: #f87171; border-color: rgba(248, 113, 113, 0.2); }
+        .status-deploying { background: rgba(56, 189, 248, 0.1); color: #38bdf8; border-color: rgba(56, 189, 248, 0.2); }
 
         .terminal-effect { 
             background: #01050f; 
-            border: 1px solid var(--border);
+            border: 1px solid rgba(255, 255, 255, 0.1);
             font-family: 'Fira Code', monospace; 
         }
-        .terminal-header { background: var(--surface-1); border-bottom: 1px solid var(--border); }
+        .terminal-header { background: rgba(255, 255, 255, 0.05); }
         .terminal-dot { width: 12px; height: 12px; border-radius: 50%; }
 
         .notification {
@@ -158,39 +115,35 @@
             align-items: center;
             gap: 0.75rem;
             z-index: 100;
-            background: var(--surface-2);
-            border: 1px solid var(--border);
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.1);
             backdrop-filter: blur(10px);
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
-            transform: translateY(calc(100% + 1.5rem));
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            transform: translateY(100px);
             opacity: 0;
-            transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            transition: all 0.3s ease;
         }
         .notification.show { transform: translateY(0); opacity: 1; }
-        .notification.success { color: var(--success); }
-        .notification.error { color: var(--danger); }
-        .notification.warning { color: var(--warning); }
-        .notification.info { color: var(--info); }
+        .notification.success { color: #4ade80; }
+        .notification.error { color: #f87171; }
+        .notification.warning { color: #facc15; }
+        .notification.info { color: #38bdf8; }
 
-        .tabs button {
-            transition: all 0.2s ease-in-out;
-            border-bottom: 2px solid transparent;
-        }
         .tabs button.active {
-            color: var(--primary);
-            border-bottom: 2px solid var(--primary);
+            color: white;
+            border-bottom: 2px solid #A78BFA;
         }
 
         .log-line { padding: 0.2rem 0.5rem; border-left: 3px solid transparent; transition: background-color 0.2s ease; display: flex; }
-        .log-line.info { border-left-color: rgba(96, 165, 250, 0.5); }
-        .log-line.success { border-left-color: rgba(52, 211, 153, 0.5); color: var(--success); }
-        .log-line.warning { border-left-color: rgba(251, 191, 36, 0.5); color: var(--warning); }
-        .log-line.error { border-left-color: rgba(248, 81, 73, 0.5); color: var(--danger); background-color: rgba(248, 81, 73, 0.05);}
+        .log-line.info { border-left-color: rgba(56, 189, 248, 0.5); }
+        .log-line.success { border-left-color: rgba(74, 222, 128, 0.5); color: #4ade80; }
+        .log-line.warning { border-left-color: rgba(250, 204, 21, 0.5); color: #facc15; }
+        .log-line.error { border-left-color: rgba(248, 113, 113, 0.5); color: #f87171; background-color: rgba(248, 113, 113, 0.05);}
         .log-line.deployment { border-left-color: #a78bfa; background-color: rgba(167, 139, 250, 0.1); color: #a78bfa; font-weight: bold; }
         .log-line.redeploy { 
-            border-left-color: #A78BFA;
+            border-left-color: #A78BFA; /* Violet */
             background-color: rgba(167, 139, 250, 0.1); 
-            color: #c4b5fd;
+            color: #c4b5fd; /* Lighter violet */
             font-weight: 500;
         }
         .log-line:hover { background: rgba(255, 255, 255, 0.03); }
@@ -200,8 +153,8 @@
             display: flex;
             align-items: center;
             justify-content: flex-end;
-            gap: 0.75rem;
-            color: var(--text-primary);
+            gap: 0.75rem; /* 12px */
+            color: #cbd5e1; /* slate-300 */
             text-decoration: none;
             transition: color 0.2s ease;
         }
@@ -209,7 +162,7 @@
             color: white;
         }
         .fab-option .icon-bg {
-            width: 48px;
+             width: 48px;
             height: 48px;
             border-radius: 50%;
             display: flex;
@@ -224,6 +177,7 @@
             box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
         }
 
+
         #fab-menu-container.open .fab-options {
             opacity: 1;
             transform: translateY(0);
@@ -232,11 +186,6 @@
 
         #fab-menu-container.open #fab-main-btn svg {
             transform: rotate(-180deg);
-        }
-
-        /* Modal Transitions */
-        .modal-transition {
-            transition: opacity 0.2s ease-in-out, transform 0.2s ease-in-out;
         }
     </style>
 </head>
@@ -251,28 +200,28 @@
         <!-- MODALS -->
         <div id="confirmation-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-6 max-w-md w-full relative z-10 opacity-0 scale-95 modal-transition" id="modal-content">
+            <div class="theme-card rounded-2xl p-6 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="modal-content">
                 <h2 id="modal-title" class="text-2xl font-bold mb-3 text-white">Confirm Action</h2>
                 <p id="modal-message" class="text-slate-300 mb-6"></p>
                 <div class="flex justify-end space-x-3">
-                    <button id="modal-cancel-btn" class="btn btn-secondary">Cancel</button>
-                    <button id="modal-confirm-btn" class="btn btn-primary">Confirm</button>
+                    <button id="modal-cancel-btn" class="btn-secondary text-white px-4 py-2 rounded-lg font-semibold">Cancel</button>
+                    <button id="modal-confirm-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Confirm</button>
                 </div>
             </div>
         </div>
 
         <div id="email-mpt-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 opacity-0 scale-95 modal-transition" id="email-prompt-modal-content">
+            <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="email-prompt-modal-content">
                 <h2 class="text-3xl font-bold mb-3 text-center text-white">One Last Step!</h2>
                 <p class="text-slate-300 mb-6 text-center">Please provide your email address to continue. We'll send you important notifications about your deployments.</p>
                 <form id="email-prompt-form">
                     <div class="mb-4">
                         <label for="email-input" class="sr-only">Email Address</label>
-                        <input type="email" id="email-input" placeholder="you@example.com" required class="input-field w-full px-4 py-3 text-lg text-center">
+                        <input type="email" id="email-input" placeholder="you@example.com" required class="input-field w-full px-4 py-3 rounded-lg text-lg text-center">
                     </div>
                     <p id="email-error-message" class="text-red-400 text-sm text-center mb-4 h-5"></p>
-                    <button type="submit" id="email-submit-btn" class="btn btn-primary w-full text-lg">
+                    <button type="submit" id="email-submit-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">
                         Continue
                     </button>
                 </form>
@@ -281,22 +230,22 @@
 
        <div id="subscription-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-lg w-full relative z-10 opacity-0 scale-95 modal-transition" id="subscription-modal-content">
+            <div class="theme-card rounded-2xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="subscription-modal-content">
                 <h2 class="text-3xl font-bold mb-4 text-center text-white">Upgrade to <span class="gradient-text">Pro</span></h2>
                 <p id="trial-expired-message" class="text-yellow-300 bg-yellow-500/10 p-3 rounded-lg mb-6 text-center hidden">Your 3-day trial has expired. Please upgrade to continue using our services.</p>
                 <p class="text-slate-300 mb-8 text-center">Unlock all features and take your projects to the next level.</p>
                 <ul class="space-y-4 mb-8 text-slate-300">
                     <li class="flex items-start"><i class="fas fa-star text-yellow-400 mr-3 mt-1"></i><span><strong>Everything in Trial, plus:</strong></span></li>
                     <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, PHP, Static</strong></span></li>
-                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Code editor</strong></span></li>
                     <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>5 Projects</strong></span></li>
                     <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Custom Domains</strong></span></li>
                     <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Priority Email Support</span></li>
                 </ul>
                 <div class="text-center mb-6"><span class="text-4xl font-bold">$3</span><span class="text-slate-400">/ month</span></div>
                 <div class="flex flex-col items-center space-y-4">
-                    <button id="subscribe-now-btn" class="btn btn-primary w-full text-lg">Subscribe Now</button>
-                    <a href="https://t.me/aminulzisan" target="_blank" class="btn btn-secondary w-full text-lg text-center">Upgrade Manually</a>
+                    <button id="subscribe-now-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">Subscribe Now</button>
+                    <!-- ADDED MANUAL UPGRADE BUTTON -->
+                    <a href="https://t.me/aminulzisan" target="_blank" class="btn-secondary text-white w-full py-3 rounded-lg font-semibold text-lg text-center">Upgrade Manually</a>
                     <button id="subscription-cancel-btn" class="text-slate-400 hover:text-white transition-colors">Maybe later</button>
                 </div>
             </div>
@@ -305,7 +254,7 @@
         
         <div id="plan-details-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" id="plan-details-overlay"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-lg w-full relative z-10 opacity-0 scale-95 modal-transition" id="plan-details-modal-content">
+            <div class="theme-card rounded-2xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="plan-details-modal-content">
                 <h2 id="plan-modal-title" class="text-3xl font-bold mb-4 text-center text-white"></h2>
                 <p class="text-slate-300 mb-8 text-center">Here are the features included in your current plan.</p>
                 <ul id="plan-modal-features" class="space-y-4 mb-8 text-slate-300"></ul>
@@ -315,15 +264,15 @@
 
         <div id="create-project-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 opacity-0 scale-95 modal-transition" id="create-project-modal-content">
+            <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="create-project-modal-content">
                 <h2 class="text-3xl font-bold mb-3 text-center text-white">Create New Project</h2>
                 <p class="text-slate-300 mb-6 text-center">Choose how you want to create your new project.</p>
                 <div class="space-y-4">
-                    <button id="connect-github-btn" class="btn btn-primary w-full text-lg">
+                    <button id="connect-github-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg flex items-center justify-center space-x-2">
                         <i class="fab fa-github"></i>
                         <span>Connect GitHub</span>
                     </button>
-                    <button id="upload-manual-btn" class="btn btn-secondary w-full text-lg">
+                    <button id="upload-manual-btn" class="btn-secondary text-white w-full py-3 rounded-lg font-semibold text-lg flex items-center justify-center space-x-2">
                         <i class="fas fa-upload"></i>
                         <span>Upload Manually</span>
                     </button>
@@ -336,22 +285,22 @@
 
         <div id="manual-upload-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 opacity-0 scale-95 modal-transition" id="manual-upload-modal-content">
+            <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="manual-upload-modal-content">
                 <h2 class="text-3xl font-bold mb-3 text-center text-white">Upload Project</h2>
                 <p class="text-slate-300 mb-6 text-center">Enter a project name and upload a .zip file of your project's source code.</p>
                 <form id="manual-upload-form">
                     <div class="mb-4">
                         <label for="project-name-input" class="block text-sm font-medium text-slate-300 mb-2">Project Name</label>
-                        <input type="text" id="project-name-input" placeholder="my-awesome-app" required class="input-field w-full px-4 py-3">
+                        <input type="text" id="project-name-input" placeholder="my-awesome-app" required class="input-field w-full px-4 py-3 rounded-lg">
                     </div>
                     <div class="mb-6">
                         <label for="zip-file-input" class="block text-sm font-medium text-slate-300 mb-2">Project .zip File</label>
-                        <input type="file" id="zip-file-input" accept=".zip" required class="input-field w-full file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                        <input type="file" id="zip-file-input" accept=".zip" required class="input-field w-full file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100">
                     </div>
                     <p id="upload-error-message" class="text-red-400 text-sm text-center mb-4 h-5"></p>
                     <div class="flex items-center space-x-4">
-                        <button type="button" id="manual-upload-cancel-btn" class="btn btn-secondary w-full">Cancel</button>
-                        <button type="submit" id="manual-upload-submit-btn" class="btn btn-primary w-full text-lg">
+                        <button type="button" id="manual-upload-cancel-btn" class="btn-secondary text-white w-full py-3 rounded-lg font-semibold">Cancel</button>
+                        <button type="submit" id="manual-upload-submit-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">
                             Upload & Continue
                         </button>
                     </div>
@@ -359,10 +308,10 @@
             </div>
         </div>
 
-        <div id="loading-indicator" class="fixed inset-0 z-50 flex items-center justify-center bg-background">
+        <div id="loading-indicator" class="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0A0A]">
             <div class="flex flex-col items-center">
-                <div class="animate-spin rounded-full h-16 w-16 border-4 border-primary border-t-transparent mb-4"></div>
-                <p class="text-text-secondary">Loading your deployment dashboard</p>
+                <div class="animate-spin rounded-full h-16 w-16 border-4 border-violet-500 border-t-transparent mb-4"></div>
+                <p class="text-slate-300">Loading your deployment dashboard</p>
             </div>
         </div>
 
@@ -370,20 +319,20 @@
 
         <div id="app-shell" class="hidden min-h-screen flex flex-col">
             <!-- Navigation -->
-            <nav class="bg-background/80 backdrop-blur-lg border-b border-border px-4 sm:px-6 py-3 flex justify-between items-center sticky top-0 z-40">
+            <nav class="bg-black/50 backdrop-blur-sm border-b border-slate-800 px-4 sm:px-6 py-3 flex justify-between items-center sticky top-0 z-40">
                 <div class="flex items-center space-x-2 sm:space-x-6">
                     <a href="/dashboard" id="nav-brand" class="text-2xl font-bold text-white flex items-center">
                         <span>Zeeploy</span>
                     </a>
                 </div>
                 <div class="flex items-center space-x-2 sm:space-x-4">
-                    <button id="upgrade-btn" class="hidden btn btn-primary text-sm px-3 py-1 sm:px-4 sm:py-2 items-center space-x-2"><i class="fas fa-rocket"></i><span class="hidden sm:inline">Upgrade to Pro</span></button>
+                    <button id="upgrade-btn" class="hidden btn-primary text-white px-3 py-2 text-sm sm:px-4 rounded-lg font-semibold items-center space-x-2"><i class="fas fa-rocket"></i><span class="hidden sm:inline">Upgrade to Pro</span></button>
                     <div id="user-status-badge" class="text-xs font-bold uppercase px-3 py-1 rounded-full border cursor-pointer transition-all hover:scale-105"></div>
-                    <div id="user-info" class="flex items-center space-x-2 text-text-secondary hover:text-white cursor-pointer transition-colors">
-                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-semibold text-sm"></div>
+                    <div id="user-info" class="flex items-center space-x-2 text-slate-300 hover:text-white cursor-pointer transition-colors">
+                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-pink-500 flex items-center justify-center text-white font-semibold text-sm"></div>
                         <span class="hidden md:inline font-medium"></span>
                     </div>
-                    <a href="/api/logout" class="text-text-secondary hover:text-white transition-colors p-2 rounded-full hover:bg-surface-2"><i class="fas fa-sign-out-alt text-lg"></i></a>
+                    <a href="/api/logout" class="text-slate-400 hover:text-white transition-colors p-2 rounded-full hover:bg-slate-800/50"><i class="fas fa-sign-out-alt text-lg"></i></a>
                 </div>
             </nav>
 
@@ -392,12 +341,13 @@
                 <div id="dashboard-view" class="max-w-7xl mx-auto hidden">
                     <div class="mb-8 fade-in-up">
                         <h1 class="text-3xl md:text-4xl font-bold text-white mb-2">Your Deployments</h1>
-                        <p class="text-text-secondary">Manage and monitor all your deployed applications</p>
+                        <p class="text-slate-400">Manage and monitor all your deployed applications</p>
                     </div>
                     <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 fade-in-up" style="animation-delay: 0.1s">
-                        <div class="relative w-full md:w-2/3 lg:w-1/3"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-text-secondary"></i><input type="text" id="project-search-input" placeholder="Search projects..." class="input-field w-full pl-10 pr-4 py-3"></div>
+                        <div class="relative w-full md:w-2/3 lg:w-1/3"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="project-search-input" placeholder="Search projects..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg"></div>
                         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-                            <button id="new-deployment-btn" class="btn btn-primary group"><i class="fas fa-plus group-hover:rotate-90 transition-transform"></i><span>New Project</span></button>
+                            <div class="relative"><button class="btn-secondary flex items-center justify-center space-x-2 text-slate-300 px-4 py-3 rounded-lg transition-colors w-full"><i class="fas fa-sort-amount-up text-sm opacity-70"></i><span>Created Time</span><i class="fas fa-chevron-down text-xs opacity-50"></i></button></div>
+                            <button id="new-deployment-btn" class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center justify-center space-x-2 group w-full"><i class="fas fa-plus group-hover:rotate-90 transition-transform"></i><span>New Project</span></button>
                         </div>
                     </div>
                     <div id="deployments-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"></div>
@@ -405,30 +355,30 @@
 
                 <!-- REPO SELECTION VIEW -->
                 <div id="repo-selection-view" class="hidden max-w-4xl mx-auto">
-                    <div class="mb-8"><button id="back-to-dashboard-btn" class="flex items-center space-x-2 text-text-secondary hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Projects</span></button></div>
+                    <div class="mb-8"><button id="back-to-dashboard-btn" class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Projects</span></button></div>
                     <div class="theme-card rounded-2xl p-6 mb-6">
                         <h2 class="text-2xl md:text-3xl font-bold mb-2 text-white">Select a Repository</h2>
-                        <p class="text-text-secondary mb-6">Choose a GitHub repository to deploy</p>
-                        <div class="relative mb-6"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-text-secondary"></i><input type="text" id="repo-search-input" placeholder="Search repositories..." class="input-field w-full pl-10 pr-4 py-3"></div>
-                        <div class="theme-card rounded-lg overflow-hidden"><ul id="repos-list" class="divide-y divide-border max-h-[60vh] overflow-y-auto"></ul></div>
+                        <p class="text-slate-400 mb-6">Choose a GitHub repository to deploy</p>
+                        <div class="relative mb-6"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="repo-search-input" placeholder="Search repositories..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg"></div>
+                        <div class="theme-card rounded-lg overflow-hidden"><ul id="repos-list" class="divide-y divide-slate-800/50 max-h-[60vh] overflow-y-auto"></ul></div>
                     </div>
                 </div>
 
                 <!-- DETAILS VIEW -->
                 <div id="details-view" class="hidden max-w-7xl mx-auto">
-                    <div class="mb-6"><button id="back-to-dashboard-btn-2" class="flex items-center space-x-2 text-text-secondary hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Projects</span></button></div>
+                    <div class="mb-6"><button id="back-to-dashboard-btn-2" class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Projects</span></button></div>
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
                         <div class="lg:col-span-4 space-y-6">
                             <div id="service-card-container" class="theme-card rounded-2xl p-5 service-card"></div>
                             <div id="live-url-container" class="theme-card rounded-2xl p-5 hidden space-y-4"></div>
-                            <div class="theme-card rounded-2xl p-5"><h3 class="font-semibold text-lg mb-3 flex items-center space-x-2"><i class="fas fa-tachometer-alt text-sm text-cyan-400"></i><span>Quick Actions</span></h3><div class="space-y-2"><button id="redeploy-quick-btn" class="w-full text-left px-3 py-2 rounded-lg bg-surface-2 hover:bg-border transition-colors text-text-primary hover:text-white flex items-center space-x-2 group"><i class="fas fa-code-branch text-xs opacity-70 group-hover:rotate-180 transition-transform"></i><span>Redeploy</span></button></div></div>
+                            <div class="theme-card rounded-2xl p-5"><h3 class="font-semibold text-lg mb-3 flex items-center space-x-2"><i class="fas fa-tachometer-alt text-sm text-cyan-400"></i><span>Quick Actions</span></h3><div class="space-y-2"><button id="redeploy-quick-btn" class="w-full text-left px-3 py-2 rounded-lg bg-slate-800/50 hover:bg-slate-800/70 transition-colors text-slate-300 hover:text-white flex items-center space-x-2 group"><i class="fas fa-code-branch text-xs opacity-70 group-hover:rotate-180 transition-transform"></i><span>Redeploy</span></button></div></div>
                         </div>
                         <div class="lg:col-span-8 space-y-6">
                             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                                 <div><h2 id="details-repo-name" class="text-2xl md:text-3xl font-bold text-white"></h2><div id="deploy-status-indicator" class="flex items-center text-sm mt-1"></div></div>
-                                <button id="deploy-redeploy-btn" class="btn btn-primary group"></button>
+                                <button id="deploy-redeploy-btn" class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center space-x-2 group"></button>
                             </div>
-                            <div class="theme-card rounded-xl p-1"><div class="tabs flex overflow-x-auto"><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white" data-tab="domain-tab"><i class="fas fa-globe mr-2"></i>Domain</button><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
+                            <div class="theme-card rounded-xl p-1"><div class="tabs flex overflow-x-auto"><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="domain-tab"><i class="fas fa-globe mr-2"></i>Domain</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
                             <div id="deploy-logs-tab" class="tab-content">
                                 <div class="terminal-effect rounded-lg overflow-hidden">
                                     <div class="terminal-header flex justify-between items-center p-3">
@@ -450,7 +400,7 @@
                                 </div>
                             </div>
                             <div id="build-settings-tab" class="tab-content hidden">
-                                <a id="github-install-btn" href="https://github.com/apps/zeeploy-xyz/installations/new" target="_blank" class="flex items-center justify-center w-full space-x-3 bg-surface-2 hover:bg-border text-white py-3 px-6 rounded-xl text-md font-semibold transition-all border border-border hover:border-primary/30 hover:shadow-lg hover:shadow-primary/20 mb-6">
+                                <a id="github-install-btn" href="https://github.com/apps/zeeploy-xyz/installations/new" target="_blank" class="flex items-center justify-center w-full space-x-3 bg-slate-800/50 hover:bg-slate-800/70 text-white py-3 px-6 rounded-xl text-md font-semibold transition-all border border-slate-700 hover:border-violet-500/30 hover:shadow-lg hover:shadow-violet-500/20 mb-6">
                                     <i class="fab fa-github text-xl"></i>
                                     <span>Install the app for auto deploy on commits</span>
                                 </a>
@@ -459,18 +409,18 @@
                                     <div class="space-y-6">
                                         <div class="form-group">
                                             <label for="build-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-terminal text-xs opacity-70"></i><span>Build Command</span></label>
-                                            <input type="text" id="build-command-input" placeholder="e.g., npm install && npm run build" class="input-field w-full px-4 py-3">
-                                            <p class="mt-1 text-xs text-text-secondary">Leave empty if no build step is needed</p>
+                                            <input type="text" id="build-command-input" placeholder="e.g., npm install && npm run build" class="input-field w-full px-4 py-3 rounded-lg">
+                                            <p class="mt-1 text-xs text-slate-500">Leave empty if no build step is needed</p>
                                         </div>
                                         <div class="form-group">
                                             <label for="start-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-play text-xs opacity-70"></i><span>Start Command</span></label>
-                                            <input type="text" id="start-command-input" placeholder="e.g., npm start or node dist/index.js" class="input-field w-full px-4 py-3">
-                                            <p class="mt-1 text-xs text-text-secondary">Required to start your application</p>
+                                            <input type="text" id="start-command-input" placeholder="e.g., npm start or node dist/index.js" class="input-field w-full px-4 py-3 rounded-lg">
+                                            <p class="mt-1 text-xs text-slate-500">Required to start your application</p>
                                             <p class="mt-2 text-xs text-amber-400/80 bg-amber-500/10 p-2 rounded-md"><i class="fas fa-info-circle mr-1"></i><strong>Important:</strong> Your application must listen on the port provided by the <code>PORT</code> environment variable (e.g., <code>process.env.PORT</code> in Node.js).</p>
                                         </div>
                                     </div>
                                     <div class="mt-6 flex justify-end">
-                                        <button id="save-build-settings-btn" class="btn btn-primary">Save & Redeploy</button>
+                                        <button id="save-build-settings-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save & Redeploy</button>
                                     </div>
                                 </div>
                             </div>
@@ -481,29 +431,29 @@
                                         <div class="form-group">
                                             <label for="custom-domain-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-globe text-xs opacity-70"></i><span>Domain Name</span></label>
                                             <div class="flex items-center space-x-2">
-                                                <input type="text" id="custom-domain-input" placeholder="e.g., app.yourdomain.com" class="input-field w-full px-4 py-3">
+                                                <input type="text" id="custom-domain-input" placeholder="e.g., app.yourdomain.com" class="input-field w-full px-4 py-3 rounded-lg">
                                                 <div id="domain-status-indicator" class="flex-shrink-0"></div>
                                             </div>
-                                            <p class="mt-1 text-xs text-text-secondary">Create a CNAME record for your domain that points to <strong id="cname-target-text" class="text-cyan-400">www.zeeploy.xyz</strong>.</p>
+                                            <p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to <strong id="cname-target-text">www.zeeploy.xyz</strong>.</p>
                                         </div>
-                                        <div class="mt-6 p-4 rounded-lg bg-background border border-border">
+                                        <div class="mt-6 p-4 rounded-lg bg-slate-900/50 border border-slate-800/50">
                                             <h4 class="font-semibold text-slate-300 mb-2">How to Connect Your Domain</h4>
-                                            <p class="text-sm text-text-secondary mb-4">
-                                              In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new 
-                                              <strong>CNAME</strong> record with the name <strong>www</strong> pointing to your preview URL <strong id="instructional-preview-url" class="text-cyan-400 break-all"></strong>.
+                                            <p class="text-sm text-slate-400 mb-4">
+                                             In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new 
+                                                <strong>CNAME</strong> record with the name <strong>www</strong> pointing to your preview URL <strong id="instructional-preview-url" class="text-cyan-400 break-all"></strong>.
                                             </p>
                                             <img src="https://i.postimg.cc/B6zfKSQV/Screenshot-2025-08-23-162837.png" 
                                                  alt="CNAME record example" 
-                                                 class="rounded-md border border-border w-full">
+                                                 class="rounded-md border border-slate-700 w-full">
                                         </div>
                                     </div>
                                     <div class="mt-6 flex justify-end">
-                                        <button id="save-domain-btn" class="btn btn-primary">Save & Redeploy</button>
+                                        <button id="save-domain-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save & Redeploy</button>
                                     </div>
                                 </div>
                             </div>
-                            <div id="vars-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div><form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3"><div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY" required class="input-field w-full px-4 py-3"></div><div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE" required class="input-field w-full px-4 py-3"></div><div class="sm:col-span-2"><button type="submit" class="btn btn-secondary w-full"><i class="fas fa-plus mr-1"></i> Add</button></div></form></div></div>
-                            <div id="settings-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2 text-red-400"><i class="fas fa-exclamation-triangle"></i><span>Danger Zone</span></h3><div class="space-y-6"><div class="p-4 rounded-lg bg-background border border-border"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><h4 class="font-semibold text-slate-300">Delete Project</h4><p class="text-sm text-text-secondary mt-1">This will permanently delete the project and all data. This action cannot be undone.</p></div><button id="delete-btn" class="btn bg-danger hover:bg-red-500 text-white whitespace-nowrap"><i class="fas fa-trash-alt mr-1"></i> Delete Project</button></div></div></div></div></div>
+                            <div id="vars-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div><form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3"><div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-2"><button type="submit" class="btn-secondary text-white w-full px-4 py-3 rounded-lg font-semibold"><i class="fas fa-plus mr-1"></i> Add</button></div></form></div></div>
+                            <div id="settings-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2 text-red-400"><i class="fas fa-exclamation-triangle"></i><span>Danger Zone</span></h3><div class="space-y-6"><div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><h4 class="font-semibold text-slate-300">Delete Project</h4><p class="text-sm text-slate-500 mt-1">This will permanently delete the project and all data. This action cannot be undone.</p></div><button id="delete-btn" class="bg-gradient-to-r from-red-600 to-pink-600 text-white px-4 py-2 rounded-lg font-semibold whitespace-nowrap hover:opacity-90 transition-opacity"><i class="fas fa-trash-alt mr-1"></i> Delete Project</button></div></div></div></div></div>
                         </div>
                     </div>
                 </div>
@@ -536,34 +486,12 @@
         </button>
     </div>
 
-    <!-- Core libraries -->
+    <!-- Core libraries that are always needed -->
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/lib/ansi_to_html.js"></script>
     
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            // --- LAZY LOADING LOGIC ---
-            
-            const loadScript = (src) => {
-                return new Promise((resolve, reject) => {
-                    const script = document.createElement('script');
-                    script.src = src;
-                    script.onload = resolve;
-                    script.onerror = reject;
-                    document.body.appendChild(script);
-                });
-            };
-
-            const loadCSS = (href) => {
-                 return new Promise((resolve, reject) => {
-                    const link = document.createElement('link');
-                    link.rel = 'stylesheet';
-                    link.href = href;
-                    link.onload = resolve;
-                    link.onerror = reject;
-                    document.head.appendChild(link);
-                });
-            };
 
             // --- MAIN APPLICATION LOGIC ---
             const ansiConverter = typeof AnsiToHtml !== 'undefined' ? new AnsiToHtml({
@@ -590,11 +518,8 @@
                 currentRepo = null,
                 allUserRepos = [],
                 allDeployments = [],
-                socket = null,
-                editor = null;
+                socket = null;
 
-            let openFiles = new Map();
-            let activeFilePath = null;
             let currentView = 'dashboard';
 
             const showNotification = (message, type = 'info', duration = 4000) => {
@@ -705,16 +630,17 @@
                     return;
                 }
 
-                const isScrolledToBottom = logsBody.scrollHeight - logsBody.clientHeight <= logsBody.scrollTop + 5;
+                const isScrolledToBottom = logsBody.scrollHeight - logsBody.clientHeight <= logsBody.scrollTop + 5; // Give a 5px buffer
 
                 const fragment = document.createDocumentFragment();
-                const logsToProcess = logQueue.splice(0, logQueue.length);
+                const logsToProcess = logQueue.splice(0, logQueue.length); // Process all pending logs in the current batch
 
                 logsToProcess.forEach(log => {
                     const row = document.createElement('div');
                     let type = log.type;
                     const formattedMessage = ansiConverter ? ansiConverter.toHtml(log.message) : log.message;
 
+                    // Auto-detect type if it's generic 'info'
                     if (type === 'info') {
                         if (log.message.includes('Redeploy triggered')) type = 'redeploy';
                         else if (log.message.includes('ERR') || log.message.includes('Error') || log.message.includes('error') || log.message.includes('FAIL') || log.message.includes('failed')) type = 'error';
@@ -724,6 +650,7 @@
                     }
                     
                     row.className = `log-line ${type}`;
+                    // FIX: Added whitespace-pre-wrap to preserve newlines in logs
                     row.innerHTML = `
                         <div class="flex items-start space-x-2">
                             <span class="text-xs text-slate-500 flex-shrink-0 font-mono">[${log.timeStr}]</span>
@@ -735,6 +662,7 @@
 
                 logsBody.appendChild(fragment);
 
+                // Trim old logs after adding the new ones
                 while (logsBody.children.length > MAX_LOGS) {
                     logsBody.removeChild(logsBody.firstChild);
                 }
@@ -743,6 +671,7 @@
                     logsBody.scrollTop = logsBody.scrollHeight;
                 }
 
+                // Schedule the next frame
                 requestAnimationFrame(processLogQueue);
             }
 
@@ -750,6 +679,7 @@
                 const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
                 logQueue.push({ message, type, timeStr });
                 
+                // If a processing loop isn't already running, start one.
                 if (!isProcessingLogs) {
                     requestAnimationFrame(processLogQueue);
                 }
@@ -762,7 +692,7 @@
                 addLogRow('📋 Loading previous logs...', 'info');
                 try {
                     const data = await api.getLogs(currentRepo.repoName);
-                    logsBody.innerHTML = '';
+                    logsBody.innerHTML = ''; // Clear "loading" message
                     if (data.logs && data.logs.trim()) {
                         data.logs.split('\n').forEach(line => {
                             if (line.trim()) {
@@ -785,6 +715,7 @@
                 }
             };
             
+            // --- SOCKET.IO CONNECTION FIX ---
             const connectToLogStream = () => {
                 if (socket) {
                     socket.disconnect();
@@ -795,6 +726,8 @@
                     return;
                 }
 
+                // This is the crucial fix: ensure all connections from the dashboard
+                // use the dedicated path for platform communications.
                 socket = io({
                     path: "/platform-socket/",
                     reconnectionAttempts: 5,
@@ -866,6 +799,8 @@
                 try {
                     if (socket) socket.disconnect();
 
+                    // This is the second crucial fix, ensuring the socket connection
+                    // for a new deployment also uses the correct, dedicated path.
                     socket = io({ 
                         path: "/platform-socket/",
                         reconnectionAttempts: 5, 
@@ -938,6 +873,7 @@
                     }
                 }
             };
+            // --- END OF FIX ---
             
             const _displayView = (viewName) => {
                 if (socket) {
@@ -955,13 +891,14 @@
                     views.dashboard.classList.remove('hidden'); // Fallback
                 }
                 
+                // Logic to show/hide floating action button
                 const fabMenu = document.getElementById('fab-menu-container');
                 if (fabMenu) {
                     if (viewName === 'dashboard') {
                         fabMenu.classList.remove('hidden');
                     } else {
                         fabMenu.classList.add('hidden');
-                        fabMenu.classList.remove('open');
+                        fabMenu.classList.remove('open'); // Close menu when leaving dashboard
                     }
                 }
 
@@ -986,10 +923,10 @@
                 liveUrlContainer.innerHTML = '';
                 if (currentRepo.subdomain) {
                     const previewUrl = `https://${currentRepo.subdomain}.${BASE_DOMAIN}`;
-                    liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Preview URL</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${previewUrl}" readonly class="input-field w-full px-3 py-2 text-sm text-slate-300"><a href="${previewUrl}" target="_blank" class="flex-shrink-0 btn btn-secondary !p-2 text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
+                    liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Preview URL</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${previewUrl}" readonly class="input-field w-full px-3 py-2 rounded-lg text-sm text-slate-300"><a href="${previewUrl}" target="_blank" class="flex-shrink-0 btn-secondary text-white px-3 py-2 rounded-lg text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
                     if (currentRepo.customDomain) {
                         const customUrl = `https://${currentRepo.customDomain}`;
-                        liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Custom Domain</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${customUrl}" readonly class="input-field w-full px-3 py-2 text-sm text-slate-300"><a href="${customUrl}" target="_blank" class="flex-shrink-0 btn btn-secondary !p-2 text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
+                        liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Custom Domain</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${customUrl}" readonly class="input-field w-full px-3 py-2 rounded-lg text-sm text-slate-300"><a href="${customUrl}" target="_blank" class="flex-shrink-0 btn-secondary text-white px-3 py-2 rounded-lg text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
                     }
                     liveUrlContainer.classList.remove('hidden');
                 } else {
@@ -1008,7 +945,7 @@
                 document.getElementById('custom-domain-input').value = currentRepo.customDomain || '';
                 document.getElementById('deploy-redeploy-btn').innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
                 updateStatusUI(deployment.status);
-                document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold text-lg">${currentRepo.repoName}</h3><p class="text-sm text-text-secondary capitalize">${currentRepo.status}</p>`;
+                document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold text-lg">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
                 
                 const cnameTarget = document.getElementById('cname-target-text');
                 const instructionalUrl = document.getElementById('instructional-preview-url');
@@ -1030,7 +967,6 @@
                 await renderEnvVars();
                 await renderLogs();
                 setTimeout(connectToLogStream, 1000);
-                
             };
 
             const _showTab = (tabId) => {
@@ -1054,8 +990,8 @@
                 if (logsContainer && !document.getElementById('connection-status')) {
                     const statusDiv = document.createElement('div');
                     statusDiv.id = 'connection-status';
-                    statusDiv.className = 'text-xs text-center py-2 border-t border-border absolute bottom-0 left-0 right-0 bg-black/50 backdrop-blur-sm';
-                    statusDiv.innerHTML = '<span class="text-text-secondary">Awaiting connection...</span>';
+                    statusDiv.className = 'text-xs text-center py-2 border-t border-slate-700 absolute bottom-0 left-0 right-0 bg-black/50 backdrop-blur-sm';
+                    statusDiv.innerHTML = '<span class="text-slate-500">Awaiting connection...</span>';
                     logsContainer.appendChild(statusDiv);
                 }
             };
@@ -1068,7 +1004,7 @@
                     if(!statusDiv) return;
                 }
                 let iconClass = 'fas fa-circle';
-                let colorClass = 'text-text-secondary';
+                let colorClass = 'text-slate-500';
                 switch (status) {
                     case 'connected': iconClass = 'fas fa-circle'; colorClass = 'text-green-400 animate-pulse'; break;
                     case 'connecting': iconClass = 'fas fa-spinner fa-spin'; colorClass = 'text-yellow-400'; break;
@@ -1104,17 +1040,25 @@
                 const cancelBtn = document.getElementById('modal-cancel-btn');
                 const overlay = confirmationModal.querySelector('.bg-black\\/70');
 
+                // Clone and replace to remove any old listeners, preventing bugs
                 const newConfirmBtn = confirmBtn.cloneNode(true);
                 confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
+
                 const newCancelBtn = cancelBtn.cloneNode(true);
                 cancelBtn.parentNode.replaceChild(newCancelBtn, cancelBtn);
 
                 const handleConfirm = () => {
-                    if (onConfirm) onConfirm();
+                    if (onConfirm) {
+                        onConfirm();
+                    }
+                    hideModal(confirmationModal); // Always hide after action
+                };
+
+                const handleCancel = () => {
                     hideModal(confirmationModal);
                 };
-                const handleCancel = () => hideModal(confirmationModal);
 
+                // Add fresh, single-use listeners
                 newConfirmBtn.addEventListener('click', handleConfirm, { once: true });
                 newCancelBtn.addEventListener('click', handleCancel, { once: true });
                 overlay.addEventListener('click', handleCancel, { once: true });
@@ -1182,14 +1126,15 @@
                 if (!grid) return;
                 grid.innerHTML = '';
                 if (deploymentsToRender.length === 0 && currentUser.subscriptionStatus !== 'inactive') {
-                    grid.innerHTML = `<div class="theme-card rounded-2xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-surface-2 flex items-center justify-center mb-4"><i class="fas fa-cloud-upload-alt text-2xl text-text-secondary"></i></div><h3 class="text-lg font-semibold text-white mb-2">No Projects Found</h3><p class="text-text-secondary mb-4">You have no projects deployed yet.</p><button id="new-deployment-empty-btn" class="btn btn-primary">New Project</button></div>`;
+                    grid.innerHTML = `<div class="theme-card rounded-2xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-4"><i class="fas fa-cloud-upload-alt text-2xl text-slate-400"></i></div><h3 class="text-lg font-semibold text-white mb-2">No Projects Found</h3><p class="text-slate-400 mb-4">You have no projects deployed yet.</p><button id="new-deployment-empty-btn" class="btn-primary text-white px-6 py-2 rounded-lg font-semibold">New Project</button></div>`;
                     document.getElementById('new-deployment-empty-btn').addEventListener('click', handleNewDeploymentClick);
                     return;
                 }
                 deploymentsToRender.forEach((dep, index) => {
                     const card = document.createElement('div');
-                    card.className = `theme-card rounded-2xl p-6 cursor-pointer opacity-0`;
-                    card.style.animation = `fadeIn 0.5s cubic-bezier(0.25, 0.8, 0.25, 1) ${index * 0.07}s forwards`;
+                    card.className = `theme-card rounded-2xl p-6 cursor-pointer`;
+                    card.style.animation = `fadeIn 0.6s ease-out ${index * 0.1}s forwards`;
+                    card.style.opacity = 0;
                     const status = dep.status || 'unknown';
                     const statusClass = `status-${status.toLowerCase()}`;
                     let statusIcon = 'fa-circle-question';
@@ -1202,7 +1147,7 @@
                     const previewUrl = dep.subdomain ? `https://${dep.subdomain}.${BASE_DOMAIN}` : '#';
                     const liveUrl = dep.customDomain ? `https://${dep.customDomain}` : previewUrl;
                     const displayUrl = dep.customDomain || `${dep.subdomain}.${BASE_DOMAIN}`;
-                    card.innerHTML = `<div class="h-full flex flex-col"><div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-semibold text-white">${dep.repoName}</h3><a href="${liveUrl}" target="_blank" class="text-xs text-primary hover:underline break-all">${displayUrl}</a></div><div class="status-badge ${statusClass} flex-shrink-0"><i class="fas ${statusIcon} mr-1"></i>${status.charAt(0).toUpperCase() + status.slice(1)}</div></div><div class="mt-auto flex justify-between items-center text-xs text-text-secondary"><span>${getLanguageIcon(dep.language)} ${dep.language || 'unknown'}</span><span>${formatDate(dep.createdAt)}</span></div></div>`;
+                    card.innerHTML = `<div class="h-full flex flex-col"><div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-semibold text-white">${dep.repoName}</h3><a href="${liveUrl}" target="_blank" class="text-xs text-cyan-400 hover:underline break-all">${displayUrl}</a></div><div class="status-badge ${statusClass} flex-shrink-0"><i class="fas ${statusIcon} mr-1"></i>${status.charAt(0).toUpperCase() + status.slice(1)}</div></div><div class="mt-auto flex justify-between items-center text-xs text-slate-400"><span>${getLanguageIcon(dep.language)} ${dep.language || 'unknown'}</span><span>${formatDate(dep.createdAt)}</span></div></div>`;
                     card.addEventListener('click', () => showDetailsView(dep));
                     grid.appendChild(card);
                 });
@@ -1212,7 +1157,7 @@
                 navigateTo('dashboard');
                 const grid = document.getElementById('deployments-grid');
                 if (!grid) return;
-                grid.innerHTML = `<div class="col-span-full flex justify-center items-center h-64"><div class="animate-spin rounded-full h-12 w-12 border-4 border-primary border-t-transparent"></div></div>`;
+                grid.innerHTML = `<div class="col-span-full flex justify-center items-center h-64"><div class="animate-spin rounded-full h-12 w-12 border-4 border-violet-500 border-t-transparent"></div></div>`;
                 try {
                     allDeployments = await api.getDeployments();
                     renderDeployments(allDeployments);
@@ -1220,7 +1165,7 @@
                      if (!e.message.toLowerCase().includes('trial has expired')) {
                         grid.innerHTML = `<div class="theme-card rounded-2xl p-6 text-center col-span-full"><p class="text-red-400">Could not load deployments.</p></div>`;
                     } else {
-                        grid.innerHTML = `<div class="theme-card rounded-2xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-surface-2 flex items-center justify-center mb-4"><i class="fas fa-lock text-2xl text-yellow-400"></i></div><h3 class="text-lg font-semibold text-white mb-2">Upgrade to Pro</h3><p class="text-slate-400">Your trial has expired. Please upgrade to manage your projects.</p></div>`;
+                        grid.innerHTML = `<div class="theme-card rounded-2xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-4"><i class="fas fa-lock text-2xl text-yellow-400"></i></div><h3 class="text-lg font-semibold text-white mb-2">Upgrade to Pro</h3><p class="text-slate-400">Your trial has expired. Please upgrade to manage your projects.</p></div>`;
                     }
                 }
             };
@@ -1252,7 +1197,7 @@
                 }
                 navigateTo('repoSelection');
                 const list = document.getElementById('repos-list');
-                list.innerHTML = '<li class="px-4 py-6 text-center text-text-secondary"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
+                list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
                 try {
                     allUserRepos = await api.getRepos();
                     displayFilteredRepos('');
@@ -1270,14 +1215,14 @@
                 list.innerHTML = '';
                 const filtered = allUserRepos.filter(repo => repo.name.toLowerCase().includes(searchTerm.toLowerCase()));
                 if (filtered.length === 0) {
-                    list.innerHTML = '<li class="px-4 py-6 text-center text-text-secondary">No repositories match your search.</li>';
+                    list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400">No repositories match your search.</li>';
                     return;
                 }
                 filtered.forEach(repo => {
                     const li = document.createElement('li');
-                    li.className = 'px-4 py-4 hover:bg-surface-2 transition-colors';
+                    li.className = 'px-4 py-4 hover:bg-slate-800/30 transition-colors';
                     const language = repo.language || 'Unknown';
-                    li.innerHTML = `<div class="flex items-center justify-between"><span class="font-medium">${repo.name}</span><button class="deploy-repo-btn btn btn-secondary !py-1 !px-3 text-sm" data-url="${repo.clone_url}" data-name="${repo.name}" data-language="${language}"><span>Deploy</span></button></div>`;
+                    li.innerHTML = `<div class="flex items-center justify-between"><span class="font-medium">${repo.name}</span><button class="deploy-repo-btn btn-secondary flex items-center space-x-2 text-slate-300 px-3 py-2 rounded-md text-sm" data-url="${repo.clone_url}" data-name="${repo.name}" data-language="${language}"><span>Deploy</span></button></div>`;
                     list.appendChild(li);
                 });
             };
@@ -1295,7 +1240,7 @@
                 
                 navigateTo('details');
                 document.getElementById('details-repo-name').textContent = repoName;
-                document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${repoName}</h3><p class="text-sm text-text-secondary">New Deployment</p>`;
+                document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${repoName}</h3><p class="text-sm text-slate-400">New Deployment</p>`;
                 
                 const buildInput = document.getElementById('build-command-input');
                 const startInput = document.getElementById('start-command-input');
@@ -1330,20 +1275,20 @@
                          buildInput.placeholder = 'e.g., composer install';
                          startInput.placeholder = 'Auto-detected by Zeeploy';
                          buildInput.value = 'composer install';
-                         startInput.value = '';
+                         startInput.value = ''; // Backend will handle this
                         break;
-                    case 'html':
+                    case 'html': // for static sites
                          buildInput.placeholder = 'No build command needed';
                          startInput.placeholder = 'Auto-detected by Zeeploy';
                          buildInput.value = '';
                          startInput.value = '';
                         break;
-                    default:
+                    default: // This will catch 'unknown' and others
                          buildInput.placeholder = 'e.g., npm install && npm run build';
                          startInput.placeholder = 'e.g., npm start or node index.js';
-                         buildInput.value = '';
-                         startInput.value = '';
-                         break;
+                         buildInput.value = ''; // Leave empty for user to fill
+                         startInput.value = ''; // Leave empty for user to fill
+                        break;
                 }
 
                 const deployBtn = document.getElementById('deploy-redeploy-btn');
@@ -1355,13 +1300,13 @@
                 document.getElementById('cname-target-text').textContent = MAIN_APP_DOMAIN;
 
                 _showTab('build-settings-tab');
-                document.getElementById('env-vars-list').innerHTML = '<div class="text-center py-4 text-text-secondary">No environment variables set.</div>';
-                document.getElementById('logs-body').innerHTML = '<div class="text-sm font-mono text-text-secondary p-2">Ready to deploy. Configure settings and click Deploy Now.</div>';
+                document.getElementById('env-vars-list').innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
+                document.getElementById('logs-body').innerHTML = '<div class="text-sm font-mono text-slate-400 p-2">Ready to deploy. Configure settings and click Deploy Now.</div>';
             };
 
             const checkDomainStatus = async (domain) => {
                 const statusIndicator = document.getElementById('domain-status-indicator');
-                statusIndicator.innerHTML = `<span class="text-xs text-text-secondary flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`;
+                statusIndicator.innerHTML = `<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`;
                 try {
                     const { overall } = await api.checkDomainStatus(domain);
                     let statusText = '', statusColor = '', statusIcon = '';
@@ -1404,24 +1349,24 @@
                     case 'deploying': statusColorClass = 'text-cyan-400'; statusMessage = 'Deploying'; statusIcon = 'fa-circle-notch fa-spin'; break;
                     default: statusColorClass = 'text-gray-400'; statusMessage = 'Unknown'; statusIcon = 'fa-circle-question';
                 }
-                statusIndicator.innerHTML = `<span class="${statusColorClass} mr-2"><i class="fas ${statusIcon}"></i></span><span class="text-text-primary">${statusMessage}</span>`;
+                statusIndicator.innerHTML = `<span class="${statusColorClass} mr-2"><i class="fas ${statusIcon}"></i></span><span class="text-slate-300">${statusMessage}</span>`;
             };
             
             const renderEnvVars = async () => {
                 const list = document.getElementById('env-vars-list');
                 if (!list) return;
-                list.innerHTML = '<div class="text-center py-4 text-text-secondary">Loading variables...</div>';
+                list.innerHTML = '<div class="text-center py-4 text-slate-500">Loading variables...</div>';
                 try {
                     const vars = await api.getVars(currentRepo.repoName);
                     list.innerHTML = '';
                     if (vars.length === 0) {
-                        list.innerHTML = '<div class="text-center py-4 text-text-secondary">No environment variables set.</div>';
+                        list.innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
                         return;
                     }
                     vars.forEach(v => {
                         const div = document.createElement('div');
-                        div.className = 'grid grid-cols-12 gap-4 items-center p-3 rounded-lg bg-surface-2';
-                        div.innerHTML = `<div class="col-span-5 font-mono text-sm">${v.key}</div><div class="col-span-5 font-mono text-sm">••••••••</div><div class="col-span-2 flex justify-end"><button class="text-text-secondary hover:text-danger p-1"><i class="fas fa-trash-alt text-xs"></i></button></div>`;
+                        div.className = 'grid grid-cols-12 gap-4 items-center p-3 rounded-lg bg-slate-900/50';
+                        div.innerHTML = `<div class="col-span-5 font-mono text-sm">${v.key}</div><div class="col-span-5 font-mono text-sm">••••••••</div><div class="col-span-2 flex justify-end"><button class="text-slate-400 hover:text-red-400 p-1"><i class="fas fa-trash-alt text-xs"></i></button></div>`;
                         list.appendChild(div);
                     });
                 } catch (e) {
@@ -1431,23 +1376,31 @@
 
             const handleDelete = () => {
                 showConfirmationModal('Delete Project?', `This will permanently delete ${currentRepo.repoName}.`, () => {
+                    // Optimistically update the UI for a faster user experience
                     const repoNameToDelete = currentRepo.repoName;
                     
+                    // 1. Immediately remove the project from the local array
                     allDeployments = allDeployments.filter(d => d._id !== currentRepo._id);
+                    // 2. Re-render the dashboard with the project gone
                     renderDeployments(allDeployments);
+                    // 3. Navigate back to the main dashboard view
                     navigateTo('dashboard');
                     
+                    // 4. Send the delete request to the server in the background
                     api.deleteDeployment(repoNameToDelete)
                         .then(() => {
+                            // The server will handle the slow cleanup. The UI is already updated.
                             showNotification(`Deletion of '${repoNameToDelete}' has started.`, 'info');
                         })
                         .catch(e => {
+                            // If the initial request fails, show an error and refresh to get the real state back.
                             showNotification(`Failed to start deletion: ${e.message}`, 'error');
+                            // Refresh the dashboard to undo the optimistic update
                             fetchAndRenderDashboard();
                         });
                 });
             };
-
+            
             const init = async () => {
                 try {
                     currentUser = await api.getUser();
@@ -1514,6 +1467,10 @@
                         }
                     }
                 } catch (e) {
+                    // This catch block might be triggered by the apiFetch error for expired trials
+                    // The redirection will be handled by apiFetch itself if it's a 401.
+                    // If it's another error (like the expired trial 403), we want the modal to show,
+                    // so we don't necessarily want to redirect here.
                     console.error("Initialization failed:", e);
                 }
             };
@@ -1528,25 +1485,33 @@
                 const isExistingDeployment = currentRepo._id;
 
                 if (isExistingDeployment) {
+                    // BUG FIX: Check which tab is active. Only attempt a sensitive domain update if the user is on the domain tab.
                     const domainTabIsActive = !document.getElementById('domain-tab').classList.contains('hidden');
 
                     if (domainTabIsActive && customDomainFromInput !== currentRepo.customDomain) {
                         try {
+                            // This block now only runs when the user is actively managing the domain, preventing accidental failures.
                             const result = await api.updateDomain(currentRepo.repoName, customDomainFromInput);
                             showNotification('Custom domain saved!', 'success');
+                            // Update the local state to reflect the change immediately.
                             currentRepo.customDomain = customDomainFromInput;
                             if (result.deployment) currentRepo = { ...currentRepo, ...result.deployment };
                             if (customDomainFromInput) checkDomainStatus(customDomainFromInput);
                         } catch (err) {
                             showNotification(`Error updating domain: ${err.message}`, 'error');
-                            return;
+                            return; // IMPORTANT: Stop the process if the intended domain update fails.
                         }
                     }
                     
+                    // Always proceed with the deployment using the most up-to-date domain value from the repo object.
+                    // If the domain update above was successful, this uses the new domain. 
+                    // If the user was on another tab, this uses the existing, unchanged domain.
                     startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, currentRepo.customDomain);
 
                 } else {
+                    // This is the logic for a brand new deployment.
                     startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, customDomainFromInput);
+                    // We can tentatively set the domain on the local object.
                     currentRepo.customDomain = customDomainFromInput;
                 }
             };
@@ -1694,9 +1659,6 @@
             document.querySelectorAll('.tab-button').forEach(tab => tab.addEventListener('click', () => showTab(tab.dataset.tab)));
             
             document.addEventListener('click', (e) => {
-                if (!e.target.closest('.file-item-actions')) {
-                    document.querySelectorAll('.context-menu.show').forEach(menu => menu.classList.remove('show'));
-                }
                 if (!e.target.closest('#fab-menu-container')) {
                     document.getElementById('fab-menu-container').classList.remove('open');
                 }
@@ -1728,5 +1690,3 @@
     </script>
 </body>
 </html>
-
-
