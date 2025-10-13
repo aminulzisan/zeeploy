@@ -1453,7 +1453,7 @@ function generateDockerfile(projectPath, language, buildCommand, startCommand) {
 FROM node:18-alpine
 WORKDIR /app
 COPY package*.json ./
-RUN apk add --no-cache build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev python3 && ${buildCommand || 'npm install'}
+RUN apk add --no-cache build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev python3 && ln -sf python3 /usr/bin/python && ${buildCommand || 'npm install'}
 COPY . .
 EXPOSE ${containerPort}
 CMD ${startCommand || 'npm start'}
@@ -2647,5 +2647,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
