@@ -1420,11 +1420,11 @@ const monitorProcess = (pid, deploymentId) => {
             // Get usage for all processes in the tree
             const stats = await pidusage(pids);
             
-            // Sum the usage, safely handling cases where a process might have terminated.
-            const totalCpu = Object.values(stats).reduce((sum, processStats) => sum + (processStats ? processStats.cpu : 0), 0);
-            const totalMemory = Object.values(stats).reduce((sum, processStats) => sum + (processStats ? processStats.memory : 0), 0);
+            // Sum the usage
+            const totalCpu = Object.values(stats).reduce((sum, process) => sum + process.cpu, 0);
+            const totalMemory = Object.values(stats).reduce((sum, process) => sum + process.memory, 0);
 
-            if (Object.values(stats).some(s => s !== null)) {
+            if (stats) {
                 await AnalyticsEvent.create([
                     { deploymentId, type: 'cpu', value: totalCpu },
                     { deploymentId, type: 'memory', value: totalMemory / (1024 * 1024) } // in MB
@@ -1432,7 +1432,7 @@ const monitorProcess = (pid, deploymentId) => {
             }
         } catch (error) {
             // If pidtree or pidusage fails, the process likely doesn't exist anymore.
-            if (error && (error.message.includes('pid found') || error.code === 'ESRCH')) {
+            if (error instanceof pidtree.Error || (error.message && error.message.includes('No matching pid found'))) {
                  clearInterval(interval);
             } else {
                 console.error(`[Monitor] Error getting process stats for PID ${pid}:`, error.message);
@@ -1472,7 +1472,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     let deployment;
     let newProcess = null;
     const newPort = generateRandomPort();
-    let isDeclaredHealthy = false; // Flag to track if the deployment has passed its health check.
+
     const deploymentAttemptId = Date.now();
 
     const cloneRepo = async () => {
@@ -1568,6 +1568,21 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
         appendToLog(`Found ${envVars.length} environment variables.`);
 
+        // Define processEnv early so it can be used by both build and start commands.
+        const finalUrl = deployment.customDomain
+            ? `https://${deployment.customDomain}`
+            : `https://${deployment.subdomain}.${BASE_DOMAIN}`;
+
+        const processEnv = {
+            ...process.env,
+            PORT: newPort.toString(),
+            NODE_ENV: 'production',
+            ZEEPLOY_URL: finalUrl, URL: finalUrl, HOST: finalUrl, HOSTNAME: finalUrl, APP_URL: finalUrl,
+            PUBLIC_URL: finalUrl, WEBSITE_URL: finalUrl, PREVIEW_URL: finalUrl, VERCEL_URL: finalUrl,
+            RENDER_EXTERNAL_URL: finalUrl, DEPLOY_URL: finalUrl, RAILWAY_STATIC_URL: finalUrl,
+            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
+        };
+
         let needsRebuild = false;
 
         if (!isManualUpload) {
@@ -1643,9 +1658,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         if (detectedLanguage === 'nodejs') {
             if (!finalBuildCommand || finalBuildCommand.trim() === '') {
-                // FIX: Add 'npm rebuild' to recompile native addons in the deployment environment.
-                // This is a common fix for segmentation faults caused by mismatched environments.
-                finalBuildCommand = 'npm install && npm rebuild';
+                finalBuildCommand = 'npm install';
                 appendToLog(`No build command provided. Defaulting to: '${finalBuildCommand}'`);
             }
             if (!finalStartCommand || finalStartCommand.trim() === '') {
@@ -1708,6 +1721,27 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         } else if (!finalStartCommand && !isStatic) {
              throw new Error("Could not determine a start command for this project type. Please provide one in the build settings.");
         }
+        
+        // SECURITY FIX: For Node.js deployments, inject NODE_OPTIONS to enable the permission
+        // model, which sandboxes the process. This prevents the user's code from accessing
+        // files outside of its own project directory.
+        if (detectedLanguage === 'nodejs' && !isStatic) {
+            const flags = [
+                '--experimental-permission',
+                // Allow reading and writing only within the project directory
+                `--allow-fs-read=${projectRoot}/*`,
+                `--allow-fs-write=${projectRoot}/*`,
+                // Allow common operations needed by web apps
+                '--allow-child-process',
+                '--allow-net',
+                '--allow-worker'
+            ].join(' ');
+
+            // Safely append to existing NODE_OPTIONS if they exist
+            processEnv.NODE_OPTIONS = `${processEnv.NODE_OPTIONS || ''} ${flags}`.trim();
+            appendToLog(`SECURITY: Applying Node.js permission model sandbox via NODE_OPTIONS.`);
+            appendToLog(`NODE_OPTIONS set to: ${processEnv.NODE_OPTIONS}`);
+        }
 
         deployment.language = detectedLanguage;
         deployment.isStatic = isStatic;
@@ -1717,7 +1751,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         if (finalBuildCommand && finalBuildCommand.trim() !== '' && needsRebuild) {
             appendToLog(`Running build command: ${finalBuildCommand}`);
-            const buildProcess = spawn(finalBuildCommand, { cwd: projectRoot, shell: true });
+            const buildProcess = spawn(finalBuildCommand, { cwd: projectRoot, shell: true, env: processEnv });
 
             buildProcess.stdout.on('data', (data) => appendToLog(data.toString()));
             buildProcess.stderr.on('data', (data) => appendToLog(data.toString()));
@@ -1741,39 +1775,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         appendToLog(`Starting application with command: ${finalStartCommand}`);
 
-        const finalUrl = deployment.customDomain
-            ? `https://${deployment.customDomain}`
-            : `https://${deployment.subdomain}.${BASE_DOMAIN}`;
-
-        // --- Environment Configuration ---
-        // We provide a standard environment that includes system paths for compatibility with native modules,
-        // while injecting the necessary platform-specific variables like PORT and application URLs.
-        
-        const processEnv = {
-            ...process.env, // Inherit the parent process's environment for maximum compatibility
-
-            // --- Inject platform-specific and user-defined variables ---
-            'NODE_ENV': 'production',
-            'PORT': newPort.toString(),
-
-            // --- Pass through platform-specific URL variables ---
-            ZEEPLOY_URL: finalUrl,
-            URL: finalUrl,
-            HOST: finalUrl,
-            HOSTNAME: finalUrl,
-            APP_URL: finalUrl,
-            PUBLIC_URL: finalUrl,
-            WEBSITE_URL: finalUrl,
-            PREVIEW_URL: finalUrl,
-            VERCEL_URL: finalUrl,
-            RENDER_EXTERNAL_URL: finalUrl,
-            DEPLOY_URL: finalUrl,
-            RAILWAY_STATIC_URL: finalUrl,
-
-            // Add user-defined environment variables last to allow them to override anything
-            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
-        };
-
         newProcess = spawn(finalStartCommand, [], {
             cwd: projectRoot, env: processEnv, shell: true,
             detached: true, stdio: ['ignore', 'pipe', 'pipe'] // FIX: Use detached mode
@@ -1796,37 +1797,32 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             if (!currentActive || currentActive.attemptId !== deploymentAttemptId) {
                  const logMessage = `An old deployment process has successfully shut down to make way for the new version.`;
                  appendToLog(`ℹ️ ${logMessage}`);
-                 io.to(`${user.id}-${repoName}`).emit('log', { log: logMessage, timestamp: Date.now() });
+                 io.to(`${user.id}-${repoName}`).emit('log', {
+                     log: logMessage,
+                     timestamp: Date.now()
+                 });
                  return;
             }
             
-            // If the process closes before being declared healthy, it's a definitive startup failure.
-            // This is the primary mechanism to catch crashes like segmentation faults.
-            if (!isDeclaredHealthy) {
-                if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
-                delete activeDeployments[repoUrl];
-                releasePort(newPort);
-                
-                const failureMessage = `Deployment failed: The application process terminated prematurely during startup (code: ${code}, signal: ${signal}). This is often caused by a segmentation fault or an error in the application's code.`;
+            if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
+            delete activeDeployments[repoUrl];
+            releasePort(newPort);
+
+            const isGracefulShutdown = (signal === 'SIGTERM' || signal === 'SIGINT');
+
+            if (isGracefulShutdown) {
+                const shutdownMessage = `Application stopped (signal: ${signal}). This is part of a normal redeploy or shutdown.`;
+                appendToLog(`ℹ️ ${shutdownMessage}`);
+                await Deployment.updateOne({ _id: deployment._id }, { status: 'paused' });
+                io.to(`${user.id}-${repoName}`).emit('log', { log: shutdownMessage, timestamp: Date.now() });
+            } else {
+                const failureMessage = `Deployment failed: The application process terminated unexpectedly (code: ${code}, signal: ${signal}).`;
                 appendToLog(`❌ ${failureMessage}`);
                 await Deployment.updateOne({ _id: deployment._id }, { status: 'failed' });
                 io.to(`${user.id}-${repoName}`).emit('deployment-failed', {
                     log: failureMessage,
                     error: `Process exited with code ${code}, signal ${signal}`
                 });
-                return; // End execution here.
-            }
-
-            // If the process was healthy and receives a shutdown signal, it's a graceful stop.
-            const isGracefulShutdown = (signal === 'SIGTERM' || signal === 'SIGINT');
-            if (isGracefulShutdown) {
-                if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
-                delete activeDeployments[repoUrl];
-                releasePort(newPort);
-                const shutdownMessage = `Application stopped gracefully (signal: ${signal}).`;
-                appendToLog(`ℹ️ ${shutdownMessage}`);
-                await Deployment.updateOne({ _id: deployment._id }, { status: 'paused' });
-                io.to(`${user.id}-${repoName}`).emit('log', { log: shutdownMessage, timestamp: Date.now() });
             }
         });
 
@@ -1839,16 +1835,15 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             io.to(`${user.id}-${repoName}`).emit('deployment-failed', { log: `Process error: ${err.message}` });
         });
         
-        appendToLog(`Application process started. Performing health check in 15 seconds...`);
+        appendToLog(`Application process started. Performing health check...`);
 
         // Give the app a generous 15 seconds to start up.
         await new Promise(resolve => setTimeout(resolve, 15000));
 
         const currentDeployment = activeDeployments[repoUrl];
-        // If the deployment was already marked as failed by the 'close' event, stop here.
         if (!currentDeployment || currentDeployment.attemptId !== deploymentAttemptId) {
-            appendToLog('Deployment was terminated during startup. Halting health check.');
-            return;
+            appendToLog('This deployment attempt was superseded during startup. Halting execution.');
+            return; // A newer deployment has started, so we stop.
         }
 
         let isHealthy = false;
@@ -1873,27 +1868,21 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         } else {
             appendToLog(`Application is not listening on port ${newPort}. Checking if it's a running background service...`);
             
-            // If the port isn't open, we verify the process is still alive. If so, we assume it's a healthy backend service.
-            // If it has died, the 'close' event handler above will have already failed the deployment.
+            // If port is not open, check if the process itself is still running.
             try {
-                process.kill(newProcess.pid, 0); // This will throw an error if the PID doesn't exist.
+                process.kill(newProcess.pid, 0); // Signal 0 is a health check for the process
                 appendToLog('✅ Process is still running. Marking as a healthy backend service.');
                 isHealthy = true;
                 isBackendOnlyService = true;
             } catch (e) {
-                // This block will now only be reached if the process dies in the exact moment between the 'close'
-                // event firing and this check. We fail the deployment as a fallback.
+                appendToLog('❌ Process has terminated. This is a failed deployment.');
                 isHealthy = false;
-                 appendToLog('❌ Process has terminated. This is a failed deployment.');
             }
         }
 
         if (!isHealthy) {
             throw new Error(`Application failed to become healthy. Review the logs for startup errors.`);
         }
-
-        // --- If we reach here, the deployment is considered successful ---
-        isDeclaredHealthy = true; // Set the flag to prevent future 'close' events from being treated as failures.
 
         // If it's a backend-only service, it won't serve traffic, so we nullify the port in the DB.
         if (isBackendOnlyService) {
@@ -1942,9 +1931,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 process.kill(-newProcess.pid, 'SIGTERM'); // FIX: Kill the entire process group
                 appendToLog('Terminated failed process.');
             } catch (e) {
-                if (e.code !== 'ESRCH') {
-                    console.error('Error killing failed process:', e);
-                }
+                console.error('Error killing failed process:', e);
             }
         }
         
@@ -2893,15 +2880,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
-
-
-
-
-
-
-
-
-
-
