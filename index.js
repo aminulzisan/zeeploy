@@ -1432,7 +1432,7 @@ const monitorProcess = (pid, deploymentId) => {
             }
         } catch (error) {
             // If pidtree or pidusage fails, the process likely doesn't exist anymore.
-            if (error && (error.message.includes('No matching pid found') || error.code === 'ESRCH')) {
+            if (error && (error.message.includes('pid found') || error.code === 'ESRCH')) {
                  clearInterval(interval);
             } else {
                 console.error(`[Monitor] Error getting process stats for PID ${pid}:`, error.message);
@@ -2873,6 +2873,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
