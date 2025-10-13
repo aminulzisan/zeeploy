@@ -1656,6 +1656,36 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         let finalBuildCommand = buildCommand;
         let isStatic = false;
 
+        // --- SECURITY FIX START ---
+        // This function will parse the package.json to find the actual node command
+        // in a script, bypassing the npm runner.
+        const getDirectNodeCommand = async (scriptName) => {
+            const packageJsonPath = path.join(projectRoot, 'package.json');
+            if (!fs.existsSync(packageJsonPath)) {
+                return null;
+            }
+            try {
+                const packageJson = JSON.parse(await fs.promises.readFile(packageJsonPath, 'utf8'));
+                const script = packageJson.scripts && packageJson.scripts[scriptName];
+                if (!script) {
+                    return null;
+                }
+                // Find the part of the script that starts with 'node'
+                const nodeCommandMatch = script.match(/node\s.*/);
+                if (nodeCommandMatch) {
+                    // Reconstruct the command, potentially keeping env vars set by tools like cross-env
+                    const fullScript = script.replace(nodeCommandMatch[0], '').trim();
+                    return `${fullScript} ${nodeCommandMatch[0]}`.trim();
+                }
+                return script; // Fallback to the original script if node isn't explicitly called
+            } catch (e) {
+                appendToLog(`Warning: Could not parse package.json: ${e.message}`);
+                return null;
+            }
+        };
+        // --- SECURITY FIX END ---
+
+
         if (detectedLanguage === 'nodejs') {
             if (!finalBuildCommand || finalBuildCommand.trim() === '') {
                 finalBuildCommand = 'npm install';
@@ -1722,38 +1752,35 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
              throw new Error("Could not determine a start command for this project type. Please provide one in the build settings.");
         }
         
-        // SECURITY FIX: The previous method of using NODE_OPTIONS is disallowed by Node.js for --experimental-permission.
-        // Instead, we now inject the permission flags directly into the command string before execution.
         let executableCommand = finalStartCommand;
         if (detectedLanguage === 'nodejs' && !isStatic) {
             const flags = [
                 '--experimental-permission',
-                // Allow reading and writing only within the project directory
                 `--allow-fs-read=${projectRoot}/*`,
                 `--allow-fs-write=${projectRoot}/*`,
-                // Allow common operations needed by web apps
                 '--allow-child-process',
                 '--allow-net',
                 '--allow-worker'
             ].join(' ');
             appendToLog(`SECURITY: Applying Node.js permission model sandbox.`);
 
-            const commandParts = finalStartCommand.trim().split(/\s+/);
-            const baseCommand = commandParts[0];
-            const args = commandParts.slice(1).join(' ');
-
-            // Use the idiomatic --node-options flag for package managers
-            if (['npm', 'npx', 'pnpm', 'yarn'].includes(baseCommand)) {
-                executableCommand = `${baseCommand} --node-options="${flags}" ${args}`;
-                appendToLog(`Using '${baseCommand}' with node options to apply sandbox.`);
-            
-            // For direct node calls, inject the flags right after 'node'
-            } else if (baseCommand === 'node') {
-                executableCommand = `node ${flags} ${args}`;
-                appendToLog(`Injecting sandbox flags directly into 'node' command.`);
-
+            let directCommand = null;
+            if (finalStartCommand.trim().toLowerCase() === 'npm start') {
+                directCommand = await getDirectNodeCommand('start');
+                if (directCommand) {
+                     appendToLog(`Resolved 'npm start' to direct command: ${directCommand}`);
+                }
             } else {
-                appendToLog(`WARNING: Could not apply Node.js security sandbox. Unsupported start command for sandboxing: '${baseCommand}'.`);
+                 directCommand = finalStartCommand;
+            }
+
+            if (directCommand && directCommand.includes('node')) {
+                // Find 'node' and inject flags right after it
+                executableCommand = directCommand.replace('node', `node ${flags}`);
+                appendToLog(`Injecting sandbox flags directly into node command.`);
+            } else {
+                appendToLog(`WARNING: Could not apply Node.js security sandbox. Could not resolve a direct 'node' command.`);
+                executableCommand = finalStartCommand; // Fallback to original command
             }
         }
 
@@ -2894,4 +2921,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
