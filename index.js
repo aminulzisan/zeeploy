@@ -335,34 +335,10 @@ function decrypt(hash) {
 
 // --- Database Schemas ---
 const UserSchema = new mongoose.Schema({
-    googleId: {
-        type: String,
-        // Using a partial index for more robust uniqueness. This ensures the
-        // unique constraint is only applied when the field exists and is a string.
-        index: {
-            unique: true,
-            partialFilterExpression: { googleId: { $type: 'string' } }
-        }
-    },
-    githubId: {
-        type: String,
-        // This prevents errors when multiple users sign up with one provider (e.g., Google),
-        // which would otherwise result in multiple documents with a 'null' githubId,
-        // violating a simple unique index.
-        index: {
-            unique: true,
-            partialFilterExpression: { githubId: { $type: 'string' } }
-        }
-    },
+    googleId: { type: String, default: null },
+    githubId: { type: String, default: null },
     username: { type: String, required: true },
-    email: {
-        type: String,
-        // Applying the same partial index strategy to email for consistency.
-        index: {
-            unique: true,
-            partialFilterExpression: { email: { $type: 'string' } }
-        }
-    },
+    email: { type: String, default: null },
     // SECURITY: The accessToken is now stored encrypted in 'iv:authTag:encrypted' format
     accessToken: { type: String, },
     subscriptionStatus: { type: String, default: 'trial', enum: ['trial', 'active', 'inactive'] },
@@ -371,45 +347,16 @@ const UserSchema = new mongoose.Schema({
     role: { type: String, default: 'user', enum: ['user', 'admin'] },
     createdAt: { type: Date, default: Date.now }
 });
+
+// FIX: Use partial indexes to enforce uniqueness only on non-null values.
+// This prevents errors when multiple users sign up with different providers,
+// which would otherwise result in multiple documents with `null` for `githubId` or `googleId`.
+UserSchema.index({ googleId: 1 }, { unique: true, partialFilterExpression: { googleId: { $ne: null } } });
+UserSchema.index({ githubId: 1 }, { unique: true, partialFilterExpression: { githubId: { $ne: null } } });
+UserSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { email: { $ne: null } } });
+
+
 const User = mongoose.model('User', UserSchema);
-
-// --- Function to Synchronize Database Indexes ---
-// This function will run on startup to ensure the database indexes match the schema,
-// preventing duplicate key errors when users sign up with different OAuth providers.
-async function syncUserIndexes() {
-    try {
-        console.log('[DB Sync] Starting user index synchronization...');
-
-        // Mongoose's syncIndexes() can be unreliable. We will manually drop and create.
-        const userIndexes = await User.listIndexes();
-
-        // Check for the old, problematic indexes and drop them.
-        if (userIndexes.some(index => index.name === 'githubId_1')) {
-            console.log('[DB Sync] Dropping old githubId_1 index...');
-            await User.collection.dropIndex('githubId_1');
-        }
-        if (userIndexes.some(index => index.name === 'googleId_1')) {
-            console.log('[DB Sync] Dropping old googleId_1 index...');
-            await User.collection.dropIndex('googleId_1');
-        }
-        if (userIndexes.some(index => index.name === 'email_1')) {
-            console.log('[DB Sync] Dropping old email_1 index...');
-            await User.collection.dropIndex('email_1');
-        }
-
-        // Now, create the correct partial indexes defined in the schema.
-        console.log('[DB Sync] Ensuring correct partial indexes exist...');
-        await User.ensureIndexes();
-        
-        console.log('[DB Sync] User index synchronization complete.');
-
-    } catch (error) {
-        console.error('[DB Sync] Error synchronizing user indexes:', error);
-        // We will not exit the process, but this is a critical warning.
-        // The application might be unstable with OAuth sign-ups.
-    }
-}
-
 
 const DeploymentSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -738,16 +685,24 @@ async (accessToken, refreshToken, profile, done) => {
         
         const role = ADMIN_GITHUB_IDS.includes(profile.id) ? 'admin' : 'user';
 
-        // FIX: Add a fallback for the username to prevent errors if it's not provided.
-        const username = profile.username || (email ? email.split('@')[0] : profile.id);
-
         // SECURITY: Encrypt the access token before storing it.
         const encryptedAccessToken = encrypt(accessToken);
 
         let user = await User.findOne({ githubId: profile.id });
         if (user) {
             console.log(`[GitHub Auth] Found existing user by GitHub ID: ${user.username}`);
-            user.username = username; // Update username from profile
+
+            // FIX: Before updating email, check if it's already taken by another account.
+            if (email && user.email !== email) {
+                const existingUserWithEmail = await User.findOne({ email });
+                if (existingUserWithEmail && existingUserWithEmail.id.toString() !== user.id.toString()) {
+                    const errorMsg = `The email ${email} is already associated with another account. Please sign in with your original method to change your email.`;
+                    console.error(`[GitHub Auth] Conflict: ${errorMsg}`);
+                    return done(new Error(errorMsg), null);
+                }
+            }
+
+            user.username = profile.username;
             user.accessToken = encryptedAccessToken; // Store encrypted token
             user.role = role;
             if (email) user.email = email;
@@ -763,7 +718,6 @@ async (accessToken, refreshToken, profile, done) => {
                 user.githubId = profile.id;
                 user.accessToken = encryptedAccessToken; // Store encrypted token
                 user.role = role;
-                user.username = username || user.username; // Update username if available
                 await user.save();
                 return done(null, user);
             }
@@ -772,24 +726,12 @@ async (accessToken, refreshToken, profile, done) => {
         console.log(`[GitHub Auth] No existing user found. Creating a new user.`);
         const newUser = await User.create({
             githubId: profile.id,
-            username: username, // Use the safe username
+            username: profile.username,
             email: email,
             accessToken: encryptedAccessToken, // Store encrypted token
             role,
             trialEnds: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
         });
-        
-        // After creating a new user, send a welcome email if their email is available.
-        if (newUser.email) {
-            try {
-                const { subject, html } = EmailTemplates.welcome(newUser.username);
-                await sendEmail({ to: newUser.email, subject, html });
-                console.log(`[Welcome Email] Sent to new user: ${newUser.email}`);
-            } catch (emailError) {
-                console.error(`[Welcome Email] Failed to send to ${newUser.email}:`, emailError);
-            }
-        }
-        
         console.log(`[GitHub Auth] New user created: ${newUser.username}`);
         return done(null, newUser);
 
@@ -813,18 +755,21 @@ async (accessToken, refreshToken, profile, done) => {
             return done(new Error('No email found in your Google profile.'), null);
         }
 
-        // FIX: Add a more robust, explicit fallback for the username.
-        // This handles cases where displayName might be null, an empty string, or not a string at all.
-        let username = profile.displayName;
-        if (typeof username !== 'string' || !username.trim()) {
-            username = email.split('@')[0];
-        }
-
-
         let user = await User.findOne({ googleId: profile.id });
         if (user) {
             console.log(`[Google Auth] Found existing user by Google ID: ${user.username}`);
-            user.username = username; // Use the safe username
+
+            // FIX: Before updating email, check if it's already taken by another account.
+            if (email && user.email !== email) {
+                const existingUserWithEmail = await User.findOne({ email });
+                if (existingUserWithEmail && existingUserWithEmail.id.toString() !== user.id.toString()) {
+                    const errorMsg = `The email ${email} is already associated with another account. Please sign in with your original method to change your email.`;
+                    console.error(`[Google Auth] Conflict: ${errorMsg}`);
+                    return done(new Error(errorMsg), null);
+                }
+            }
+            
+            user.username = profile.displayName;
             user.email = email;
             await user.save();
             return done(null, user);
@@ -835,8 +780,6 @@ async (accessToken, refreshToken, profile, done) => {
         if (user) {
             console.log(`[Google Auth] Found existing user by email: ${user.username}. Linking Google account.`);
             user.googleId = profile.id;
-            // Also update username for consistency if it's available from Google.
-            user.username = username || user.username;
             await user.save();
             return done(null, user);
         }
@@ -844,22 +787,10 @@ async (accessToken, refreshToken, profile, done) => {
         console.log(`[Google Auth] No existing user found. Creating a new user.`);
         const newUser = await User.create({
             googleId: profile.id,
-            username: username, // Use the safe username
+            username: profile.displayName,
             email: email,
             trialEnds: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
         });
-
-        // After creating a new user, send a welcome email if their email is available.
-        if (newUser.email) {
-            try {
-                const { subject, html } = EmailTemplates.welcome(newUser.username);
-                await sendEmail({ to: newUser.email, subject, html });
-                console.log(`[Welcome Email] Sent to new user: ${newUser.email}`);
-            } catch (emailError) {
-                console.error(`[Welcome Email] Failed to send to ${newUser.email}:`, emailError);
-            }
-        }
-
         console.log(`[Google Auth] New user created: ${newUser.username}`);
         return done(null, newUser);
 
@@ -948,10 +879,6 @@ app.get('/map.xml', (req, res) => {
 app.get('/ads.txt', (req, res) => {
   res.type('text/plain');
   res.sendFile(path.join(__dirname, 'ads.txt'));
-});
-app.get('/sw.js', (req, res) => {
-  res.type('application/javascript');
-  res.sendFile(path.join(__dirname, 'sw.js'));
 });
 app.get('/robots.txt', (req, res) => {
   res.type('text/plain');
@@ -3445,9 +3372,6 @@ async function startServer() {
         });
         console.log('MongoDB connected successfully.');
 
-        // --- ADDED: Run Index Synchronization after DB connection ---
-        await syncUserIndexes();
-
         transporter.verify(function (error, success) {
             if (error) {
                 console.error("SMTP Connection Error:", error);
@@ -3477,6 +3401,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
-
