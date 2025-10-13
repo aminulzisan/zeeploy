@@ -1420,11 +1420,11 @@ const monitorProcess = (pid, deploymentId) => {
             // Get usage for all processes in the tree
             const stats = await pidusage(pids);
             
-            // Sum the usage
-            const totalCpu = Object.values(stats).reduce((sum, process) => sum + process.cpu, 0);
-            const totalMemory = Object.values(stats).reduce((sum, process) => sum + process.memory, 0);
+            // Sum the usage, safely handling cases where a process might have terminated.
+            const totalCpu = Object.values(stats).reduce((sum, processStats) => sum + (processStats ? processStats.cpu : 0), 0);
+            const totalMemory = Object.values(stats).reduce((sum, processStats) => sum + (processStats ? processStats.memory : 0), 0);
 
-            if (stats) {
+            if (Object.values(stats).some(s => s !== null)) {
                 await AnalyticsEvent.create([
                     { deploymentId, type: 'cpu', value: totalCpu },
                     { deploymentId, type: 'memory', value: totalMemory / (1024 * 1024) } // in MB
@@ -2885,6 +2885,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
