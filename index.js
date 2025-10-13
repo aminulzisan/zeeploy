@@ -1643,7 +1643,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         if (detectedLanguage === 'nodejs') {
             if (!finalBuildCommand || finalBuildCommand.trim() === '') {
-                finalBuildCommand = 'npm install';
+                // FIX: Add 'npm rebuild' to recompile native addons in the deployment environment.
+                // This is a common fix for segmentation faults caused by mismatched environments.
+                finalBuildCommand = 'npm install && npm rebuild';
                 appendToLog(`No build command provided. Defaulting to: '${finalBuildCommand}'`);
             }
             if (!finalStartCommand || finalStartCommand.trim() === '') {
@@ -2891,6 +2893,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
