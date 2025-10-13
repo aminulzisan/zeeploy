@@ -1964,7 +1964,8 @@ CMD ["/bin/sh", "-c", "${finalStartCommand}"]
         appendToLog('Docker image built successfully.');
 
         appendToLog(`Starting container ${containerName}...`);
-        const { stdout: containerIdStdout } = await execPromise(`docker run -d --name ${containerName} -p ${newPort}:8080 --rm ${imageName}`);
+        // FIX: Removed the --rm flag to manually control container cleanup on failure
+        const { stdout: containerIdStdout } = await execPromise(`docker run -d --name ${containerName} -p ${newPort}:8080 ${imageName}`);
         containerId = containerIdStdout.trim();
 
         if (!containerId) throw new Error('Failed to start Docker container.');
@@ -1993,7 +1994,15 @@ CMD ["/bin/sh", "-c", "${finalStartCommand}"]
          });
 
         if (!isHealthy) {
-            const containerLogs = await execPromise(`docker logs ${containerName}`);
+            let containerLogs = { stdout: '', stderr: 'Could not retrieve container logs.' };
+            try {
+                // Attempt to get logs from the now-persistent container
+                containerLogs = await execPromise(`docker logs ${containerName}`);
+            } catch (logErr) {
+                console.error(`Failed to retrieve logs for container ${containerName}:`, logErr.message);
+                appendToLog(`Warning: Could not retrieve logs for the failed container. It may have been removed manually.`);
+            }
+            
             appendToLog("--- CONTAINER LOGS ---");
             appendToLog(containerLogs.stderr || containerLogs.stdout);
             appendToLog("--- END CONTAINER LOGS ---");
@@ -2026,10 +2035,13 @@ CMD ["/bin/sh", "-c", "${finalStartCommand}"]
 
         if (containerName) {
             try {
-                await execPromise(`docker stop ${containerName}`);
-                appendToLog('Stopped failed container.');
+                // FIX: Use 'docker rm -f' which stops and removes the container.
+                // This ensures cleanup even if the container is running or stopped.
+                await execPromise(`docker rm -f ${containerName}`);
+                appendToLog('Stopped and removed failed container.');
             } catch (e) {
-                // Ignore errors if container already stopped or was never created
+                // This might fail if the container never started, which is okay.
+                appendToLog('Cleanup: Could not remove failed container, it may have already been cleaned up.');
             }
         }
 
@@ -3287,6 +3299,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
