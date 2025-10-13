@@ -1793,18 +1793,20 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                  return;
             }
             
-            if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
-            delete activeDeployments[repoUrl];
-            releasePort(newPort);
-
             const isGracefulShutdown = (signal === 'SIGTERM' || signal === 'SIGINT');
 
             if (isGracefulShutdown) {
+                if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
+                delete activeDeployments[repoUrl];
+                releasePort(newPort);
                 const shutdownMessage = `Application stopped (signal: ${signal}). This is part of a normal redeploy or shutdown.`;
                 appendToLog(`ℹ️ ${shutdownMessage}`);
                 await Deployment.updateOne({ _id: deployment._id }, { status: 'paused' });
                 io.to(`${user.id}-${repoName}`).emit('log', { log: shutdownMessage, timestamp: Date.now() });
-            } else {
+            } else if (code !== 0) {
+                if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
+                delete activeDeployments[repoUrl];
+                releasePort(newPort);
                 const failureMessage = `Deployment failed: The application process terminated unexpectedly (code: ${code}, signal: ${signal}).`;
                 appendToLog(`❌ ${failureMessage}`);
                 await Deployment.updateOne({ _id: deployment._id }, { status: 'failed' });
@@ -2869,5 +2871,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
