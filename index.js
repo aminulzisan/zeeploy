@@ -27,8 +27,6 @@ const {
 } = require("socket.io");
 const multer = require('multer');
 const AdmZip = require('adm-zip');
-const pidusage = require('pidusage');
-const pidtree = require('pidtree');
 // SECURITY: Import helmet to set various secure HTTP headers
 const helmet = require('helmet');
 // SECURITY: Import rate-limiter to prevent brute-force attacks
@@ -476,30 +474,6 @@ const EnvVariableSchema = new mongoose.Schema({
     }
 });
 const EnvironmentVariable = mongoose.model('EnvironmentVariable', EnvVariableSchema);
-
-const AnalyticsEventSchema = new mongoose.Schema({
-    deploymentId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Deployment',
-        required: true,
-        index: true
-    },
-    type: {
-        type: String,
-        required: true,
-        enum: ['cpu', 'memory']
-    },
-    value: {
-        type: Number,
-        required: true
-    },
-    timestamp: {
-        type: Date,
-        default: Date.now,
-        index: true
-    },
-});
-const AnalyticsEvent = mongoose.model('AnalyticsEvent', AnalyticsEventSchema);
 
 const TicketSchema = new mongoose.Schema({
     userId: {
@@ -1744,10 +1718,10 @@ const monitorProcess = (pid, deploymentId) => {
                 console.error(`[Monitor] Error getting process stats for PID ${pid}:`, error.message);
             }
         }
-    }, 10000); // Record every 10 seconds
-    return interval;
-};
-
+                error: err.message
+            });
+        });
+});
 
 async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, sendSuccessEmail = true) {
     const isManualUpload = repoUrl.startsWith('manual:');
@@ -2310,9 +2284,6 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                         .catch(err => console.warn(`Failed to remove log file ${logFilePath}:`, err));
                 }
 
-                await AnalyticsEvent.deleteMany({
-                    deploymentId: deployment._id
-                });
                 await EnvironmentVariable.deleteMany({
                     deploymentId: deployment._id
                 });
@@ -2443,72 +2414,6 @@ app.get('/api/logs/:repoName', ensureApiAuthenticated, ensureEmailProvided, asyn
     } catch (error) {
         res.status(500).json({
             error: 'Failed to retrieve logs.'
-        });
-    }
-});
-
-app.get('/api/deployments/:repoName/analytics', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
-    try {
-        const {
-            repoName
-        } = req.params;
-        const deployment = await Deployment.findOne({
-            repoName,
-            userId: req.user._id
-        });
-        if (!deployment) return res.status(404).json({
-            error: 'Deployment not found'
-        });
-
-        const now = new Date();
-
-        // CPU & Memory (Last 2 minutes, every 10 seconds)
-        const twoMinutesAgo = new Date(now);
-        twoMinutesAgo.setMinutes(now.getMinutes() - 2);
-        const resourceEvents = await AnalyticsEvent.find({
-            deploymentId: deployment._id,
-            type: {
-                $in: ['cpu', 'memory']
-            },
-            timestamp: {
-                $gte: twoMinutesAgo
-            }
-        }).sort({
-            timestamp: -1
-        }).limit(24); // 12 for cpu, 12 for memory
-
-        const cpuData = {
-            labels: [],
-            data: []
-        };
-        const memoryData = {
-            labels: [],
-            data: []
-        };
-        resourceEvents.reverse().forEach(event => {
-            const label = new Date(event.timestamp).toLocaleTimeString('en-US', {
-                minute: '2-digit',
-                second: '2-digit'
-            });
-            if (event.type === 'cpu' && !cpuData.labels.includes(label)) {
-                cpuData.labels.push(label);
-                cpuData.data.push(event.value);
-            } else if (event.type === 'memory' && !memoryData.labels.includes(label)) {
-                memoryData.labels.push(label);
-                memoryData.data.push(event.value);
-            }
-        });
-
-
-        res.json({
-            cpu: cpuData,
-            memory: memoryData
-        });
-
-    } catch (error) {
-        console.error("Analytics Error:", error);
-        res.status(500).json({
-            error: 'Failed to retrieve analytics data.'
         });
     }
 });
@@ -3396,6 +3301,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
