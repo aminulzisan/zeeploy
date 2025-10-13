@@ -195,241 +195,7 @@
         }
         .log-line:hover { background: rgba(255, 255, 255, 0.03); }
 
-        /* --- Modern IDE Editor Styles --- */
-        #ide-container {
-            background-color: #1E1E1E;
-            border-radius: 0.75rem;
-            border: 1px solid var(--border);
-            display: flex;
-            height: 75vh;
-            overflow: hidden;
-        }
-
-        #file-sidebar {
-            background-color: #171717;
-            width: 250px;
-            flex-shrink: 0;
-            transition: width 0.3s ease, transform 0.3s ease, padding 0.3s ease;
-            display: flex;
-            flex-direction: column;
-            border-right: 1px solid var(--border);
-        }
-        #ide-container.sidebar-hidden #file-sidebar {
-            width: 0;
-            transform: translateX(-250px);
-            padding: 0;
-        }
-
-        .sidebar-header {
-            padding: 1rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 1px solid var(--border);
-            flex-shrink: 0;
-            overflow: hidden;
-        }
-        .sidebar-header h3 {
-            color: #A0AEC0;
-            font-size: 0.875rem;
-            font-weight: 600;
-        }
-
-        .sidebar-action-btn {
-            background: none;
-            border: none;
-            color: #A0AEC0;
-            cursor: pointer;
-            padding: 0.3rem;
-            border-radius: 4px;
-            font-size: 0.9rem;
-        }
-        .sidebar-action-btn:hover {
-            background-color: rgba(255, 255, 255, 0.1);
-            color: #fff;
-        }
-
-        #file-tree-container {
-            padding: 0.5rem;
-            overflow-y: auto;
-            flex-grow: 1;
-        }
-
-        .file-tree-item {
-            padding: 6px 8px;
-            border-radius: 6px;
-            color: #A0AEC0;
-            font-size: 0.875rem;
-            transition: all 0.2s ease;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            position: relative;
-        }
-         .file-tree-item:hover {
-            background-color: rgba(255, 255, 255, 0.05);
-        }
-        .file-tree-item.active {
-            background-color: rgba(167, 139, 250, 0.15);
-            color: #fff;
-            font-weight: 500;
-        }
-        .file-item-info {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            white-space: nowrap;
-            cursor: pointer;
-            flex-grow: 1;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-         .file-item-actions {
-            display: none;
-        }
-        .file-tree-item:hover .file-item-actions {
-            display: block;
-        }
-        .context-menu-btn {
-            background: none; border: none; color: #A0AEC0; cursor: pointer; padding: 0.2rem; border-radius: 4px;
-        }
-        .context-menu-btn:hover { background-color: rgba(255,255,255,0.15); }
-        .context-menu {
-            display: none;
-            position: absolute;
-            right: 0;
-            top: 100%;
-            background-color: var(--surface-2);
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            z-index: 10;
-            min-width: 100px;
-            padding: 0.25rem;
-        }
-        .context-menu.show { display: block; }
-        .context-menu-item {
-            background: none; border: none; color: var(--text-primary); width: 100%; text-align: left;
-            padding: 0.5rem; border-radius: 4px; font-size: 0.875rem; cursor: pointer;
-        }
-        .context-menu-item:hover { background-color: rgba(167, 139, 250, 0.2); }
-        .context-menu-item.delete { color: var(--danger); }
-        .context-menu-item.delete:hover { background-color: rgba(248, 81, 73, 0.2); }
-        .folder-toggle-icon {
-            transition: transform 0.2s ease;
-        }
-        .folder-item.collapsed .folder-toggle-icon {
-            transform: rotate(-90deg);
-        }
-
-        #editor-main-area {
-            flex-grow: 1;
-            display: flex;
-            flex-direction: column;
-            min-width: 0;
-        }
-
-        #editor-tabs {
-            display: flex;
-            background-color: #171717;
-            overflow-x: auto;
-            flex-shrink: 0;
-        }
-        .editor-tab {
-            padding: 0.75rem 1rem;
-            cursor: pointer;
-            color: #A0AEC0;
-            border-right: 1px solid var(--border);
-            font-family: 'Fira Code', monospace;
-            font-size: 0.8rem;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            white-space: nowrap;
-            transition: all 0.2s ease;
-        }
-        .editor-tab.active {
-            background-color: #1E1E1E;
-            color: #fff;
-            border-bottom: 2px solid var(--primary);
-        }
-        .tab-close-btn {
-            background: none;
-            border: none;
-            color: #A0AEC0;
-            cursor: pointer;
-            padding: 2px;
-            border-radius: 50%;
-            line-height: 1;
-            font-size: 0.8rem;
-        }
-        .tab-close-btn:hover {
-            background-color: rgba(255, 255, 255, 0.1);
-            color: #fff;
-        }
-
-        #editor-wrapper {
-            flex-grow: 1;
-            position: relative;
-            overflow: hidden;
-        }
-        
-        #editor-placeholder {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            color: var(--text-secondary);
-            text-align: center;
-            z-index: 1;
-            pointer-events: none;
-            transition: opacity 0.3s ease;
-        }
-        #editor-placeholder i {
-            font-size: 3rem;
-            margin-bottom: 1rem;
-        }
-
-        .CodeMirror {
-            position: absolute;
-            inset: 0;
-            height: 100%;
-            background: transparent;
-            font-family: 'Fira Code', monospace;
-            font-size: 14px;
-        }
-        .CodeMirror-scroll {
-            overflow: auto !important;
-        }
-        .CodeMirror-gutters {
-            background: #1E1E1E !important;
-            border-right: 1px solid #2d3748 !important;
-        }
-
-        #editor-footer {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 0.5rem 1rem;
-            background-color: #171717;
-            border-top: 1px solid var(--border);
-        }
-        #toggle-sidebar-btn {
-            background: none;
-            border: none;
-            color: #A0AEC0;
-            cursor: pointer;
-            padding: 0.5rem;
-            border-radius: 4px;
-        }
-        #toggle-sidebar-btn:hover {
-            background-color: rgba(255, 255, 255, 0.1);
-        }
-        #download-zip-btn {
-            font-size: 0.8rem;
-        }
-
+        /* Floating Action Button Styles */
         .fab-option {
             display: flex;
             align-items: center;
@@ -662,7 +428,7 @@
                                 <div><h2 id="details-repo-name" class="text-2xl md:text-3xl font-bold text-white"></h2><div id="deploy-status-indicator" class="flex items-center text-sm mt-1"></div></div>
                                 <button id="deploy-redeploy-btn" class="btn btn-primary group"></button>
                             </div>
-                            <div class="theme-card rounded-xl p-1"><div class="tabs flex overflow-x-auto"><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white" data-tab="domain-tab"><i class="fas fa-globe mr-2"></i>Domain</button><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white" data-tab="editor-tab"><i class="fas fa-edit mr-2"></i>Editor</button><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
+                            <div class="theme-card rounded-xl p-1"><div class="tabs flex overflow-x-auto"><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white" data-tab="domain-tab"><i class="fas fa-globe mr-2"></i>Domain</button><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-4 py-3 text-sm font-medium text-text-secondary hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
                             <div id="deploy-logs-tab" class="tab-content">
                                 <div class="terminal-effect rounded-lg overflow-hidden">
                                     <div class="terminal-header flex justify-between items-center p-3">
@@ -737,43 +503,6 @@
                                 </div>
                             </div>
                             <div id="vars-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div><form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3"><div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY" required class="input-field w-full px-4 py-3"></div><div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE" required class="input-field w-full px-4 py-3"></div><div class="sm:col-span-2"><button type="submit" class="btn btn-secondary w-full"><i class="fas fa-plus mr-1"></i> Add</button></div></form></div></div>
-                            <div id="editor-tab" class="tab-content hidden">
-                                <div id="ide-container">
-                                    <aside id="file-sidebar">
-                                        <div class="sidebar-header">
-                                            <h3>Explorer</h3>
-                                             <div class="space-x-1">
-                                                <button id="new-file-btn" title="New File" class="sidebar-action-btn">
-                                                    <i class="fas fa-file-medical"></i>
-                                                </button>
-                                                <button id="new-folder-btn" title="New Folder" class="sidebar-action-btn">
-                                                    <i class="fas fa-folder-plus"></i>
-                                                </button>
-                                            </div>
-                                        </div>
-                                        <div id="file-tree-container"></div>
-                                    </aside>
-                                    <main id="editor-main-area">
-                                        <div id="editor-tabs"></div>
-                                        <div id="editor-wrapper">
-                                             <div id="editor-placeholder">
-                                                <i class="fas fa-code"></i>
-                                                <p>Select a file to begin editing, or click the Editor tab again to load.</p>
-                                            </div>
-                                            <textarea id="code-editor"></textarea>
-                                        </div>
-                                        <footer id="editor-footer">
-                                            <button id="toggle-sidebar-btn" title="Toggle File Explorer">
-                                                <i class="fas fa-bars"></i>
-                                            </button>
-                                            <div class="flex items-center space-x-2">
-                                                <button id="download-zip-btn" class="btn btn-secondary !py-2 !px-3 text-sm"><i class="fas fa-file-archive"></i><span>Download .zip</span></button>
-                                                <button id="save-file-btn" class="btn btn-primary !py-2 !px-3">Save Changes</button>
-                                            </div>
-                                        </footer>
-                                    </main>
-                                </div>
-                            </div>
                             <div id="settings-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2 text-red-400"><i class="fas fa-exclamation-triangle"></i><span>Danger Zone</span></h3><div class="space-y-6"><div class="p-4 rounded-lg bg-background border border-border"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><h4 class="font-semibold text-slate-300">Delete Project</h4><p class="text-sm text-text-secondary mt-1">This will permanently delete the project and all data. This action cannot be undone.</p></div><button id="delete-btn" class="btn bg-danger hover:bg-red-500 text-white whitespace-nowrap"><i class="fas fa-trash-alt mr-1"></i> Delete Project</button></div></div></div></div></div>
                         </div>
                     </div>
@@ -814,7 +543,6 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             // --- LAZY LOADING LOGIC ---
-            let codeMirrorLoaded = false;
             
             const loadScript = (src) => {
                 return new Promise((resolve, reject) => {
@@ -835,35 +563,6 @@
                     link.onerror = reject;
                     document.head.appendChild(link);
                 });
-            };
-
-            const loadCodeMirror = async () => {
-                if (codeMirrorLoaded) return;
-                
-                const placeholder = document.getElementById('editor-placeholder');
-                placeholder.innerHTML = '<i class="fas fa-spinner fa-spin"></i><p>Loading Editor...</p>';
-
-                try {
-                    await Promise.all([
-                        loadCSS("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.css"),
-                        loadCSS("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/theme/dracula.min.css")
-                    ]);
-
-                    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.js");
-                    
-                    // Load modes sequentially
-                    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/xml/xml.min.js");
-                    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/javascript/javascript.min.js");
-                    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/css/css.min.js");
-                    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/python/python.min.js");
-                    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/go/go.min.js");
-
-                    codeMirrorLoaded = true;
-                    initializeEditor();
-                } catch (error) {
-                    console.error("Failed to load CodeMirror:", error);
-                    placeholder.innerHTML = '<i class="fas fa-exclamation-triangle"></i><p>Failed to load editor.</p>';
-                }
             };
 
             // --- MAIN APPLICATION LOGIC ---
@@ -985,30 +684,7 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(data)
-                }),
-                getFiles: (repoName) => apiFetch(`/api/files/${repoName}`),
-                getFileContent: (repoName, filePath) => apiFetch(`/api/files/${repoName}/${filePath}`),
-                saveFileContent: (repoName, filePath, content) => apiFetch(`/api/files/${repoName}/${filePath}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'text/plain' },
-                    body: content
-                }),
-                createFile: (repoName, newPath) => apiFetch(`/api/files/${repoName}/new-file`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ newPath })
-                }),
-                createFolder: (repoName, newPath) => apiFetch(`/api/files/${repoName}/new-folder`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ newPath })
-                }),
-                deleteItem: (repoName, itemPath) => apiFetch(`/api/files/${repoName}/delete`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ path: itemPath })
-                }),
-                downloadZip: (repoName) => `/api/download/${repoName}`
+                })
             };
 
             // --- BATCHED LOG RENDERING ---
@@ -1355,7 +1031,6 @@
                 await renderLogs();
                 setTimeout(connectToLogStream, 1000);
                 
-                resetIde();
             };
 
             const _showTab = (tabId) => {
@@ -1371,14 +1046,6 @@
                 _showTab(tabId);
                 if (tabId === 'deploy-logs-tab') {
                     setTimeout(createConnectionStatusIndicator, 100);
-                }
-                if (tabId === 'editor-tab' && !codeMirrorLoaded) {
-                    loadCodeMirror().then(() => {
-                        if (editor) loadEditorFileSystem();
-                    });
-                } else if (tabId === 'editor-tab' && editor) {
-                    setTimeout(() => editor.refresh(), 1);
-                    loadEditorFileSystem();
                 }
             };
 
@@ -1781,225 +1448,6 @@
                 });
             };
 
-            // --- IDE FUNCTIONS ---
-            const initializeEditor = () => {
-                if (editor) return;
-                editor = CodeMirror.fromTextArea(document.getElementById('code-editor'), {
-                    lineNumbers: true,
-                    theme: 'dracula',
-                    mode: 'javascript'
-                });
-                loadEditorFileSystem();
-            };
-
-            const resetIde = () => {
-                openFiles.clear();
-                activeFilePath = null;
-                document.getElementById('editor-tabs').innerHTML = '';
-                const placeholder = document.getElementById('editor-placeholder');
-                if (placeholder) {
-                    placeholder.style.display = 'flex';
-                    placeholder.innerHTML = '<i class="fas fa-code"></i><p>Select a file from the explorer to begin editing.</p>';
-                }
-                if(editor) editor.setValue('');
-            }
-
-            const loadEditorFileSystem = async () => {
-                if (!editor) return;
-                
-                const fileTreeContainer = document.getElementById('file-tree-container');
-                fileTreeContainer.innerHTML = '<p class="text-text-secondary p-2">Loading files...</p>';
-                try {
-                    const files = await api.getFiles(currentRepo.repoName);
-                    renderFileTree(files, fileTreeContainer);
-                } catch (error) {
-                    fileTreeContainer.innerHTML = '<p class="text-red-400 p-2">Could not load files.</p>';
-                }
-            };
-
-            const renderFileTree = (nodes, container) => {
-                container.innerHTML = '';
-                const ul = document.createElement('ul');
-                nodes.forEach(node => {
-                    const li = document.createElement('li');
-                    li.className = 'ml-2';
-                    const item = document.createElement('div');
-                    item.className = 'file-tree-item';
-                    item.dataset.path = node.path;
-                    item.dataset.isdir = node.isDirectory;
-
-                    let icon;
-                    if (node.isDirectory) {
-                        item.classList.add('folder-item', 'collapsed');
-                        icon = `<i class="fas fa-chevron-right folder-toggle-icon text-xs w-3"></i><i class="fas fa-folder text-yellow-500/50"></i>`;
-                    } else {
-                        icon = `<i class="fas fa-file text-slate-500 w-3"></i>`;
-                    }
-                    
-                    item.innerHTML = `
-                        <div class="file-item-info">
-                           <span class="file-icon flex items-center gap-2">${icon}</span>
-                           <span>${node.name}</span>
-                        </div>
-                        <div class="file-item-actions">
-                            <button class="context-menu-btn"><i class="fas fa-ellipsis-v"></i></button>
-                            <div class="context-menu">
-                                <button class="context-menu-item delete"><i class="fas fa-trash-alt mr-2"></i>Delete</button>
-                            </div>
-                        </div>
-                    `;
-                    li.appendChild(item);
-                    if (node.isDirectory && node.children.length > 0) {
-                        const childrenContainer = document.createElement('div');
-                        childrenContainer.className = 'ml-4 border-l border-border/50 pl-2 hidden';
-                        renderFileTree(node.children, childrenContainer);
-                        li.appendChild(childrenContainer);
-                    }
-                    ul.appendChild(li);
-                });
-                container.appendChild(ul);
-            };
-
-            const setActiveFile = async (filePath) => {
-                if (!filePath) {
-                    activeFilePath = null;
-                    if(editor) editor.setValue('');
-                    document.getElementById('editor-placeholder').style.display = 'flex';
-                    return;
-                }
-
-                document.getElementById('editor-placeholder').style.display = 'none';
-
-                document.querySelectorAll('.editor-tab').forEach(t => t.classList.remove('active'));
-                const activeTab = openFiles.get(filePath);
-                if (activeTab) activeTab.classList.add('active');
-
-                document.querySelectorAll('.file-tree-item.active').forEach(el => el.classList.remove('active'));
-                const activeTreeItem = document.querySelector(`.file-tree-item[data-path="${filePath}"]`);
-                if (activeTreeItem) activeTreeItem.classList.add('active');
-
-                activeFilePath = filePath;
-
-                try {
-                    const content = await api.getFileContent(currentRepo.repoName, filePath);
-                    editor.setValue(content);
-                    const fileExtension = filePath.split('.').pop();
-                    let mode = 'javascript';
-                    switch (fileExtension) {
-                        case 'html': mode = 'xml'; break;
-                        case 'css': mode = 'css'; break;
-                        case 'py': mode = 'python'; break;
-                        case 'go': mode = 'go'; break;
-                    }
-                    editor.setOption('mode', mode);
-                    setTimeout(() => editor.refresh(), 1);
-                } catch (error) {
-                    showNotification('Error opening file', 'error');
-                }
-            };
-
-            const handleOpenFile = (filePath) => {
-                if (openFiles.has(filePath)) {
-                    setActiveFile(filePath);
-                } else {
-                    const tabsContainer = document.getElementById('editor-tabs');
-                    const tab = document.createElement('div');
-                    tab.className = 'editor-tab';
-                    tab.dataset.path = filePath;
-                    tab.innerHTML = `
-                        <span>${filePath.split('/').pop()}</span>
-                        <button class="tab-close-btn">&times;</button>
-                    `;
-                    tabsContainer.appendChild(tab);
-                    openFiles.set(filePath, tab);
-                    setActiveFile(filePath);
-                }
-                
-                if (window.innerWidth < 768) {
-                    document.getElementById('ide-container').classList.add('sidebar-hidden');
-                }
-            };
-
-            const handleCloseFile = (filePath) => {
-                const tab = openFiles.get(filePath);
-                if (!tab) return;
-                
-                tab.remove();
-                openFiles.delete(filePath);
-                
-                if (activeFilePath === filePath) {
-                    const nextFile = openFiles.keys().next().value || null;
-                    setActiveFile(nextFile);
-                }
-            };
-
-            const handleCreateItem = async (type) => {
-                if (!currentRepo) return;
-
-                const parentPath = '';
-                const itemName = prompt(`Enter the name for the new ${type}:`);
-
-                if (!itemName || itemName.trim() === '') return;
-
-                if (/[<>:"/\\|?*]/.test(itemName)) {
-                    showNotification(`Invalid characters in ${type} name.`, 'error');
-                    return;
-                }
-
-                const newPath = parentPath ? `${parentPath}/${itemName}` : itemName;
-
-                try {
-                    if (type === 'file') {
-                        await api.createFile(currentRepo.repoName, newPath);
-                        showNotification('File created successfully!', 'success');
-                    } else {
-                        await api.createFolder(currentRepo.repoName, newPath);
-                        showNotification('Folder created successfully!', 'success');
-                    }
-                    loadEditorFileSystem();
-                } catch (error) {
-                    showNotification(`Error creating ${type}: ${error.message}`, 'error');
-                }
-            };
-            
-            const handleDeleteItem = (itemPath, isDir) => {
-                const itemType = isDir ? 'folder' : 'file';
-                showConfirmationModal(
-                    `Delete ${itemType}?`,
-                    `Are you sure you want to permanently delete '${itemPath}'? This action cannot be undone.`,
-                    async () => {
-                        try {
-                            await api.deleteItem(currentRepo.repoName, itemPath);
-                            showNotification(`${itemType} deleted successfully!`, 'success');
-                            
-                            if (openFiles.has(itemPath)) {
-                                handleCloseFile(itemPath);
-                            }
-
-                            loadEditorFileSystem();
-                        } catch (error) {
-                            showNotification(`Error deleting ${itemType}: ${error.message}`, 'error');
-                        }
-                    }
-                );
-            };
-
-            const saveFile = async () => {
-                if (!activeFilePath || !editor) return;
-                const saveBtn = document.getElementById('save-file-btn');
-                saveBtn.disabled = true;
-                saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Saving...';
-                try {
-                    await api.saveFileContent(currentRepo.repoName, activeFilePath, editor.getValue());
-                    showNotification('File saved successfully!', 'success');
-                } catch (error) {
-                    showNotification('Error saving file', 'error');
-                } finally {
-                    saveBtn.disabled = false;
-                    saveBtn.textContent = 'Save Changes';
-                }
-            };
-
             const init = async () => {
                 try {
                     currentUser = await api.getUser();
@@ -2233,64 +1681,6 @@
                 }},
                 { id: 'create-project-cancel-btn', event: 'click', handler: () => hideModal(createProjectModal) },
                 
-                // IDE EVENT LISTENERS
-                { id: 'file-tree-container', event: 'click', handler: (e) => {
-                    const itemInfo = e.target.closest('.file-item-info');
-                    const menuBtn = e.target.closest('.context-menu-btn');
-                    const deleteBtn = e.target.closest('.context-menu-item.delete');
-                    const fileItem = e.target.closest('.file-tree-item');
-
-                    document.querySelectorAll('.context-menu.show').forEach(menu => {
-                         if (!menu.parentElement.contains(e.target)) {
-                            menu.classList.remove('show');
-                        }
-                    });
-
-                    if (menuBtn) {
-                        e.stopPropagation();
-                        const menu = menuBtn.nextElementSibling;
-                        menu.classList.toggle('show');
-                        return;
-                    }
-
-                    if (deleteBtn) {
-                        e.stopPropagation();
-                        const path = fileItem.dataset.path;
-                        const isDir = fileItem.dataset.isdir === 'true';
-                        handleDeleteItem(path, isDir);
-                        return;
-                    }
-                    
-                    if (itemInfo && fileItem) {
-                        if (fileItem.dataset.isdir === 'true') {
-                            fileItem.classList.toggle('collapsed');
-                            const childrenContainer = fileItem.parentElement.querySelector('div.ml-4');
-                            if (childrenContainer) childrenContainer.classList.toggle('hidden');
-                        } else {
-                            handleOpenFile(fileItem.dataset.path);
-                        }
-                    }
-                }},
-                { id: 'editor-tabs', event: 'click', handler: (e) => {
-                    const closeBtn = e.target.closest('.tab-close-btn');
-                    if (closeBtn) {
-                        const tab = closeBtn.parentElement;
-                        handleCloseFile(tab.dataset.path);
-                        e.stopPropagation();
-                        return;
-                    }
-                    const tab = e.target.closest('.editor-tab');
-                    if (tab) setActiveFile(tab.dataset.path);
-                }},
-                { id: 'toggle-sidebar-btn', event: 'click', handler: () => {
-                    document.getElementById('ide-container').classList.toggle('sidebar-hidden');
-                }},
-                { id: 'save-file-btn', event: 'click', handler: saveFile },
-                { id: 'download-zip-btn', event: 'click', handler: () => {
-                    if (currentRepo) window.location.href = api.downloadZip(currentRepo.repoName);
-                }},
-                { id: 'new-file-btn', event: 'click', handler: () => handleCreateItem('file') },
-                { id: 'new-folder-btn', event: 'click', handler: () => handleCreateItem('folder') },
                 { id: 'fab-main-btn', event: 'click', handler: () => {
                     document.getElementById('fab-menu-container').classList.toggle('open');
                 }},
