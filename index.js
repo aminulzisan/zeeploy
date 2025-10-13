@@ -1857,15 +1857,24 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
             }
         } else if (detectedLanguage === 'python') {
+            const venvSetup = 'python3 -m venv venv && ';
+            
             if (!finalBuildCommand || finalBuildCommand.trim() === '') {
-                // Create a virtual environment and install dependencies in it
-                finalBuildCommand = 'python3 -m venv venv && venv/bin/pip install -r requirements.txt';
-                appendToLog(`No build command provided. Defaulting to creating a venv and installing requirements: '${finalBuildCommand}'`);
+                finalBuildCommand = `${venvSetup}venv/bin/pip install -r requirements.txt`;
+                appendToLog(`No build command provided. Defaulting to: '${finalBuildCommand}'`);
+            } else {
+                // Prepend venv creation and ensure pip is called from the venv
+                finalBuildCommand = venvSetup + finalBuildCommand.replace(/^(pip |pip3 )/g, 'venv/bin/pip ');
+                appendToLog(`Adjusting build command for venv. New command: '${finalBuildCommand}'`);
             }
+
             if (!finalStartCommand || finalStartCommand.trim() === '') {
-                // Run the application using the python from the virtual environment
                 finalStartCommand = 'venv/bin/python main.py';
                 appendToLog(`No start command provided. Defaulting to: '${finalStartCommand}'`);
+            } else {
+                // Ensure start command uses python from the venv
+                finalStartCommand = finalStartCommand.replace(/^(python |python3 )/g, 'venv/bin/python ');
+                appendToLog(`Adjusting start command for venv. New command: '${finalStartCommand}'`);
             }
         } else if (detectedLanguage === 'go') {
              if (!finalBuildCommand || finalBuildCommand.trim() === '') {
@@ -3304,5 +3313,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
