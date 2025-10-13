@@ -1450,13 +1450,17 @@ function generateDockerfile(projectPath, language, buildCommand, startCommand) {
     switch (language) {
         case 'nodejs':
             dockerfileContent = `
-FROM node:18-alpine
+FROM node:20-alpine
 WORKDIR /app
+# Install build tools including python3 for node-gyp
+RUN apk add --no-cache build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev python3
 COPY package*.json ./
-RUN apk add --no-cache build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev python3 && ln -sf python3 /usr/bin/python && ${buildCommand || 'npm install'}
+# Explicitly tell npm which python to use before installing
+RUN npm config set python python3 && ${buildCommand || 'npm install'}
 COPY . .
 EXPOSE ${containerPort}
-CMD ${startCommand || 'npm start'}
+# Use JSON array format for CMD to avoid shell wrapping issues and handle signals correctly
+CMD ["sh", "-c", "${startCommand || 'npm start'}"]
 `;
             break;
         case 'python':
@@ -2647,6 +2651,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
