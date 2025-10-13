@@ -1826,10 +1826,22 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             io.to(`${user.id}-${repoName}`).emit('deployment-failed', { log: `Process error: ${err.message}` });
         });
         
-        appendToLog(`Application process started. Performing health check...`);
+        appendToLog(`Application process started. Waiting for initial startup...`);
 
-        // Give the app a generous 15 seconds to start up.
-        await new Promise(resolve => setTimeout(resolve, 15000));
+        // Wait a very short period to see if the process crashes immediately.
+        await new Promise(resolve => setTimeout(resolve, 2000));
+
+        try {
+             // This doesn't kill the process, just checks if it exists. Throws an error if it doesn't.
+            process.kill(newProcess.pid, 0);
+        } catch (e) {
+            throw new Error(`The application process exited prematurely. Please check the logs above for application-specific startup errors.`);
+        }
+        
+        appendToLog(`Application is running. Performing health check in 13 seconds...`);
+
+        // Give the app the remaining time to start up before the health check.
+        await new Promise(resolve => setTimeout(resolve, 13000));
 
         const currentDeployment = activeDeployments[repoUrl];
         if (!currentDeployment || currentDeployment.attemptId !== deploymentAttemptId) {
@@ -2873,6 +2885,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
