@@ -61,6 +61,46 @@ const TRIAL_DAYS = 3;
 // --- Admin Configuration ---
 const ADMIN_GITHUB_IDS = ['113408314'];
 
+// --- SECURITY FIX: Sandbox Configuration ---
+// For enhanced security, user-deployed applications MUST run as a dedicated, unprivileged user.
+// This prevents user code from accessing sensitive system files outside its own repository.
+//
+// 1. CREATE THE USER ON YOUR HOST SYSTEM:
+//    On Linux:
+//    sudo groupadd --system zeeploy-runner
+//    sudo useradd --system --gid zeeploy-runner --create-home --home-dir /home/zeeploy-runner --shell /usr/sbin/nologin zeeploy-runner
+//
+// 2. FIND THE UID/GID:
+//    Run: id zeeploy-runner
+//    (This will output the uid and gid, e.g., uid=998(zeeploy-runner) gid=997(zeeploy-runner))
+//
+// 3. SET THE ENVIRONMENT VARIABLES:
+//    Export these variables before starting the application:
+//    export SANDBOX_UID=998
+//    export SANDBOX_GID=997
+//
+const SANDBOX_UID = process.env.SANDBOX_UID ? parseInt(process.env.SANDBOX_UID, 10) : null;
+const SANDBOX_GID = process.env.SANDBOX_GID ? parseInt(process.env.SANDBOX_GID, 10) : null;
+
+if (process.env.NODE_ENV === 'production' && (!SANDBOX_UID || !SANDBOX_GID)) {
+    console.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+    console.error("!! FATAL SECURITY ERROR: SANDBOX_UID and SANDBOX_GID are not set.           !!");
+    console.error("!! Running in production without sandboxing is extremely dangerous.         !!");
+    console.error("!! User code will have full access to the server's filesystem.              !!");
+    console.error("!! Please create an unprivileged user and set the environment variables.    !!");
+    console.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+    // In a real production scenario, you might want to exit here:
+    // process.exit(1);
+} else if (SANDBOX_UID && SANDBOX_GID) {
+    console.log(`✅ Security Sandboxing is ENABLED. User processes will run as UID=${SANDBOX_UID}, GID=${SANDBOX_GID}.`);
+} else {
+    console.warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+    console.warn("!! SECURITY WARNING: Sandboxing is not configured.                        !!");
+    console.warn("!! User processes will run with the same permissions as the main server.    !!");
+    console.warn("!! This is NOT recommended for production environments.                   !!");
+    console.warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+}
+
 
 // --- NOWPayments API Details ---
 const NOWPAYMENTS_API_KEY = 'REDACTED';
@@ -1568,21 +1608,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         const envVars = await EnvironmentVariable.find({ deploymentId: deployment._id });
         appendToLog(`Found ${envVars.length} environment variables.`);
 
-        // Define processEnv early so it can be used by both build and start commands.
-        const finalUrl = deployment.customDomain
-            ? `https://${deployment.customDomain}`
-            : `https://${deployment.subdomain}.${BASE_DOMAIN}`;
-
-        const processEnv = {
-            ...process.env,
-            PORT: newPort.toString(),
-            NODE_ENV: 'production',
-            ZEEPLOY_URL: finalUrl, URL: finalUrl, HOST: finalUrl, HOSTNAME: finalUrl, APP_URL: finalUrl,
-            PUBLIC_URL: finalUrl, WEBSITE_URL: finalUrl, PREVIEW_URL: finalUrl, VERCEL_URL: finalUrl,
-            RENDER_EXTERNAL_URL: finalUrl, DEPLOY_URL: finalUrl, RAILWAY_STATIC_URL: finalUrl,
-            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
-        };
-
         let needsRebuild = false;
 
         if (!isManualUpload) {
@@ -1656,36 +1681,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         let finalBuildCommand = buildCommand;
         let isStatic = false;
 
-        // --- SECURITY FIX START ---
-        // This function will parse the package.json to find the actual node command
-        // in a script, bypassing the npm runner.
-        const getDirectNodeCommand = async (scriptName) => {
-            const packageJsonPath = path.join(projectRoot, 'package.json');
-            if (!fs.existsSync(packageJsonPath)) {
-                return null;
-            }
-            try {
-                const packageJson = JSON.parse(await fs.promises.readFile(packageJsonPath, 'utf8'));
-                const script = packageJson.scripts && packageJson.scripts[scriptName];
-                if (!script) {
-                    return null;
-                }
-                // Find the part of the script that starts with 'node'
-                const nodeCommandMatch = script.match(/node\s.*/);
-                if (nodeCommandMatch) {
-                    // Reconstruct the command, potentially keeping env vars set by tools like cross-env
-                    const fullScript = script.replace(nodeCommandMatch[0], '').trim();
-                    return `${fullScript} ${nodeCommandMatch[0]}`.trim();
-                }
-                return script; // Fallback to the original script if node isn't explicitly called
-            } catch (e) {
-                appendToLog(`Warning: Could not parse package.json: ${e.message}`);
-                return null;
-            }
-        };
-        // --- SECURITY FIX END ---
-
-
         if (detectedLanguage === 'nodejs') {
             if (!finalBuildCommand || finalBuildCommand.trim() === '') {
                 finalBuildCommand = 'npm install';
@@ -1751,38 +1746,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         } else if (!finalStartCommand && !isStatic) {
              throw new Error("Could not determine a start command for this project type. Please provide one in the build settings.");
         }
-        
-        let executableCommand = finalStartCommand;
-        if (detectedLanguage === 'nodejs' && !isStatic) {
-            const flags = [
-                '--experimental-permission',
-                `--allow-fs-read=${projectRoot}/*`,
-                `--allow-fs-write=${projectRoot}/*`,
-                '--allow-child-process',
-                '--allow-net',
-                '--allow-worker'
-            ].join(' ');
-            appendToLog(`SECURITY: Applying Node.js permission model sandbox.`);
-
-            let directCommand = null;
-            if (finalStartCommand.trim().toLowerCase() === 'npm start') {
-                directCommand = await getDirectNodeCommand('start');
-                if (directCommand) {
-                     appendToLog(`Resolved 'npm start' to direct command: ${directCommand}`);
-                }
-            } else {
-                 directCommand = finalStartCommand;
-            }
-
-            if (directCommand && directCommand.includes('node')) {
-                // Find 'node' and inject flags right after it
-                executableCommand = directCommand.replace('node', `node ${flags}`);
-                appendToLog(`Injecting sandbox flags directly into node command.`);
-            } else {
-                appendToLog(`WARNING: Could not apply Node.js security sandbox. Could not resolve a direct 'node' command.`);
-                executableCommand = finalStartCommand; // Fallback to original command
-            }
-        }
 
         deployment.language = detectedLanguage;
         deployment.isStatic = isStatic;
@@ -1790,9 +1753,40 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         deployment.buildCommand = finalBuildCommand;
         await deployment.save();
 
+        // --- SECURITY FIX: Prepare sandbox environment ---
+        const spawnOptions = {
+            cwd: projectRoot,
+            shell: true,
+            detached: true,
+            stdio: ['ignore', 'pipe', 'pipe']
+        };
+
+        if (SANDBOX_UID && SANDBOX_GID) {
+            appendToLog(`SECURING WORKSPACE: Preparing to run process as unprivileged user ${SANDBOX_UID}:${SANDBOX_GID}.`);
+            appendToLog(`Changing ownership of ${projectRoot}...`);
+            try {
+                // The main process needs permission to chown, which often means it must run as root.
+                // This is a standard pattern for daemon processes that drop privileges for worker tasks.
+                await execPromise(`chown -R ${SANDBOX_UID}:${SANDBOX_GID} "${projectRoot}"`);
+                appendToLog('Workspace ownership changed successfully.');
+
+                // Add uid and gid to spawn options to run the process as the unprivileged user.
+                spawnOptions.uid = SANDBOX_UID;
+                spawnOptions.gid = SANDBOX_GID;
+
+            } catch (chownError) {
+                appendToLog(`CRITICAL SECURITY WARNING: Failed to change ownership of project directory. Deployment will be aborted. Error: ${chownError.message}`);
+                throw new Error(`Security sandbox setup failed: could not chown ${projectRoot}. Check server permissions.`);
+            }
+        } else {
+            appendToLog('SECURITY WARNING: Sandboxing is not configured. Process will run with the same permissions as the main server.');
+        }
+
+
         if (finalBuildCommand && finalBuildCommand.trim() !== '' && needsRebuild) {
             appendToLog(`Running build command: ${finalBuildCommand}`);
-            const buildProcess = spawn(finalBuildCommand, { cwd: projectRoot, shell: true, env: processEnv });
+            // Pass the sandboxed spawn options to the build process as well
+            const buildProcess = spawn(finalBuildCommand, [], spawnOptions);
 
             buildProcess.stdout.on('data', (data) => appendToLog(data.toString()));
             buildProcess.stderr.on('data', (data) => appendToLog(data.toString()));
@@ -1814,12 +1808,37 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog('No build command specified, skipping build phase.');
         }
 
-        appendToLog(`Starting application with command: ${executableCommand}`);
+        appendToLog(`Starting application with command: ${finalStartCommand}`);
 
-        newProcess = spawn(executableCommand, [], {
-            cwd: projectRoot, env: processEnv, shell: true,
-            detached: true, stdio: ['ignore', 'pipe', 'pipe'] // FIX: Use detached mode
-        });
+        const finalUrl = deployment.customDomain
+            ? `https://${deployment.customDomain}`
+            : `https://${deployment.subdomain}.${BASE_DOMAIN}`;
+
+        const processEnv = {
+            ...process.env,
+            PORT: newPort.toString(),
+            NODE_ENV: 'production',
+
+            ZEEPLOY_URL: finalUrl,
+            URL: finalUrl,
+            HOST: finalUrl,
+            HOSTNAME: finalUrl,
+            APP_URL: finalUrl,
+            PUBLIC_URL: finalUrl,
+            WEBSITE_URL: finalUrl,
+            PREVIEW_URL: finalUrl,
+            VERCEL_URL: finalUrl,
+            RENDER_EXTERNAL_URL: finalUrl,
+            DEPLOY_URL: finalUrl,
+            RAILWAY_STATIC_URL: finalUrl,
+
+            ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
+        };
+        
+        // Add environment variables to spawn options
+        spawnOptions.env = processEnv;
+
+        newProcess = spawn(finalStartCommand, [], spawnOptions);
 
         if (!newProcess || !newProcess.pid) throw new Error('Failed to spawn application process');
 
@@ -2921,5 +2940,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
