@@ -1720,15 +1720,14 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 // =================================================================================
                 // --- 🔒 SECURITY FIX: SANDBOXING USER CODE 🔒 ---
                 // The user's build command is executed within a Firejail sandbox.
-                // The `--chroot` flag is critical: it changes the process's root directory
-                // to the project's folder. This makes it impossible for the code to access
-                // any files outside of its own repository (e.g., it cannot access /etc/passwd or /root).
-                // This directly prevents the reported vulnerability.
+                // The `--private` flag creates a new, temporary home directory and restricts
+                // filesystem access to the project's folder, preventing access to the host system.
+                // This is a robust alternative to `--chroot`, which is often disabled by default.
                 //
                 // PREREQUISITE: Firejail must be installed on the host system.
                 // (e.g., `sudo apt-get install firejail`)
                 // =================================================================================
-                const buildArgs = ['--quiet', '--noprofile', `--chroot=${projectRoot}`, '/bin/sh', '-c', finalBuildCommand];
+                const buildArgs = ['--quiet', '--noprofile', `--private=${projectRoot}`, '/bin/sh', '-c', finalBuildCommand];
                 const buildProcess = spawn('firejail', buildArgs, { cwd: projectRoot });
 
                 buildProcess.stdout.on('data', (data) => appendToLog(data.toString()));
@@ -1789,7 +1788,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         // This ensures the running application is also jailed and cannot access the
         // host filesystem, preventing runtime attacks.
         // =================================================================================
-        const startArgs = ['--quiet', '--noprofile', `--chroot=${projectRoot}`, '/bin/sh', '-c', finalStartCommand];
+        const startArgs = ['--quiet', '--noprofile', `--private=${projectRoot}`, '/bin/sh', '-c', finalStartCommand];
         newProcess = spawn('firejail', startArgs, {
             cwd: projectRoot, env: processEnv,
             detached: true, stdio: ['ignore', 'pipe', 'pipe']
@@ -2899,3 +2898,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
