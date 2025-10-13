@@ -2748,7 +2748,7 @@ async function redeployOnStartup() {
         }
         console.log('Finished startup redeployment process.');
 
-    } catch (error).
+    } catch (error) {
         console.error('Error during startup redeployment:', error);
     }
 }
@@ -2869,3 +2869,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
