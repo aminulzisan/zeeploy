@@ -1679,50 +1679,6 @@ app.post('/api/deploy', ensureApiAuthenticated, checkSubscriptionStatus, async (
         });
 });
 
-const monitorProcess = (pid, deploymentId) => {
-    const interval = setInterval(async () => {
-        try {
-            // Get all child processes including the root
-            const pids = await pidtree(pid, {
-                root: true
-            });
-            if (!pids || pids.length === 0) {
-                clearInterval(interval);
-                return;
-            }
-
-            // Get usage for all processes in the tree
-            const stats = await pidusage(pids);
-
-            // Sum the usage
-            const totalCpu = Object.values(stats).reduce((sum, process) => sum + process.cpu, 0);
-            const totalMemory = Object.values(stats).reduce((sum, process) => sum + process.memory, 0);
-
-            if (stats) {
-                await AnalyticsEvent.create([{
-                    deploymentId,
-                    type: 'cpu',
-                    value: totalCpu
-                }, {
-                    deploymentId,
-                    type: 'memory',
-                    value: totalMemory / (1024 * 1024)
-                } // in MB
-                ]);
-            }
-        } catch (error) {
-            // If pidtree or pidusage fails, the process likely doesn't exist anymore.
-            if (error instanceof pidtree.Error || (error.message && error.message.includes('No matching pid found'))) {
-                clearInterval(interval);
-            } else {
-                console.error(`[Monitor] Error getting process stats for PID ${pid}:`, error.message);
-            }
-        }
-                error: err.message
-            });
-        });
-});
-
 async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, sendSuccessEmail = true) {
     const isManualUpload = repoUrl.startsWith('manual:');
     const repoName = isManualUpload ? repoUrl.split(':')[2] : repoUrl.split('/').pop().replace('.git', '');
@@ -3084,7 +3040,6 @@ async function stopAllUserApps(userId) {
         if (active && active.process) {
             console.log(`Stopping process for ${deployment.repoName} (PID: ${active.process.pid})`);
             try {
-                if (active.monitorInterval) clearInterval(active.monitorInterval);
                 process.kill(-active.process.pid, 'SIGTERM'); // FIX: Kill the entire process group
                 if (active.port) releasePort(active.port);
             } catch (err) {
@@ -3301,6 +3256,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
