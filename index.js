@@ -1905,23 +1905,77 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         });
         appendToLog(`Found ${envVars.length} environment variables.`);
 
+        let needsRebuild = false; // Flag to determine if we need to run `docker build`
+
         if (!isManualUpload) {
-             const projectExists = fs.existsSync(projectRoot);
-             if (projectExists) {
+            const imageExists = await execPromise(`docker image inspect ${imageName} >/dev/null 2>&1 || echo "false"`).then(({
+                stdout
+            }) => stdout.trim() !== 'false');
+
+            if (!imageExists) {
+                appendToLog('Docker image not found. A full build is required.');
+                needsRebuild = true;
+            }
+
+            const projectExists = fs.existsSync(projectRoot);
+            if (projectExists) {
                 appendToLog('Project directory exists. Pulling latest changes...');
-                 try {
-                     await execPromise('git stash', { cwd: projectRoot });
-                     await execPromise('git pull', { cwd: projectRoot });
-                     appendToLog('Successfully pulled latest changes.');
-                 } catch (gitError) {
-                     appendToLog(`Git pull failed: ${gitError.message}. Deleting and re-cloning.`);
-                     await fs.promises.rm(projectRoot, { recursive: true, force: true });
-                     await cloneRepo();
-                 }
-             } else {
+                try {
+                    // Stash local changes, pull, and then get the list of changed files
+                    await execPromise('git stash', {
+                        cwd: projectRoot
+                    });
+                    const {
+                        stdout: pullStdout,
+                        stderr: pullStderr
+                    } = await execPromise('git pull', {
+                        cwd: projectRoot
+                    });
+                    if (pullStderr) appendToLog(`Git pull stderr: ${pullStderr}`);
+                    appendToLog('Successfully pulled latest changes.');
+
+                    // Only check for diff if a rebuild isn't already required
+                    if (!needsRebuild) {
+                        const {
+                            stdout: diffOutput
+                        } = await execPromise('git diff --name-only ORIG_HEAD HEAD', {
+                            cwd: projectRoot
+                        });
+                        const changedFiles = diffOutput.split('\n').filter(Boolean);
+                        appendToLog(`Files changed in last commit: ${changedFiles.join(', ') || 'None'}`);
+
+                        const detectedLanguage = await detectLanguage(projectRoot);
+                        const dependencyFiles = {
+                            nodejs: ['package.json', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml'],
+                            python: ['requirements.txt', 'Pipfile', 'Pipfile.lock', 'pyproject.toml'],
+                        };
+
+                        if (dependencyFiles[detectedLanguage] && changedFiles.some(file => dependencyFiles[detectedLanguage].includes(path.basename(file)))) {
+                            needsRebuild = true;
+                            appendToLog(`Dependency file changed. A full rebuild is required.`);
+                        } else {
+                            appendToLog('No dependency changes detected. Reusing existing image.');
+                        }
+                    }
+
+                } catch (gitError) {
+                    appendToLog(`Git operation failed: ${gitError.message}. Deleting and re-cloning.`);
+                    await fs.promises.rm(projectRoot, {
+                        recursive: true,
+                        force: true
+                    });
+                    await cloneRepo();
+                    needsRebuild = true; // Force rebuild after a fresh clone
+                }
+            } else {
                 appendToLog('Project directory not found. Cloning repository...');
                 await cloneRepo();
-             }
+                needsRebuild = true; // Force rebuild for the first clone
+            }
+        } else {
+            // Manual uploads always need a rebuild
+            appendToLog('Manual upload detected. A full build is required.');
+            needsRebuild = true;
         }
 
 
@@ -1976,9 +2030,15 @@ CMD ["/bin/sh", "-c", "${finalStartCommand}"]
         appendToLog('Generated Dockerfile.');
         
         // --- Docker Build and Run ---
-        appendToLog(`Building Docker image: ${imageName}...`);
-        await execPromise(`docker build -t ${imageName} .`, { cwd: projectRoot });
-        appendToLog('Docker image built successfully.');
+        if (needsRebuild) {
+            appendToLog(`Building Docker image: ${imageName}...`);
+            await execPromise(`docker build -t ${imageName} .`, {
+                cwd: projectRoot
+            });
+            appendToLog('Docker image built successfully.');
+        } else {
+            appendToLog('Skipping image build. Reusing existing image.');
+        }
 
         appendToLog(`Starting container ${containerName}...`);
         // FIX: Removed the --rm flag to manually control container cleanup on failure
@@ -3336,6 +3396,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
