@@ -1432,7 +1432,7 @@ const monitorProcess = (pid, deploymentId) => {
             }
         } catch (error) {
             // If pidtree or pidusage fails, the process likely doesn't exist anymore.
-            if (error instanceof pidtree.Error || (error.message && error.message.includes('No matching pid found'))) {
+            if (error && (error.message.includes('No matching pid found') || error.code === 'ESRCH')) {
                  clearInterval(interval);
             } else {
                 console.error(`[Monitor] Error getting process stats for PID ${pid}:`, error.message);
@@ -1922,7 +1922,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 process.kill(-newProcess.pid, 'SIGTERM'); // FIX: Kill the entire process group
                 appendToLog('Terminated failed process.');
             } catch (e) {
-                console.error('Error killing failed process:', e);
+                if (e.code !== 'ESRCH') {
+                    console.error('Error killing failed process:', e);
+                }
             }
         }
         
@@ -2871,6 +2873,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
