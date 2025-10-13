@@ -386,14 +386,6 @@ const EnvVariableSchema = new mongoose.Schema({
 });
 const EnvironmentVariable = mongoose.model('EnvironmentVariable', EnvVariableSchema);
 
-const AnalyticsEventSchema = new mongoose.Schema({
-    deploymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Deployment', required: true, index: true },
-    type: { type: String, required: true, enum: ['cpu', 'memory'] },
-    value: { type: Number, required: true },
-    timestamp: { type: Date, default: Date.now, index: true },
-});
-const AnalyticsEvent = mongoose.model('AnalyticsEvent', AnalyticsEventSchema);
-
 const TicketSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     subject: { type: String, required: true },
@@ -1455,42 +1447,6 @@ app.post('/api/deploy', ensureApiAuthenticated, checkSubscriptionStatus, async (
         });
 });
 
-const monitorProcess = (pid, deploymentId) => {
-    const interval = setInterval(async () => {
-        try {
-            // Get all child processes including the root
-            const pids = await pidtree(pid, { root: true });
-            if (!pids || pids.length === 0) {
-                clearInterval(interval);
-                return;
-            }
-
-            // Get usage for all processes in the tree
-            const stats = await pidusage(pids);
-            
-            // Sum the usage
-            const totalCpu = Object.values(stats).reduce((sum, process) => sum + process.cpu, 0);
-            const totalMemory = Object.values(stats).reduce((sum, process) => sum + process.memory, 0);
-
-            if (stats) {
-                await AnalyticsEvent.create([
-                    { deploymentId, type: 'cpu', value: totalCpu },
-                    { deploymentId, type: 'memory', value: totalMemory / (1024 * 1024) } // in MB
-                ]);
-            }
-        } catch (error) {
-            // If pidtree or pidusage fails, the process likely doesn't exist anymore.
-            if (error instanceof pidtree.Error || (error.message && error.message.includes('No matching pid found'))) {
-                 clearInterval(interval);
-            } else {
-                console.error(`[Monitor] Error getting process stats for PID ${pid}:`, error.message);
-            }
-        }
-    }, 10000); // Record every 10 seconds
-    return interval;
-};
-
-
 async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, sendSuccessEmail = true) {
     const isManualUpload = repoUrl.startsWith('manual:');
     const repoName = isManualUpload ? repoUrl.split(':')[2] : repoUrl.split('/').pop().replace('.git', '');
@@ -1559,7 +1515,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         if (activeDeployments[repoUrl]) {
             appendToLog(`🔄 Redeploy triggered. Stopping the old version...`);
             const oldDeployment = activeDeployments[repoUrl];
-            if (oldDeployment.monitorInterval) clearInterval(oldDeployment.monitorInterval);
             if (oldDeployment.logProcess) {
                 oldDeployment.logProcess.kill();
             }
@@ -2099,9 +2054,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         appendToLog(`Process started with PID: ${newProcess.pid}`);
         
-        let monitorInterval = null;
         if (detectedLanguage !== 'docker') {
-            monitorInterval = monitorProcess(newProcess.pid, deployment._id);
+            // Monitoring is disabled
         } else {
             appendToLog('Note: Detailed CPU/Memory monitoring is not available for Docker deployments.');
         }
@@ -2116,7 +2070,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             attemptId: deploymentAttemptId, 
             repoName: repoName, 
             userId: user.id.toString(), 
-            monitorInterval,
             isDocker: detectedLanguage === 'docker',
             containerName
         };
@@ -2139,7 +2092,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 return; 
             }
             
-            if (currentActive.monitorInterval) clearInterval(currentActive.monitorInterval);
             delete activeDeployments[repoUrl];
             releasePort(newPort);
 
@@ -2163,7 +2115,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         newProcess.on('error', async (err) => {
             appendToLog(`Process error: ${err.message}`);
-            if(activeDeployments[repoUrl]?.monitorInterval) clearInterval(activeDeployments[repoUrl].monitorInterval);
             await Deployment.findByIdAndUpdate(deployment._id, { status: 'failed' });
             delete activeDeployments[repoUrl];
             releasePort(newPort);
@@ -2410,10 +2361,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             }
         }
         
-        if (activeDeployments[repoUrl] && activeDeployments[repoUrl].monitorInterval) {
-            clearInterval(activeDeployments[repoUrl].monitorInterval);
-        }
-
         releasePort(newPort);
 
         if (deployment) {
@@ -2532,7 +2479,6 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                          console.log(`Stopped and removed Docker container for ${repoName}`);
                     } else if (active.process) {
                         try {
-                            if(active.monitorInterval) clearInterval(active.monitorInterval);
                             process.kill(-active.process.pid, 'SIGTERM');
                             if (active.port) releasePort(active.port);
                             console.log(`Stopped running process for ${repoName}`);
@@ -2574,7 +2520,6 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                         .catch(err => console.warn(`Failed to remove log file ${logFilePath}:`, err));
                 }
 
-                await AnalyticsEvent.deleteMany({ deploymentId: deployment._id });
                 await EnvironmentVariable.deleteMany({ deploymentId: deployment._id });
                 await Deployment.findByIdAndDelete(deployment._id);
                 console.log(`Successfully cleaned up database records for project: ${repoName}`);
@@ -2692,48 +2637,6 @@ app.get('/api/logs/:repoName', ensureApiAuthenticated, ensureEmailProvided, asyn
         res.json({ logs });
     } catch (error) {
         res.status(500).json({ error: 'Failed to retrieve logs.' });
-    }
-});
-
-app.get('/api/deployments/:repoName/analytics', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
-    try {
-        const { repoName } = req.params;
-        const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
-        if (!deployment) return res.status(404).json({ error: 'Deployment not found' });
-
-        const now = new Date();
-        
-        // CPU & Memory (Last 2 minutes, every 10 seconds)
-        const twoMinutesAgo = new Date(now);
-        twoMinutesAgo.setMinutes(now.getMinutes() - 2);
-        const resourceEvents = await AnalyticsEvent.find({
-            deploymentId: deployment._id,
-            type: { $in: ['cpu', 'memory'] },
-            timestamp: { $gte: twoMinutesAgo }
-        }).sort({ timestamp: -1 }).limit(24); // 12 for cpu, 12 for memory
-
-        const cpuData = { labels: [], data: [] };
-        const memoryData = { labels: [], data: [] };
-        resourceEvents.reverse().forEach(event => {
-            const label = new Date(event.timestamp).toLocaleTimeString('en-US', { minute: '2-digit', second: '2-digit' });
-            if (event.type === 'cpu' && !cpuData.labels.includes(label)) {
-                cpuData.labels.push(label);
-                cpuData.data.push(event.value);
-            } else if (event.type === 'memory' && !memoryData.labels.includes(label)) {
-                 memoryData.labels.push(label);
-                 memoryData.data.push(event.value);
-            }
-        });
-
-
-        res.json({
-            cpu: cpuData,
-            memory: memoryData
-        });
-
-    } catch (error) {
-        console.error("Analytics Error:", error);
-        res.status(500).json({ error: 'Failed to retrieve analytics data.' });
     }
 });
 
@@ -3199,7 +3102,6 @@ async function stopAllUserApps(userId) {
             } else if (active.process) {
                 console.log(`Stopping process for ${deployment.repoName} (PID: ${active.process.pid})`);
                 try {
-                    if(active.monitorInterval) clearInterval(active.monitorInterval);
                     process.kill(-active.process.pid, 'SIGTERM');
                     if (active.port) releasePort(active.port);
                 } catch (err) {
@@ -3339,7 +3241,6 @@ const cleanup = async () => {
             exec(`docker stop ${dep.containerName}`, () => {});
         } else if (dep.process) {
             try {
-                if(dep.monitorInterval) clearInterval(dep.monitorInterval);
                 process.kill(-dep.process.pid, 'SIGTERM');
             } catch (e) {
                 console.error('Error terminating process during cleanup:', e);
