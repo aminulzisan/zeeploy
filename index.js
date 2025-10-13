@@ -1743,11 +1743,29 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             ? `https://${deployment.customDomain}`
             : `https://${deployment.subdomain}.${BASE_DOMAIN}`;
 
-        const processEnv = {
-            ...process.env,
-            PORT: newPort.toString(),
-            NODE_ENV: 'production',
+        // --- SECURITY FIX: Create a sandboxed environment for the user's process ---
+        // By default, child processes inherit the parent's environment, which can be a security risk
+        // and cause unexpected behavior (e.g., trying to write config files to /root/.config).
+        // We create a minimal, safe environment to prevent this.
+        
+        const tmpDir = path.join(projectRoot, '.tmp');
+        await fs.promises.mkdir(tmpDir, { recursive: true });
 
+        const processEnv = {
+            // Provide essential system paths
+            'PATH': process.env.PATH,
+            // Set the working directory as the "home" directory for the process
+            'HOME': projectRoot,
+            // Create and assign a temporary directory within the project folder
+            'TMPDIR': tmpDir,
+            // Set a standard locale
+            'LANG': 'en_US.UTF-8',
+
+            // Standard Node.js environment variables
+            'NODE_ENV': 'production',
+            'PORT': newPort.toString(),
+
+            // Pass through platform-specific URL variables
             ZEEPLOY_URL: finalUrl,
             URL: finalUrl,
             HOST: finalUrl,
@@ -1761,6 +1779,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             DEPLOY_URL: finalUrl,
             RAILWAY_STATIC_URL: finalUrl,
 
+            // Add user-defined environment variables last to allow overrides
             ...envVars.reduce((acc, v) => ({ ...acc, [v.key]: v.value }), {}),
         };
 
@@ -2885,6 +2904,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
