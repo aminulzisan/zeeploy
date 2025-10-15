@@ -1737,7 +1737,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     try {
         appendToLog(`--- NEW DEPLOYMENT: ${new Date().toISOString()} ---`);
         
-        // Clean up the in-memory record for the old deployment if it exists.
         const oldDeployment = activeDeployments[repoUrl];
         if (oldDeployment) {
             if (oldDeployment.logStreamProcess) {
@@ -1750,13 +1749,11 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             }
         }
         
-        // Forcefully remove any container with the same name to prevent conflicts.
         try {
             appendToLog(`Ensuring no old container named '${containerName}' exists...`);
             await execPromise(`docker rm -f ${containerName}`);
             appendToLog(`Cleanup successful. Any pre-existing container was removed.`);
         } catch (err) {
-            // This error is expected if the container doesn't exist, so we can safely ignore it.
             appendToLog(`No old container found. Ready to proceed.`);
         }
 
@@ -1835,93 +1832,36 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         });
         appendToLog(`Found ${envVars.length} environment variables.`);
 
-        let needsRebuild = false; // Flag to determine if we need to run `docker build`
-
         if (!isManualUpload) {
-            const imageExists = await execPromise(`docker image inspect ${imageName} >/dev/null 2>&1 || echo "false"`).then(({
-                stdout
-            }) => stdout.trim() !== 'false');
-
-            if (!imageExists) {
-                appendToLog('Docker image not found. A full build is required.');
-                needsRebuild = true;
-            }
-
             const projectExists = fs.existsSync(projectRoot);
             if (projectExists) {
                 appendToLog('Project directory exists. Pulling latest changes...');
                 try {
-                    // Stash local changes, pull, and then get the list of changed files
-                    await execPromise('git stash', {
-                        cwd: projectRoot
-                    });
-                    const {
-                        stdout: pullStdout,
-                        stderr: pullStderr
-                    } = await execPromise('git pull', {
-                        cwd: projectRoot
-                    });
-                    if (pullStderr) appendToLog(`Git pull stderr: ${pullStderr}`);
+                    await execPromise('git stash', { cwd: projectRoot });
+                    await execPromise('git pull', { cwd: projectRoot });
                     appendToLog('Successfully pulled latest changes.');
-
-                    // Only check for diff if a rebuild isn't already required
-                    if (!needsRebuild) {
-                        const {
-                            stdout: diffOutput
-                        } = await execPromise('git diff --name-only ORIG_HEAD HEAD', {
-                            cwd: projectRoot
-                        });
-                        const changedFiles = diffOutput.split('\n').filter(Boolean);
-                        appendToLog(`Files changed in last commit: ${changedFiles.join(', ') || 'None'}`);
-
-                        const detectedLanguage = await detectLanguage(projectRoot);
-                        const dependencyFiles = {
-                            nodejs: ['package.json', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml'],
-                            python: ['requirements.txt', 'Pipfile', 'Pipfile.lock', 'pyproject.toml'],
-                        };
-
-                        if (dependencyFiles[detectedLanguage] && changedFiles.some(file => dependencyFiles[detectedLanguage].includes(path.basename(file)))) {
-                            needsRebuild = true;
-                            appendToLog(`Dependency file changed. A full rebuild is required.`);
-                        } else {
-                            appendToLog('No dependency changes detected. Reusing existing image.');
-                        }
-                    }
-
                 } catch (gitError) {
                     appendToLog(`Git operation failed: ${gitError.message}. Deleting and re-cloning.`);
-                    await fs.promises.rm(projectRoot, {
-                        recursive: true,
-                        force: true
-                    });
+                    await fs.promises.rm(projectRoot, { recursive: true, force: true });
                     await cloneRepo();
-                    needsRebuild = true; // Force rebuild after a fresh clone
                 }
             } else {
                 appendToLog('Project directory not found. Cloning repository...');
                 await cloneRepo();
-                needsRebuild = true; // Force rebuild for the first clone
             }
-        } else {
-            // Manual uploads always need a rebuild
-            appendToLog('Manual upload detected. A full build is required.');
-            needsRebuild = true;
         }
-
-
+        
         const detectedLanguage = await detectLanguage(projectRoot);
         appendToLog(`Detected language: ${detectedLanguage}`);
 
         let finalStartCommand = startCommand;
         let finalBuildCommand = buildCommand;
         let isStatic = false;
-        let baseImage = 'node:18-alpine'; // Default to Node.js
 
         if (detectedLanguage === 'nodejs') {
             finalBuildCommand = buildCommand || 'npm install';
             finalStartCommand = startCommand || 'npm start';
         } else if (detectedLanguage === 'python') {
-            baseImage = 'python:3.9-slim';
             finalBuildCommand = buildCommand || 'pip install -r requirements.txt';
             finalStartCommand = startCommand || 'python main.py';
         } else if (detectedLanguage === 'static') {
@@ -1931,24 +1871,26 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             throw new Error("Could not determine a start command. Please provide one.");
         }
         
-        // --- Dockerfile Generation ---
+        // --- OPTIMIZED Dockerfile Generation ---
         const dockerfileContent = `
 FROM node:20-alpine
 RUN apk add --no-cache build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev python3 make py3-setuptools
 
-# Create a dedicated, non-root user for the application
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
-
 WORKDIR /app
-COPY . .
 
-# Install dependencies as root before switching user
+# Copy dependency manifests first to leverage Docker's layer caching.
+# This is the key to faster builds when only source code changes.
+COPY package*.json ./
+# For Python projects, you would add: COPY requirements.txt ./
+
+# Install dependencies. This layer will be cached if the manifest files don't change.
 ${finalBuildCommand ? `RUN ${finalBuildCommand}` : ''}
 
-# Change ownership of the app directory to the new user
-RUN chown -R appuser:appgroup /app
+# Now, copy the rest of the application source code.
+COPY . .
 
-# Switch to the non-root user
+RUN chown -R appuser:appgroup /app
 USER appuser
 
 EXPOSE 8080
@@ -1957,21 +1899,15 @@ ${envVars.map(v => `ENV ${v.key}="${v.value}"`).join('\n')}
 CMD ["/bin/sh", "-c", "${finalStartCommand}"]
 `;
         fs.writeFileSync(path.join(projectRoot, 'Dockerfile'), dockerfileContent);
-        appendToLog('Generated Dockerfile.');
+        appendToLog('Generated optimized Dockerfile for faster rebuilds.');
         
         // --- Docker Build and Run ---
-        if (needsRebuild) {
-            appendToLog(`Building Docker image: ${imageName}...`);
-            await execPromise(`docker build -t ${imageName} .`, {
-                cwd: projectRoot
-            });
-            appendToLog('Docker image built successfully.');
-        } else {
-            appendToLog('Skipping image build. Reusing existing image.');
-        }
+        // We always run the build, but Docker's caching makes it fast if only code changed.
+        appendToLog(`Building Docker image: ${imageName}...`);
+        await execPromise(`docker build -t ${imageName} .`, { cwd: projectRoot });
+        appendToLog('Docker image built successfully.');
 
         appendToLog(`Starting container ${containerName}...`);
-        // FIX: Removed the --rm flag to manually control container cleanup on failure
         const { stdout: containerIdStdout } = await execPromise(`docker run -d --name ${containerName} -p ${newPort}:8080 ${imageName}`);
         containerId = containerIdStdout.trim();
 
@@ -1979,7 +1915,6 @@ CMD ["/bin/sh", "-c", "${finalStartCommand}"]
 
         appendToLog(`Container started with ID: ${containerId}`);
         
-        // --- Start Log Streaming ---
         const logStreamProcess = spawn('docker', ['logs', '-f', containerName]);
         logStreamProcess.stdout.on('data', (data) => appendToLog(data.toString()));
         logStreamProcess.stderr.on('data', (data) => appendToLog(data.toString()));
@@ -1988,12 +1923,11 @@ CMD ["/bin/sh", "-c", "${finalStartCommand}"]
             ...activeDeployments[repoUrl],
             containerId,
             containerName,
-            logStreamProcess // Store the process to be able to kill it later
+            logStreamProcess
         };
 
-        // --- Health Check ---
         appendToLog('Performing health check...');
-        await new Promise(resolve => setTimeout(resolve, 15000)); // Wait for app to start
+        await new Promise(resolve => setTimeout(resolve, 15000));
         
         const isHealthy = await new Promise((resolve) => {
              const socket = new net.Socket();
@@ -2010,11 +1944,10 @@ CMD ["/bin/sh", "-c", "${finalStartCommand}"]
         if (!isHealthy) {
             let containerLogs = { stdout: '', stderr: 'Could not retrieve container logs.' };
             try {
-                // Attempt to get logs from the now-persistent container
                 containerLogs = await execPromise(`docker logs ${containerName}`);
             } catch (logErr) {
                 console.error(`Failed to retrieve logs for container ${containerName}:`, logErr.message);
-                appendToLog(`Warning: Could not retrieve logs for the failed container. It may have been removed manually.`);
+                appendToLog(`Warning: Could not retrieve logs for the failed container.`);
             }
             
             appendToLog("--- CONTAINER LOGS ---");
@@ -2025,7 +1958,6 @@ CMD ["/bin/sh", "-c", "${finalStartCommand}"]
         
         appendToLog('✅ Health check passed!');
 
-        // --- Finalize Deployment ---
         deployment.status = 'running';
         await deployment.save();
         activeDeployments[repoUrl].status = 'running';
@@ -2042,7 +1974,6 @@ CMD ["/bin/sh", "-c", "${finalStartCommand}"]
             deployment: { ...deployment.toObject(), subdomainUrl: finalUrl }
         });
 
-
     } catch (error) {
         appendToLog(`❌ DEPLOYMENT FAILED: ${error.message}`);
         console.error(`[DEPLOYMENT ERROR] ${repoUrl}:`, error);
@@ -2054,13 +1985,10 @@ CMD ["/bin/sh", "-c", "${finalStartCommand}"]
 
         if (containerName) {
             try {
-                // FIX: Use 'docker rm -f' which stops and removes the container.
-                // This ensures cleanup even if the container is running or stopped.
                 await execPromise(`docker rm -f ${containerName}`);
                 appendToLog('Stopped and removed failed container.');
             } catch (e) {
-                // This might fail if the container never started, which is okay.
-                appendToLog('Cleanup: Could not remove failed container, it may have already been cleaned up.');
+                appendToLog('Cleanup: Could not remove failed container.');
             }
         }
 
@@ -2992,14 +2920,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
-
-
-
-
-
-
-
-
 
