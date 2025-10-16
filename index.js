@@ -327,6 +327,10 @@ const UserSchema = new mongoose.Schema({
         type: Date,
         default: () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // Default to 30 days from now
     },
+    // NEW: Add a field to track when the current paid plan expires.
+    planExpiresAt: {
+        type: Date
+    },
     nowPaymentsInvoiceId: {
         type: String
     },
@@ -681,7 +685,7 @@ async function getContainerNetworkStats(containerId) {
         
         // Handle cases where there's no traffic or the container is just starting
         if (!networkIO || networkIO.toLowerCase().includes('0b / 0b')) {
-            return { received: 0, sent: 0, total: 0 };
+            return { id: containerId, received: 0, sent: 0, total: 0 };
         }
         
         // Parse network I/O (format: "1.5MiB / 2.3GiB" or similar)
@@ -690,6 +694,7 @@ async function getContainerNetworkStats(containerId) {
         const sent = parseNetworkValue(sentStr.trim());
         
         return {
+            id: containerId,
             received,
             sent,
             total: received + sent
@@ -1350,8 +1355,12 @@ app.post('/api/nowpayments-webhook', express.raw({
                 user.subscriptionStatus = 'active';
                 user.plan = plan;
                 user.nowPaymentsInvoiceId = invoice_id;
+                user.bandwidthUsed = 0;
+                user.bandwidthResetDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+                // NEW: Set the plan expiration date to 30 days from payment.
+                user.planExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
                 await user.save();
-                console.log(`[Webhook] User ${user.username} successfully subscribed to ${plan} plan.`);
+                console.log(`[Webhook] User ${user.username} successfully subscribed to ${plan} plan. Expiry set and bandwidth reset.`);
                 await enforcePlanLimits(user._id, true);
             } else {
                 console.error(`[Webhook] User not found for ID: ${userId}`);
@@ -3031,6 +3040,46 @@ async function enforcePlanLimits(userId, shouldResume = false) {
 }
 
 
+// NEW: A separate background job to handle the expiration of paid plans.
+async function checkExpiredSubscriptions() {
+    console.log('[Subscription] Checking for expired paid plans...');
+    const now = new Date();
+    try {
+        // Find users with a paid plan whose expiration date is in the past.
+        const expiredUsers = await User.find({
+            plan: { $ne: 'free' }, // Exclude free plan users
+            planExpiresAt: { $lte: now }
+        });
+
+        if (expiredUsers.length > 0) {
+            console.log(`[Subscription] Found ${expiredUsers.length} user(s) with expired plans.`);
+            for (const user of expiredUsers) {
+                console.log(`[Subscription] Downgrading user ${user.username} to the free plan.`);
+                
+                // Downgrade the user to the free plan
+                user.plan = 'free';
+                user.planExpiresAt = undefined; // Clear the expiration date
+                user.subscriptionStatus = 'active'; // The free plan is active by default
+                
+                // Reset their bandwidth for the new free cycle
+                user.bandwidthUsed = 0;
+                user.bandwidthResetDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+                
+                await user.save();
+                
+                // Re-check and enforce the limits of the new (free) plan.
+                // This will pause any apps that exceed the free tier's app limit.
+                await enforcePlanLimits(user._id, false);
+            }
+        } else {
+            console.log('[Subscription] No expired plans found.');
+        }
+    } catch (error) {
+        console.error('Error in subscription expiration check job:', error);
+    }
+}
+
+
 async function checkBandwidthUsage() {
     console.log('Checking user bandwidth usage...');
     const now = new Date();
@@ -3334,12 +3383,15 @@ async function startServer() {
         // MODIFIED: Replaced old bandwidth check with new Docker-based tracker.
         setInterval(trackAllContainerBandwidth, 30 * 1000); // Schedule bandwidth tracking
         setInterval(checkBandwidthUsage, 1000 * 60 * 60); // Keep hourly check for resets and enforcement
+        // NEW: Add a separate hourly check for plan expirations.
+        setInterval(checkExpiredSubscriptions, 1000 * 60 * 60);
         
         // Run checks on startup
         setTimeout(() => {
-            console.log('[Bandwidth] Starting initial bandwidth checks...');
+            console.log('[System] Starting initial background checks...');
             trackAllContainerBandwidth();
             checkBandwidthUsage();
+            checkExpiredSubscriptions();
         }, 5000);
 
         server.listen(PORT, () => {
@@ -3360,6 +3412,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
 
