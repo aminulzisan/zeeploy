@@ -328,7 +328,7 @@ function decrypt(hash) {
         const parts = hash.split(':');
         if (parts.length !== 3) {
             throw new Error('Invalid encrypted hash format. Expected 3 parts separated by colons.');
-        }
+        
         const [ivHex, authTagHex, encryptedHex] = parts;
         const iv = Buffer.from(ivHex, 'hex');
         const authTag = Buffer.from(authTagHex, 'hex');
@@ -1702,7 +1702,7 @@ CMD ["/bin/sh", "-c", "${startCommand}"]
         case 'python':
             return `
 FROM python:3.9-slim
-RUN apt-get update && apt-get install -y build-essential python3-distutils
+RUN apt-get update && apt-get install -y build-essential python3-dev
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
