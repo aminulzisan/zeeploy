@@ -656,11 +656,13 @@ function parseNetworkValue(value) {
         'TB': 1000 * 1000 * 1000 * 1000,
     };
     
-    const match = value.match(/^([\d.]+)\s*([a-zA-Z]+)$/);
+    const match = value.match(/^([\d.]+)\s*([a-zA-Z]+)$/i); // Made case-insensitive
     if (!match) return 0;
     
     const [, num, unit] = match;
-    return Math.floor(parseFloat(num) * (units[unit] || 1));
+    // Find the correct unit key by making it uppercase, and handle 'kib' vs 'KB' etc.
+    const unitKey = Object.keys(units).find(u => u.toLowerCase() === unit.toLowerCase());
+    return Math.floor(parseFloat(num) * (units[unitKey] || 1));
 }
 
 
@@ -670,23 +672,24 @@ function parseNetworkValue(value) {
  */
 async function getContainerNetworkStats(containerId) {
     try {
-        // Use docker stats to get actual network I/O
-        // MODIFIED: Corrected the format string to be more reliable
+        // Use docker stats to get actual network I/O with the corrected format string
         const { stdout } = await execPromise(
             `docker stats ${containerId} --no-stream --format "{{.NetIO}}"`
         );
         
         const networkIO = stdout.trim();
-        // Handle edge case where there's no traffic
+        
+        // Handle cases where there's no traffic or the container is just starting
         if (!networkIO || networkIO.toLowerCase().includes('0b / 0b')) {
-            return { id: containerId, received: 0, sent: 0, total: 0 };
+            return { received: 0, sent: 0, total: 0 };
         }
         
         // Parse network I/O (format: "1.5MiB / 2.3GiB" or similar)
-        const [received, sent] = networkIO.split(' / ').map(s => parseNetworkValue(s.trim()));
+        const [receivedStr, sentStr] = networkIO.split(' / ');
+        const received = parseNetworkValue(receivedStr.trim());
+        const sent = parseNetworkValue(sentStr.trim());
         
         return {
-            id: containerId,
             received,
             sent,
             total: received + sent
@@ -3369,4 +3372,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
