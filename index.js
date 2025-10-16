@@ -14,7 +14,8 @@ const {
 const util = require('util');
 const crypto = require('crypto');
 const axios = require('axios');
-const Tail = require('tail').Tail;
+// REMOVED: This line was causing the deprecation warning.
+// const Tail = require('tail').Tail; 
 const {
     createProxyMiddleware
 } = require('http-proxy-middleware');
@@ -92,7 +93,7 @@ const PLANS = {
         ram: '2g',
         cpu: '1.0',
         storage: '5GB',
-        bandwidthGB: 50, // Bandwidth in GB
+        bandwidthGB: 70, // Bandwidth in GB
         support: 'Community + basic email'
     },
     production: {
@@ -128,7 +129,8 @@ const upload = multer({
 });
 
 const activeDeployments = {};
-const activeLogTails = {};
+// REMOVED: This object is no longer used.
+// const activeLogTails = {}; 
 const portRegistry = new Set();
 // NEW: Store container bandwidth history to calculate deltas
 const containerBandwidthHistory = {};
@@ -3313,6 +3315,8 @@ const cleanup = async () => {
         }
     });
 
+    // REMOVED: This loop was for the unused 'tail' feature.
+    /*
     Object.values(activeLogTails).forEach(tail => {
         try {
             tail.unwatch();
@@ -3320,6 +3324,7 @@ const cleanup = async () => {
             console.error('Error closing log tail:', e);
         }
     });
+    */
 
     await mongoose.connection.close();
     process.exit(0);
@@ -3412,5 +3417,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
+
 
 
