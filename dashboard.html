@@ -535,6 +535,16 @@
 
             let currentView = 'dashboard';
 
+            // NEW: Helper function to format bytes into KB, MB, GB
+            const formatBytes = (bytes, decimals = 2) => {
+                if (bytes === 0) return '0 Bytes';
+                const k = 1024;
+                const dm = decimals < 0 ? 0 : decimals;
+                const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+            }
+
             const showNotification = (message, type = 'info', duration = 4000) => {
                 const container = document.getElementById('notification-container');
                 if (!container) return;
@@ -1126,11 +1136,15 @@
 
                 title.textContent = `${plan.name} Plan Details`;
                 
+                // NEW: Show current bandwidth usage in the plan details
+                const bandwidthUsed = currentUser ? formatBytes(currentUser.bandwidthUsed) : '0 Bytes';
+                const bandwidthLimit = plan.bandwidth;
+                
                 const featuresHtml = [
                     `Deploy up to <strong>${plan.apps} application(s)</strong>`,
                     `Compute: <strong>${plan.ram} RAM</strong>, <strong>${plan.cpu}</strong>`,
                     `Storage: <strong>${plan.storage}</strong>`,
-                    `Bandwidth: <strong>${plan.bandwidth}</strong>`,
+                    `Bandwidth: <strong>${bandwidthUsed} / ${bandwidthLimit}</strong>`,
                     `Support: <strong>${plan.support}</strong>`
                 ].map(feature => `<li class="flex items-start"><i class="fas fa-check-circle text-emerald-400 mr-3 mt-1"></i><span>${feature}</span></li>`).join('');
 
