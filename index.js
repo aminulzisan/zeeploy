@@ -679,6 +679,9 @@ app.use(async (req, res, next) => {
                 return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused due to a subscription issue or exceeded bandwidth limits. Please check your dashboard.</p>');
             }
 
+            // NEW: Attach the user to the response object to safely pass it to the proxy event handler.
+            res.locals.proxyUser = user;
+
             const proxy = createProxyMiddleware({
                 target: `http://localhost:${runningDeployment.port}`,
                 changeOrigin: true,
@@ -686,13 +689,15 @@ app.use(async (req, res, next) => {
                 logLevel: 'warn',
                 // NEW: Add onProxyRes to track bandwidth
                 onProxyRes: (proxyRes, req, res) => {
+                    // MODIFIED: Retrieve the user from res.locals for this specific request. This is the fix.
+                    const proxyTargetUser = res.locals.proxyUser;
                     let dataSize = 0;
                     proxyRes.on('data', (chunk) => {
                         dataSize += chunk.length;
                     });
                     proxyRes.on('end', () => {
-                        if (user) {
-                            User.findByIdAndUpdate(user._id, {
+                        if (proxyTargetUser) {
+                            User.findByIdAndUpdate(proxyTargetUser._id, {
                                 $inc: {
                                     bandwidthUsed: dataSize
                                 }
@@ -3218,6 +3223,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
