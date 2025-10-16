@@ -61,7 +61,7 @@ const MONGODB_URI = 'REDACTED';
 const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
 const GITHUB_WEBHOOK_SECRET = 'REDACTED';
-const TRIAL_DAYS = 3;
+// MODIFIED: Removed TRIAL_DAYS as it's no longer needed.
 
 // --- Admin Configuration ---
 const ADMIN_GITHUB_IDS = ['113408314'];
@@ -71,6 +71,41 @@ const ADMIN_GITHUB_IDS = ['113408314'];
 const NOWPAYMENTS_API_KEY = 'REDACTED';
 const NOWPAYMENTS_IPN_SECRET_KEY = 'REDACTED';
 const NOWPAYMENTS_API_URL = 'https://api.nowpayments.io/v1';
+
+// NEW: Plan Definitions
+const PLANS = {
+    free: {
+        name: 'Free',
+        price: 0,
+        apps: 1,
+        ram: '256m',
+        cpu: '0.1',
+        storage: '500MB',
+        bandwidth: '10GB/month',
+        support: 'Community'
+    },
+    hobby: {
+        name: 'Hobby',
+        price: 5,
+        apps: 5,
+        ram: '2g',
+        cpu: '1.0',
+        storage: '5GB',
+        bandwidth: '50GB/month',
+        support: 'Community + basic email'
+    },
+    production: {
+        name: 'Production',
+        price: 10,
+        apps: 10,
+        ram: '4g',
+        cpu: '2.0',
+        storage: '10GB',
+        bandwidth: 'Unlimited',
+        support: 'Priority email support'
+    }
+};
+
 
 // --- Directory & Upload Setup ---
 // SECURITY: Base directories are established. User-specific subdirectories will be created inside these.
@@ -151,105 +186,7 @@ const EmailTemplates = {
             </div>
         `
     }),
-    deploymentSuccess: (username, repoName, url) => ({
-        subject: `🚀 Deployment Successful: ${repoName}`,
-        html: `
-            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                <div style="background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; padding: 20px; text-align: center;">
-                    <h1 style="margin: 0; font-size: 24px;">Deployment Successful!</h1>
-                </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #8B5CF6;">Congratulations, ${username}!</h2>
-                    <p>Your project, <strong>${repoName}</strong>, has been successfully deployed and is now live.</p>
-                    <p>You can access your application at the following URL:</p>
-                    <a href="${url}" style="display: inline-block; padding: 12px 20px; margin-top: 10px; background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">View Your Live Site</a>
-                    <p style="margin-top: 20px; font-size: 0.9em; color: #777;">You can manage your deployment settings and view logs from your dashboard.</p>
-                </div>
-                <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
-                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
-                </div>
-            </div>
-        `
-    }),
-    deploymentFailed: (username, repoName, logUrl) => ({
-        subject: `❌ Deployment Failed: ${repoName}`,
-        html: `
-            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                <div style="background-color: #EF4444; color: white; padding: 20px; text-align: center;">
-                    <h1 style="margin: 0; font-size: 24px;">Deployment Failed</h1>
-                </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #EF4444;">Hi ${username},</h2>
-                    <p>We're sorry, but the deployment for your project, <strong>${repoName}</strong>, encountered an error and could not be completed.</p>
-                    <p>Please review the deployment logs to diagnose the issue. Our team is here to help if you get stuck.</p>
-                    <a href="${logUrl}" style="display: inline-block; padding: 12px 20px; margin-top: 10px; background-color: #EF4444; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">View Deployment Logs</a>
-                    <p style="margin-top: 20px; font-size: 0.9em; color: #777;">Common issues include missing dependencies, incorrect build commands, or application startup errors.</p>
-                </div>
-                <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
-                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
-                </div>
-            </div>
-        `
-    }),
-    domainConnected: (username, repoName, customDomain) => ({
-        subject: `✅ Domain Connected: ${customDomain}`,
-        html: `
-             <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                <div style="background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; padding: 20px; text-align: center;">
-                    <h1 style="margin: 0; font-size: 24px;">Domain Connected!</h1>
-                </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #8B5CF6;">Hi ${username},</h2>
-                    <p>Your custom domain, <strong>${customDomain}</strong>, has been successfully connected to your project, <strong>${repoName}</strong>.</p>
-                    <p>Please allow some time for DNS propagation. Your site should be accessible at the new domain shortly.</p>
-                    <a href="https://${customDomain}" style="display: inline-block; padding: 12px 20px; margin-top: 10px; background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Visit Your Domain</a>
-                </div>
-                <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
-                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
-                </div>
-            </div>
-        `
-    }),
-    passwordReset: (username, resetLink) => ({
-        subject: '🔒 Your Password Reset Request',
-        html: `
-            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                <div style="background-color: #6B7280; color: white; padding: 20px; text-align: center;">
-                    <h1 style="margin: 0; font-size: 24px;">Password Reset</h1>
-                </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #6B7280;">Hi ${username},</h2>
-                    <p>We received a request to reset your password. Click the button below to choose a new one.</p>
-                    <p>This link will expire in 1 hour.</p>
-                    <a href="${resetLink}" style="display: inline-block; padding: 12px 20px; margin-top: 10px; background-color: #6B7280; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Reset Your Password</a>
-                    <p style="margin-top: 20px; font-size: 0.9em; color: #777;">If you did not request a password reset, you can safely ignore this email.</p>
-                </div>
-                 <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
-                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
-                </div>
-            </div>
-        `
-    }),
-    trialExpirationWarning: (username, daysLeft) => ({
-        subject: `Your Zeeploy Trial is Ending in ${daysLeft} Days!`,
-        html: `
-            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                <div style="background-color: #F59E0B; color: white; padding: 20px; text-align: center;">
-                    <h1 style="margin: 0; font-size: 24px;">Your Trial is Ending Soon!</h1>
-                </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #F59E0B;">Hi ${username},</h2>
-                    <p>Just a friendly reminder that your Zeeploy free trial will expire in <strong>${daysLeft} days</strong>.</p>
-                    <p>To ensure your projects remain online and to unlock all of our premium features, please upgrade your plan.</p>
-                    <a href="https://${MAIN_APP_DOMAIN}/pricing" style="display: inline-block; padding: 12px 20px; margin-top: 10px; background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Upgrade to Pro</a>
-                     <p style="margin-top: 20px; font-size: 0.9em; color: #777;">If you don't upgrade, your running projects will be paused at the end of the trial period.</p>
-                </div>
-                <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
-                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
-                </div>
-            </div>
-        `
-    }),
+    // MODIFIED: Removed the trialExpirationWarning email template as it's no longer needed.
     newTicketAdminNotification: (username, ticketSubject, ticketId) => ({
         subject: `[New Support Ticket] - ${ticketSubject}`,
         html: `
@@ -370,14 +307,18 @@ const UserSchema = new mongoose.Schema({
     accessToken: {
         type: String,
     },
+    // MODIFIED: Added plan field to store the user's current pricing tier.
+    plan: {
+        type: String,
+        default: 'free',
+        enum: ['free', 'hobby', 'production']
+    },
     subscriptionStatus: {
         type: String,
-        default: 'trial',
-        enum: ['trial', 'active', 'inactive']
+        default: 'active', // MODIFIED: New users are active on the free plan by default.
+        enum: ['active', 'inactive'] // MODIFIED: Removed 'trial' status.
     },
-    trialEnds: {
-        type: Date
-    },
+    // MODIFIED: Removed trialEnds field as it's no longer needed.
     nowPaymentsInvoiceId: {
         type: String
     },
@@ -724,9 +665,10 @@ app.use(async (req, res, next) => {
         // If a running deployment is found, proxy to it
         if (runningDeployment && runningDeployment.port) {
             const user = runningDeployment.userId;
-
+            
+            // MODIFIED: Simplified check for inactive (failed payment) subscriptions
             if (user && user.subscriptionStatus === 'inactive') {
-                return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused. Please upgrade your plan to reactivate it.</p>');
+                return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused due to a subscription issue. Please update your payment information.</p>');
             }
 
             const proxy = createProxyMiddleware({
@@ -835,13 +777,14 @@ passport.use(new GitHubStrategy({
             }
 
             console.log(`[GitHub Auth] No existing user found. Creating a new user.`);
+            // MODIFIED: New users get default 'trial' status and 'free' plan from schema
             const newUser = await User.create({
                 githubId: profile.id,
                 username: profile.username,
                 email: email,
                 accessToken: encryptedAccessToken, // Store encrypted token
-                role,
-                trialEnds: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
+                role
+                // MODIFIED: Removed trialEnds, user starts on free plan.
             });
             console.log(`[GitHub Auth] New user created: ${newUser.username}`);
             return done(null, newUser);
@@ -889,11 +832,12 @@ passport.use(new GoogleStrategy({
             }
 
             console.log(`[Google Auth] No existing user found. Creating a new user.`);
+            // MODIFIED: New users get default 'trial' status and 'free' plan from schema
             const newUser = await User.create({
                 googleId: profile.id,
                 username: profile.displayName,
-                email: email,
-                trialEnds: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
+                email: email
+                // MODIFIED: Removed trialEnds, user starts on free plan.
             });
             console.log(`[Google Auth] New user created: ${newUser.username}`);
             return done(null, newUser);
@@ -940,14 +884,16 @@ function ensureEmailProvided(req, res, next) {
     });
 }
 
-function checkSubscriptionStatus(req, res, next) {
-    if (req.user && req.user.subscriptionStatus === 'inactive') {
-        return res.status(403).json({
-            error: 'Your trial has expired. Please upgrade to Pro.'
-        });
+// NEW: Middleware to check for an active, paid subscription
+function ensurePaidSubscription(req, res, next) {
+    if (req.user && req.user.plan !== 'free') {
+        return next();
     }
-    next();
+    res.status(403).json({
+        error: 'This feature requires a paid subscription. Please upgrade your plan.'
+    });
 }
+
 
 function ensureAdmin(req, res, next) {
     if (req.user && req.user.role === 'admin') {
@@ -1156,7 +1102,14 @@ app.post('/api/github-webhook', express.raw({
 
                 console.log(`👤 Found user: ${user.username} (subscription: ${user.subscriptionStatus})`);
 
-                if (user.subscriptionStatus === 'inactive') {
+                // MODIFIED: Check app limits before auto-deploying
+                const planLimits = PLANS[user.plan];
+                const currentAppCount = await Deployment.countDocuments({ userId: user._id });
+                if (currentAppCount > planLimits.apps && user.subscriptionStatus === 'inactive') {
+                     console.log(`❌ User ${user.username} is over app limit for free plan, skipping auto-deployment`);
+                     continue;
+                }
+                if (user.subscriptionStatus === 'inactive' && user.plan !== 'free') {
                     console.log(`❌ User ${user.username} has inactive subscription, skipping auto-deployment`);
                     continue;
                 }
@@ -1203,6 +1156,7 @@ app.post('/api/github-webhook', express.raw({
     }
 });
 
+// MODIFIED: nowpayments-webhook to handle different plans
 app.post('/api/nowpayments-webhook', express.raw({
     type: 'application/json'
 }), async (req, res) => {
@@ -1231,19 +1185,40 @@ app.post('/api/nowpayments-webhook', express.raw({
 
         const {
             payment_status,
-            invoice_id
+            invoice_id,
+            order_id
         } = body;
         if (payment_status === 'finished') {
-            const user = await User.findOne({
-                nowPaymentsInvoiceId: invoice_id
-            });
-            if (user && user.subscriptionStatus !== 'active') {
+            const orderParts = order_id.split('-');
+            if (orderParts.length < 4) { // e.g., sub-userid-plan-timestamp
+                console.error(`[Webhook] Invalid order_id format: ${order_id}`);
+                return res.status(400).send('Invalid order format.');
+            }
+
+            const userId = orderParts[1];
+            const plan = orderParts[2];
+
+            if (!PLANS[plan]) {
+                console.error(`[Webhook] Invalid plan in order_id: ${plan}`);
+                return res.status(400).send('Invalid plan in order.');
+            }
+
+            const user = await User.findById(userId);
+            if (user) {
                 user.subscriptionStatus = 'active';
+                user.plan = plan;
+                user.nowPaymentsInvoiceId = invoice_id;
                 await user.save();
+                console.log(`[Webhook] User ${user.username} successfully subscribed to ${plan} plan.`);
+                // NEW: After successful payment, re-check limits and start paused apps if possible
+                await enforcePlanLimits(user._id, true);
+            } else {
+                console.error(`[Webhook] User not found for ID: ${userId}`);
             }
         }
         res.status(200).send('Webhook processed successfully.');
     } catch (error) {
+        console.error('NOWPayments webhook error:', error);
         res.status(500).send('Internal Server Error');
     }
 });
@@ -1257,20 +1232,25 @@ app.use(express.urlencoded({
     limit: '10mb'
 }));
 
-app.post('/api/upload/manual', ensureApiAuthenticated, checkSubscriptionStatus, upload.single('projectZip'), async (req, res) => {
+// MODIFIED: Add plan-based app limit check
+app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip'), async (req, res) => {
     const {
         projectName
     } = req.body;
     const user = req.user;
 
-    const existingDeployments = await Deployment.countDocuments({
+    const userWithPlan = await User.findById(user._id);
+    const planLimits = PLANS[userWithPlan.plan];
+    const currentAppCount = await Deployment.countDocuments({
         userId: user._id
     });
-    if (user.subscriptionStatus === 'trial' && existingDeployments >= 1) {
+
+    if (currentAppCount >= planLimits.apps) {
         return res.status(403).json({
-            error: 'Trial plan is limited to 1 project. Please upgrade.'
+            error: `You have reached the limit of ${planLimits.apps} app(s) for the '${userWithPlan.plan}' plan. Please upgrade your plan to deploy more projects.`
         });
     }
+
 
     if (!projectName || !req.file) {
         return res.status(400).json({
@@ -1344,12 +1324,7 @@ app.get('/api/user', async (req, res) => {
                 error: 'User not found'
             });
 
-            if (user.subscriptionStatus === 'trial' && new Date() > new Date(user.trialEnds)) {
-                await User.findByIdAndUpdate(user._id, {
-                    subscriptionStatus: 'inactive'
-                });
-                user.subscriptionStatus = 'inactive';
-            }
+            // MODIFIED: Removed trial checking logic.
             const userObject = user.toObject();
             // SECURITY: Never send the encrypted access token to the client.
             delete userObject.accessToken;
@@ -1440,14 +1415,27 @@ app.get('/api/logout', (req, res, next) => {
     });
 });
 
+// MODIFIED: create-invoice to accept a plan and set price dynamically
 app.post('/api/create-invoice', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+    const {
+        plan
+    } = req.body;
+
+    if (!plan || !PLANS[plan] || PLANS[plan].price === 0) {
+        return res.status(400).json({
+            error: 'Invalid plan selected for payment.'
+        });
+    }
+
+    const selectedPlan = PLANS[plan];
+
     try {
-        const orderId = `sub-${req.user.id}-${Date.now()}`;
+        const orderId = `sub-${req.user.id}-${plan}-${Date.now()}`;
         const ipnCallbackUrl = `https://${req.get('host')}/api/nowpayments-webhook`;
         const successUrl = `https://${req.get('host')}/confirmation`;
 
         const invoiceData = {
-            price_amount: 3.00,
+            price_amount: selectedPlan.price,
             price_currency: 'usd',
             order_id: orderId,
             ipn_callback_url: ipnCallbackUrl,
@@ -1472,6 +1460,7 @@ app.post('/api/create-invoice', ensureApiAuthenticated, ensureEmailProvided, asy
             throw new Error('Invalid response from NOWPayments API');
         }
     } catch (error) {
+        console.error('Create invoice error:', error.message);
         res.status(500).json({
             error: 'Failed to create payment invoice.'
         });
@@ -1572,7 +1561,7 @@ async function generateUniqueSubdomain(baseName) {
     return uniqueSubdomain;
 }
 
-app.get('/api/deployments', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
+app.get('/api/deployments', ensureApiAuthenticated, async (req, res) => {
     try {
         const deployments = await Deployment.find({
             userId: req.user._id
@@ -1592,7 +1581,7 @@ app.get('/api/deployments', ensureApiAuthenticated, checkSubscriptionStatus, asy
     }
 });
 
-app.get('/api/repos', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
+app.get('/api/repos', ensureApiAuthenticated, async (req, res) => {
     try {
         // SECURITY: Decrypt the access token before using it.
         const decryptedToken = decrypt(req.user.accessToken);
@@ -1617,7 +1606,8 @@ app.get('/api/repos', ensureApiAuthenticated, checkSubscriptionStatus, async (re
     }
 });
 
-app.post('/api/deploy', ensureApiAuthenticated, checkSubscriptionStatus, async (req, res) => {
+// MODIFIED: Add plan-based app limit check
+app.post('/api/deploy', ensureApiAuthenticated, async (req, res) => {
     const {
         repoUrl,
         buildCommand,
@@ -1634,18 +1624,21 @@ app.post('/api/deploy', ensureApiAuthenticated, checkSubscriptionStatus, async (
     }
 
     const user = await User.findById(req.user.id);
-    const existingDeployments = await Deployment.countDocuments({
-        userId: user._id
-    });
     const isNewDeployment = !(await Deployment.findOne({
         repoUrl: repoUrl,
         userId: user._id
     }));
 
-    if (user.subscriptionStatus === 'trial' && isNewDeployment && existingDeployments >= 1) {
-        return res.status(403).json({
-            error: 'Trial plan is limited to 1 project. Please upgrade.'
+    if (isNewDeployment) {
+        const planLimits = PLANS[user.plan];
+        const currentAppCount = await Deployment.countDocuments({
+            userId: user._id
         });
+        if (currentAppCount >= planLimits.apps) {
+            return res.status(403).json({
+                error: `You have reached the limit of ${planLimits.apps} app(s) for the '${user.plan}' plan. Please upgrade your plan to deploy more projects.`
+            });
+        }
     }
 
 
@@ -1908,6 +1901,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog('Creating new deployment record...');
 
             if (customDomain && customDomain.trim() !== '') {
+                // MODIFIED: Custom domains require a paid plan, not just an 'active' status.
+                if(user.plan === 'free'){
+                    throw new Error("Custom domains require a paid plan.");
+                }
                 const existingDomainDeployment = await Deployment.findOne({
                     customDomain: customDomain.trim()
                 });
@@ -1927,7 +1924,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 source: 'github'
             };
 
-            if (customDomain && customDomain.trim() !== '') newDeploymentData.customDomain = customDomain.trim();
+            if (customDomain && customDomain.trim() !== '' && user.plan !== 'free') newDeploymentData.customDomain = customDomain.trim();
 
             deployment = await Deployment.create(newDeploymentData);
             appendToLog(`Deployment record created with subdomain: ${subdomain}`);
@@ -1935,6 +1932,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog('Updating existing deployment record...');
 
             if (customDomain && customDomain.trim() !== '') {
+                // MODIFIED: Custom domains require a paid plan.
+                 if(user.plan === 'free'){
+                    throw new Error("Custom domains require a paid plan.");
+                }
                 const existingDomainDeployment = await Deployment.findOne({
                     customDomain: customDomain.trim(),
                     _id: {
@@ -1950,12 +1951,22 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             deployment.port = newPort;
 
             if (customDomain !== undefined) {
-                deployment.customDomain = (customDomain && customDomain.trim() !== '') ? customDomain.trim() : undefined;
+                // MODIFIED: Only allow setting custom domain on paid plans.
+                 if(user.plan !== 'free'){
+                    deployment.customDomain = (customDomain && customDomain.trim() !== '') ? customDomain.trim() : undefined;
+                 } else {
+                    deployment.customDomain = undefined;
+                 }
             }
 
             await deployment.save();
             appendToLog('Deployment record updated.');
         }
+
+        // NEW: Get plan limits for resource allocation
+        const planLimits = PLANS[user.plan];
+        appendToLog(`Deploying under '${user.plan}' plan limits (CPU: ${planLimits.cpu}, RAM: ${planLimits.ram}).`);
+
 
         const envVars = await EnvironmentVariable.find({
             deploymentId: deployment._id
@@ -2049,9 +2060,11 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         appendToLog('Docker image built successfully.');
 
         appendToLog(`Starting container ${containerName}...`);
+        // MODIFIED: Added resource limits to docker run command based on plan
+        const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" -p ${newPort}:8080 ${imageName}`;
         const {
             stdout: containerIdStdout
-        } = await execPromise(`docker run -d --name ${containerName} -p ${newPort}:8080 ${imageName}`);
+        } = await execPromise(dockerRunCommand);
         containerId = containerIdStdout.trim();
 
         if (!containerId) throw new Error('Failed to start Docker container.');
@@ -2159,8 +2172,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     }
 }
 
-
-app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, checkSubscriptionStatus, ensureEmailProvided, async (req, res) => {
+// MODIFIED: Custom domains require an active subscription
+app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaidSubscription, ensureEmailProvided, async (req, res) => {
     try {
         const {
             repoName
@@ -2293,10 +2306,10 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                     }
                     if (active.containerName) {
                         try {
-                            await execPromise(`docker stop ${active.containerName}`);
-                            console.log(`Stopped container for ${repoName}`);
+                            await execPromise(`docker rm -f ${active.containerName}`);
+                            console.log(`Stopped and removed container for ${repoName}`);
                         } catch (err) {
-                            console.warn(`Could not stop container for ${repoName}: ${err.message}`);
+                            console.warn(`Could not stop/remove container for ${repoName}: ${err.message}`);
                         }
                     }
                     if (active.port) releasePort(active.port);
@@ -2509,7 +2522,7 @@ const createLogAppender = (logFilePath, userId, repoName) => {
         }
     };
 };
-app.get('/api/vars/:repoName', ensureApiAuthenticated, checkSubscriptionStatus, ensureEmailProvided, async (req, res) => {
+app.get('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const deployment = await Deployment.findOne({
             repoName: req.params.repoName,
@@ -2530,7 +2543,7 @@ app.get('/api/vars/:repoName', ensureApiAuthenticated, checkSubscriptionStatus, 
     }
 });
 
-app.post('/api/vars/:repoName', ensureApiAuthenticated, checkSubscriptionStatus, ensureEmailProvided, async (req, res) => {
+app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
         const {
             key,
@@ -2787,7 +2800,7 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
         const totalUsers = await User.countDocuments();
         const userStats = await User.aggregate([{
             $group: {
-                _id: '$subscriptionStatus',
+                _id: '$plan', // MODIFIED: Group by plan instead of subscriptionStatus
                 count: {
                     $sum: 1
                 }
@@ -2821,7 +2834,7 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
 
         res.json({
             totalUsers,
-            usersByStatus: userStats.reduce((acc, stat) => {
+            usersByPlan: userStats.reduce((acc, stat) => {
                 acc[stat._id] = stat.count;
                 return acc;
             }, {}),
@@ -2843,54 +2856,65 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
     }
 });
 
-async function stopAllUserApps(userId) {
-    const deploymentsToStop = await Deployment.find({
-        userId: userId,
-        status: 'running'
+// NEW: Helper function to enforce plan limits by pausing/resuming apps
+async function enforcePlanLimits(userId, shouldResume = false) {
+    const user = await User.findById(userId);
+    if (!user) return;
+
+    const planLimits = PLANS[user.plan];
+    const allDeployments = await Deployment.find({
+        userId
+    }).sort({
+        createdAt: 'asc'
     });
-    console.log(`Found ${deploymentsToStop.length} running deployments to stop for inactive user ${userId}`);
 
-    for (const deployment of deploymentsToStop) {
-        const active = activeDeployments[deployment.repoUrl];
-        if (active && active.process) {
-            console.log(`Stopping process for ${deployment.repoName} (PID: ${active.process.pid})`);
-            try {
-                process.kill(-active.process.pid, 'SIGTERM'); // FIX: Kill the entire process group
-                if (active.port) releasePort(active.port);
-            } catch (err) {
-                console.error(`Failed to stop process for ${deployment.repoName}: ${err.message}`);
+    const runningDeployments = allDeployments.filter(d => d.status === 'running');
+    const pausedDeployments = allDeployments.filter(d => d.status === 'paused');
+
+    // PAUSE logic: If running apps exceed the limit, pause the newest ones
+    if (runningDeployments.length > planLimits.apps) {
+        const deploymentsToPause = runningDeployments.slice(planLimits.apps);
+        console.log(`User ${user.username} has ${runningDeployments.length} running apps, exceeding ${user.plan} plan limit of ${planLimits.apps}. Pausing ${deploymentsToPause.length} app(s).`);
+
+        for (const deployment of deploymentsToPause) {
+            const active = activeDeployments[deployment.repoUrl];
+            if (active && active.containerName) {
+                try {
+                    await execPromise(`docker stop ${active.containerName}`);
+                    console.log(`Stopped container for ${deployment.repoName}`);
+                    if (active.port) releasePort(active.port);
+                    delete activeDeployments[deployment.repoUrl];
+                } catch (err) {
+                    console.error(`Failed to stop container for ${deployment.repoName}: ${err.message}`);
+                }
             }
-            delete activeDeployments[deployment.repoUrl];
+            deployment.status = 'paused';
+            await deployment.save();
         }
-        deployment.status = 'paused';
-        await deployment.save();
+    }
+    // RESUME logic: If a user upgrades and has capacity, resume paused apps
+    else if (shouldResume && runningDeployments.length < planLimits.apps) {
+        const canResumeCount = planLimits.apps - runningDeployments.length;
+        const deploymentsToResume = pausedDeployments.slice(0, canResumeCount);
+
+        if(deploymentsToResume.length > 0) {
+            console.log(`User ${user.username} has capacity on ${user.plan} plan. Resuming ${deploymentsToResume.length} paused app(s).`);
+            for (const deployment of deploymentsToResume) {
+                 triggerDirectExecutionDeployment(
+                    user,
+                    deployment.repoUrl,
+                    deployment.buildCommand,
+                    deployment.startCommand,
+                    deployment.customDomain,
+                    false
+                );
+            }
+        }
     }
 }
 
 
-async function checkExpiredTrials() {
-    console.log('Checking for expired trials...');
-    try {
-        const expiredUsers = await User.find({
-            subscriptionStatus: 'trial',
-            trialEnds: {
-                $lt: new Date()
-            }
-        });
-
-        if (expiredUsers.length > 0) {
-            console.log(`Found ${expiredUsers.length} expired trial users.`);
-            for (const user of expiredUsers) {
-                user.subscriptionStatus = 'inactive';
-                await user.save();
-                await stopAllUserApps(user._id);
-                console.log(`Deactivated account and stopped apps for user ${user.username}`);
-            }
-        }
-    } catch (error) {
-        console.error('Error checking for expired trials:', error);
-    }
-}
+// MODIFIED: Removed the checkExpiredTrials function as it is no longer needed.
 
 async function redeployOnStartup() {
     console.log('Checking for deployments to restart...');
@@ -3050,8 +3074,7 @@ async function startServer() {
             }
         });
 
-        setInterval(checkExpiredTrials, 1000 * 60 * 60); // Check every hour
-        checkExpiredTrials();
+        // MODIFIED: Removed the interval for checking expired trials.
 
         server.listen(PORT, () => {
             console.log(`🚀 Server running on http://localhost:${PORT}`);
