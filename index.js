@@ -653,6 +653,7 @@ async function getContainerNetworkStats(containerId) {
         // Extract network stats from the first network (usually 'bridge')
         const networks = containerData.NetworkSettings.Networks;
         if (!networks || Object.keys(networks).length === 0) {
+            console.log(`[Bandwidth Tracker] No networks found for container ${containerId}`);
             return null;
         }
         
@@ -679,15 +680,25 @@ async function getContainerNetworkStats(containerId) {
  * Updates user bandwidth used in the database
  */
 async function trackAllContainerBandwidth() {
+    // NEW: Added diagnostic logging
+    console.log(`[Bandwidth Tracker] Running check. Found ${Object.keys(activeDeployments).length} deployments in memory.`);
     try {
         for (const [repoUrl, deployment] of Object.entries(activeDeployments)) {
+            // NEW: Added diagnostic logging
+            console.log(`[Bandwidth Tracker] Checking deployment: ${deployment.repoName}, Status: ${deployment.status}, ContainerID: ${deployment.containerId}`);
+
+
             // Only process running deployments with containers
             if (deployment.status !== 'running' || !deployment.containerId) {
+                // NEW: Added diagnostic logging
+                console.log(`[Bandwidth Tracker] Skipping ${deployment.repoName} (status is not 'running' or container ID is missing).`);
                 continue;
             }
 
             const stats = await getContainerNetworkStats(deployment.containerId);
             if (!stats) {
+                // NEW: Added diagnostic logging
+                console.log(`[Bandwidth Tracker] Skipping ${deployment.repoName} (could not retrieve network stats).`);
                 continue;
             }
 
@@ -3321,4 +3332,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
