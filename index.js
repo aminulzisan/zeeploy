@@ -641,7 +641,7 @@ async function detectLanguage(projectPath) {
 }
 
 /**
- * Converts network values like "1.5MB", "2.3GB" to bytes
+ * Converts network values like "1.5MiB", "2.3GiB" to bytes
  */
 function parseNetworkValue(value) {
     const units = {
@@ -663,6 +663,7 @@ function parseNetworkValue(value) {
     return Math.floor(parseFloat(num) * (units[unit] || 1));
 }
 
+
 /**
  * Gets network stats for a Docker container using docker stats
  * Returns bytes sent and received
@@ -670,22 +671,28 @@ function parseNetworkValue(value) {
 async function getContainerNetworkStats(containerId) {
     try {
         // Use docker stats to get actual network I/O
+        // MODIFIED: Corrected the format string to be more reliable
         const { stdout } = await execPromise(
-            `docker stats ${containerId} --no-stream --format='{{json .}}'`
+            `docker stats ${containerId} --no-stream --format "{{.NetIO}}"`
         );
-        const statsData = JSON.parse(stdout);
+        
+        const networkIO = stdout.trim();
+        // Handle edge case where there's no traffic
+        if (!networkIO || networkIO.toLowerCase().includes('0b / 0b')) {
+            return { id: containerId, received: 0, sent: 0, total: 0 };
+        }
         
         // Parse network I/O (format: "1.5MiB / 2.3GiB" or similar)
-        const networkIO = statsData.NetIO || '0B / 0B';
         const [received, sent] = networkIO.split(' / ').map(s => parseNetworkValue(s.trim()));
         
         return {
-            id: statsData.ID,
+            id: containerId,
             received,
             sent,
             total: received + sent
         };
     } catch (err) {
+        // Don't log an error if the container is simply not found (it might have been stopped/removed)
         if (!err.message.toLowerCase().includes('no such object')) {
             console.error(`Failed to get network stats for container ${containerId}:`, err.message);
         }
@@ -701,7 +708,6 @@ async function getContainerNetworkStats(containerId) {
 async function trackAllContainerBandwidth() {
     console.log('[Bandwidth Tracker] Running periodic check...');
     try {
-        // MODIFIED: Use the database as the source of truth, not in-memory object
         const runningDeployments = await Deployment.find({ status: 'running' }).populate('userId');
 
         if (runningDeployments.length === 0) {
