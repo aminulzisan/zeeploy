@@ -319,7 +319,7 @@ const UserSchema = new mongoose.Schema({
         enum: ['active', 'inactive'] // MODIFIED: Removed 'trial' status.
     },
     // NEW: Fields for bandwidth tracking
-    bandwidthUsage: {
+    bandwidthUsed: {
         type: Number,
         default: 0 // Stored in bytes
     },
@@ -694,7 +694,7 @@ app.use(async (req, res, next) => {
                         if (user) {
                             User.findByIdAndUpdate(user._id, {
                                 $inc: {
-                                    bandwidthUsage: dataSize
+                                    bandwidthUsed: dataSize
                                 }
                             }).catch(err => console.error("Failed to update bandwidth usage:", err));
                         }
@@ -2951,7 +2951,7 @@ async function checkBandwidthUsage() {
         });
         for (const user of usersToReset) {
             console.log(`Resetting bandwidth for ${user.username}`);
-            user.bandwidthUsage = 0;
+            user.bandwidthUsed = 0;
             user.bandwidthResetDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
             user.subscriptionStatus = 'active'; // Reactivate if they were paused due to bandwidth
             await user.save();
@@ -2967,7 +2967,7 @@ async function checkBandwidthUsage() {
             if (plan.bandwidthGB === Infinity) continue;
 
             const limitInBytes = plan.bandwidthGB * 1024 * 1024 * 1024;
-            if (user.bandwidthUsage > limitInBytes) {
+            if (user.bandwidthUsed > limitInBytes) {
                 console.log(`User ${user.username} exceeded bandwidth limit. Pausing account.`);
                 user.subscriptionStatus = 'inactive';
                 await user.save();
@@ -3136,6 +3136,45 @@ const cleanup = async () => {
 process.on('SIGTERM', cleanup);
 process.on('SIGINT', cleanup);
 
+// NEW: This function will run once on startup to update all user documents.
+// It adds the new plan and bandwidth fields and removes the obsolete trial field.
+async function runDataMigration() {
+    console.log('Running one-time data migration for user schema...');
+    try {
+        const result = await User.updateMany(
+            {}, // Apply to all users
+            [
+                { // Use an aggregation pipeline to conditionally set fields
+                    $set: {
+                        // If 'plan' doesn't exist, set it to 'free'
+                        plan: { $ifNull: ["$plan", "free"] },
+                        // If 'subscriptionStatus' is 'trial', change it to 'active', otherwise keep it.
+                        // If it doesn't exist at all, set it to 'active'.
+                        subscriptionStatus: {
+                            $cond: {
+                                if: { $eq: ["$subscriptionStatus", "trial"] },
+                                then: "active",
+                                else: { $ifNull: ["$subscriptionStatus", "active"] }
+                            }
+                        },
+                        // If 'bandwidthUsed' doesn't exist, set it to 0
+                        bandwidthUsed: { $ifNull: ["$bandwidthUsed", 0] },
+                        // If 'bandwidthResetDate' doesn't exist, set it to 30 days from now
+                        bandwidthResetDate: { $ifNull: ["$bandwidthResetDate", new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)] },
+                    }
+                },
+                {
+                    $unset: "trialEnds" // Remove the old 'trialEnds' field from all documents
+                }
+            ]
+        );
+        console.log(`Data migration completed. Matched: ${result.matchedCount}, Modified: ${result.modifiedCount}.`);
+        console.log("IMPORTANT: You can now remove the 'runDataMigration()' call from your startup code if you wish.");
+    } catch (error) {
+        console.error('Data migration failed:', error);
+    }
+}
+
 async function startServer() {
     try {
         console.log('Connecting to MongoDB...');
@@ -3145,6 +3184,9 @@ async function startServer() {
             serverSelectionTimeoutMS: 45000,
         });
         console.log('MongoDB connected successfully.');
+
+        // NEW: Run the data migration to update user documents to the new schema.
+        await runDataMigration();
 
         transporter.verify(function(error, success) {
             if (error) {
@@ -3176,4 +3218,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
+
 
