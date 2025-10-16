@@ -1689,7 +1689,7 @@ function generateDockerfileContent(language, buildCommand, startCommand, envVars
         case 'nodejs':
             return `
 FROM node:20-alpine
-RUN apk add --no-cache git
+RUN apk add --no-cache build-base g++ python3 make git cairo-dev jpeg-dev pango-dev giflib-dev
 WORKDIR /app
 COPY package*.json ./
 RUN ${buildCommand}
@@ -3069,3 +3069,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
