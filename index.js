@@ -81,7 +81,7 @@ const PLANS = {
         ram: '256m',
         cpu: '0.1',
         storage: '500MB',
-        bandwidth: '10GB/month',
+        bandwidthGB: 10, // Bandwidth in GB
         support: 'Community'
     },
     hobby: {
@@ -91,7 +91,7 @@ const PLANS = {
         ram: '2g',
         cpu: '1.0',
         storage: '5GB',
-        bandwidth: '50GB/month',
+        bandwidthGB: 50, // Bandwidth in GB
         support: 'Community + basic email'
     },
     production: {
@@ -101,7 +101,7 @@ const PLANS = {
         ram: '4g',
         cpu: '2.0',
         storage: '10GB',
-        bandwidth: 'Unlimited',
+        bandwidthGB: Infinity, // Unlimited bandwidth
         support: 'Priority email support'
     }
 };
@@ -318,7 +318,15 @@ const UserSchema = new mongoose.Schema({
         default: 'active', // MODIFIED: New users are active on the free plan by default.
         enum: ['active', 'inactive'] // MODIFIED: Removed 'trial' status.
     },
-    // MODIFIED: Removed trialEnds field as it's no longer needed.
+    // NEW: Fields for bandwidth tracking
+    bandwidthUsage: {
+        type: Number,
+        default: 0 // Stored in bytes
+    },
+    bandwidthResetDate: {
+        type: Date,
+        default: () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // Default to 30 days from now
+    },
     nowPaymentsInvoiceId: {
         type: String
     },
@@ -665,10 +673,10 @@ app.use(async (req, res, next) => {
         // If a running deployment is found, proxy to it
         if (runningDeployment && runningDeployment.port) {
             const user = runningDeployment.userId;
-            
-            // MODIFIED: Simplified check for inactive (failed payment) subscriptions
+
+            // MODIFIED: Simplified check for inactive (failed payment or bandwidth exceeded) subscriptions
             if (user && user.subscriptionStatus === 'inactive') {
-                return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused due to a subscription issue. Please update your payment information.</p>');
+                return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused due to a subscription issue or exceeded bandwidth limits. Please check your dashboard.</p>');
             }
 
             const proxy = createProxyMiddleware({
@@ -676,6 +684,22 @@ app.use(async (req, res, next) => {
                 changeOrigin: true,
                 ws: true,
                 logLevel: 'warn',
+                // NEW: Add onProxyRes to track bandwidth
+                onProxyRes: (proxyRes, req, res) => {
+                    let dataSize = 0;
+                    proxyRes.on('data', (chunk) => {
+                        dataSize += chunk.length;
+                    });
+                    proxyRes.on('end', () => {
+                        if (user) {
+                            User.findByIdAndUpdate(user._id, {
+                                $inc: {
+                                    bandwidthUsage: dataSize
+                                }
+                            }).catch(err => console.error("Failed to update bandwidth usage:", err));
+                        }
+                    });
+                },
                 onError: (err, req, res) => {
                     console.error(`[Proxy Error] for ${hostname}:`, err.message);
                     if (res && !res.headersSent) {
@@ -2914,7 +2938,63 @@ async function enforcePlanLimits(userId, shouldResume = false) {
 }
 
 
-// MODIFIED: Removed the checkExpiredTrials function as it is no longer needed.
+// NEW: Background job to check and reset bandwidth usage
+async function checkBandwidthUsage() {
+    console.log('Checking user bandwidth usage...');
+    const now = new Date();
+    try {
+        // Find users whose reset date is in the past
+        const usersToReset = await User.find({
+            bandwidthResetDate: {
+                $lte: now
+            }
+        });
+        for (const user of usersToReset) {
+            console.log(`Resetting bandwidth for ${user.username}`);
+            user.bandwidthUsage = 0;
+            user.bandwidthResetDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+            user.subscriptionStatus = 'active'; // Reactivate if they were paused due to bandwidth
+            await user.save();
+            await enforcePlanLimits(user._id, true); // Try to resume apps
+        }
+
+        // Find users who are currently active and might exceed their limit
+        const activeUsers = await User.find({
+            subscriptionStatus: 'active'
+        });
+        for (const user of activeUsers) {
+            const plan = PLANS[user.plan];
+            if (plan.bandwidthGB === Infinity) continue;
+
+            const limitInBytes = plan.bandwidthGB * 1024 * 1024 * 1024;
+            if (user.bandwidthUsage > limitInBytes) {
+                console.log(`User ${user.username} exceeded bandwidth limit. Pausing account.`);
+                user.subscriptionStatus = 'inactive';
+                await user.save();
+                
+                // Pause all running apps for this user
+                const userDeployments = await Deployment.find({ userId: user._id, status: 'running' });
+                for(const deployment of userDeployments) {
+                    const active = activeDeployments[deployment.repoUrl];
+                     if (active && active.containerName) {
+                        try {
+                            await execPromise(`docker stop ${active.containerName}`);
+                            if (active.port) releasePort(active.port);
+                            delete activeDeployments[deployment.repoUrl];
+                            deployment.status = 'paused';
+                            await deployment.save();
+                        } catch(err) {
+                            console.error(`Failed to stop container for bandwidth limit: ${deployment.repoName}`);
+                        }
+                    }
+                }
+            }
+        }
+    } catch (error) {
+        console.error('Error in bandwidth check job:', error);
+    }
+}
+
 
 async function redeployOnStartup() {
     console.log('Checking for deployments to restart...');
@@ -3074,7 +3154,9 @@ async function startServer() {
             }
         });
 
-        // MODIFIED: Removed the interval for checking expired trials.
+        // NEW: Set up a recurring job to check bandwidth every hour
+        setInterval(checkBandwidthUsage, 1000 * 60 * 60);
+        checkBandwidthUsage(); // Run once on startup
 
         server.listen(PORT, () => {
             console.log(`🚀 Server running on http://localhost:${PORT}`);
@@ -3094,5 +3176,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
 
