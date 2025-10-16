@@ -1689,7 +1689,8 @@ function generateDockerfileContent(language, buildCommand, startCommand, envVars
         case 'nodejs':
             return `
 FROM node:20-alpine
-RUN apk add --no-cache build-base g++ python3 make git cairo-dev jpeg-dev pango-dev giflib-dev
+RUN apk add --no-cache build-base g++ python3 python3-dev py3-pip git && \\
+    apk add --no-cache cairo-dev jpeg-dev pango-dev giflib-dev
 WORKDIR /app
 COPY package*.json ./
 RUN ${buildCommand}
@@ -1701,7 +1702,7 @@ CMD ["/bin/sh", "-c", "${startCommand}"]
         case 'python':
             return `
 FROM python:3.9-slim
-RUN apt-get update && apt-get install -y build-essential
+RUN apt-get update && apt-get install -y build-essential python3-distutils
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
@@ -1796,7 +1797,7 @@ CMD ["serve", "-s", ".", "-l", "8080"]
             // Generic image for custom commands
             return `
 FROM node:20-alpine
-RUN apk add --no-cache build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev python3 make git
+RUN apk add --no-cache build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev python3 python3-dev py3-pip make git
 WORKDIR /app
 COPY . .
 ${buildCommand ? `RUN ${buildCommand}` : ''}
