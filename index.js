@@ -687,23 +687,53 @@ app.use(async (req, res, next) => {
                 changeOrigin: true,
                 ws: true,
                 logLevel: 'warn',
-                // NEW: Add onProxyRes to track bandwidth
+                // FIXED: Replaced the entire onProxyRes handler with the new, more reliable logic.
                 onProxyRes: (proxyRes, req, res) => {
-                    // MODIFIED: Retrieve the user from res.locals for this specific request. This is the fix.
                     const proxyTargetUser = res.locals.proxyUser;
-                    let dataSize = 0;
-                    proxyRes.on('data', (chunk) => {
-                        dataSize += chunk.length;
-                    });
-                    proxyRes.on('end', () => {
-                        if (proxyTargetUser) {
-                            User.findByIdAndUpdate(proxyTargetUser._id, {
-                                $inc: {
-                                    bandwidthUsed: dataSize
-                                }
-                            }).catch(err => console.error("Failed to update bandwidth usage:", err));
+                    if (!proxyTargetUser) return;
+
+                    // Method 1: Get content-length from response headers (most reliable for static files).
+                    const contentLength = parseInt(proxyRes.headers['content-length'], 10);
+
+                    if (!isNaN(contentLength) && contentLength > 0) {
+                        console.log(`[Bandwidth] User: ${proxyTargetUser.username}, Size from header: ${contentLength} bytes`);
+                        // Update bandwidth immediately based on content-length header.
+                        User.findByIdAndUpdate(proxyTargetUser._id, {
+                            $inc: { bandwidthUsed: contentLength }
+                        }).catch(err => console.error("Failed to update bandwidth usage from header:", err));
+                        return; // Stop here, as we have the definitive size.
+                    }
+
+                    // Method 2 (Fallback): If content-length isn't set (e.g., for streaming),
+                    // intercept the actual response chunks as they are written to the client.
+                    let totalBytes = 0;
+                    const originalWrite = res.write;
+                    const originalEnd = res.end;
+
+                    res.write = function(...args) {
+                        const chunk = args[0];
+                        if (chunk) {
+                            totalBytes += Buffer.byteLength(chunk);
                         }
-                    });
+                        return originalWrite.apply(res, args);
+                    };
+
+                    res.end = function(...args) {
+                        const chunk = args[0];
+                        if (chunk) {
+                            totalBytes += Buffer.byteLength(chunk);
+                        }
+                        
+                        if (totalBytes > 0) {
+                             console.log(`[Bandwidth] User: ${proxyTargetUser.username}, Size from stream: ${totalBytes} bytes`);
+                            // Update with actual bytes sent.
+                            User.findByIdAndUpdate(proxyTargetUser._id, {
+                                $inc: { bandwidthUsed: totalBytes }
+                            }).catch(err => console.error("Failed to update bandwidth usage from stream:", err));
+                        }
+                        
+                        return originalEnd.apply(res, args);
+                    };
                 },
                 onError: (err, req, res) => {
                     console.error(`[Proxy Error] for ${hostname}:`, err.message);
@@ -3223,6 +3253,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
