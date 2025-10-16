@@ -642,7 +642,8 @@ async function detectLanguage(projectPath) {
     return 'unknown';
 }
 
-// --- UPDATED Proxy Middleware ---
+// COMPLETE bandwidth tracking middleware - track both request AND response
+
 app.use(async (req, res, next) => {
     try {
         const hostname = req.hostname;
@@ -674,71 +675,71 @@ app.use(async (req, res, next) => {
         if (runningDeployment && runningDeployment.port) {
             const user = runningDeployment.userId;
 
-            // MODIFIED: Simplified check for inactive (failed payment or bandwidth exceeded) subscriptions
             if (user && user.subscriptionStatus === 'inactive') {
                 return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused due to a subscription issue or exceeded bandwidth limits. Please check your dashboard.</p>');
             }
 
-            // NEW: Attach the user to the response object to safely pass it to the proxy event handler.
-            res.locals.proxyUser = user;
+            // Store user info in request
+            req.proxyUser = user;
+            req.proxyDeployment = runningDeployment;
+
+            // Track incoming request bandwidth
+            let incomingBytes = 0;
+            let outgoingBytes = 0;
+
+            // Calculate request size (headers + body)
+            const requestHeaders = req.rawHeaders.join('\r\n');
+            incomingBytes += Buffer.byteLength(requestHeaders);
+            
+            const contentLength = req.headers['content-length'];
+            if (contentLength) {
+                incomingBytes += parseInt(contentLength, 10);
+            }
+
+            console.log(`[Bandwidth In] User: ${user.username}, Request bytes: ${incomingBytes}`);
+
+            // Track outgoing response bandwidth
+            const originalWrite = res.write;
+            const originalEnd = res.end;
+
+            res.write = function(chunk, ...args) {
+                if (chunk) {
+                    outgoingBytes += Buffer.byteLength(chunk);
+                }
+                return originalWrite.apply(res, [chunk, ...args]);
+            };
+
+            res.end = function(chunk, ...args) {
+                if (chunk) {
+                    outgoingBytes += Buffer.byteLength(chunk);
+                }
+
+                // Also count response headers
+                const responseHeaders = res.getHeaders ? Object.values(res.getHeaders()).join('') : '';
+                outgoingBytes += Buffer.byteLength(responseHeaders);
+
+                const totalBandwidth = incomingBytes + outgoingBytes;
+                console.log(`[Bandwidth Out] User: ${user.username}, Response bytes: ${outgoingBytes}, Total: ${totalBandwidth}`);
+
+                // Update user bandwidth
+                if (totalBandwidth > 0) {
+                    User.findByIdAndUpdate(user._id, {
+                        $inc: { bandwidthUsed: totalBandwidth }
+                    }).catch(err => console.error("Failed to update bandwidth:", err));
+                }
+
+                return originalEnd.apply(res, [chunk, ...args]);
+            };
 
             const proxy = createProxyMiddleware({
                 target: `http://localhost:${runningDeployment.port}`,
                 changeOrigin: true,
                 ws: true,
                 logLevel: 'warn',
-                // FIXED: Replaced the entire onProxyRes handler with the new, more reliable logic.
-                onProxyRes: (proxyRes, req, res) => {
-                    const proxyTargetUser = res.locals.proxyUser;
-                    if (!proxyTargetUser) return;
-
-                    // Method 1: Get content-length from response headers (most reliable for static files).
-                    const contentLength = parseInt(proxyRes.headers['content-length'], 10);
-
-                    if (!isNaN(contentLength) && contentLength > 0) {
-                        console.log(`[Bandwidth] User: ${proxyTargetUser.username}, Size from header: ${contentLength} bytes`);
-                        // Update bandwidth immediately based on content-length header.
-                        User.findByIdAndUpdate(proxyTargetUser._id, {
-                            $inc: { bandwidthUsed: contentLength }
-                        }).catch(err => console.error("Failed to update bandwidth usage from header:", err));
-                        return; // Stop here, as we have the definitive size.
-                    }
-
-                    // Method 2 (Fallback): If content-length isn't set (e.g., for streaming),
-                    // intercept the actual response chunks as they are written to the client.
-                    let totalBytes = 0;
-                    const originalWrite = res.write;
-                    const originalEnd = res.end;
-
-                    res.write = function(...args) {
-                        const chunk = args[0];
-                        if (chunk) {
-                            totalBytes += Buffer.byteLength(chunk);
-                        }
-                        return originalWrite.apply(res, args);
-                    };
-
-                    res.end = function(...args) {
-                        const chunk = args[0];
-                        if (chunk) {
-                            totalBytes += Buffer.byteLength(chunk);
-                        }
-                        
-                        if (totalBytes > 0) {
-                             console.log(`[Bandwidth] User: ${proxyTargetUser.username}, Size from stream: ${totalBytes} bytes`);
-                            // Update with actual bytes sent.
-                            User.findByIdAndUpdate(proxyTargetUser._id, {
-                                $inc: { bandwidthUsed: totalBytes }
-                            }).catch(err => console.error("Failed to update bandwidth usage from stream:", err));
-                        }
-                        
-                        return originalEnd.apply(res, args);
-                    };
-                },
-                onError: (err, req, res) => {
+                onError: (err, proxyReq, proxyRes) => {
                     console.error(`[Proxy Error] for ${hostname}:`, err.message);
-                    if (res && !res.headersSent) {
-                        res.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable.</p>');
+                    if (proxyRes && !proxyRes.headersSent) {
+                        proxyRes.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable.</p>');
                     }
                 }
             });
@@ -746,7 +747,7 @@ app.use(async (req, res, next) => {
             return proxy(req, res, next);
         }
 
-        // If no running deployment is found, check if ANY deployment (paused, failed, etc.) exists for this domain.
+        // If no running deployment is found, check if ANY deployment exists
         if (!hostname.endsWith('.' + BASE_DOMAIN)) {
             nonRunningDeployment = await Deployment.findOne({
                 customDomain: hostname
@@ -760,12 +761,12 @@ app.use(async (req, res, next) => {
             }
         }
 
-        // If a non-running deployment exists, serve the custom offline page.
+        // If a non-running deployment exists, serve offline page
         if (nonRunningDeployment) {
             return res.status(503).sendFile(path.join(__dirname, 'offline.html'));
         }
 
-        // If no deployment whatsoever is found for the domain, serve a generic 404.
+        // If no deployment found, serve 404
         res.status(404).send(`
             <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
                 <h1>404 Not Found</h1>
@@ -3253,6 +3254,8 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
+
 
 
 
