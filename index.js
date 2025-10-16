@@ -1701,6 +1701,7 @@ CMD ["/bin/sh", "-c", "${startCommand}"]
         case 'python':
             return `
 FROM python:3.9-slim
+RUN apt-get update && apt-get install -y build-essential
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
@@ -1795,7 +1796,7 @@ CMD ["serve", "-s", ".", "-l", "8080"]
             // Generic image for custom commands
             return `
 FROM node:20-alpine
-RUN apk add --no-cache build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev python3 make py3-setuptools git
+RUN apk add --no-cache build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev python3 make git
 WORKDIR /app
 COPY . .
 ${buildCommand ? `RUN ${buildCommand}` : ''}
