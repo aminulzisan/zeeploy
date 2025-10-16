@@ -31,6 +31,8 @@ const AdmZip = require('adm-zip');
 const helmet = require('helmet');
 // SECURITY: Import rate-limiter to prevent brute-force attacks
 const rateLimit = require('express-rate-limit');
+// NEW: Required for getting container stats
+const os = require('os');
 
 
 // --- Environment & Setup ---
@@ -61,7 +63,6 @@ const MONGODB_URI = 'REDACTED';
 const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
 const GITHUB_WEBHOOK_SECRET = 'REDACTED';
-// MODIFIED: Removed TRIAL_DAYS as it's no longer needed.
 
 // --- Admin Configuration ---
 const ADMIN_GITHUB_IDS = ['113408314'];
@@ -129,6 +130,8 @@ const upload = multer({
 const activeDeployments = {};
 const activeLogTails = {};
 const portRegistry = new Set();
+// NEW: Store container bandwidth history to calculate deltas
+const containerBandwidthHistory = {};
 
 
 // --- Nodemailer Transport ---
@@ -186,7 +189,6 @@ const EmailTemplates = {
             </div>
         `
     }),
-    // MODIFIED: Removed the trialExpirationWarning email template as it's no longer needed.
     newTicketAdminNotification: (username, ticketSubject, ticketId) => ({
         subject: `[New Support Ticket] - ${ticketSubject}`,
         html: `
@@ -307,7 +309,6 @@ const UserSchema = new mongoose.Schema({
     accessToken: {
         type: String,
     },
-    // MODIFIED: Added plan field to store the user's current pricing tier.
     plan: {
         type: String,
         default: 'free',
@@ -315,10 +316,9 @@ const UserSchema = new mongoose.Schema({
     },
     subscriptionStatus: {
         type: String,
-        default: 'active', // MODIFIED: New users are active on the free plan by default.
-        enum: ['active', 'inactive'] // MODIFIED: Removed 'trial' status.
+        default: 'active',
+        enum: ['active', 'inactive']
     },
-    // NEW: Fields for bandwidth tracking
     bandwidthUsed: {
         type: Number,
         default: 0 // Stored in bytes
@@ -395,8 +395,6 @@ const DeploymentSchema = new mongoose.Schema({
     },
 }, {
     timestamps: true,
-    // FIX: The unique constraint should be on the combination of a user and their repository URL.
-    // This allows different users to deploy the same public repository, which was the source of the E11000 error.
     indexes: [{
         fields: {
             userId: 1,
@@ -642,8 +640,120 @@ async function detectLanguage(projectPath) {
     return 'unknown';
 }
 
-// COMPLETE bandwidth tracking middleware - track both request AND response
+/**
+ * Gets network stats for a Docker container
+ * Returns bytes sent and received since container start
+ */
+async function getContainerNetworkStats(containerId) {
+    try {
+        // Get inspect data which includes network stats
+        const { stdout } = await execPromise(`docker inspect ${containerId} --format='{{json .}}'`);
+        const containerData = JSON.parse(stdout);
+        
+        // Extract network stats from the first network (usually 'bridge')
+        const networks = containerData.NetworkSettings.Networks;
+        if (!networks || Object.keys(networks).length === 0) {
+            return null;
+        }
+        
+        const firstNetwork = Object.values(networks)[0];
+        const received = firstNetwork.RxBytes || 0;
+        const sent = firstNetwork.TxBytes || 0;
+        
+        return {
+            received,
+            sent,
+            total: received + sent
+        };
+    } catch (err) {
+        // Don't log error if container is simply not found (it was stopped)
+        if (!err.message.toLowerCase().includes('no such object')) {
+             console.error(`Failed to get network stats for container ${containerId}:`, err.message);
+        }
+        return null;
+    }
+}
 
+/**
+ * Tracks bandwidth usage for all active deployments
+ * Updates user bandwidth used in the database
+ */
+async function trackAllContainerBandwidth() {
+    try {
+        for (const [repoUrl, deployment] of Object.entries(activeDeployments)) {
+            // Only process running deployments with containers
+            if (deployment.status !== 'running' || !deployment.containerId) {
+                continue;
+            }
+
+            const stats = await getContainerNetworkStats(deployment.containerId);
+            if (!stats) {
+                continue;
+            }
+
+            // Initialize history if this is first time tracking this container
+            if (!containerBandwidthHistory[deployment.containerId]) {
+                containerBandwidthHistory[deployment.containerId] = {
+                    lastTotal: stats.total,
+                    containerId: deployment.containerId,
+                    repoName: deployment.repoName,
+                    userId: deployment.userId
+                };
+                console.log(`[Bandwidth] Started tracking container ${deployment.containerName} (${deployment.repoName})`);
+                continue;
+            }
+
+            const history = containerBandwidthHistory[deployment.containerId];
+            const delta = stats.total - history.lastTotal;
+
+            // Only update if there's new bandwidth usage
+            if (delta > 0) {
+                history.lastTotal = stats.total;
+
+                console.log(`[Bandwidth Delta] ${deployment.repoName}: +${delta} bytes (Total: ${stats.total})`);
+
+                // Update user's bandwidth
+                try {
+                    const result = await User.findByIdAndUpdate(
+                        deployment.userId,
+                        { $inc: { bandwidthUsed: delta } },
+                        { new: true }
+                    );
+                    
+                    if (result) {
+                        console.log(`[Bandwidth Updated] User: ${result.username}, Total Used: ${result.bandwidthUsed} bytes`);
+                        
+                        // Check if user exceeded bandwidth limit
+                        const plan = PLANS[result.plan];
+                        if (plan.bandwidthGB !== Infinity) {
+                            const limitInBytes = plan.bandwidthGB * 1024 * 1024 * 1024;
+                            const percentUsed = (result.bandwidthUsed / limitInBytes * 100).toFixed(2);
+                            console.log(`[Bandwidth] ${result.username} using ${percentUsed}% of ${plan.bandwidthGB}GB limit`);
+                        }
+                    }
+                } catch (dbErr) {
+                    console.error(`[Bandwidth] Failed to update user bandwidth:`, dbErr.message);
+                }
+            }
+        }
+    } catch (error) {
+        console.error('[Bandwidth Tracker] Error in tracking cycle:', error.message);
+    }
+}
+
+/**
+ * Cleanup bandwidth history when containers are removed
+ */
+function cleanupContainerBandwidthHistory(containerId) {
+    if (containerBandwidthHistory[containerId]) {
+        console.log(`[Bandwidth] Cleared history for container ${containerId}`);
+        delete containerBandwidthHistory[containerId];
+    }
+}
+
+// REMOVED old proxy-based and proc-based bandwidth tracking.
+
+// --- Proxy Middleware (Simplified) ---
 app.use(async (req, res, next) => {
     try {
         const hostname = req.hostname;
@@ -678,58 +788,6 @@ app.use(async (req, res, next) => {
             if (user && user.subscriptionStatus === 'inactive') {
                 return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused due to a subscription issue or exceeded bandwidth limits. Please check your dashboard.</p>');
             }
-
-            // Store user info in request
-            req.proxyUser = user;
-            req.proxyDeployment = runningDeployment;
-
-            // Track incoming request bandwidth
-            let incomingBytes = 0;
-            let outgoingBytes = 0;
-
-            // Calculate request size (headers + body)
-            const requestHeaders = req.rawHeaders.join('\r\n');
-            incomingBytes += Buffer.byteLength(requestHeaders);
-            
-            const contentLength = req.headers['content-length'];
-            if (contentLength) {
-                incomingBytes += parseInt(contentLength, 10);
-            }
-
-            console.log(`[Bandwidth In] User: ${user.username}, Request bytes: ${incomingBytes}`);
-
-            // Track outgoing response bandwidth
-            const originalWrite = res.write;
-            const originalEnd = res.end;
-
-            res.write = function(chunk, ...args) {
-                if (chunk) {
-                    outgoingBytes += Buffer.byteLength(chunk);
-                }
-                return originalWrite.apply(res, [chunk, ...args]);
-            };
-
-            res.end = function(chunk, ...args) {
-                if (chunk) {
-                    outgoingBytes += Buffer.byteLength(chunk);
-                }
-
-                // Also count response headers
-                const responseHeaders = res.getHeaders ? Object.values(res.getHeaders()).join('') : '';
-                outgoingBytes += Buffer.byteLength(responseHeaders);
-
-                const totalBandwidth = incomingBytes + outgoingBytes;
-                console.log(`[Bandwidth Out] User: ${user.username}, Response bytes: ${outgoingBytes}, Total: ${totalBandwidth}`);
-
-                // Update user bandwidth
-                if (totalBandwidth > 0) {
-                    User.findByIdAndUpdate(user._id, {
-                        $inc: { bandwidthUsed: totalBandwidth }
-                    }).catch(err => console.error("Failed to update bandwidth:", err));
-                }
-
-                return originalEnd.apply(res, [chunk, ...args]);
-            };
 
             const proxy = createProxyMiddleware({
                 target: `http://localhost:${runningDeployment.port}`,
@@ -793,9 +851,6 @@ passport.use(new GitHubStrategy({
         clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
         clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
         callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
-        // SECURITY NOTE: The 'repo' scope grants full read/write access to all of a user's repositories.
-        // This is a high level of privilege. For enhanced security in the future, consider migrating
-        // to a GitHub App, which allows for more granular, repository-specific permissions.
         scope: ['repo', 'user:email']
     },
     async (accessToken, refreshToken, profile, done) => {
@@ -805,7 +860,6 @@ passport.use(new GitHubStrategy({
 
             const role = ADMIN_GITHUB_IDS.includes(profile.id) ? 'admin' : 'user';
 
-            // SECURITY: Encrypt the access token before storing it.
             const encryptedAccessToken = encrypt(accessToken);
 
             let user = await User.findOne({
@@ -814,7 +868,7 @@ passport.use(new GitHubStrategy({
             if (user) {
                 console.log(`[GitHub Auth] Found existing user by GitHub ID: ${user.username}`);
                 user.username = profile.username;
-                user.accessToken = encryptedAccessToken; // Store encrypted token
+                user.accessToken = encryptedAccessToken;
                 user.role = role;
                 if (email) user.email = email;
                 await user.save();
@@ -822,29 +876,25 @@ passport.use(new GitHubStrategy({
             }
 
             if (email) {
-                console.log(`[GitHub Auth] No user found with GitHub ID. Checking for existing user with email: ${email}`);
                 user = await User.findOne({
                     email: email
                 });
                 if (user) {
                     console.log(`[GitHub Auth] Found existing user by email: ${user.username}. Linking GitHub account.`);
                     user.githubId = profile.id;
-                    user.accessToken = encryptedAccessToken; // Store encrypted token
+                    user.accessToken = encryptedAccessToken;
                     user.role = role;
                     await user.save();
                     return done(null, user);
                 }
             }
 
-            console.log(`[GitHub Auth] No existing user found. Creating a new user.`);
-            // MODIFIED: New users get default 'trial' status and 'free' plan from schema
             const newUser = await User.create({
                 githubId: profile.id,
                 username: profile.username,
                 email: email,
-                accessToken: encryptedAccessToken, // Store encrypted token
+                accessToken: encryptedAccessToken,
                 role
-                // MODIFIED: Removed trialEnds, user starts on free plan.
             });
             console.log(`[GitHub Auth] New user created: ${newUser.username}`);
             return done(null, newUser);
@@ -880,7 +930,6 @@ passport.use(new GoogleStrategy({
                 return done(null, user);
             }
 
-            console.log(`[Google Auth] No user found with Google ID. Checking for existing user with email: ${email}`);
             user = await User.findOne({
                 email: email
             });
@@ -891,13 +940,10 @@ passport.use(new GoogleStrategy({
                 return done(null, user);
             }
 
-            console.log(`[Google Auth] No existing user found. Creating a new user.`);
-            // MODIFIED: New users get default 'trial' status and 'free' plan from schema
             const newUser = await User.create({
                 googleId: profile.id,
                 username: profile.displayName,
                 email: email
-                // MODIFIED: Removed trialEnds, user starts on free plan.
             });
             console.log(`[Google Auth] New user created: ${newUser.username}`);
             return done(null, newUser);
@@ -944,7 +990,6 @@ function ensureEmailProvided(req, res, next) {
     });
 }
 
-// NEW: Middleware to check for an active, paid subscription
 function ensurePaidSubscription(req, res, next) {
     if (req.user && req.user.plan !== 'free') {
         return next();
@@ -1162,7 +1207,6 @@ app.post('/api/github-webhook', express.raw({
 
                 console.log(`👤 Found user: ${user.username} (subscription: ${user.subscriptionStatus})`);
 
-                // MODIFIED: Check app limits before auto-deploying
                 const planLimits = PLANS[user.plan];
                 const currentAppCount = await Deployment.countDocuments({ userId: user._id });
                 if (currentAppCount > planLimits.apps && user.subscriptionStatus === 'inactive') {
@@ -1216,7 +1260,6 @@ app.post('/api/github-webhook', express.raw({
     }
 });
 
-// MODIFIED: nowpayments-webhook to handle different plans
 app.post('/api/nowpayments-webhook', express.raw({
     type: 'application/json'
 }), async (req, res) => {
@@ -1250,7 +1293,7 @@ app.post('/api/nowpayments-webhook', express.raw({
         } = body;
         if (payment_status === 'finished') {
             const orderParts = order_id.split('-');
-            if (orderParts.length < 4) { // e.g., sub-userid-plan-timestamp
+            if (orderParts.length < 4) {
                 console.error(`[Webhook] Invalid order_id format: ${order_id}`);
                 return res.status(400).send('Invalid order format.');
             }
@@ -1270,7 +1313,6 @@ app.post('/api/nowpayments-webhook', express.raw({
                 user.nowPaymentsInvoiceId = invoice_id;
                 await user.save();
                 console.log(`[Webhook] User ${user.username} successfully subscribed to ${plan} plan.`);
-                // NEW: After successful payment, re-check limits and start paused apps if possible
                 await enforcePlanLimits(user._id, true);
             } else {
                 console.error(`[Webhook] User not found for ID: ${userId}`);
@@ -1292,7 +1334,6 @@ app.use(express.urlencoded({
     limit: '10mb'
 }));
 
-// MODIFIED: Add plan-based app limit check
 app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip'), async (req, res) => {
     const {
         projectName
@@ -1384,9 +1425,7 @@ app.get('/api/user', async (req, res) => {
                 error: 'User not found'
             });
 
-            // MODIFIED: Removed trial checking logic.
             const userObject = user.toObject();
-            // SECURITY: Never send the encrypted access token to the client.
             delete userObject.accessToken;
             res.json(userObject);
         } else {
@@ -1437,7 +1476,6 @@ app.post('/api/user/email', ensureApiAuthenticated, async (req, res) => {
             html
         });
 
-        // SECURITY: Don't send the full user object back, especially the accessToken.
         const userObject = user.toObject();
         delete userObject.accessToken;
         res.json({
@@ -1475,7 +1513,6 @@ app.get('/api/logout', (req, res, next) => {
     });
 });
 
-// MODIFIED: create-invoice to accept a plan and set price dynamically
 app.post('/api/create-invoice', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
     const {
         plan
@@ -1643,7 +1680,6 @@ app.get('/api/deployments', ensureApiAuthenticated, async (req, res) => {
 
 app.get('/api/repos', ensureApiAuthenticated, async (req, res) => {
     try {
-        // SECURITY: Decrypt the access token before using it.
         const decryptedToken = decrypt(req.user.accessToken);
         if (!decryptedToken) {
             return res.status(500).json({
@@ -1666,7 +1702,6 @@ app.get('/api/repos', ensureApiAuthenticated, async (req, res) => {
     }
 });
 
-// MODIFIED: Add plan-based app limit check
 app.post('/api/deploy', ensureApiAuthenticated, async (req, res) => {
     const {
         repoUrl,
@@ -1724,7 +1759,6 @@ app.post('/api/deploy', ensureApiAuthenticated, async (req, res) => {
         timestamp: Date.now()
     });
 
-    // Pass the full user object from the DB, which contains the encrypted token
     triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain)
         .catch(err => {
             console.error(`[FATAL] Unhandled error in deployment trigger for ${repoUrl}:`, err);
@@ -1847,7 +1881,6 @@ CMD ["serve", "-s", ".", "-l", "8080"]
 `;
 
         default:
-            // Generic image for custom commands
             return `
 FROM node:20-alpine
 RUN apk add --no-cache build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev python3 python3-dev py3-pip make git
@@ -1899,10 +1932,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     const deploymentAttemptId = Date.now();
 
     const cloneRepo = async () => {
-        // SECURITY: Decrypt the user's access token to use for cloning.
         const decryptedToken = decrypt(user.accessToken);
         if (!decryptedToken) {
-            // Log and throw error to stop deployment if token can't be decrypted
             appendToLog('FATAL ERROR: Could not decrypt access token. The user may need to re-authenticate with GitHub.');
             throw new Error('Failed to decrypt GitHub access token for cloning.');
         }
@@ -1961,7 +1992,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog('Creating new deployment record...');
 
             if (customDomain && customDomain.trim() !== '') {
-                // MODIFIED: Custom domains require a paid plan, not just an 'active' status.
                 if(user.plan === 'free'){
                     throw new Error("Custom domains require a paid plan.");
                 }
@@ -1992,7 +2022,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog('Updating existing deployment record...');
 
             if (customDomain && customDomain.trim() !== '') {
-                // MODIFIED: Custom domains require a paid plan.
                  if(user.plan === 'free'){
                     throw new Error("Custom domains require a paid plan.");
                 }
@@ -2011,7 +2040,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             deployment.port = newPort;
 
             if (customDomain !== undefined) {
-                // MODIFIED: Only allow setting custom domain on paid plans.
                  if(user.plan !== 'free'){
                     deployment.customDomain = (customDomain && customDomain.trim() !== '') ? customDomain.trim() : undefined;
                  } else {
@@ -2023,7 +2051,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog('Deployment record updated.');
         }
 
-        // NEW: Get plan limits for resource allocation
         const planLimits = PLANS[user.plan];
         appendToLog(`Deploying under '${user.plan}' plan limits (CPU: ${planLimits.cpu}, RAM: ${planLimits.ram}).`);
 
@@ -2060,14 +2087,13 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         }
 
         const detectedLanguage = await detectLanguage(projectRoot);
-        deployment.language = detectedLanguage; // Save detected language
+        deployment.language = detectedLanguage;
         appendToLog(`Detected language: ${detectedLanguage}`);
 
         let finalStartCommand = startCommand;
         let finalBuildCommand = buildCommand;
         let isStatic = false;
 
-        // Set default commands based on detected language
         if (detectedLanguage === 'nodejs') {
             finalBuildCommand = buildCommand || 'npm install';
             finalStartCommand = startCommand || 'npm start';
@@ -2078,8 +2104,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             finalBuildCommand = buildCommand || 'go build -o main .';
             finalStartCommand = startCommand || './main';
         } else if (detectedLanguage === 'php') {
-            finalBuildCommand = buildCommand || ''; // Build is part of Dockerfile
-            finalStartCommand = startCommand || ''; // Start is handled by Apache
+            finalBuildCommand = buildCommand || '';
+            finalStartCommand = startCommand || '';
         } else if (detectedLanguage === 'ruby') {
             finalBuildCommand = buildCommand || 'bundle install';
             finalStartCommand = startCommand || 'bundle exec rackup -p 8080';
@@ -2088,10 +2114,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             finalStartCommand = startCommand || `./target/release/${repoName}`;
         } else if (detectedLanguage === 'java') {
             finalBuildCommand = buildCommand || 'mvn package -DskipTests';
-            finalStartCommand = startCommand || `java -jar app.jar`; // Dockerfile renames jar to app.jar
+            finalStartCommand = startCommand || `java -jar app.jar`;
         } else if (detectedLanguage === 'static') {
             isStatic = true;
-            finalBuildCommand = buildCommand || ''; // No build for static
+            finalBuildCommand = buildCommand || '';
             finalStartCommand = startCommand || `serve -s . -l 8080`;
         } else if (!finalStartCommand) {
             throw new Error("Could not determine a start command. Please provide one.");
@@ -2110,9 +2136,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         fs.writeFileSync(path.join(projectRoot, 'Dockerfile'), dockerfileContent);
         appendToLog('Generated optimized Dockerfile for a wide range of languages.');
 
-
-        // --- Docker Build and Run ---
-        // We always run the build, but Docker's caching makes it fast if only code changed.
         appendToLog(`Building Docker image: ${imageName}...`);
         await execPromise(`docker build -t ${imageName} .`, {
             cwd: projectRoot
@@ -2120,7 +2143,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         appendToLog('Docker image built successfully.');
 
         appendToLog(`Starting container ${containerName}...`);
-        // MODIFIED: Added resource limits to docker run command based on plan
         const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" -p ${newPort}:8080 ${imageName}`;
         const {
             stdout: containerIdStdout
@@ -2211,6 +2233,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             try {
                 await execPromise(`docker rm -f ${containerName}`);
                 appendToLog('Stopped and removed failed container.');
+                cleanupContainerBandwidthHistory(containerId); // ADD THIS LINE
             } catch (e) {
                 appendToLog('Cleanup: Could not remove failed container.');
             }
@@ -2232,7 +2255,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     }
 }
 
-// MODIFIED: Custom domains require an active subscription
+
 app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaidSubscription, ensureEmailProvided, async (req, res) => {
     try {
         const {
@@ -2366,11 +2389,14 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                     }
                     if (active.containerName) {
                         try {
-                            await execPromise(`docker rm -f ${active.containerName}`);
-                            console.log(`Stopped and removed container for ${repoName}`);
+                            await execPromise(`docker stop ${active.containerName}`);
+                            console.log(`Stopped container for ${repoName}`);
                         } catch (err) {
-                            console.warn(`Could not stop/remove container for ${repoName}: ${err.message}`);
+                            console.warn(`Could not stop container for ${repoName}: ${err.message}`);
                         }
+                    }
+                    if (active.containerId) {
+                        cleanupContainerBandwidthHistory(active.containerId); // ADD THIS
                     }
                     if (active.port) releasePort(active.port);
                     delete activeDeployments[deployment.repoUrl];
@@ -2860,7 +2886,7 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
         const totalUsers = await User.countDocuments();
         const userStats = await User.aggregate([{
             $group: {
-                _id: '$plan', // MODIFIED: Group by plan instead of subscriptionStatus
+                _id: '$subscriptionStatus',
                 count: {
                     $sum: 1
                 }
@@ -2894,7 +2920,7 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
 
         res.json({
             totalUsers,
-            usersByPlan: userStats.reduce((acc, stat) => {
+            usersByStatus: userStats.reduce((acc, stat) => {
                 acc[stat._id] = stat.count;
                 return acc;
             }, {}),
@@ -2916,70 +2942,60 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
     }
 });
 
+
 // NEW: Helper function to enforce plan limits by pausing/resuming apps
 async function enforcePlanLimits(userId, shouldResume = false) {
     const user = await User.findById(userId);
     if (!user) return;
 
     const planLimits = PLANS[user.plan];
-    const allDeployments = await Deployment.find({
-        userId
-    }).sort({
-        createdAt: 'asc'
-    });
-
-    const runningDeployments = allDeployments.filter(d => d.status === 'running');
-    const pausedDeployments = allDeployments.filter(d => d.status === 'paused');
-
-    // PAUSE logic: If running apps exceed the limit, pause the newest ones
-    if (runningDeployments.length > planLimits.apps) {
-        const deploymentsToPause = runningDeployments.slice(planLimits.apps);
-        console.log(`User ${user.username} has ${runningDeployments.length} running apps, exceeding ${user.plan} plan limit of ${planLimits.apps}. Pausing ${deploymentsToPause.length} app(s).`);
-
+    const userDeployments = await Deployment.find({ userId: user._id }).sort({ createdAt: -1 });
+    
+    // Pause excess deployments if user is over the app limit for their plan
+    if (userDeployments.length > planLimits.apps) {
+        console.log(`[Limits] User ${user.username} is over the app limit for the '${user.plan}' plan. Pausing excess apps.`);
+        const deploymentsToPause = userDeployments.slice(planLimits.apps);
         for (const deployment of deploymentsToPause) {
-            const active = activeDeployments[deployment.repoUrl];
-            if (active && active.containerName) {
-                try {
-                    await execPromise(`docker stop ${active.containerName}`);
-                    console.log(`Stopped container for ${deployment.repoName}`);
-                    if (active.port) releasePort(active.port);
-                    delete activeDeployments[deployment.repoUrl];
-                } catch (err) {
-                    console.error(`Failed to stop container for ${deployment.repoName}: ${err.message}`);
+            if (deployment.status === 'running') {
+                const active = activeDeployments[deployment.repoUrl];
+                if (active && active.containerName) {
+                    try {
+                        await execPromise(`docker stop ${active.containerName}`);
+                        if (active.port) releasePort(active.port);
+                        delete activeDeployments[deployment.repoUrl];
+                        deployment.status = 'paused';
+                        await deployment.save();
+                        console.log(`[Limits] Paused excess deployment: ${deployment.repoName}`);
+                    } catch(err) {
+                        console.error(`[Limits] Failed to stop container for app limit enforcement: ${deployment.repoName}`);
+                    }
                 }
             }
-            deployment.status = 'paused';
-            await deployment.save();
         }
-    }
-    // RESUME logic: If a user upgrades and has capacity, resume paused apps
-    else if (shouldResume && runningDeployments.length < planLimits.apps) {
-        const canResumeCount = planLimits.apps - runningDeployments.length;
-        const deploymentsToResume = pausedDeployments.slice(0, canResumeCount);
-
-        if(deploymentsToResume.length > 0) {
-            console.log(`User ${user.username} has capacity on ${user.plan} plan. Resuming ${deploymentsToResume.length} paused app(s).`);
-            for (const deployment of deploymentsToResume) {
-                 triggerDirectExecutionDeployment(
-                    user,
-                    deployment.repoUrl,
-                    deployment.buildCommand,
-                    deployment.startCommand,
-                    deployment.customDomain,
-                    false
-                );
-            }
+    } 
+    // Resume paused deployments if the user upgraded and is now under the app limit
+    else if (shouldResume && userDeployments.length <= planLimits.apps) {
+        console.log(`[Limits] User ${user.username} is under the app limit for the '${user.plan}' plan. Resuming paused apps.`);
+        const deploymentsToResume = userDeployments.filter(d => d.status === 'paused').slice(0, planLimits.apps);
+        for (const deployment of deploymentsToResume) {
+             console.log(`[Limits] Attempting to resume deployment: ${deployment.repoName}`);
+             triggerDirectExecutionDeployment(
+                user,
+                deployment.repoUrl,
+                deployment.buildCommand,
+                deployment.startCommand,
+                deployment.customDomain,
+                false
+            ).catch(err => console.error(`[Limits] Failed to resume ${deployment.repoName}: ${err.message}`));
         }
     }
 }
 
 
-// NEW: Background job to check and reset bandwidth usage
 async function checkBandwidthUsage() {
     console.log('Checking user bandwidth usage...');
     const now = new Date();
     try {
-        // Find users whose reset date is in the past
         const usersToReset = await User.find({
             bandwidthResetDate: {
                 $lte: now
@@ -2989,12 +3005,11 @@ async function checkBandwidthUsage() {
             console.log(`Resetting bandwidth for ${user.username}`);
             user.bandwidthUsed = 0;
             user.bandwidthResetDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-            user.subscriptionStatus = 'active'; // Reactivate if they were paused due to bandwidth
+            user.subscriptionStatus = 'active';
             await user.save();
-            await enforcePlanLimits(user._id, true); // Try to resume apps
+            await enforcePlanLimits(user._id, true);
         }
 
-        // Find users who are currently active and might exceed their limit
         const activeUsers = await User.find({
             subscriptionStatus: 'active'
         });
@@ -3008,12 +3023,12 @@ async function checkBandwidthUsage() {
                 user.subscriptionStatus = 'inactive';
                 await user.save();
                 
-                // Pause all running apps for this user
                 const userDeployments = await Deployment.find({ userId: user._id, status: 'running' });
-                for(const deployment of userDeployments) {
+                for (const deployment of userDeployments) {
                     const active = activeDeployments[deployment.repoUrl];
-                     if (active && active.containerName) {
+                    if (active && active.containerName) {
                         try {
+                            cleanupContainerBandwidthHistory(active.containerId);
                             await execPromise(`docker stop ${active.containerName}`);
                             if (active.port) releasePort(active.port);
                             delete activeDeployments[deployment.repoUrl];
@@ -3067,7 +3082,7 @@ async function redeployOnStartup() {
                     deployment.buildCommand,
                     deployment.startCommand,
                     deployment.customDomain,
-                    false // Do not send email on startup
+                    false
                 );
 
                 console.log(`Finished restarting ${deployment.repoName}. Waiting before next.`);
@@ -3114,6 +3129,55 @@ app.get('/api/deployments/debug', ensureApiAuthenticated, async (req, res) => {
     }
 });
 
+// =====================================================
+// Add a debug endpoint to check bandwidth stats
+// =====================================================
+
+app.get('/api/bandwidth-stats', ensureApiAuthenticated, async (req, res) => {
+    try {
+        const user = await User.findById(req.user._id);
+        const deployments = await Deployment.find({ userId: req.user._id });
+        
+        const containerStats = [];
+        
+        for (const deployment of deployments) {
+            const active = activeDeployments[deployment.repoUrl];
+            if (active && active.containerId) {
+                const stats = await getContainerNetworkStats(active.containerId);
+                if (stats) {
+                    containerStats.push({
+                        repoName: deployment.repoName,
+                        containerId: active.containerId,
+                        received: stats.received,
+                        sent: stats.sent,
+                        total: stats.total,
+                        status: deployment.status
+                    });
+                }
+            }
+        }
+        
+        const plan = PLANS[user.plan];
+        const limitInBytes = plan.bandwidthGB === Infinity ? null : plan.bandwidthGB * 1024 * 1024 * 1024;
+        const percentUsed = limitInBytes ? (user.bandwidthUsed / limitInBytes * 100).toFixed(2) : 'Unlimited';
+        
+        res.json({
+            user: {
+                username: user.username,
+                plan: user.plan,
+                bandwidthUsed: user.bandwidthUsed,
+                bandwidthLimit: plan.bandwidthGB === Infinity ? 'Unlimited' : `${plan.bandwidthGB}GB`,
+                percentUsed,
+                resetDate: user.bandwidthResetDate
+            },
+            containers: containerStats,
+            trackingInterval: '30 seconds'
+        });
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to get bandwidth stats' });
+    }
+});
+
 app.get('/health', (req, res) => {
     res.status(200).json({
         uptime: process.uptime(),
@@ -3144,6 +3208,10 @@ process.on('unhandledRejection', (reason, promise) => {
 const cleanup = async () => {
     console.log('Shutting down gracefully...');
 
+    Object.keys(activeBandwidthMonitors).forEach(repoUrl => {
+        stopBandwidthMonitoring(repoUrl);
+    });
+
     Object.values(activeDeployments).forEach(dep => {
         if (dep.logStreamProcess) {
             dep.logStreamProcess.kill('SIGTERM');
@@ -3172,20 +3240,15 @@ const cleanup = async () => {
 process.on('SIGTERM', cleanup);
 process.on('SIGINT', cleanup);
 
-// NEW: This function will run once on startup to update all user documents.
-// It adds the new plan and bandwidth fields and removes the obsolete trial field.
 async function runDataMigration() {
     console.log('Running one-time data migration for user schema...');
     try {
         const result = await User.updateMany(
-            {}, // Apply to all users
+            {},
             [
-                { // Use an aggregation pipeline to conditionally set fields
+                {
                     $set: {
-                        // If 'plan' doesn't exist, set it to 'free'
                         plan: { $ifNull: ["$plan", "free"] },
-                        // If 'subscriptionStatus' is 'trial', change it to 'active', otherwise keep it.
-                        // If it doesn't exist at all, set it to 'active'.
                         subscriptionStatus: {
                             $cond: {
                                 if: { $eq: ["$subscriptionStatus", "trial"] },
@@ -3193,14 +3256,12 @@ async function runDataMigration() {
                                 else: { $ifNull: ["$subscriptionStatus", "active"] }
                             }
                         },
-                        // If 'bandwidthUsed' doesn't exist, set it to 0
                         bandwidthUsed: { $ifNull: ["$bandwidthUsed", 0] },
-                        // If 'bandwidthResetDate' doesn't exist, set it to 30 days from now
                         bandwidthResetDate: { $ifNull: ["$bandwidthResetDate", new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)] },
                     }
                 },
                 {
-                    $unset: "trialEnds" // Remove the old 'trialEnds' field from all documents
+                    $unset: "trialEnds"
                 }
             ]
         );
@@ -3221,7 +3282,6 @@ async function startServer() {
         });
         console.log('MongoDB connected successfully.');
 
-        // NEW: Run the data migration to update user documents to the new schema.
         await runDataMigration();
 
         transporter.verify(function(error, success) {
@@ -3232,9 +3292,16 @@ async function startServer() {
             }
         });
 
-        // NEW: Set up a recurring job to check bandwidth every hour
-        setInterval(checkBandwidthUsage, 1000 * 60 * 60);
-        checkBandwidthUsage(); // Run once on startup
+        // MODIFIED: Replaced old bandwidth check with new Docker-based tracker.
+        setInterval(trackAllContainerBandwidth, 30 * 1000); // Schedule bandwidth tracking
+        setInterval(checkBandwidthUsage, 1000 * 60 * 60); // Keep hourly check for resets and enforcement
+        
+        // Run checks on startup
+        setTimeout(() => {
+            console.log('[Bandwidth] Starting initial bandwidth checks...');
+            trackAllContainerBandwidth();
+            checkBandwidthUsage();
+        }, 5000);
 
         server.listen(PORT, () => {
             console.log(`🚀 Server running on http://localhost:${PORT}`);
@@ -3254,10 +3321,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
-
-
-
-
 
