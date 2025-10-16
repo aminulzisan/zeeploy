@@ -686,6 +686,9 @@ async function detectLanguage(projectPath) {
     if (files.includes('requirements.txt') || files.includes('Pipfile') || files.includes('setup.py')) return 'python';
     if (files.includes('go.mod')) return 'go';
     if (files.includes('composer.json') || files.includes('index.php')) return 'php';
+    if (files.includes('Gemfile')) return 'ruby';
+    if (files.includes('pom.xml')) return 'java';
+    if (files.includes('Cargo.toml')) return 'rust';
     if (files.includes('index.html')) return 'static';
     return 'unknown';
 }
@@ -1679,6 +1682,131 @@ app.post('/api/deploy', ensureApiAuthenticated, checkSubscriptionStatus, async (
         });
 });
 
+function generateDockerfileContent(language, buildCommand, startCommand, envVars, repoName) {
+    const envLines = envVars.map(v => `ENV ${v.key}="${v.value}"`).join('\n');
+
+    switch (language) {
+        case 'nodejs':
+            return `
+FROM node:20-alpine
+RUN apk add --no-cache git
+WORKDIR /app
+COPY package*.json ./
+RUN ${buildCommand}
+COPY . .
+ENV PORT=8080
+${envLines}
+CMD ["/bin/sh", "-c", "${startCommand}"]
+`;
+        case 'python':
+            return `
+FROM python:3.9-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+ENV PORT=8080
+${envLines}
+CMD ["/bin/sh", "-c", "${startCommand}"]
+`;
+        case 'go':
+            return `
+FROM golang:1.19-alpine AS builder
+WORKDIR /app
+COPY go.mod ./
+COPY go.sum ./
+RUN go mod download
+COPY . .
+RUN ${buildCommand}
+
+FROM alpine:latest
+WORKDIR /app
+COPY --from=builder /app/main .
+ENV PORT=8080
+${envLines}
+CMD ["./main"]
+`;
+        case 'ruby':
+            return `
+FROM ruby:3.1-alpine
+WORKDIR /app
+COPY Gemfile Gemfile.lock ./
+RUN apk add --update build-base && bundle install
+COPY . .
+ENV PORT=8080
+${envLines}
+CMD ["/bin/sh", "-c", "${startCommand}"]
+`;
+        case 'rust':
+            return `
+FROM rust:1.65 as builder
+WORKDIR /usr/src/app
+COPY . .
+RUN ${buildCommand}
+
+FROM debian:buster-slim
+RUN apt-get update && apt-get install -y openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /usr/src/app/target/release/${repoName} /usr/local/bin/app
+ENV ROCKET_ADDRESS=0.0.0.0
+ENV PORT=8080
+${envLines}
+CMD ["app"]
+`;
+        case 'java':
+            return `
+FROM maven:3.8-openjdk-17 AS build
+WORKDIR /app
+COPY . .
+RUN ${buildCommand}
+
+FROM openjdk:17-alpine
+WORKDIR /app
+COPY --from=build /app/target/*.jar app.jar
+ENV PORT=8080
+${envLines}
+CMD ["java", "-jar", "app.jar"]
+`;
+        case 'php':
+            return `
+FROM php:8.1-apache
+WORKDIR /var/www/html
+RUN apt-get update && apt-get install -y unzip git curl && rm -rf /var/lib/apt/lists/*
+COPY . .
+RUN if [ -f composer.json ]; then \\
+        curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer && \\
+        composer install --no-dev --optimize-autoloader; \\
+    fi
+${envLines}
+# Apache runs on port 80 by default in the container. No CMD needed.
+`;
+
+        case 'static':
+            return `
+FROM node:20-alpine
+WORKDIR /app
+COPY . .
+RUN npm install -g serve
+ENV PORT=8080
+${envLines}
+CMD ["serve", "-s", ".", "-l", "8080"]
+`;
+
+        default:
+            // Generic image for custom commands
+            return `
+FROM node:20-alpine
+RUN apk add --no-cache build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev python3 make py3-setuptools git
+WORKDIR /app
+COPY . .
+${buildCommand ? `RUN ${buildCommand}` : ''}
+ENV PORT=8080
+${envLines}
+CMD ["/bin/sh", "-c", "${startCommand}"]
+`;
+    }
+}
+
+
 async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, sendSuccessEmail = true) {
     const isManualUpload = repoUrl.startsWith('manual:');
     const repoName = isManualUpload ? repoUrl.split(':')[2] : repoUrl.split('/').pop().replace('.git', '');
@@ -1736,7 +1864,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
     try {
         appendToLog(`--- NEW DEPLOYMENT: ${new Date().toISOString()} ---`);
-        
+
         const oldDeployment = activeDeployments[repoUrl];
         if (oldDeployment) {
             if (oldDeployment.logStreamProcess) {
@@ -1748,7 +1876,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 appendToLog(`Released old port from registry: ${oldDeployment.port}`);
             }
         }
-        
+
         try {
             appendToLog(`Ensuring no old container named '${containerName}' exists...`);
             await execPromise(`docker rm -f ${containerName}`);
@@ -1837,12 +1965,19 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             if (projectExists) {
                 appendToLog('Project directory exists. Pulling latest changes...');
                 try {
-                    await execPromise('git stash', { cwd: projectRoot });
-                    await execPromise('git pull', { cwd: projectRoot });
+                    await execPromise('git stash', {
+                        cwd: projectRoot
+                    });
+                    await execPromise('git pull', {
+                        cwd: projectRoot
+                    });
                     appendToLog('Successfully pulled latest changes.');
                 } catch (gitError) {
                     appendToLog(`Git operation failed: ${gitError.message}. Deleting and re-cloning.`);
-                    await fs.promises.rm(projectRoot, { recursive: true, force: true });
+                    await fs.promises.rm(projectRoot, {
+                        recursive: true,
+                        force: true
+                    });
                     await cloneRepo();
                 }
             } else {
@@ -1850,75 +1985,81 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 await cloneRepo();
             }
         }
-        
+
         const detectedLanguage = await detectLanguage(projectRoot);
+        deployment.language = detectedLanguage; // Save detected language
         appendToLog(`Detected language: ${detectedLanguage}`);
 
         let finalStartCommand = startCommand;
         let finalBuildCommand = buildCommand;
         let isStatic = false;
 
+        // Set default commands based on detected language
         if (detectedLanguage === 'nodejs') {
             finalBuildCommand = buildCommand || 'npm install';
             finalStartCommand = startCommand || 'npm start';
         } else if (detectedLanguage === 'python') {
             finalBuildCommand = buildCommand || 'pip install -r requirements.txt';
             finalStartCommand = startCommand || 'python main.py';
+        } else if (detectedLanguage === 'go') {
+            finalBuildCommand = buildCommand || 'go build -o main .';
+            finalStartCommand = startCommand || './main';
+        } else if (detectedLanguage === 'php') {
+            finalBuildCommand = buildCommand || ''; // Build is part of Dockerfile
+            finalStartCommand = startCommand || ''; // Start is handled by Apache
+        } else if (detectedLanguage === 'ruby') {
+            finalBuildCommand = buildCommand || 'bundle install';
+            finalStartCommand = startCommand || 'bundle exec rackup -p 8080';
+        } else if (detectedLanguage === 'rust') {
+            finalBuildCommand = buildCommand || 'cargo build --release';
+            finalStartCommand = startCommand || `./target/release/${repoName}`;
+        } else if (detectedLanguage === 'java') {
+            finalBuildCommand = buildCommand || 'mvn package -DskipTests';
+            finalStartCommand = startCommand || `java -jar app.jar`; // Dockerfile renames jar to app.jar
         } else if (detectedLanguage === 'static') {
             isStatic = true;
-            finalStartCommand = `npx serve -l 8080`;
+            finalBuildCommand = buildCommand || ''; // No build for static
+            finalStartCommand = startCommand || `serve -s . -l 8080`;
         } else if (!finalStartCommand) {
             throw new Error("Could not determine a start command. Please provide one.");
         }
-        
-        // --- OPTIMIZED Dockerfile Generation ---
-        const dockerfileContent = `
-FROM node:20-alpine
-RUN apk add --no-cache build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev python3 make py3-setuptools
 
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
-WORKDIR /app
+        deployment.isStatic = isStatic;
+        await deployment.save();
 
-# Copy dependency manifests first to leverage Docker's layer caching.
-# This is the key to faster builds when only source code changes.
-COPY package*.json ./
-# For Python projects, you would add: COPY requirements.txt ./
-
-# Install dependencies. This layer will be cached if the manifest files don't change.
-${finalBuildCommand ? `RUN ${finalBuildCommand}` : ''}
-
-# Now, copy the rest of the application source code.
-COPY . .
-
-RUN chown -R appuser:appgroup /app
-USER appuser
-
-EXPOSE 8080
-ENV PORT=8080 
-${envVars.map(v => `ENV ${v.key}="${v.value}"`).join('\n')}
-CMD ["/bin/sh", "-c", "${finalStartCommand}"]
-`;
+        const dockerfileContent = generateDockerfileContent(
+            detectedLanguage,
+            finalBuildCommand,
+            finalStartCommand,
+            envVars,
+            repoName
+        );
         fs.writeFileSync(path.join(projectRoot, 'Dockerfile'), dockerfileContent);
-        appendToLog('Generated optimized Dockerfile for faster rebuilds.');
-        
+        appendToLog('Generated optimized Dockerfile for a wide range of languages.');
+
+
         // --- Docker Build and Run ---
         // We always run the build, but Docker's caching makes it fast if only code changed.
         appendToLog(`Building Docker image: ${imageName}...`);
-        await execPromise(`docker build -t ${imageName} .`, { cwd: projectRoot });
+        await execPromise(`docker build -t ${imageName} .`, {
+            cwd: projectRoot
+        });
         appendToLog('Docker image built successfully.');
 
         appendToLog(`Starting container ${containerName}...`);
-        const { stdout: containerIdStdout } = await execPromise(`docker run -d --name ${containerName} -p ${newPort}:8080 ${imageName}`);
+        const {
+            stdout: containerIdStdout
+        } = await execPromise(`docker run -d --name ${containerName} -p ${newPort}:8080 ${imageName}`);
         containerId = containerIdStdout.trim();
 
         if (!containerId) throw new Error('Failed to start Docker container.');
 
         appendToLog(`Container started with ID: ${containerId}`);
-        
+
         const logStreamProcess = spawn('docker', ['logs', '-f', containerName]);
         logStreamProcess.stdout.on('data', (data) => appendToLog(data.toString()));
         logStreamProcess.stderr.on('data', (data) => appendToLog(data.toString()));
-        
+
         activeDeployments[repoUrl] = {
             ...activeDeployments[repoUrl],
             containerId,
@@ -1928,34 +2069,40 @@ CMD ["/bin/sh", "-c", "${finalStartCommand}"]
 
         appendToLog('Performing health check...');
         await new Promise(resolve => setTimeout(resolve, 15000));
-        
+
         const isHealthy = await new Promise((resolve) => {
-             const socket = new net.Socket();
-             const onError = () => { socket.destroy(); resolve(false); };
-             socket.setTimeout(4000);
-             socket.once('error', onError);
-             socket.once('timeout', onError);
-             socket.connect(newPort, '127.0.0.1', () => {
-                 socket.end();
-                 resolve(true);
-             });
-         });
+            const socket = new net.Socket();
+            const onError = () => {
+                socket.destroy();
+                resolve(false);
+            };
+            socket.setTimeout(4000);
+            socket.once('error', onError);
+            socket.once('timeout', onError);
+            socket.connect(newPort, '127.0.0.1', () => {
+                socket.end();
+                resolve(true);
+            });
+        });
 
         if (!isHealthy) {
-            let containerLogs = { stdout: '', stderr: 'Could not retrieve container logs.' };
+            let containerLogs = {
+                stdout: '',
+                stderr: 'Could not retrieve container logs.'
+            };
             try {
                 containerLogs = await execPromise(`docker logs ${containerName}`);
             } catch (logErr) {
                 console.error(`Failed to retrieve logs for container ${containerName}:`, logErr.message);
                 appendToLog(`Warning: Could not retrieve logs for the failed container.`);
             }
-            
+
             appendToLog("--- CONTAINER LOGS ---");
             appendToLog(containerLogs.stderr || containerLogs.stdout);
             appendToLog("--- END CONTAINER LOGS ---");
             throw new Error(`Application failed health check. Review logs for errors.`);
         }
-        
+
         appendToLog('✅ Health check passed!');
 
         deployment.status = 'running';
@@ -1968,10 +2115,12 @@ CMD ["/bin/sh", "-c", "${finalStartCommand}"]
 
         const successLog = `🚀 Deployment successful! Your app is now live at: ${finalUrl}`;
         appendToLog(successLog);
-        
+
         io.to(`${user.id}-${repoName}`).emit('deployment-success', {
             log: successLog,
-            deployment: { ...deployment.toObject(), subdomainUrl: finalUrl }
+            deployment: { ...deployment.toObject(),
+                subdomainUrl: finalUrl
+            }
         });
 
     } catch (error) {
@@ -2143,12 +2292,12 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                     if (active.containerName) {
                         try {
                             await execPromise(`docker stop ${active.containerName}`);
-                             console.log(`Stopped container for ${repoName}`);
+                            console.log(`Stopped container for ${repoName}`);
                         } catch (err) {
                             console.warn(`Could not stop container for ${repoName}: ${err.message}`);
                         }
                     }
-                     if (active.port) releasePort(active.port);
+                    if (active.port) releasePort(active.port);
                     delete activeDeployments[deployment.repoUrl];
                 }
 
@@ -2859,7 +3008,7 @@ const cleanup = async () => {
         }
         if (dep.containerName) {
             try {
-                 exec(`docker stop ${dep.containerName}`);
+                exec(`docker stop ${dep.containerName}`);
             } catch (e) {
                 console.error('Error stopping container during cleanup:', e);
             }
@@ -2920,4 +3069,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
