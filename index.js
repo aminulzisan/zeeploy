@@ -745,24 +745,12 @@ async function trackAllContainerBandwidth() {
                     repoName: deployment.repoName,
                     userId: user._id
                 };
-                console.log(`[Bandwidth] Started tracking container ${containerName} (initial total: ${stats.total} bytes)`);
+                console.log(`[Bandwidth] Started tracking container ${containerName} (initial total: ${stats.total} bytes). New usage will be tracked from this point.`);
                 
-                // FIX: Update user immediately with initial stats if > 0
-                if (stats.total > 0) {
-                    try {
-                        const result = await User.findByIdAndUpdate(
-                            user._id,
-                            { $inc: { bandwidthUsed: stats.total } },
-                            { new: true }
-                        );
-                        if (result) {
-                            console.log(`[Bandwidth] Initialized ${result.username} with ${stats.total} bytes`);
-                        }
-                    } catch (dbErr) {
-                        console.error(`[Bandwidth] Failed to initialize user bandwidth:`, dbErr.message);
-                    }
-                }
-                continue;
+                // FIX: REMOVED the block that incorrectly added the initial total to the user's bandwidth.
+                // We only want to record the starting point and track deltas from now on.
+                
+                continue; // Move to the next container
             }
 
             const history = containerBandwidthHistory[containerId];
@@ -3372,5 +3360,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
