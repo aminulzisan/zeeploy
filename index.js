@@ -89,7 +89,7 @@ const PLANS = {
     hobby: {
         name: 'Hobby',
         price: 3,
-        apps: 5,
+        apps: 4,
         ram: '2g',
         cpu: '1.0',
         storage: '5GB',
@@ -3417,6 +3417,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
