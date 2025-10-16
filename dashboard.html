@@ -187,6 +187,19 @@
         #fab-menu-container.open #fab-main-btn svg {
             transform: rotate(-180deg);
         }
+        /* MODIFIED: Plan card styling */
+        .plan-card {
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+        .plan-card:hover {
+            border-color: #A78BFA;
+            transform: translateY(-5px);
+        }
+        .plan-card.recommended {
+             border-color: #EC4899;
+        }
+
     </style>
 </head>
 
@@ -227,25 +240,17 @@
                 </form>
             </div>
         </div>
-
+       
+        <!-- MODIFIED: Subscription modal is now dynamic for multiple plans -->
        <div id="subscription-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="subscription-modal-content">
-                <h2 class="text-3xl font-bold mb-4 text-center text-white">Upgrade to <span class="gradient-text">Pro</span></h2>
-                <p id="trial-expired-message" class="text-yellow-300 bg-yellow-500/10 p-3 rounded-lg mb-6 text-center hidden">Your 3-day trial has expired. Please upgrade to continue using our services.</p>
-                <p class="text-slate-300 mb-8 text-center">Unlock all features and take your projects to the next level.</p>
-                <ul class="space-y-4 mb-8 text-slate-300">
-                    <li class="flex items-start"><i class="fas fa-star text-yellow-400 mr-3 mt-1"></i><span><strong>Everything in Trial, plus:</strong></span></li>
-                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, PHP, Static</strong></span></li>
-                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>5 Projects</strong></span></li>
-                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Custom Domains</strong></span></li>
-                    <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Priority Email Support</span></li>
-                </ul>
-                <div class="text-center mb-6"><span class="text-4xl font-bold">$3</span><span class="text-slate-400">/ month</span></div>
-                <div class="flex flex-col items-center space-y-4">
-                    <button id="subscribe-now-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">Subscribe Now</button>
-                    <!-- ADDED MANUAL UPGRADE BUTTON -->
-                    <a href="https://t.me/aminulzisan" target="_blank" class="btn-secondary text-white w-full py-3 rounded-lg font-semibold text-lg text-center">Upgrade Manually</a>
+            <div class="theme-card rounded-2xl p-8 max-w-4xl w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="subscription-modal-content">
+                <h2 class="text-3xl font-bold mb-4 text-center text-white">Choose Your Plan</h2>
+                <p class="text-slate-300 mb-8 text-center">Select a plan that fits your needs.</p>
+                <div id="plans-container" class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                    <!-- Plan cards will be dynamically inserted here -->
+                </div>
+                <div class="text-center">
                     <button id="subscription-cancel-btn" class="text-slate-400 hover:text-white transition-colors">Maybe later</button>
                 </div>
             </div>
@@ -326,8 +331,8 @@
                     </a>
                 </div>
                 <div class="flex items-center space-x-2 sm:space-x-4">
-                    <button id="upgrade-btn" class="hidden btn-primary text-white px-3 py-2 text-sm sm:px-4 rounded-lg font-semibold items-center space-x-2"><i class="fas fa-rocket"></i><span class="hidden sm:inline">Upgrade to Pro</span></button>
-                    <div id="user-status-badge" class="text-xs font-bold uppercase px-3 py-1 rounded-full border cursor-pointer transition-all hover:scale-105"></div>
+                    <button id="upgrade-btn" class="hidden btn-primary text-white px-3 py-2 text-sm sm:px-4 rounded-lg font-semibold items-center space-x-2"><i class="fas fa-rocket"></i><span class="hidden sm:inline">Upgrade Plan</span></button>
+                    <div id="user-plan-badge" class="text-xs font-bold uppercase px-3 py-1 rounded-full border cursor-pointer transition-all hover:scale-105"></div>
                     <div id="user-info" class="flex items-center space-x-2 text-slate-300 hover:text-white cursor-pointer transition-colors">
                         <div class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-pink-500 flex items-center justify-center text-white font-semibold text-sm"></div>
                         <span class="hidden md:inline font-medium"></span>
@@ -500,6 +505,14 @@
             }) : null;
             const BASE_DOMAIN = 'zeeploy.xyz';
             const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
+
+            // NEW: Client-side plan definitions
+            const PLANS = {
+                free: { name: 'Free', price: 0, apps: 1, ram: '256MB', cpu: '0.1 vCPU', storage: '500MB', bandwidth: '10GB/month', support: 'Community' },
+                hobby: { name: 'Hobby', price: 5, apps: 5, ram: '2GB', cpu: '1 vCPU', storage: '5GB', bandwidth: '50GB/month', support: 'Community + basic email' },
+                production: { name: 'Production', price: 10, apps: 10, ram: '4GB', cpu: '2 vCPU', storage: '10GB', bandwidth: 'Unlimited', support: 'Priority email support' }
+            };
+
             const views = {
                 app: document.getElementById('app-shell'),
                 dashboard: document.getElementById('dashboard-view'),
@@ -567,16 +580,10 @@
                         } catch (e) {
                            errorData = { error: `HTTP error! Status: ${res.status}` };
                         }
-                        if (errorData.error && errorData.error.toLowerCase().includes('trial has expired')) {
-                            showSubscriptionModal();
-                        }
                         throw new Error(errorData.error || `HTTP error! Status: ${res.status}`);
                     }
                 } catch (error) {
                     console.error(`API Fetch Error on ${url}:`, error);
-                     if (error.message.toLowerCase().includes('trial has expired')) {
-                        showSubscriptionModal();
-                    }
                     throw error;
                 }
             };
@@ -598,7 +605,12 @@
                     body: JSON.stringify({ key, value })
                 }),
                 deleteDeployment: (repoName) => apiFetch(`/api/deployments/${repoName}`, { method: 'DELETE' }),
-                createInvoice: () => apiFetch('/api/create-invoice', { method: 'POST' }),
+                // MODIFIED: createInvoice now sends the selected plan
+                createInvoice: (plan) => apiFetch('/api/create-invoice', { 
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ plan })
+                }),
                 checkDomainStatus: (domain) => apiFetch(`/api/check-domain-status/${domain}`),
                 updateDomain: (repoName, customDomain) => apiFetch(`/api/deployments/${repoName}/domain`, {
                     method: 'POST',
@@ -1066,39 +1078,66 @@
                 animateModalIn(modalContent);
             };
             
-            const showSubscriptionModal = () => {
-                const expiredMessage = document.getElementById('trial-expired-message');
-                if (currentUser && currentUser.subscriptionStatus === 'inactive') {
-                    expiredMessage.classList.remove('hidden');
-                } else {
-                    expiredMessage.classList.add('hidden');
-                }
+            // MODIFIED: This function now dynamically builds the pricing modal
+            const showPricingModal = () => {
+                const plansContainer = document.getElementById('plans-container');
+                plansContainer.innerHTML = ''; // Clear previous content
+
+                Object.entries(PLANS).forEach(([planId, planDetails]) => {
+                    if (planId === 'free') return; // Don't show the free plan as an upgrade option
+
+                    const card = document.createElement('div');
+                    card.className = `plan-card rounded-2xl p-6 ${planId === 'hobby' ? 'recommended' : ''}`;
+                    
+                    const featuresHtml = [
+                        `<strong>${planDetails.apps}</strong> Apps`,
+                        `<strong>${planDetails.ram}</strong> RAM`,
+                        `<strong>${planDetails.cpu}</strong>`,
+                        `<strong>${planDetails.storage}</strong> Storage`,
+                        `<strong>${planDetails.bandwidth}</strong> Bandwidth`,
+                        `<strong>${planDetails.support}</strong> Support`
+                    ].map(feature => `<li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>${feature}</span></li>`).join('');
+
+                    card.innerHTML = `
+                        <h3 class="text-2xl font-bold text-white mb-2">${planDetails.name}</h3>
+                        <p class="text-slate-400 mb-6">${planDetails.name === 'Hobby' ? 'Ideal for indie devs' : 'For higher traffic apps'}</p>
+                        <div class="text-4xl font-bold mb-6">$${planDetails.price}<span class="text-lg font-medium text-slate-400">/mo</span></div>
+                        <ul class="space-y-3 mb-8 text-slate-300">
+                            ${featuresHtml}
+                        </ul>
+                        <button class="upgrade-plan-btn btn-primary w-full py-3 rounded-lg font-semibold" data-plan="${planId}">Select ${planDetails.name}</button>
+                    `;
+                    plansContainer.appendChild(card);
+                });
                 animateModalIn(document.getElementById('subscription-modal-content'));
             };
 
             const showEmailPromptModal = () => animateModalIn(document.getElementById('email-prompt-modal-content'));
             const showCreateProjectModal = () => animateModalIn(document.getElementById('create-project-modal-content'));
-            const showPlanDetailsModal = (status) => {
+
+            // MODIFIED: This function now dynamically builds the plan details from the PLANS object
+            const showPlanDetailsModal = (planId) => {
                 const modalContent = document.getElementById('plan-details-modal-content');
                 const title = document.getElementById('plan-modal-title');
                 const featuresList = document.getElementById('plan-modal-features');
-                featuresList.innerHTML = '';
-                if (status === 'trial') {
-                    title.textContent = 'Trial Plan Details';
-                    featuresList.innerHTML = `
-                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, PHP, Static</strong></span></li>
-                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>1 application</strong></span></li>
-                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Community support</span></li>`;
-                } else {
-                    title.textContent = 'Pro Plan Details';
-                    featuresList.innerHTML = `
-                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Supports <strong>Node.js, Python, Go, PHP, Static</strong></span></li>
-                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>Deploy up to <strong>5 applications</strong></span></li>
-                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>No usage limits</strong></span></li>
-                        <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span><strong>Pro support</strong> from admin</span></li>`;
-                }
+                
+                const plan = PLANS[planId];
+                if (!plan) return;
+
+                title.textContent = `${plan.name} Plan Details`;
+                
+                const featuresHtml = [
+                    `Deploy up to <strong>${plan.apps} application(s)</strong>`,
+                    `Compute: <strong>${plan.ram} RAM</strong>, <strong>${plan.cpu}</strong>`,
+                    `Storage: <strong>${plan.storage}</strong>`,
+                    `Bandwidth: <strong>${plan.bandwidth}</strong>`,
+                    `Support: <strong>${plan.support}</strong>`
+                ].map(feature => `<li class="flex items-start"><i class="fas fa-check-circle text-emerald-400 mr-3 mt-1"></i><span>${feature}</span></li>`).join('');
+
+                featuresList.innerHTML = featuresHtml;
                 animateModalIn(modalContent);
             };
+
             const hideModal = (modal) => {
                 if (!modal) return;
                 const modalContent = modal.querySelector('div[id$="-content"]');
@@ -1125,7 +1164,7 @@
                 const grid = document.getElementById('deployments-grid');
                 if (!grid) return;
                 grid.innerHTML = '';
-                if (deploymentsToRender.length === 0 && currentUser.subscriptionStatus !== 'inactive') {
+                if (deploymentsToRender.length === 0) {
                     grid.innerHTML = `<div class="theme-card rounded-2xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-4"><i class="fas fa-cloud-upload-alt text-2xl text-slate-400"></i></div><h3 class="text-lg font-semibold text-white mb-2">No Projects Found</h3><p class="text-slate-400 mb-4">You have no projects deployed yet.</p><button id="new-deployment-empty-btn" class="btn-primary text-white px-6 py-2 rounded-lg font-semibold">New Project</button></div>`;
                     document.getElementById('new-deployment-empty-btn').addEventListener('click', handleNewDeploymentClick);
                     return;
@@ -1162,15 +1201,19 @@
                     allDeployments = await api.getDeployments();
                     renderDeployments(allDeployments);
                 } catch (e) {
-                     if (!e.message.toLowerCase().includes('trial has expired')) {
-                        grid.innerHTML = `<div class="theme-card rounded-2xl p-6 text-center col-span-full"><p class="text-red-400">Could not load deployments.</p></div>`;
-                    } else {
-                        grid.innerHTML = `<div class="theme-card rounded-2xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-4"><i class="fas fa-lock text-2xl text-yellow-400"></i></div><h3 class="text-lg font-semibold text-white mb-2">Upgrade to Pro</h3><p class="text-slate-400">Your trial has expired. Please upgrade to manage your projects.</p></div>`;
-                    }
+                    grid.innerHTML = `<div class="theme-card rounded-2xl p-6 text-center col-span-full"><p class="text-red-400">Could not load deployments.</p></div>`;
                 }
             };
 
             const handleNewDeploymentClick = () => {
+                const planLimits = PLANS[currentUser.plan];
+                if (allDeployments.length >= planLimits.apps) {
+                    showNotification(`You've reached the ${planLimits.apps} app limit for the ${currentUser.plan} plan.`, 'warning');
+                    if(currentUser.plan === 'free') {
+                        showPricingModal();
+                    }
+                    return;
+                }
                 showCreateProjectModal();
             };
 
@@ -1184,17 +1227,15 @@
             };
 
             const renderRepoSelection = async () => {
-                if (currentUser.role !== 'admin') {
-                    if (currentUser.subscriptionStatus === 'trial' && allDeployments.length >= 1) {
-                        showNotification('Trial plan is limited to 1 project. Please upgrade.', 'warning');
-                        showSubscriptionModal();
-                        return;
+                const planLimits = PLANS[currentUser.plan];
+                if (allDeployments.length >= planLimits.apps) {
+                    showNotification(`You've reached the ${planLimits.apps} app limit for the ${currentUser.plan} plan.`, 'warning');
+                    if(currentUser.plan === 'free') {
+                        showPricingModal();
                     }
-                    if (currentUser.subscriptionStatus === 'active' && allDeployments.length >= 5) {
-                        showNotification('You have reached the maximum number of deployments for the Pro plan.', 'warning');
-                        return;
-                    }
+                    return;
                 }
+                
                 navigateTo('repoSelection');
                 const list = document.getElementById('repos-list');
                 list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
@@ -1202,11 +1243,7 @@
                     allUserRepos = await api.getRepos();
                     displayFilteredRepos('');
                 } catch (e) {
-                     if (!e.message.toLowerCase().includes('trial has expired')) {
-                        list.innerHTML = '<li class="px-4 py-6 text-center text-red-400">Error fetching repositories.</li>';
-                    } else {
-                         list.innerHTML = '<li class="px-4 py-6 text-center text-yellow-400">Your trial has expired. Please upgrade to access your repositories.</li>';
-                    }
+                    list.innerHTML = '<li class="px-4 py-6 text-center text-red-400">Error fetching repositories.</li>';
                 }
             };
 
@@ -1419,23 +1456,27 @@
                         userInfo.querySelector('div').textContent = username.substring(0, 2).toUpperCase();
                         userInfo.querySelector('span').textContent = username;
                     }
-                    const userStatusBadge = document.getElementById('user-status-badge');
+
+                    // MODIFIED: Update UI based on plan (free, hobby, production) instead of trial/pro
+                    const userPlanBadge = document.getElementById('user-plan-badge');
                     const upgradeBtn = document.getElementById('upgrade-btn');
-                    if (currentUser.subscriptionStatus === 'active') {
-                        userStatusBadge.textContent = 'Pro';
-                        userStatusBadge.classList.add('text-yellow-400', 'border-yellow-700');
+                    const planName = currentUser.plan.charAt(0).toUpperCase() + currentUser.plan.slice(1);
+                    userPlanBadge.textContent = planName;
+                    
+                    if(currentUser.plan === 'free'){
+                        userPlanBadge.classList.add('text-cyan-400', 'border-slate-700');
+                        upgradeBtn.classList.remove('hidden');
+                    } else {
+                        userPlanBadge.classList.add('text-yellow-400', 'border-yellow-700');
                         upgradeBtn.classList.add('hidden');
-                    } else if (currentUser.subscriptionStatus === 'inactive') {
-                        userStatusBadge.textContent = 'Trial Expired';
-                        userStatusBadge.classList.add('text-red-400', 'border-red-700');
-                        upgradeBtn.classList.remove('hidden');
-                        showSubscriptionModal();
                     }
-                    else {
-                        userStatusBadge.textContent = 'Trial';
-                        userStatusBadge.classList.add('text-cyan-400', 'border-slate-700');
-                        upgradeBtn.classList.remove('hidden');
+                    if (currentUser.subscriptionStatus === 'inactive' && currentUser.plan !== 'free') {
+                        userPlanBadge.textContent = 'Payment Failed';
+                        userPlanBadge.classList.remove('text-yellow-400', 'border-yellow-700');
+                        userPlanBadge.classList.add('text-red-400', 'border-red-700');
+                        showNotification('Your last payment failed. Please update your subscription.', 'error');
                     }
+
 
                     const githubInstallBtn = document.getElementById('github-install-btn');
                     if (githubInstallBtn && currentUser.githubId) {
@@ -1467,10 +1508,6 @@
                         }
                     }
                 } catch (e) {
-                    // This catch block might be triggered by the apiFetch error for expired trials
-                    // The redirection will be handled by apiFetch itself if it's a 401.
-                    // If it's another error (like the expired trial 403), we want the modal to show,
-                    // so we don't necessarily want to redirect here.
                     console.error("Initialization failed:", e);
                 }
             };
@@ -1489,6 +1526,13 @@
                     const domainTabIsActive = !document.getElementById('domain-tab').classList.contains('hidden');
 
                     if (domainTabIsActive && customDomainFromInput !== currentRepo.customDomain) {
+                        // MODIFIED: Check if user is on a paid plan before allowing domain change
+                        if (currentUser.plan === 'free' && customDomainFromInput) {
+                            showNotification('Custom domains require a paid plan. Please upgrade.', 'warning');
+                            showPricingModal();
+                            return;
+                        }
+
                         try {
                             // This block now only runs when the user is actively managing the domain, preventing accidental failures.
                             const result = await api.updateDomain(currentRepo.repoName, customDomainFromInput);
@@ -1510,6 +1554,11 @@
 
                 } else {
                     // This is the logic for a brand new deployment.
+                    if (currentUser.plan === 'free' && customDomainFromInput) {
+                        showNotification('Custom domains require a paid plan. Please upgrade.', 'warning');
+                        showPricingModal();
+                        return;
+                    }
                     startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, customDomainFromInput);
                     // We can tentatively set the domain on the local object.
                     currentRepo.customDomain = customDomainFromInput;
@@ -1521,9 +1570,24 @@
                 { id: 'subscription-cancel-btn', event: 'click', handler: () => hideModal(subscriptionModal) },
                 { id: 'plan-details-close-btn', event: 'click', handler: () => hideModal(planDetailsModal) },
                 { id: 'plan-details-overlay', event: 'click', handler: () => hideModal(planDetailsModal) },
-                { id: 'user-status-badge', event: 'click', handler: () => showPlanDetailsModal(currentUser.subscriptionStatus) },
-                { id: 'upgrade-btn', event: 'click', handler: () => showSubscriptionModal() },
-                { id: 'subscribe-now-btn', event: 'click', handler: async () => { const { invoiceUrl } = await api.createInvoice(); window.location.href = invoiceUrl; } },
+                { id: 'user-plan-badge', event: 'click', handler: () => showPlanDetailsModal(currentUser.plan) },
+                { id: 'upgrade-btn', event: 'click', handler: () => showPricingModal() },
+                { id: 'subscription-modal', event: 'click', handler: async (e) => {
+                    const btn = e.target.closest('.upgrade-plan-btn');
+                    if (btn) {
+                        const plan = btn.dataset.plan;
+                        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                        btn.disabled = true;
+                        try {
+                            const { invoiceUrl } = await api.createInvoice(plan);
+                            window.location.href = invoiceUrl;
+                        } catch (error) {
+                            showNotification(`Could not create invoice: ${error.message}`, 'error');
+                            btn.innerHTML = `Select ${PLANS[plan].name}`;
+                            btn.disabled = false;
+                        }
+                    }
+                }},
                 { id: 'project-search-input', event: 'input', handler: (e) => renderDeployments(allDeployments.filter(d => d.repoName.toLowerCase().includes(e.target.value.toLowerCase()))) },
                 { id: 'new-deployment-btn', event: 'click', handler: handleNewDeploymentClick },
                 { id: 'back-to-dashboard-btn', event: 'click', handler: fetchAndRenderDashboard },
@@ -1580,16 +1644,13 @@
                 }},
                 { id: 'connect-github-btn', event: 'click', handler: handleConnectGitHub },
                 { id: 'upload-manual-btn', event: 'click', handler: () => {
-                    if (currentUser.role !== 'admin') {
-                        if (currentUser.subscriptionStatus === 'trial' && allDeployments.length >= 1) {
-                            showNotification('Trial plan is limited to 1 project. Please upgrade.', 'warning');
-                            showSubscriptionModal();
-                            return;
-                        }
-                        if (currentUser.subscriptionStatus === 'active' && allDeployments.length >= 5) {
-                            showNotification('You have reached the maximum number of deployments for the Pro plan.', 'warning');
-                            return;
-                        }
+                    const planLimits = PLANS[currentUser.plan];
+                    if (allDeployments.length >= planLimits.apps) {
+                       showNotification(`You've reached the ${planLimits.apps} app limit for the ${currentUser.plan} plan.`, 'warning');
+                       if(currentUser.plan === 'free') {
+                           showPricingModal();
+                       }
+                       return;
                     }
                     hideModal(createProjectModal);
                     animateModalIn(document.getElementById('manual-upload-modal-content'));
