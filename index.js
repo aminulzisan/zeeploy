@@ -641,116 +641,149 @@ async function detectLanguage(projectPath) {
 }
 
 /**
- * Gets network stats for a Docker container
- * Returns bytes sent and received since container start
+ * Converts network values like "1.5MB", "2.3GB" to bytes
+ */
+function parseNetworkValue(value) {
+    const units = {
+        'B': 1,
+        'KiB': 1024,
+        'MiB': 1024 * 1024,
+        'GiB': 1024 * 1024 * 1024,
+        'TiB': 1024 * 1024 * 1024 * 1024,
+        'KB': 1000,
+        'MB': 1000 * 1000,
+        'GB': 1000 * 1000 * 1000,
+        'TB': 1000 * 1000 * 1000 * 1000,
+    };
+    
+    const match = value.match(/^([\d.]+)\s*([a-zA-Z]+)$/);
+    if (!match) return 0;
+    
+    const [, num, unit] = match;
+    return Math.floor(parseFloat(num) * (units[unit] || 1));
+}
+
+/**
+ * Gets network stats for a Docker container using docker stats
+ * Returns bytes sent and received
  */
 async function getContainerNetworkStats(containerId) {
     try {
-        // Get inspect data which includes network stats
-        const { stdout } = await execPromise(`docker inspect ${containerId} --format='{{json .}}'`);
-        const containerData = JSON.parse(stdout);
+        // Use docker stats to get actual network I/O
+        const { stdout } = await execPromise(
+            `docker stats ${containerId} --no-stream --format='{{json .}}'`
+        );
+        const statsData = JSON.parse(stdout);
         
-        // Extract network stats from the first network (usually 'bridge')
-        const networks = containerData.NetworkSettings.Networks;
-        if (!networks || Object.keys(networks).length === 0) {
-            console.log(`[Bandwidth Tracker] No networks found for container ${containerId}`);
-            return null;
-        }
-        
-        const firstNetwork = Object.values(networks)[0];
-        const received = firstNetwork.RxBytes || 0;
-        const sent = firstNetwork.TxBytes || 0;
+        // Parse network I/O (format: "1.5MiB / 2.3GiB" or similar)
+        const networkIO = statsData.NetIO || '0B / 0B';
+        const [received, sent] = networkIO.split(' / ').map(s => parseNetworkValue(s.trim()));
         
         return {
+            id: statsData.ID,
             received,
             sent,
             total: received + sent
         };
     } catch (err) {
-        // Don't log error if container is simply not found (it was stopped)
         if (!err.message.toLowerCase().includes('no such object')) {
-             console.error(`Failed to get network stats for container ${containerId}:`, err.message);
+            console.error(`Failed to get network stats for container ${containerId}:`, err.message);
         }
         return null;
     }
 }
 
+
 /**
- * Tracks bandwidth usage for all active deployments
- * Updates user bandwidth used in the database
+ * Tracks bandwidth usage for all active deployments by querying the database.
+ * This is the primary, robust method for tracking bandwidth.
  */
 async function trackAllContainerBandwidth() {
-    // NEW: Added diagnostic logging
-    console.log(`[Bandwidth Tracker] Running check. Found ${Object.keys(activeDeployments).length} deployments in memory.`);
+    console.log('[Bandwidth Tracker] Running periodic check...');
     try {
-        for (const [repoUrl, deployment] of Object.entries(activeDeployments)) {
-            // NEW: Added diagnostic logging
-            console.log(`[Bandwidth Tracker] Checking deployment: ${deployment.repoName}, Status: ${deployment.status}, ContainerID: ${deployment.containerId}`);
+        // MODIFIED: Use the database as the source of truth, not in-memory object
+        const runningDeployments = await Deployment.find({ status: 'running' }).populate('userId');
 
+        if (runningDeployments.length === 0) {
+            console.log('[Bandwidth Tracker] No deployments with status "running" found in database.');
+            return;
+        }
+        
+        console.log(`[Bandwidth Tracker] Found ${runningDeployments.length} running deployment(s) to check.`);
 
-            // Only process running deployments with containers
-            if (deployment.status !== 'running' || !deployment.containerId) {
-                // NEW: Added diagnostic logging
-                console.log(`[Bandwidth Tracker] Skipping ${deployment.repoName} (status is not 'running' or container ID is missing).`);
+        for (const deployment of runningDeployments) {
+            const user = deployment.userId;
+            if (!user) {
+                console.log(`[Bandwidth Tracker] Skipping deployment ${deployment.repoName}, user not found.`);
                 continue;
             }
-
-            const stats = await getContainerNetworkStats(deployment.containerId);
+            
+            // Use the deterministic container name to find the container
+            const containerName = `zeeploy-app-${user._id}-${deployment.repoName}`.toLowerCase();
+            const stats = await getContainerNetworkStats(containerName);
+            
             if (!stats) {
-                // NEW: Added diagnostic logging
-                console.log(`[Bandwidth Tracker] Skipping ${deployment.repoName} (could not retrieve network stats).`);
+                console.log(`[Bandwidth Tracker] Could not get stats for container ${containerName}. It may be stopped or starting up.`);
                 continue;
             }
+            
+            const containerId = stats.id;
 
-            // Initialize history if this is first time tracking this container
-            if (!containerBandwidthHistory[deployment.containerId]) {
-                containerBandwidthHistory[deployment.containerId] = {
+            // Initialize history if this is the first time tracking this container instance
+            if (!containerBandwidthHistory[containerId]) {
+                containerBandwidthHistory[containerId] = {
                     lastTotal: stats.total,
-                    containerId: deployment.containerId,
                     repoName: deployment.repoName,
-                    userId: deployment.userId
+                    userId: user._id
                 };
-                console.log(`[Bandwidth] Started tracking container ${deployment.containerName} (${deployment.repoName})`);
+                console.log(`[Bandwidth] Started tracking container ${containerName} (initial total: ${stats.total} bytes)`);
+                
+                // FIX: Update user immediately with initial stats if > 0
+                if (stats.total > 0) {
+                    try {
+                        const result = await User.findByIdAndUpdate(
+                            user._id,
+                            { $inc: { bandwidthUsed: stats.total } },
+                            { new: true }
+                        );
+                        if (result) {
+                            console.log(`[Bandwidth] Initialized ${result.username} with ${stats.total} bytes`);
+                        }
+                    } catch (dbErr) {
+                        console.error(`[Bandwidth] Failed to initialize user bandwidth:`, dbErr.message);
+                    }
+                }
                 continue;
             }
 
-            const history = containerBandwidthHistory[deployment.containerId];
+            const history = containerBandwidthHistory[containerId];
             const delta = stats.total - history.lastTotal;
 
             // Only update if there's new bandwidth usage
             if (delta > 0) {
                 history.lastTotal = stats.total;
-
-                console.log(`[Bandwidth Delta] ${deployment.repoName}: +${delta} bytes (Total: ${stats.total})`);
-
-                // Update user's bandwidth
+                console.log(`[Bandwidth Delta] ${deployment.repoName}: +${delta} bytes (Container Total: ${stats.total})`);
+                
                 try {
                     const result = await User.findByIdAndUpdate(
-                        deployment.userId,
+                        user._id,
                         { $inc: { bandwidthUsed: delta } },
                         { new: true }
                     );
                     
                     if (result) {
-                        console.log(`[Bandwidth Updated] User: ${result.username}, Total Used: ${result.bandwidthUsed} bytes`);
-                        
-                        // Check if user exceeded bandwidth limit
-                        const plan = PLANS[result.plan];
-                        if (plan.bandwidthGB !== Infinity) {
-                            const limitInBytes = plan.bandwidthGB * 1024 * 1024 * 1024;
-                            const percentUsed = (result.bandwidthUsed / limitInBytes * 100).toFixed(2);
-                            console.log(`[Bandwidth] ${result.username} using ${percentUsed}% of ${plan.bandwidthGB}GB limit`);
-                        }
+                        console.log(`[Bandwidth Updated] User: ${result.username}, New Total Used: ${result.bandwidthUsed} bytes`);
                     }
                 } catch (dbErr) {
-                    console.error(`[Bandwidth] Failed to update user bandwidth:`, dbErr.message);
+                    console.error(`[Bandwidth] Failed to update user bandwidth for ${user.username}:`, dbErr.message);
                 }
             }
         }
     } catch (error) {
-        console.error('[Bandwidth Tracker] Error in tracking cycle:', error.message);
+        console.error('[Bandwidth Tracker] A fatal error occurred in the tracking cycle:', error.message);
     }
 }
+
 
 /**
  * Cleanup bandwidth history when containers are removed
@@ -761,8 +794,6 @@ function cleanupContainerBandwidthHistory(containerId) {
         delete containerBandwidthHistory[containerId];
     }
 }
-
-// REMOVED old proxy-based and proc-based bandwidth tracking.
 
 // --- Proxy Middleware (Simplified) ---
 app.use(async (req, res, next) => {
@@ -3332,5 +3363,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
 
