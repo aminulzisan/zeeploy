@@ -223,7 +223,7 @@
             </div>
         </div>
 
-        <div id="email-mpt-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+        <div id="email-prompt-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
             <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="email-prompt-modal-content">
                 <h2 class="text-3xl font-bold mb-3 text-center text-white">One Last Step!</h2>
@@ -240,14 +240,14 @@
                 </form>
             </div>
         </div>
-       
-        <!-- MODIFIED: Subscription modal is now dynamic for multiple plans -->
+        
+        <!-- MODIFIED: Subscription modal HTML updated slightly to accommodate a 3-column layout -->
        <div id="subscription-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-4xl w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="subscription-modal-content">
+            <div class="theme-card rounded-2xl p-8 max-w-5xl w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="subscription-modal-content">
                 <h2 class="text-3xl font-bold mb-4 text-center text-white">Choose Your Plan</h2>
                 <p class="text-slate-300 mb-8 text-center">Select a plan that fits your needs.</p>
-                <div id="plans-container" class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                <div id="plans-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-8">
                     <!-- Plan cards will be dynamically inserted here -->
                 </div>
                 <div class="text-center">
@@ -445,7 +445,7 @@
                                             <h4 class="font-semibold text-slate-300 mb-2">How to Connect Your Domain</h4>
                                             <p class="text-sm text-slate-400 mb-4">
                                              In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new 
-                                                <strong>CNAME</strong> record with the name <strong>www</strong> pointing to your preview URL <strong id="instructional-preview-url" class="text-cyan-400 break-all"></strong>.
+                                                 <strong>CNAME</strong> record with the name <strong>www</strong> pointing to your preview URL <strong id="instructional-preview-url" class="text-cyan-400 break-all"></strong>.
                                             </p>
                                             <img src="https://i.postimg.cc/B6zfKSQV/Screenshot-2025-08-23-162837.png" 
                                                  alt="CNAME record example" 
@@ -506,11 +506,11 @@
             const BASE_DOMAIN = 'zeeploy.xyz';
             const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
 
-            // MODIFIED: Added bandwidthGB for calculations
+            // MODIFIED: Updated support text for consistency. Bandwidth info remains for internal calculations.
             const PLANS = {
                 free: { name: 'Free', price: 0, apps: 1, ram: '256MB', cpu: '0.1 vCPU', storage: '500MB', bandwidth: '5GB/month', bandwidthGB: 5, support: 'Community' },
-                hobby: { name: 'Hobby', price: 3, apps: 5, ram: '2GB', cpu: '1 vCPU', storage: '5GB', bandwidth: '70GB/month', bandwidthGB: 70, support: 'Community + basic email' },
-                production: { name: 'Production', price: 10, apps: 10, ram: '4GB', cpu: '2 vCPU', storage: '10GB', bandwidth: 'Unlimited', bandwidthGB: Infinity, support: 'Priority email support' }
+                hobby: { name: 'Hobby', price: 3, apps: 5, ram: '2GB', cpu: '1 vCPU', storage: '5GB', bandwidth: '70GB/month', bandwidthGB: 70, support: 'Email' },
+                production: { name: 'Production', price: 10, apps: 10, ram: '4GB', cpu: '2 vCPU', storage: '10GB', bandwidth: 'Unlimited', bandwidthGB: Infinity, support: 'Priority' }
             };
 
             const views = {
@@ -615,7 +615,6 @@
                     body: JSON.stringify({ key, value })
                 }),
                 deleteDeployment: (repoName) => apiFetch(`/api/deployments/${repoName}`, { method: 'DELETE' }),
-                // MODIFIED: createInvoice now sends the selected plan
                 createInvoice: (plan) => apiFetch('/api/create-invoice', { 
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -672,7 +671,6 @@
                     }
                     
                     row.className = `log-line ${type}`;
-                    // FIX: Added whitespace-pre-wrap to preserve newlines in logs
                     row.innerHTML = `
                         <div class="flex items-start space-x-2">
                             <span class="text-xs text-slate-500 flex-shrink-0 font-mono">[${log.timeStr}]</span>
@@ -1088,39 +1086,51 @@
                 animateModalIn(modalContent);
             };
             
-            // MODIFIED: This function now dynamically builds the pricing modal
+            // MODIFIED: This function now dynamically builds the pricing modal based on your request
             const showPricingModal = () => {
                 const plansContainer = document.getElementById('plans-container');
+                const modalContent = document.getElementById('subscription-modal-content');
                 plansContainer.innerHTML = ''; // Clear previous content
 
-                Object.entries(PLANS).forEach(([planId, planDetails]) => {
-                    if (planId === 'free') return; // Don't show the free plan as an upgrade option
+                const plansToShow = [
+                    { id: 'free', ...PLANS.free, description: 'For personal projects & testing.', priceText: '$0 / forever', buttonText: 'Your Current Plan', isRecommended: false, buttonClass: 'btn-secondary' },
+                    { id: 'hobby', ...PLANS.hobby, description: 'For indie devs & small projects.', priceText: `$${PLANS.hobby.price} / month`, buttonText: 'Choose Hobby', isRecommended: true, buttonClass: 'btn-primary' },
+                    { id: 'production', ...PLANS.production, description: 'For businesses & high-traffic apps.', priceText: `$${PLANS.production.price} / month`, buttonText: 'Choose Production', isRecommended: false, buttonClass: 'btn-primary' }
+                ];
+                
+                modalContent.classList.remove('max-w-4xl');
+                modalContent.classList.add('max-w-5xl');
 
+                plansToShow.forEach(planDetails => {
+                    const isCurrentPlan = currentUser && currentUser.plan === planDetails.id;
                     const card = document.createElement('div');
-                    card.className = `plan-card rounded-2xl p-6 ${planId === 'hobby' ? 'recommended' : ''}`;
+                    card.className = `relative plan-card rounded-2xl p-6 flex flex-col ${planDetails.isRecommended ? 'recommended' : ''}`;
                     
                     const featuresHtml = [
-                        `<strong>${planDetails.apps}</strong> Apps`,
-                        `<strong>${planDetails.ram}</strong> RAM`,
-                        `<strong>${planDetails.cpu}</strong>`,
+                        `${planDetails.id === 'free' ? '' : 'Up to'} <strong>${planDetails.apps}</strong> ${planDetails.apps > 1 ? 'Projects' : 'Project'}`,
+                        `<strong>${planDetails.ram}</strong> RAM / <strong>${planDetails.cpu}</strong>`,
                         `<strong>${planDetails.storage}</strong> Storage`,
-                        `<strong>${planDetails.bandwidth}</strong> Balance`,
                         `<strong>${planDetails.support}</strong> Support`
-                    ].map(feature => `<li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>${feature}</span></li>`).join('');
+                    ].map(feature => `<li class="flex items-center space-x-3"><i class="fas fa-check text-slate-400"></i><span>${feature}</span></li>`).join('');
 
                     card.innerHTML = `
-                        <h3 class="text-2xl font-bold text-white mb-2">${planDetails.name}</h3>
-                        <p class="text-slate-400 mb-6">${planDetails.name === 'Hobby' ? 'Ideal for indie devs' : 'For higher traffic apps'}</p>
-                        <div class="text-4xl font-bold mb-6">$${planDetails.price}<span class="text-lg font-medium text-slate-400">/mo</span></div>
-                        <ul class="space-y-3 mb-8 text-slate-300">
+                        ${planDetails.isRecommended ? '<div class="absolute top-0 left-1/2 -translate-x-1/2 -mt-4 bg-pink-500 text-white text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider">Most Popular</div>' : ''}
+                        <h3 class="text-2xl font-bold text-white mb-2 text-center">${planDetails.name}</h3>
+                        <p class="text-slate-400 mb-6 text-center h-10">${planDetails.description}</p>
+                        <div class="text-4xl font-bold mb-6 text-center">${planDetails.priceText}</div>
+                        <ul class="space-y-4 mb-8 text-slate-300 flex-grow">
                             ${featuresHtml}
                         </ul>
-                        <button class="upgrade-plan-btn btn-primary w-full py-3 rounded-lg font-semibold" data-plan="${planId}">Select ${planDetails.name}</button>
+                        <button class="upgrade-plan-btn ${planDetails.buttonClass} w-full py-3 rounded-lg font-semibold ${isCurrentPlan ? 'opacity-50 cursor-not-allowed' : ''}" data-plan="${planDetails.id}" ${isCurrentPlan ? 'disabled' : ''}>${isCurrentPlan ? 'Your Current Plan' : planDetails.buttonText}</button>
                     `;
                     plansContainer.appendChild(card);
                 });
-                animateModalIn(document.getElementById('subscription-modal-content'));
+
+                modalContent.querySelector('h2').textContent = 'Upgrade Your Plan';
+                modalContent.querySelector('p').textContent = 'Choose a plan that fits your needs to unlock more features.';
+                animateModalIn(modalContent);
             };
+
 
             const showEmailPromptModal = () => animateModalIn(document.getElementById('email-prompt-modal-content'));
             const showCreateProjectModal = () => animateModalIn(document.getElementById('create-project-modal-content'));
@@ -1156,7 +1166,7 @@
                     `Deploy up to <strong>${plan.apps} application(s)</strong>`,
                     `Compute: <strong>${plan.ram} RAM</strong>, <strong>${plan.cpu}</strong>`,
                     `Storage: <strong>${plan.storage}</strong>`,
-                    `Balance: ${balanceDisplay}`,
+                    `Bandwidth: ${balanceDisplay}`,
                     `Support: <strong>${plan.support}</strong>`
                 ].map(feature => `<li class="flex items-start"><i class="fas fa-check-circle text-emerald-400 mr-3 mt-1"></i><span>${feature}</span></li>`).join('');
 
@@ -1484,7 +1494,6 @@
                         userInfo.querySelector('span').textContent = username;
                     }
 
-                    // MODIFIED: Update UI based on plan (free, hobby, production) instead of trial/pro
                     const userPlanBadge = document.getElementById('user-plan-badge');
                     const upgradeBtn = document.getElementById('upgrade-btn');
                     const planName = currentUser.plan.charAt(0).toUpperCase() + currentUser.plan.slice(1);
@@ -1574,7 +1583,7 @@
                         }
                     }
                     
-                    // Always proceed with the deployment using the most up-to-date domain value from the repo object.
+                    // Always proceed with the deployment using the most up-to-date domain value from the repo object. 
                     // If the domain update above was successful, this uses the new domain. 
                     // If the user was on another tab, this uses the existing, unchanged domain.
                     startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, currentRepo.customDomain);
@@ -1757,14 +1766,14 @@
                 if (view === 'details') {
                      const savedRepoName = sessionStorage.getItem('currentRepoName');
                      if (savedRepoName) {
-                        const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
-                        if (deploymentToLoad) {
-                            showDetailsView(deploymentToLoad);
-                        } else {
-                            fetchAndRenderDashboard();
-                        }
+                         const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
+                         if (deploymentToLoad) {
+                             showDetailsView(deploymentToLoad);
+                         } else {
+                             fetchAndRenderDashboard();
+                         }
                      } else {
-                        fetchAndRenderDashboard();
+                         fetchAndRenderDashboard();
                      }
                 } else if (view === 'repoSelection') {
                     renderRepoSelection();
@@ -1778,4 +1787,3 @@
     </script>
 </body>
 </html>
-
