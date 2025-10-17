@@ -100,9 +100,9 @@ const PLANS = {
         name: 'Production',
         price: 10,
         apps: 10,
-        ram: '4g',
+        ram: '5g',
         cpu: '2.0',
-        storage: '10GB',
+        storage: '15GB',
         bandwidthGB: Infinity, // Unlimited bandwidth
         support: 'Priority email support'
     }
@@ -3417,6 +3417,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
