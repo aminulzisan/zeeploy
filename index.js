@@ -83,7 +83,7 @@ const PLANS = {
         ram: '256m',
         cpu: '0.1',
         storage: '500MB',
-        bandwidthGB: 10, // Bandwidth in GB
+        bandwidthGB: 5, // Bandwidth in GB
         support: 'Community'
     },
     hobby: {
@@ -3417,6 +3417,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
