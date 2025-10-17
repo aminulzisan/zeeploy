@@ -425,7 +425,7 @@
                         </p>
                         <div class="fade-in-up visible" style="transition-delay: 0.4s;">
                             <h3 class="text-slate-400 font-semibold mb-4 uppercase tracking-wider text-xs sm:text-sm">Start Free Trial</h3>
-                            <div class="cta-buttons">
+                            <div class="cta-buttons login-buttons">
                                 <a href="/auth/google" class="btn-base btn-secondary btn-lg">
                                     <i class="fab fa-google"></i>
                                     <span>Start with Google</span>
@@ -662,7 +662,6 @@
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>1</strong> Project</li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>256MB</strong> RAM / <strong>0.1</strong> vCPU</li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>500MB</strong> Storage</li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>10GB</strong> Bandwidth/mo</li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i>Community Support</li>
                             </ul>
                             <a href="/auth/github" class="btn-base btn-secondary btn-md w-full">Start for Free</a>
@@ -680,7 +679,6 @@
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i>Up to <strong>5</strong> Projects</li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>2GB</strong> RAM / <strong>1</strong> vCPU</li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>5GB</strong> Storage</li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>70GB</strong> Bandwidth/mo</li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i>Email Support</li>
                             </ul>
                             <a href="/auth/github" class="btn-base btn-primary btn-md w-full">Choose Hobby</a>
@@ -697,7 +695,6 @@
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i>Up to <strong>10</strong> Projects</li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>4GB</strong> RAM / <strong>2</strong> vCPU</li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>10GB</strong> Storage</li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>Unlimited</strong> Bandwidth</li>
                                 <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i>Priority Support</li>
                             </ul>
                             <a href="/auth/github" class="btn-base btn-secondary btn-md w-full">Choose Production</a>
@@ -734,7 +731,7 @@
                         <p class="text-base sm:text-lg text-slate-400 max-w-2xl mx-auto mb-8 px-2">Join thousands of developers who trust Zeeploy to host their applications. Create an account and deploy your first project in minutes.</p>
                         <div id="final-cta-container" class="flex flex-col items-center justify-center gap-4">
                             <h3 class="text-slate-400 font-semibold mb-2 uppercase tracking-wider text-xs sm:text-sm">Start Free Trial</h3>
-                            <div class="cta-buttons">
+                            <div class="cta-buttons login-buttons">
                                 <a href="/auth/google" class="btn-base btn-secondary btn-lg">
                                     <i class="fab fa-google"></i>
                                     <span>Start with Google</span>
@@ -815,7 +812,10 @@
             };
 
             const updateUIsForLoggedInUser = () => {
+                // Hide all login button containers
                 document.querySelectorAll('.login-buttons').forEach(el => el.classList.add('hidden'));
+
+                // Show all dashboard buttons
                 document.getElementById('dashboard-btn-header')?.classList.remove('hidden');
                 document.getElementById('dashboard-btn-mobile')?.classList.remove('hidden');
                 document.getElementById('dashboard-btn-hero')?.classList.remove('hidden');
