@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Zeeploy | Documentation</title>
     <meta name="description" content="Comprehensive documentation for deploying and managing your applications on Zeeploy.">
-    <link rel="icon" href="https://img.icons8.com/fluency/48/000000/rocket.png" type="image/png">
+    <link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png">
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -109,7 +109,7 @@
             border-left-color: #A78BFA;
         }
         .glow-effect {
-            position: absolute;
+            position: fixed;
             width: 500px;
             height: 500px;
             background: radial-gradient(circle, rgba(167, 139, 250, 0.1) 0%, rgba(167, 139, 250, 0) 70%);
@@ -166,7 +166,7 @@
 
                     <section id="getting-started">
                         <h2><i class="fas fa-rocket mr-4 text-violet-400"></i>Getting Started</h2>
-                        <p>Welcome to Zeeploy! This guide will walk you through the initial steps to get your account set up and ready for your first deployment. All new users begin on our <strong>Trial Plan</strong>, which is a great way to explore the core features of the platform.</p>
+                        <p>Welcome to Zeeploy! This guide will walk you through setting up your account. All new users begin on our generous <strong>Free Plan</strong>, which is a great way to explore the core features of the platform without any time limit.</p>
                         <ol>
                             <li><strong>Sign Up with GitHub or Google:</strong> Your first step is to create an account. Navigate to our homepage and choose to sign in with either your GitHub or Google account. This process is secure and instantly creates your Zeeploy account, landing you on your new dashboard.</li>
                             <li><strong>Provide a Contact Email:</strong> After your first login, we'll ask for an email address. This is a crucial step for account security and for receiving important notifications about your deployments, such as success or failure alerts.</li>
@@ -177,14 +177,14 @@
 
                     <section id="deploying">
                         <h2><i class="fas fa-cloud-upload-alt mr-4 text-violet-400"></i>Deploying a Project</h2>
-                        <p>Once your account is ready, you can deploy a project. Zeeploy provides two flexible methods to get your code onto our platform.</p>
+                        <p>Once your account is ready, you can deploy a project. Zeeploy provides two flexible methods to get your code onto our platform. Before you begin, be aware of your current plan's application limit.</p>
                         
                         <h3>Method 1: From a GitHub Repository (Recommended)</h3>
                         <p>This is the most seamless way to deploy and manage your projects, enabling powerful features like automatic deployments.</p>
                         <ol>
                             <li>From your dashboard, click the <strong>"New Project"</strong> button.</li>
                             <li>If you signed up with Google, you'll be prompted to connect and authorize your GitHub account.</li>
-                            <li>You will see a list of your available GitHub repositories. Simply search or scroll to find the project you want to deploy and click on it.</li>
+                            <li>You will see a list of your available GitHub repositories. Simply find the project you want to deploy and click on it.</li>
                             <li>You'll then be redirected to the project's configuration page to set up the build and run commands.</li>
                         </ol>
 
@@ -192,9 +192,9 @@
                         <p>If your code isn't hosted on GitHub, you can upload it directly.</p>
                          <ol>
                             <li>Click <strong>"New Project"</strong> on your dashboard and select the <strong>"Upload Manually"</strong> option.</li>
-                            <li>Assign a unique name to your project. This will be used to identify it on your dashboard.</li>
-                            <li>Select the <code>.zip</code> file containing your project's source code from your local machine.</li>
-                            <li><strong>Important:</strong> For the build process to work correctly, your project's root files (like <code>package.json</code>, <code>requirements.txt</code>, or <code>index.html</code>) must be at the top level of the zip archive, not nested inside a parent folder.</li>
+                            <li>Assign a unique name to your project.</li>
+                            <li>Select the <code>.zip</code> file containing your project's source code.</li>
+                            <li><strong>Important:</strong> For the build process to work correctly, your project's root files (like <code>package.json</code> or <code>index.html</code>) must be at the top level of the zip archive, not nested inside a parent folder.</li>
                             <li>Click <strong>"Upload & Continue"</strong> to proceed to the configuration page.</li>
                         </ol>
                     </section>
@@ -207,27 +207,23 @@
 
                         <h3>Build & Run Commands</h3>
                         <ul>
-                            <li><strong>Build Command:</strong> This field is for any commands needed to compile, bundle, or prepare your application for production. If your project doesn't have a build step (like a simple Node.js server or a static HTML site), you can leave this blank.
-                                <br><em>Common examples:</em> <code>npm install && npm run build</code>, <code>pip install -r requirements.txt</code>, <code>go build .</code>
+                            <li><strong>Build Command:</strong> Any command needed to compile or prepare your application. If no build step is needed, you can leave this blank.
+                                <br><em>Examples:</em> <code>npm install && npm run build</code>, <code>pip install -r requirements.txt</code>
                             </li>
-                            <li><strong>Start Command:</strong> This command starts your application server. <strong>This field is required for all non-static applications.</strong> Zeeploy uses this command to launch your app after a successful build.
-                                <br><em>Common examples:</em> <code>npm start</code>, <code>node dist/index.js</code>, <code>gunicorn app:app</code>
+                            <li><strong>Start Command:</strong> The command that starts your application server. This is required for all non-static applications.
+                                <br><em>Examples:</em> <code>npm start</code>, <code>gunicorn app:app</code>
                             </li>
                         </ul>
-                        <p>For static sites, if you leave the start command blank, Zeeploy will automatically serve your files using <code>npx serve</code>.</p>
+                        <p>We automatically detect your project's language and suggest default commands. For Python projects, we use an up-to-date <strong>Python 3.11</strong> environment.</p>
 
                         <h3>Environment Variables</h3>
-                        <p>Use the "Variables" tab to manage secrets like API keys and database connection strings. These are stored securely and made available to your application as environment variables at runtime.</p>
+                        <p>Use the "Variables" tab to manage secrets like API keys. These are stored securely and made available to your application at runtime.</p>
                         <blockquote>
-                            <strong>Crucial Point:</strong> Your application <strong>must</strong> listen on the port provided by the <code>PORT</code> environment variable. Zeeploy injects this variable into every deployment. Hardcoding a port like <code>3000</code> will cause the deployment to fail.
+                            <strong>Crucial Point:</strong> Your application <strong>must</strong> listen on the port provided by the <code>PORT</code> environment variable. Hardcoding a port like <code>3000</code> will cause the deployment to fail.
                         </blockquote>
-                        <p>Here is an example for a standard Node.js Express application:</p>
-                        <pre><code>// Correctly use the PORT variable provided by Zeeploy
+                        <pre><code>// Example for Node.js
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));</code></pre>
-                        
-                        <h3>In-Dashboard Editor</h3>
-                        <p>The "Editor" tab provides a lightweight IDE in your browser for making quick changes. You can browse the file system, edit code, and even create or delete files. Remember to redeploy your project after saving any changes for them to take effect.</p>
                     </section>
 
                     <hr class="section-divider">
@@ -236,9 +232,9 @@ app.listen(PORT, () => console.log(`Server running on port ${PORT}`));</code></p
                         <h2><i class="fas fa-tasks mr-4 text-violet-400"></i>Managing Deployments</h2>
                         <p>Your project's detail page is the control center for your live application.</p>
                         <ul>
-                            <li><strong>Redeploy:</strong> Manually trigger a new build and deployment at any time. This is useful after updating environment variables or making a quick edit in the code editor.</li>
-                            <li><strong>View Logs:</strong> The "Deploy Logs" tab provides a real-time stream of logs from both the build process and your running application. This is the most important tool for debugging.</li>
-                            <li><strong>Delete Project:</strong> In the "Settings" tab, you'll find the "Danger Zone" where you can permanently delete your project. This action cannot be undone and will erase all associated deployments, logs, and settings.</li>
+                            <li><strong>Redeploy:</strong> Manually trigger a new build and deployment at any time.</li>
+                            <li><strong>View Logs:</strong> The "Deploy Logs" tab provides a real-time stream of logs from both the build process and your running application. This is your primary tool for debugging.</li>
+                            <li><strong>Delete Project:</strong> In the "Settings" tab, you can permanently delete your project. This action cannot be undone.</li>
                         </ul>
                     </section>
 
@@ -246,31 +242,26 @@ app.listen(PORT, () => console.log(`Server running on port ${PORT}`));</code></p
 
                     <section id="domains">
                          <h2><i class="fas fa-globe mr-4 text-violet-400"></i>Domains & URLs</h2>
-                         <p>Every successful deployment is assigned a unique and shareable preview URL, such as <code>your-project.zeeploy.xyz</code>. You can also point your own custom domain to your Zeeploy application.</p>
+                         <p>Every successful deployment is assigned a unique preview URL (e.g., <code>your-project.zeeploy.xyz</code>). You can also connect a custom domain on any paid plan.</p>
                          
-                         <h3>Connecting a Custom Domain</h3>
+                         <h3>Connecting a Custom Domain (Paid Plans Only)</h3>
                          <ol>
                              <li>Navigate to the <strong>"Domain"</strong> tab in your project's settings.</li>
-                             <li>Enter your full custom domain (e.g., <code>app.yourdomain.com</code> or <code>www.yourdomain.com</code>).</li>
-                             <li>Go to your domain provider's website (e.g., GoDaddy, Namecheap, Cloudflare).</li>
-                             <li>Create a new <strong>CNAME</strong> record in your DNS settings.</li>
-                             <li>Point the CNAME record to the preview URL provided on the page (e.g., <code>your-project-name.zeeploy.xyz</code>). <strong>Do not point it to the main Zeeploy website.</strong></li>
-                             <li>Save your changes in both your DNS provider and in the Zeeploy dashboard. DNS changes can take some time to propagate globally.</li>
+                             <li>Enter your full custom domain (e.g., <code>app.yourdomain.com</code>).</li>
+                             <li>In your domain provider's DNS settings, create a new <strong>CNAME</strong> record.</li>
+                             <li>Point the CNAME record to the preview URL provided on the page (e.g., <code>your-project.zeeploy.xyz</code>).</li>
                          </ol>
-                         <p>Here is a typical example of a CNAME record configuration:</p>
-                         <pre><code>Type:  CNAME
-Name:  www (or your subdomain like 'app')
-Value: your-project-name.zeeploy.xyz</code></pre>
                     </section>
 
                     <hr class="section-divider">
 
                     <section id="auto-deployment">
                         <h2><i class="fas fa-sync-alt mr-4 text-violet-400"></i>Auto-Deployment (CI/CD)</h2>
-                        <p>Automate your workflow with our continuous integration and deployment feature for GitHub projects. When enabled, Zeeploy will automatically start a new deployment every time you push code to your default branch.</p>
+                        <p>When you connect a project from GitHub, Zeeploy can automatically start a new deployment every time you push code to your default branch (e.g., <code>main</code>).</p>
                         <ol>
-                            <li>Install the <a href="https://github.com/apps/zeeploy-xyz/installations/new" target="_blank">Zeeploy GitHub App</a>. You can select which repositories you want to grant it access to.</li>
-                            <li>Once installed, any <code>git push</code> to the default branch (e.g., <code>main</code> or <code>master</code>) of a connected repository will automatically trigger a new deployment using its saved build and run settings.</li>
+                            <li>Install the <a href="https://github.com/apps/zeeploy-xyz/installations/new" target="_blank">Zeeploy GitHub App</a>.</li>
+                            <li>Grant it access to the repositories you want to automate.</li>
+                            <li>That's it! Now, any <code>git push</code> to the default branch will trigger a redeployment.</li>
                         </ol>
                     </section>
                     
@@ -278,12 +269,24 @@ Value: your-project-name.zeeploy.xyz</code></pre>
 
                     <section id="billing">
                         <h2><i class="fas fa-credit-card mr-4 text-violet-400"></i>Plans & Billing</h2>
-                        <p>Zeeploy offers simple, developer-friendly pricing.</p>
+                        <p>Zeeploy offers a simple, transparent pricing structure with three tiers. You can upgrade at any time from your dashboard.</p>
+                        
+                        <h3>Our Plans</h3>
                         <ul>
-                            <li><strong>Trial Plan:</strong> Free. Includes 1 deployment, 2GB of bandwidth per month, and community support. Perfect for personal projects and testing the platform.</li>
-                            <li><strong>Pro Plan:</strong> $3/month. Upgrade to deploy up to 5 applications, enjoy unlimited bandwidth, and get priority support from our team.</li>
+                            <li><strong>Free Plan:</strong> Ideal for personal projects and testing. Includes 1 app, limited resources, and 10GB of monthly bandwidth.</li>
+                            <li><strong>Hobby Plan ($3/month):</strong> Perfect for indie developers and small projects. Includes up to 5 apps, more resources, and 70GB of monthly bandwidth.</li>
+                            <li><strong>Production Plan ($10/month):</strong> For businesses and high-traffic applications. Includes up to 10 apps, significant resources, and unlimited bandwidth.</li>
                         </ul>
-                        <p>You can upgrade to the Pro plan at any time from your dashboard by clicking the "Upgrade" button.</p>
+                        
+                        <h3>Bandwidth and Balance Usage</h3>
+                        <p>We track your application's total network traffic (both incoming and outgoing) on a 30-day cycle. Your usage is displayed in your plan details modal in one of two ways:</p>
+                        <ul>
+                            <li><strong>Data Usage (Free & Production Plans):</strong> Shows your data consumption in a familiar format (e.g., <code>5.4 GB / 10 GB</code>).</li>
+                            <li><strong>Balance Usage (Hobby Plan):</strong> To make it more intuitive, we translate your data usage into a monetary value based on your plan's cost. For example, if you've used half of your 70GB bandwidth on the $3 Hobby plan, your dashboard will show <code>$1.50 / $3.00 used</code>.</li>
+                        </ul>
+                        
+                        <h3>Subscription Lifecycle</h3>
+                        <p>Paid plans last for 30 days from the date of payment. If a subscription is not renewed, your account will be automatically downgraded to the Free plan at the end of the 30-day period. At this time, any applications exceeding the Free plan's limit of one app will be automatically paused.</p>
                     </section>
 
                     <hr class="section-divider">
@@ -292,23 +295,18 @@ Value: your-project-name.zeeploy.xyz</code></pre>
                         <h2><i class="fas fa-exclamation-triangle mr-4 text-violet-400"></i>Troubleshooting</h2>
                         <h3>Common Deployment Failures</h3>
                         <ul>
-                            <li><strong>Check the Logs:</strong> This is always the first step. The logs provide detailed error messages from the build process or your running application.</li>
-                            <li><strong>Missing Start Command:</strong> A common oversight is forgetting to add a start command. Ensure it's correctly defined in the "Build Settings" tab.</li>
-                            <li><strong>Incorrect PORT Variable Usage:</strong> Your app must listen on <code>process.env.PORT</code>. Hardcoding a port will cause the health check to fail.</li>
-                            <li><strong>Build Errors:</strong> Look for errors related to dependency installation (e.g., `npm install`) or compilation steps in your build command.</li>
+                            <li><strong>Check the Logs:</strong> This is always the first step. The logs provide detailed error messages.</li>
+                            <li><strong>Missing Start Command:</strong> A common oversight for non-static sites.</li>
+                            <li><strong>Incorrect PORT Variable Usage:</strong> Your app must listen on <code>process.env.PORT</code>. Hardcoding a port will fail.</li>
+                            <li><strong>Exceeding Plan Limits:</strong> If you are over your plan's app or bandwidth limit, deployments will fail or apps will be paused. Check your plan details on the dashboard.</li>
                         </ul>
-                        <h3>Custom Domain Not Working</h3>
-                         <ul>
-                             <li><strong>DNS Propagation Time:</strong> DNS changes can take up to 48 hours to fully propagate, though it's often much faster. Use a tool like <a href="https://dnschecker.org/" target="_blank">DNS Checker</a> to see if your CNAME record is visible globally.</li>
-                             <li><strong>Incorrect CNAME Value:</strong> Carefully verify that your CNAME record points to your <code>*.zeeploy.xyz</code> preview URL and not to any other address.</li>
-                         </ul>
                     </section>
                     
                     <hr class="section-divider">
 
                     <section id="support">
                         <h2><i class="fas fa-life-ring mr-4 text-violet-400"></i>Support</h2>
-                        <p>If you're stuck or have any questions, we're here to help. You can reach our support team by clicking the support icon on the dashboard or by sending an email directly to <a href="mailto:REDACTED">REDACTED</a>.</p>
+                        <p>If you're stuck or have any questions, you can open a ticket from your dashboard or send an email directly to <a href="mailto:REDACTED">REDACTED</a>.</p>
                     </section>
                 </article>
             </main>
