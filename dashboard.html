@@ -510,7 +510,7 @@
             const PLANS = {
                 free: { name: 'Free', price: 0, apps: 1, ram: '256MB', cpu: '0.1 vCPU', storage: '500MB', bandwidth: '5GB/month', bandwidthGB: 5, support: 'Community' },
                 hobby: { name: 'Hobby', price: 3, apps: 5, ram: '2GB', cpu: '1 vCPU', storage: '5GB', bandwidth: '70GB/month', bandwidthGB: 70, support: 'Email' },
-                production: { name: 'Production', price: 10, apps: 10, ram: '4GB', cpu: '2 vCPU', storage: '10GB', bandwidth: 'Unlimited', bandwidthGB: Infinity, support: 'Priority' }
+                production: { name: 'Production', price: 10, apps: 10, ram: '5GB', cpu: '2 vCPU', storage: '15GB', bandwidth: 'Unlimited', bandwidthGB: Infinity, support: 'Priority' }
             };
 
             const views = {
@@ -1127,8 +1127,8 @@
                     } else if (planDetails.id === 'production') {
                         features = [
                             `Up to <strong>${planDetails.apps}</strong> Projects`,
-                            `<strong>${planDetails.ram}</strong> RAM / <strong>${planDetails.cpu}</strong> <span class="text-pink-400 font-semibold ml-1">(2x Performance)</span>`,
-                            `<strong>${planDetails.storage}</strong> Storage <span class="text-pink-400 font-semibold ml-1">(2x More)</span>`,
+                            `<strong>${planDetails.ram}</strong> RAM / <strong>${planDetails.cpu}</strong> <span class="text-pink-400 font-semibold ml-1">(2.5x Performance)</span>`,
+                            `<strong>${planDetails.storage}</strong> Storage <span class="text-pink-400 font-semibold ml-1">(3x More)</span>`,
                             `Unlimited Usage`,
                             `99.99% Uptime`,
                             `<strong>Priority</strong> Support`
