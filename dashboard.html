@@ -1106,12 +1106,35 @@
                     const card = document.createElement('div');
                     card.className = `relative plan-card rounded-2xl p-6 flex flex-col ${planDetails.isRecommended ? 'recommended' : ''}`;
                     
-                    const featuresHtml = [
-                        `${planDetails.id === 'free' ? '' : 'Up to'} <strong>${planDetails.apps}</strong> ${planDetails.apps > 1 ? 'Projects' : 'Project'}`,
-                        `<strong>${planDetails.ram}</strong> RAM / <strong>${planDetails.cpu}</strong>`,
-                        `<strong>${planDetails.storage}</strong> Storage`,
-                        `<strong>${planDetails.support}</strong> Support`
-                    ].map(feature => `<li class="flex items-center space-x-3"><i class="fas fa-check text-slate-400"></i><span>${feature}</span></li>`).join('');
+                    // MODIFICATION: Dynamically create feature list to better highlight plan differences
+                    let features = [];
+                    if (planDetails.id === 'free') {
+                        features = [
+                            `<strong>1</strong> Project`,
+                            `<strong>256MB</strong> RAM / <strong>0.1 vCPU</strong>`,
+                            `<strong>500MB</strong> Storage`,
+                            `Community Support`
+                        ];
+                    } else if (planDetails.id === 'hobby') {
+                        features = [
+                            `Up to <strong>${planDetails.apps}</strong> Projects`,
+                            `<strong>${planDetails.ram}</strong> RAM / <strong>${planDetails.cpu}</strong>`,
+                            `<strong>${planDetails.storage}</strong> Storage`,
+                            `Limited Usage`,
+                            `Email Support`
+                        ];
+                    } else if (planDetails.id === 'production') {
+                        features = [
+                            `Up to <strong>${planDetails.apps}</strong> Projects`,
+                            `<strong>${planDetails.ram}</strong> RAM / <strong>${planDetails.cpu}</strong> <span class="text-pink-400 font-semibold ml-1">(2x Performance)</span>`,
+                            `<strong>${planDetails.storage}</strong> Storage <span class="text-pink-400 font-semibold ml-1">(2x More)</span>`,
+                            `Unlimited Usage`,
+                            `<strong>Priority</strong> Support`
+                        ];
+                    }
+
+                    const featuresHtml = features.map(feature => `<li class="flex items-center space-x-3"><i class="fas fa-check text-slate-400"></i><span>${feature}</span></li>`).join('');
+
 
                     card.innerHTML = `
                         ${planDetails.isRecommended ? '<div class="absolute top-0 left-1/2 -translate-x-1/2 -mt-4 bg-pink-500 text-white text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider">Most Popular</div>' : ''}
@@ -1787,3 +1810,4 @@
     </script>
 </body>
 </html>
+
