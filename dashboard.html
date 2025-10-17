@@ -506,11 +506,11 @@
             const BASE_DOMAIN = 'zeeploy.xyz';
             const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
 
-            // NEW: Client-side plan definitions
+            // MODIFIED: Added bandwidthGB for calculations
             const PLANS = {
-                free: { name: 'Free', price: 0, apps: 1, ram: '256MB', cpu: '0.1 vCPU', storage: '500MB', bandwidth: '10GB/month', support: 'Community' },
-                hobby: { name: 'Hobby', price: 3, apps: 4, ram: '2GB', cpu: '1 vCPU', storage: '5GB', bandwidth: '70GB/month', support: 'Community + basic email' },
-                production: { name: 'Production', price: 10, apps: 10, ram: '4GB', cpu: '2 vCPU', storage: '20GB', bandwidth: 'Unlimited', support: 'Priority email support' }
+                free: { name: 'Free', price: 0, apps: 1, ram: '256MB', cpu: '0.1 vCPU', storage: '500MB', bandwidth: '10GB/month', bandwidthGB: 10, support: 'Community' },
+                hobby: { name: 'Hobby', price: 3, apps: 5, ram: '2GB', cpu: '1 vCPU', storage: '5GB', bandwidth: '70GB/month', bandwidthGB: 70, support: 'Community + basic email' },
+                production: { name: 'Production', price: 10, apps: 10, ram: '4GB', cpu: '2 vCPU', storage: '10GB', bandwidth: 'Unlimited', bandwidthGB: Infinity, support: 'Priority email support' }
             };
 
             const views = {
@@ -1104,7 +1104,7 @@
                         `<strong>${planDetails.ram}</strong> RAM`,
                         `<strong>${planDetails.cpu}</strong>`,
                         `<strong>${planDetails.storage}</strong> Storage`,
-                        `<strong>${planDetails.bandwidth}</strong> Bandwidth`,
+                        `<strong>${planDetails.bandwidth}</strong> Balance`,
                         `<strong>${planDetails.support}</strong> Support`
                     ].map(feature => `<li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3"></i><span>${feature}</span></li>`).join('');
 
@@ -1125,7 +1125,7 @@
             const showEmailPromptModal = () => animateModalIn(document.getElementById('email-prompt-modal-content'));
             const showCreateProjectModal = () => animateModalIn(document.getElementById('create-project-modal-content'));
 
-            // MODIFIED: This function now dynamically builds the plan details from the PLANS object
+            // MODIFIED: This function now dynamically builds the plan details and calculates monetary balance
             const showPlanDetailsModal = (planId) => {
                 const modalContent = document.getElementById('plan-details-modal-content');
                 const title = document.getElementById('plan-modal-title');
@@ -1136,21 +1136,34 @@
 
                 title.textContent = `${plan.name} Plan Details`;
                 
-                // NEW: Show current bandwidth usage in the plan details
-                const bandwidthUsed = currentUser ? formatBytes(currentUser.bandwidthUsed) : '0 Bytes';
-                const bandwidthLimit = plan.bandwidth;
+                let balanceDisplay = '';
+                const bandwidthUsedInBytes = currentUser ? currentUser.bandwidthUsed : 0;
                 
+                if (planId === 'free') {
+                    const bandwidthLimitGB = plan.bandwidthGB;
+                    balanceDisplay = `<strong>${formatBytes(bandwidthUsedInBytes)} / ${bandwidthLimitGB}GB</strong>`;
+                } else if (plan.bandwidthGB === Infinity) {
+                    balanceDisplay = `<strong>${formatBytes(bandwidthUsedInBytes)} used / Unlimited</strong>`;
+                } else { // Handle paid, limited plans like 'hobby'
+                    const bandwidthLimitBytes = plan.bandwidthGB * 1024 * 1024 * 1024;
+                    // Ensure we don't divide by zero if limit is somehow 0
+                    const usedCost = bandwidthLimitBytes > 0 ? (bandwidthUsedInBytes / bandwidthLimitBytes) * plan.price : 0;
+                    
+                    balanceDisplay = `<strong>$${usedCost.toFixed(2)} / $${plan.price.toFixed(2)} used</strong>`;
+                }
+
                 const featuresHtml = [
                     `Deploy up to <strong>${plan.apps} application(s)</strong>`,
                     `Compute: <strong>${plan.ram} RAM</strong>, <strong>${plan.cpu}</strong>`,
                     `Storage: <strong>${plan.storage}</strong>`,
-                    `Bandwidth: <strong>${bandwidthUsed} / ${bandwidthLimit}</strong>`,
+                    `Balance: ${balanceDisplay}`,
                     `Support: <strong>${plan.support}</strong>`
                 ].map(feature => `<li class="flex items-start"><i class="fas fa-check-circle text-emerald-400 mr-3 mt-1"></i><span>${feature}</span></li>`).join('');
 
                 featuresList.innerHTML = featuresHtml;
                 animateModalIn(modalContent);
             };
+
 
             const hideModal = (modal) => {
                 if (!modal) return;
