@@ -98,7 +98,7 @@ const PLANS = {
     },
     production: {
         name: 'Production',
-        price: 0.1,
+        price: 10,
         apps: 10,
         ram: '5g',
         cpu: '2.0',
@@ -3417,6 +3417,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
