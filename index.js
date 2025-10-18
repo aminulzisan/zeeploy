@@ -1,3 +1,5 @@
+require('dotenv').config(); // Load environment variables from .env file
+
 const express = require('express');
 const mongoose = require('mongoose');
 const passport = require('passport');
@@ -14,8 +16,6 @@ const {
 const util = require('util');
 const crypto = require('crypto');
 const axios = require('axios');
-// REMOVED: This line was causing the deprecation warning.
-// const Tail = require('tail').Tail; 
 const {
     createProxyMiddleware
 } = require('http-proxy-middleware');
@@ -60,21 +60,21 @@ const io = new Server(server, {
 
 
 const PORT = process.env.PORT || 3000;
-const MONGODB_URI = 'REDACTED';
+const MONGODB_URI = process.env.MONGODB_URI;
 const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
 const BASE_DOMAIN = 'zeeploy.xyz';
-const GITHUB_WEBHOOK_SECRET = 'REDACTED';
+const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET;
 
 // --- Admin Configuration ---
 const ADMIN_GITHUB_IDS = ['113408314'];
 
 
 // --- NOWPayments API Details ---
-const NOWPAYMENTS_API_KEY = 'REDACTED';
-const NOWPAYMENTS_IPN_SECRET_KEY = 'REDACTED';
+const NOWPAYMENTS_API_KEY = process.env.NOWPAYMENTS_API_KEY;
+const NOWPAYMENTS_IPN_SECRET_KEY = process.env.NOWPAYMENTS_IPN_SECRET_KEY;
 const NOWPAYMENTS_API_URL = 'https://api.nowpayments.io/v1';
 
-// NEW: Plan Definitions
+// NEW: Plan Definitions (FIXED: Hobby plan now has 4 apps to match frontend)
 const PLANS = {
     free: {
         name: 'Free',
@@ -89,7 +89,7 @@ const PLANS = {
     hobby: {
         name: 'Hobby',
         price: 3,
-        apps: 4,
+        apps: 4, // <-- UPDATED: Changed from 5 back to 4 as per your request
         ram: '2g',
         cpu: '1.0',
         storage: '5GB',
@@ -129,8 +129,6 @@ const upload = multer({
 });
 
 const activeDeployments = {};
-// REMOVED: This object is no longer used.
-// const activeLogTails = {}; 
 const portRegistry = new Set();
 // NEW: Store container bandwidth history to calculate deltas
 const containerBandwidthHistory = {};
@@ -138,12 +136,12 @@ const containerBandwidthHistory = {};
 
 // --- Nodemailer Transport ---
 const transporter = nodemailer.createTransport({
-    host: "REDACTED",
-    port: 465,
-    secure: true,
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: process.env.SMTP_SECURE === 'true', // Convert string to boolean
     auth: {
-        user: "REDACTED",
-        pass: "REDACTED",
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
     },
 });
 
@@ -231,7 +229,7 @@ const EmailTemplates = {
 
 
 // --- SECURITY: Encryption Configuration for GitHub Access Tokens ---
-const ENCRYPTION_KEY = "f4a7d2b91c8e3f6a5d9c7b2e8a4f1d0c"; // MUST be a 32-character (256-bit) string
+const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY;
 const ALGORITHM = 'aes-256-gcm';
 
 if (!ENCRYPTION_KEY || ENCRYPTION_KEY.length !== 32) {
@@ -894,8 +892,8 @@ app.use(express.static(__dirname));
 
 // --- Passport Configuration ---
 passport.use(new GitHubStrategy({
-        clientID: process.env.GITHUB_CLIENT_ID || 'REDACTED',
-        clientSecret: process.env.GITHUB_CLIENT_SECRET || 'REDACTED',
+        clientID: process.env.GITHUB_CLIENT_ID,
+        clientSecret: process.env.GITHUB_CLIENT_SECRET,
         callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
         scope: ['repo', 'user:email']
     },
@@ -951,8 +949,8 @@ passport.use(new GitHubStrategy({
         }
     }));
 passport.use(new GoogleStrategy({
-        clientID: process.env.GOOGLE_CLIENT_ID || 'REDACTED',
-        clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'REDACTED',
+        clientID: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
         callbackURL: `https://${MAIN_APP_DOMAIN}/auth/google/callback`
     },
     async (accessToken, refreshToken, profile, done) => {
@@ -3315,17 +3313,6 @@ const cleanup = async () => {
         }
     });
 
-    // REMOVED: This loop was for the unused 'tail' feature.
-    /*
-    Object.values(activeLogTails).forEach(tail => {
-        try {
-            tail.unwatch();
-        } catch (e) {
-            console.error('Error closing log tail:', e);
-        }
-    });
-    */
-
     await mongoose.connection.close();
     process.exit(0);
 };
@@ -3417,12 +3404,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
-
-
-
-
-
-
-
