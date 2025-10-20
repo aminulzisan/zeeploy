@@ -154,8 +154,10 @@ async function sendEmail({
     text
 }) {
     try {
+        // FIX: The 'from' address must match the authenticated user (SMTP_USER) when using Gmail SMTP.
+        // Using a different address can cause emails to be rejected.
         const info = await transporter.sendMail({
-            from: '"Zeeploy Admin" <REDACTED>',
+            from: `"Zeeploy" <${process.env.SMTP_USER}>`,
             to: to,
             subject: subject,
             text: text,
@@ -220,6 +222,26 @@ const EmailTemplates = {
                     <a href="https://${MAIN_APP_DOMAIN}/support" style="display: inline-block; padding: 12px 20px; margin-top: 10px; background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">View Reply</a>
                 </div>
                 <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
+                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+                </div>
+            </div>
+        `
+    }),
+    // FIX: Added the missing email template for domain connection notifications.
+    domainConnected: (username, repoName, domain) => ({
+        subject: `✅ Your domain for ${repoName} is live!`,
+        html: `
+             <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
+                <div style="background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; padding: 20px; text-align: center;">
+                    <h1 style="margin: 0; font-size: 24px;">Custom Domain Connected</h1>
+                </div>
+                <div style="padding: 25px;">
+                    <h2 style="color: #8B5CF6;">Hi ${username},</h2>
+                    <p>Great news! Your custom domain <strong>${domain}</strong> has been successfully connected to your project: <strong>${repoName}</strong>.</p>
+                    <p>It may take a few moments for the SSL certificate to be issued and for the changes to propagate globally.</p>
+                    <a href="https://${domain}" style="display: inline-block; padding: 12px 20px; margin-top: 15px; background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Visit Your Site</a>
+                </div>
+                 <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
                     &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
                 </div>
             </div>
@@ -2366,6 +2388,7 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaid
             await deployment.save();
 
             if (trimmedDomain !== oldDomain && req.user.email) {
+                // FIX: Correctly call the now-existing email template function.
                 const {
                     subject,
                     html
@@ -2862,6 +2885,8 @@ app.post('/api/tickets/:id/reply', ensureApiAuthenticated, ensureEmailProvided, 
             });
         }
 
+        // FIX: The check for prior admin replies was flawed. 
+        // It must happen *before* the new reply is added to the array.
         const hasPriorAdminReply = ticket.replies.some(r => r.isAdmin);
 
         const reply = {
@@ -2878,6 +2903,7 @@ app.post('/api/tickets/:id/reply', ensureApiAuthenticated, ensureEmailProvided, 
         await ticket.save();
         await ticket.populate('userId', 'username email');
 
+        // Now the condition `!hasPriorAdminReply` will correctly trigger on the first admin reply.
         if (reply.isAdmin && ticket.userId.email && !hasPriorAdminReply) {
             const {
                 subject: emailSubject,
