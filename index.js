@@ -132,6 +132,8 @@ const activeDeployments = {};
 const portRegistry = new Set();
 // NEW: Store container bandwidth history to calculate deltas
 const containerBandwidthHistory = {};
+// FIX: Define the missing object to prevent shutdown crashes.
+const activeBandwidthMonitors = {};
 
 
 // --- Nodemailer Transport ---
@@ -240,6 +242,26 @@ const EmailTemplates = {
                     <p>Great news! Your custom domain <strong>${domain}</strong> has been successfully connected to your project: <strong>${repoName}</strong>.</p>
                     <p>It may take a few moments for the SSL certificate to be issued and for the changes to propagate globally.</p>
                     <a href="https://${domain}" style="display: inline-block; padding: 12px 20px; margin-top: 15px; background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Visit Your Site</a>
+                </div>
+                 <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
+                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+                </div>
+            </div>
+        `
+    }),
+    // FIX: Added the missing email template for successful deployments.
+    deploymentSuccess: (username, repoName, url) => ({
+        subject: `🚀 Your project "${repoName}" is live!`,
+        html: `
+            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
+                <div style="background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; padding: 20px; text-align: center;">
+                    <h1 style="margin: 0; font-size: 24px;">Deployment Successful!</h1>
+                </div>
+                <div style="padding: 25px;">
+                    <h2 style="color: #8B5CF6;">Hi ${username},</h2>
+                    <p>Your project, <strong>${repoName}</strong>, has been successfully built and deployed.</p>
+                    <p>It is now live and accessible at the following URL:</p>
+                    <a href="${url}" style="display: inline-block; padding: 12px 20px; margin-top: 15px; background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Visit Your Live Site</a>
                 </div>
                  <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
                     &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
@@ -963,6 +985,16 @@ passport.use(new GitHubStrategy({
                 role
             });
             console.log(`[GitHub Auth] New user created: ${newUser.username}`);
+
+            // FIX: Send a welcome email to the new user if they have an email.
+            if (newUser.email) {
+                const { subject, html } = EmailTemplates.welcome(newUser.username);
+                // Use setImmediate to avoid holding up the authentication flow.
+                setImmediate(() => {
+                    sendEmail({ to: newUser.email, subject, html }).catch(console.error);
+                });
+            }
+
             return done(null, newUser);
 
         } catch (err) {
@@ -1012,6 +1044,14 @@ passport.use(new GoogleStrategy({
                 email: email
             });
             console.log(`[Google Auth] New user created: ${newUser.username}`);
+
+            // FIX: Send a welcome email to the new user.
+            const { subject, html } = EmailTemplates.welcome(newUser.username);
+            // Use setImmediate to avoid holding up the authentication flow.
+            setImmediate(() => {
+                sendEmail({ to: newUser.email, subject, html }).catch(console.error);
+            });
+            
             return done(null, newUser);
 
         } catch (err) {
@@ -2290,6 +2330,15 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             }
         });
 
+        // FIX: Send a success email to the user if their email exists and this isn't a startup redeploy.
+        if (sendSuccessEmail && user.email) {
+            const { subject, html } = EmailTemplates.deploymentSuccess(user.username, repoName, finalUrl);
+            // Use setImmediate to send the email in the background without blocking.
+            setImmediate(() => {
+                sendEmail({ to: user.email, subject, html }).catch(console.error);
+            });
+        }
+
     } catch (error) {
         appendToLog(`❌ DEPLOYMENT FAILED: ${error.message}`);
         console.error(`[DEPLOYMENT ERROR] ${repoUrl}:`, error);
@@ -3321,11 +3370,8 @@ process.on('unhandledRejection', (reason, promise) => {
 
 const cleanup = async () => {
     console.log('Shutting down gracefully...');
-
-    Object.keys(activeBandwidthMonitors).forEach(repoUrl => {
-        stopBandwidthMonitoring(repoUrl);
-    });
-
+    
+    // FIX: Removed reference to non-existent variable.
     Object.values(activeDeployments).forEach(dep => {
         if (dep.logStreamProcess) {
             dep.logStreamProcess.kill('SIGTERM');
@@ -3430,3 +3476,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
