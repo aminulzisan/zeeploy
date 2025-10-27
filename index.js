@@ -2828,6 +2828,44 @@ app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, asy
     }
 });
 
+// *** NEW: ADDED DELETE ROUTE FOR ENV VARS ***
+app.delete('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+    try {
+        const { key } = req.body;
+        const { repoName } = req.params;
+
+        if (!key) {
+            return res.status(400).json({ error: 'Key is required' });
+        }
+
+        const deployment = await Deployment.findOne({
+            repoName: repoName,
+            userId: req.user._id
+        });
+
+        if (!deployment) {
+            return res.status(404).json({ error: 'Deployment not found' });
+        }
+
+        const result = await EnvironmentVariable.findOneAndDelete({
+            deploymentId: deployment._id,
+            key: key
+        });
+
+        if (!result) {
+            return res.status(404).json({ error: 'Environment variable not found' });
+        }
+
+        res.status(200).json({ message: 'Variable deleted successfully.' });
+
+    } catch (error) {
+        console.error('Failed to delete env var:', error);
+        res.status(500).json({ error: 'Failed to delete environment variable' });
+    }
+});
+// *** END OF NEW ROUTE ***
+
+
 // --- Support Ticket API Routes ---
 
 app.post('/api/tickets', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
