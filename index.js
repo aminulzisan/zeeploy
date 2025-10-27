@@ -2097,8 +2097,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         });
 
         if (!deployment) {
-            if (isManualUpload) throw new Error('Manual deployment record not found. This should not happen.');
-
             appendToLog('Creating new deployment record...');
 
             if (customDomain && customDomain.trim() !== '') {
@@ -2751,9 +2749,11 @@ app.get('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, asyn
 
 app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
     try {
+        // FIX: Get repoUrl from the request body
         const {
             key,
-            value
+            value,
+            repoUrl
         } = req.body;
         const {
             repoName
@@ -2770,14 +2770,43 @@ app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, asy
             });
         }
 
-        const deployment = await Deployment.findOne({
+        // FIX: Find the deployment
+        let deployment = await Deployment.findOne({
             repoName,
             userId: req.user._id
         });
-        if (!deployment) return res.status(404).json({
-            error: 'Deployment not found.'
-        });
+        
+        // FIX: If deployment doesn't exist, create it.
+        // This handles adding vars *before* the first deploy.
+        if (!deployment) {
+            if (!repoUrl) {
+                return res.status(400).json({ error: 'repoUrl is required for new deployments.' });
+            }
 
+            // Check app limits before creating a new deployment record
+            const user = await User.findById(req.user.id);
+            const planLimits = PLANS[user.plan];
+            const currentAppCount = await Deployment.countDocuments({ userId: user._id });
+            if (currentAppCount >= planLimits.apps) {
+                    return res.status(403).json({
+                    error: `You have reached the limit of ${planLimits.apps} app(s) for the '${user.plan}' plan.`
+                });
+            }
+
+            console.log(`[EnvVar] Deployment ${repoName} not found. Creating new record...`);
+            const subdomain = await generateUniqueSubdomain(repoName);
+            deployment = await Deployment.create({
+                userId: req.user._id,
+                repoUrl: repoUrl, // Use the repoUrl from the body
+                repoName: repoName,
+                subdomain: subdomain,
+                status: 'paused', // Start as paused, deploy will activate it
+                source: repoUrl.startsWith('manual:') ? 'manual' : 'github'
+            });
+            console.log(`[EnvVar] Created new deployment record ${deployment._id} for ${repoName}`);
+        }
+
+        // Now save the variable with the (either found or new) deploymentId
         await EnvironmentVariable.findOneAndUpdate({
             deploymentId: deployment._id,
             key: key
@@ -2787,10 +2816,12 @@ app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, asy
             upsert: true,
             new: true
         });
+
         res.status(201).json({
             message: 'Variable saved.'
         });
     } catch (error) {
+        console.error('Failed to save env var:', error);
         res.status(500).json({
             error: 'Failed to save environment variable'
         });
@@ -3476,4 +3507,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
