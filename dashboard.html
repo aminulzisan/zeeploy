@@ -1,1823 +1,1291 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <!-- Core -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Zeeploy | Dashboard</title>
-    <meta name="description" content="Manage your Zeeploy cloud deployments.">
-    <meta name="robots" content="noindex, nofollow">
-
-    <link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png">
-
+    <title>Zeeploy Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdn.tailwindcss.com"></script> <!-- NOTE: For production, you should buildd and purge your CSS -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
-    
-    <!-- Custom Styles -->
+    <!-- Include Socket.IO client -->
+    <script src="/socket.io/socket.io.js"></script>
     <style>
+        :root {
+            --background-start-rgb: 10, 10, 10;
+            --background-end-rgb: 23, 21, 35;
+            --glow-color-1: rgba(167, 139, 250, 0.1);
+            --glow-color-2: rgba(244, 114, 182, 0.1);
+            --border-color: rgba(255, 255, 255, 0.1);
+        }
+
         body {
             font-family: 'Montserrat', sans-serif;
-            background-color: #0A0A0A;
+            background-color: rgb(var(--background-start-rgb));
+            background-image: linear-gradient(180deg, rgb(var(--background-start-rgb)) 0%, rgb(var(--background-end-rgb)) 100%);
             color: #E2E8F0;
         }
+        
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #8B5CF6, #EC4899); border-radius: 10px; }
+        * { scrollbar-width: thin; scrollbar-color: #8B5CF6 rgba(15, 23, 42, 0.5); }
 
-        h1, h2, h3, h4, h5, h6 {
-            font-family: 'Prompt', sans-serif;
-        }
-
-        .glow-effect {
-            position: absolute;
-            width: 500px;
-            height: 500px;
-            background: radial-gradient(circle, rgba(167, 139, 250, 0.15) 0%, rgba(167, 139, 250, 0) 70%);
-            z-index: -1;
-            pointer-events: none;
-        }
-
-        .theme-card {
+        .glass-card {
             background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            transition: all 0.3s ease;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid var(--border-color);
+            border-radius: 0.75rem; /* 12px */
         }
-        .theme-card:hover {
-            background: rgba(255, 255, 255, 0.05);
-            border-color: rgba(167, 139, 250, 0.5);
-            transform: translateY(-5px);
-        }
-        
-        .btn-primary {
-            background: linear-gradient(90deg, #8B5CF6, #EC4899);
-            transition: all 0.3s ease;
-        }
-        .btn-primary:hover {
-            box-shadow: 0 0 20px rgba(139, 92, 246, 0.5);
-            transform: translateY(-2px);
-        }
-        .btn-secondary {
-            background-color: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            transition: background-color 0.3s ease;
-        }
-        .btn-secondary:hover {
-             background-color: rgba(255, 255, 255, 0.15);
-        }
-
-        .gradient-text {
-            background: linear-gradient(90deg, #A78BFA, #F472B6);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-        
-        .input-field { 
-            background: rgba(255, 255, 255, 0.05); 
-            border: 1px solid rgba(255, 255, 255, 0.1); 
-            transition: all 0.3s ease; 
-        }
-        .input-field:focus { 
-            border-color: #a78bfa; 
-            box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.3);
-            background: rgba(255, 255, 255, 0.07);
-        }
-
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        .fade-in-up {
-            opacity: 0;
-            transform: translateY(20px);
-            animation: fadeIn 0.6s ease-out forwards;
-        }
-        
-        .status-badge { border: 1px solid; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.25rem;}
-        .status-running { background: rgba(74, 222, 128, 0.1); color: #4ade80; border-color: rgba(74, 222, 128, 0.2); }
-        .status-paused { background: rgba(250, 204, 21, 0.1); color: #facc15; border-color: rgba(250, 204, 21, 0.2); }
-        .status-failed { background: rgba(248, 113, 113, 0.1); color: #f87171; border-color: rgba(248, 113, 113, 0.2); }
-        .status-deploying { background: rgba(56, 189, 248, 0.1); color: #38bdf8; border-color: rgba(56, 189, 248, 0.2); }
-
-        .terminal-effect { 
-            background: #01050f; 
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            font-family: 'Fira Code', monospace; 
-        }
-        .terminal-header { background: rgba(255, 255, 255, 0.05); }
-        .terminal-dot { width: 12px; height: 12px; border-radius: 50%; }
-
-        .notification {
-            position: fixed;
-            bottom: 1.5rem;
-            right: 1.5rem;
-            padding: 1rem 1.5rem;
-            border-radius: 0.75rem;
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            z-index: 100;
-            background: rgba(30, 41, 59, 0.9);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(10px);
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
-            transform: translateY(100px);
-            opacity: 0;
-            transition: all 0.3s ease;
-        }
-        .notification.show { transform: translateY(0); opacity: 1; }
-        .notification.success { color: #4ade80; }
-        .notification.error { color: #f87171; }
-        .notification.warning { color: #facc15; }
-        .notification.info { color: #38bdf8; }
-
-        .tabs button.active {
-            color: white;
-            border-bottom: 2px solid #A78BFA;
-        }
-
-        .log-line { padding: 0.2rem 0.5rem; border-left: 3px solid transparent; transition: background-color 0.2s ease; display: flex; }
-        .log-line.info { border-left-color: rgba(56, 189, 248, 0.5); }
-        .log-line.success { border-left-color: rgba(74, 222, 128, 0.5); color: #4ade80; }
-        .log-line.warning { border-left-color: rgba(250, 204, 21, 0.5); color: #facc15; }
-        .log-line.error { border-left-color: rgba(248, 113, 113, 0.5); color: #f87171; background-color: rgba(248, 113, 113, 0.05);}
-        .log-line.deployment { border-left-color: #a78bfa; background-color: rgba(167, 139, 250, 0.1); color: #a78bfa; font-weight: bold; }
-        .log-line.redeploy { 
-            border-left-color: #A78BFA; /* Violet */
-            background-color: rgba(167, 139, 250, 0.1); 
-            color: #c4b5fd; /* Lighter violet */
-            font-weight: 500;
-        }
-        .log-line:hover { background: rgba(255, 255, 255, 0.03); }
-
-        /* Floating Action Button Styles */
-        .fab-option {
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 0.75rem; /* 12px */
-            color: #cbd5e1; /* slate-300 */
-            text-decoration: none;
-            transition: color 0.2s ease;
-        }
-        .fab-option:hover {
-            color: white;
-        }
-        .fab-option .icon-bg {
-             width: 48px;
-            height: 48px;
-            border-radius: 50%;
-            display: flex;
+        .btn-base {
+            padding: 0.6rem 1.2rem;
+            border-radius: 0.5rem; /* 8px */
+            font-weight: 600;
+            transition: all 0.2s ease-in-out;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
-            color: white;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            gap: 0.5rem;
+            cursor: pointer;
+            border: none;
         }
-         .fab-option:hover .icon-bg {
-            transform: scale(1.1);
-            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
-        }
+        .btn-primary { background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; }
+        .btn-primary:hover { box-shadow: 0 0 15px rgba(139, 92, 246, 0.6); transform: translateY(-2px); }
+        .btn-secondary { background-color: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color); color: white; }
+        .btn-secondary:hover { background-color: rgba(255, 255, 255, 0.1); border-color: #A78BFA; }
+        .btn-danger { background-color: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+        .btn-danger:hover { background-color: rgba(239, 68, 68, 0.4); color: white; border-color: #ef4444; }
+        .input-glass { background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color); color: white; border-radius: 0.5rem; padding: 0.6rem 0.8rem; }
+        .input-glass:focus { outline: none; border-color: #8B5CF6; box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.3); }
 
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+        .status-deploying { background-color: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+        .status-running { background-color: #10b981; box-shadow: 0 0 8px #10b981; }
+        .status-paused { background-color: #6b7280; }
+        .status-failed { background-color: #ef4444; box-shadow: 0 0 8px #ef4444; }
 
-        #fab-menu-container.open .fab-options {
-            opacity: 1;
-            transform: translateY(0);
-            pointer-events: auto;
-        }
+        .aurora-background { position: fixed; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; z-index: -1; }
+        .aurora-shape { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.15; }
+        .shape1 { width: 500px; height: 500px; background: var(--glow-color-1); top: 10%; left: 5%; animation: move-aurora 20s infinite alternate; }
+        .shape2 { width: 400px; height: 400px; background: var(--glow-color-2); top: 50%; right: 10%; animation: move-aurora 25s infinite alternate-reverse; }
+        @keyframes move-aurora { 0% { transform: translate(0, 0); } 100% { transform: translate(80px, 120px); } }
 
-        #fab-menu-container.open #fab-main-btn svg {
-            transform: rotate(-180deg);
-        }
-        /* MODIFIED: Plan card styling */
-        .plan-card {
-            border: 2px solid rgba(255, 255, 255, 0.1);
-            transition: all 0.3s ease;
-        }
-        .plan-card:hover {
-            border-color: #A78BFA;
-            transform: translateY(-5px);
-        }
-        .plan-card.recommended {
-             border-color: #EC4899;
-        }
+        /* Log styling */
+        #logsContainer { font-family: 'Fira Code', monospace; font-size: 0.8rem; max-height: 400px; overflow-y: auto; background-color: rgba(0,0,0,0.3); padding: 1rem; border-radius: 0.5rem; white-space: pre-wrap; word-break: break-all;}
+        .log-line { margin-bottom: 2px; }
+        .log-timestamp { color: #6b7280; margin-right: 10px; user-select: none; }
+
+        /* Modal styling */
+        .modal { display: none; /* Hidden by default */ position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.6); backdrop-filter: blur(5px); }
+        .modal-content { background-color: #1e293b; margin: 15% auto; padding: 25px; border: 1px solid var(--border-color); width: 90%; max-width: 500px; border-radius: 0.75rem; text-align: center; }
+        .modal-buttons { margin-top: 20px; display: flex; justify-content: center; gap: 15px; }
+
+        /* Loading Spinner */
+        .loader { border: 4px solid rgba(255, 255, 255, 0.1); border-left-color: #8B5CF6; border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; display: inline-block; margin-right: 8px; vertical-align: middle;}
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .loading-text::after { content: '.'; animation: dots 1s steps(5, end) infinite; }
+        @keyframes dots { 0%, 20% { content: '.'; } 40% { content: '..'; } 60%, 100% { content: '...'; } }
+
+        /* Tab styling */
+        .tab-button { padding: 8px 16px; border-radius: 6px; background: transparent; color: #94a3b8; cursor: pointer; transition: all 0.2s ease; border: none; font-weight: 500;}
+        .tab-button.active { background: rgba(139, 92, 246, 0.2); color: #c4b5fd; }
+        .tab-button:hover:not(.active) { background: rgba(255, 255, 255, 0.05); color: #e2e8f0; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
 
     </style>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&family=Fira+Code&display=swap" rel="stylesheet">
 </head>
+<body class="min-h-screen flex flex-col">
+    <div class="aurora-background">
+        <div class="aurora-shape shape1"></div>
+        <div class="aurora-shape shape2"></div>
+    </div>
 
-<body class="min-h-screen">
-    <div class="relative w-full overflow-x-hidden">
-        <!-- Background Glow Effects -->
-        <div class="glow-effect top-[-10%] left-[-15%]"></div>
-        <div class="glow-effect top-[30%] right-[-20%] hidden md:block"></div>
-        <div class="glow-effect top-[70%] left-[10%]"></div>
-
-        <!-- MODALS -->
-        <div id="confirmation-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-6 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="modal-content">
-                <h2 id="modal-title" class="text-2xl font-bold mb-3 text-white">Confirm Action</h2>
-                <p id="modal-message" class="text-slate-300 mb-6"></p>
-                <div class="flex justify-end space-x-3">
-                    <button id="modal-cancel-btn" class="btn-secondary text-white px-4 py-2 rounded-lg font-semibold">Cancel</button>
-                    <button id="modal-confirm-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Confirm</button>
-                </div>
+    <header class="bg-transparent backdrop-blur-sm sticky top-0 z-40 border-b border-slate-800">
+        <div class="container mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+            <a href="/" class="flex items-center space-x-2 flex-shrink-0 hover:opacity-80 transition">
+                <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto">
+                <span class="text-xl sm:text-2xl font-bold text-white">Zeeploy</span>
+            </a>
+            <div class="flex items-center space-x-4">
+                 <span id="username" class="text-slate-300 text-sm hidden sm:inline"></span>
+                 <a href="/support" class="text-slate-400 hover:text-white transition text-sm">
+                     <i class="fas fa-life-ring mr-1"></i> Support
+                 </a>
+                 <a href="/api/logout" class="btn-base btn-secondary btn-sm !px-3 !py-1.5">
+                     <i class="fas fa-sign-out-alt"></i> Logout
+                 </a>
             </div>
         </div>
+    </header>
 
-        <div id="email-prompt-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="email-prompt-modal-content">
-                <h2 class="text-3xl font-bold mb-3 text-center text-white">One Last Step!</h2>
-                <p class="text-slate-300 mb-6 text-center">Please provide your email address to continue. We'll send you important notifications about your deployments.</p>
-                <form id="email-prompt-form">
-                    <div class="mb-4">
-                        <label for="email-input" class="sr-only">Email Address</label>
-                        <input type="email" id="email-input" placeholder="you@example.com" required class="input-field w-full px-4 py-3 rounded-lg text-lg text-center">
-                    </div>
-                    <p id="email-error-message" class="text-red-400 text-sm text-center mb-4 h-5"></p>
-                    <button type="submit" id="email-submit-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">
-                        Continue
+    <main class="container mx-auto px-4 sm:px-6 py-8 flex-grow">
+        <div id="loading" class="text-center py-10">
+            <div class="loader"></div> Loading dashboard...
+        </div>
+
+        <div id="emailPrompt" class="hidden glass-card p-6 max-w-lg mx-auto text-center mb-6">
+            <h2 class="text-xl font-bold mb-3 text-white">Please provide your email</h2>
+            <p class="text-slate-400 mb-4 text-sm">We need your email for important notifications and support.</p>
+            <form id="emailForm" class="flex flex-col sm:flex-row gap-3">
+                <input type="email" id="emailInput" placeholder="Enter your email" required class="input-glass flex-grow">
+                <button type="submit" class="btn-base btn-primary">Save Email</button>
+            </form>
+            <p id="emailError" class="text-red-400 mt-2 text-sm"></p>
+        </div>
+
+        <div id="dashboardContent" class="hidden">
+            <div class="flex flex-col md:flex-row gap-6 lg:gap-8">
+                <!-- Left Sidebar: Deployments List -->
+                <aside class="w-full md:w-1/4 lg:w-1/5 flex-shrink-0">
+                    <h2 class="text-lg font-semibold mb-4 text-white">Your Projects</h2>
+                    <button id="addProjectBtn" class="btn-base btn-primary w-full mb-4 text-sm">
+                        <i class="fas fa-plus"></i> Add New Project
                     </button>
-                </form>
-            </div>
-        </div>
-        
-        <!-- MODIFIED: Subscription modal HTML updated slightly to accommodate a 3-column layout -->
-       <div id="subscription-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-5xl w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="subscription-modal-content">
-                <h2 class="text-3xl font-bold mb-4 text-center text-white">Choose Your Plan</h2>
-                <p class="text-slate-300 mb-8 text-center">Select a plan that fits your needs.</p>
-                <div id="plans-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-8">
-                    <!-- Plan cards will be dynamically inserted here -->
-                </div>
-                <div class="text-center">
-                    <button id="subscription-cancel-btn" class="text-slate-400 hover:text-white transition-colors">Maybe later</button>
-                </div>
-            </div>
-        </div>
-
-        
-        <div id="plan-details-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" id="plan-details-overlay"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="plan-details-modal-content">
-                <h2 id="plan-modal-title" class="text-3xl font-bold mb-4 text-center text-white"></h2>
-                <p class="text-slate-300 mb-8 text-center">Here are the features included in your current plan.</p>
-                <ul id="plan-modal-features" class="space-y-4 mb-8 text-slate-300"></ul>
-                <div class="flex flex-col items-center space-y-4"><button id="plan-details-close-btn" class="text-slate-400 hover:text-white transition-colors">Close</button></div>
-            </div>
-        </div>
-
-        <div id="create-project-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="create-project-modal-content">
-                <h2 class="text-3xl font-bold mb-3 text-center text-white">Create New Project</h2>
-                <p class="text-slate-300 mb-6 text-center">Choose how you want to create your new project.</p>
-                <div class="space-y-4">
-                    <button id="connect-github-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg flex items-center justify-center space-x-2">
-                        <i class="fab fa-github"></i>
-                        <span>Connect GitHub</span>
-                    </button>
-                    <button id="upload-manual-btn" class="btn-secondary text-white w-full py-3 rounded-lg font-semibold text-lg flex items-center justify-center space-x-2">
-                        <i class="fas fa-upload"></i>
-                        <span>Upload Manually</span>
-                    </button>
-                </div>
-                <div class="text-center mt-6">
-                    <button id="create-project-cancel-btn" class="text-slate-400 hover:text-white transition-colors">Cancel</button>
-                </div>
-            </div>
-        </div>
-
-        <div id="manual-upload-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="manual-upload-modal-content">
-                <h2 class="text-3xl font-bold mb-3 text-center text-white">Upload Project</h2>
-                <p class="text-slate-300 mb-6 text-center">Enter a project name and upload a .zip file of your project's source code.</p>
-                <form id="manual-upload-form">
-                    <div class="mb-4">
-                        <label for="project-name-input" class="block text-sm font-medium text-slate-300 mb-2">Project Name</label>
-                        <input type="text" id="project-name-input" placeholder="my-awesome-app" required class="input-field w-full px-4 py-3 rounded-lg">
+                    <div id="deploymentsList" class="space-y-2">
+                        <!-- Deployment items will be loaded here -->
+                        <p class="text-slate-500 text-sm">Loading projects...</p>
                     </div>
-                    <div class="mb-6">
-                        <label for="zip-file-input" class="block text-sm font-medium text-slate-300 mb-2">Project .zip File</label>
-                        <input type="file" id="zip-file-input" accept=".zip" required class="input-field w-full file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100">
-                    </div>
-                    <p id="upload-error-message" class="text-red-400 text-sm text-center mb-4 h-5"></p>
-                    <div class="flex items-center space-x-4">
-                        <button type="button" id="manual-upload-cancel-btn" class="btn-secondary text-white w-full py-3 rounded-lg font-semibold">Cancel</button>
-                        <button type="submit" id="manual-upload-submit-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">
-                            Upload & Continue
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
+                </aside>
 
-        <div id="loading-indicator" class="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0A0A]">
-            <div class="flex flex-col items-center">
-                <div class="animate-spin rounded-full h-16 w-16 border-4 border-violet-500 border-t-transparent mb-4"></div>
-                <p class="text-slate-300">Loading your deployment dashboard</p>
-            </div>
-        </div>
-
-        <div id="notification-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
-
-        <div id="app-shell" class="hidden min-h-screen flex flex-col">
-            <!-- Navigation -->
-            <nav class="bg-black/50 backdrop-blur-sm border-b border-slate-800 px-4 sm:px-6 py-3 flex justify-between items-center sticky top-0 z-40">
-                <div class="flex items-center space-x-2 sm:space-x-6">
-                    <a href="/dashboard" id="nav-brand" class="text-2xl font-bold text-white flex items-center">
-                        <span>Zeeploy</span>
-                    </a>
-                </div>
-                <div class="flex items-center space-x-2 sm:space-x-4">
-                    <button id="upgrade-btn" class="hidden btn-primary text-white px-3 py-2 text-sm sm:px-4 rounded-lg font-semibold items-center space-x-2"><i class="fas fa-rocket"></i><span class="hidden sm:inline">Upgrade Plan</span></button>
-                    <div id="user-plan-badge" class="text-xs font-bold uppercase px-3 py-1 rounded-full border cursor-pointer transition-all hover:scale-105"></div>
-                    <div id="user-info" class="flex items-center space-x-2 text-slate-300 hover:text-white cursor-pointer transition-colors">
-                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-pink-500 flex items-center justify-center text-white font-semibold text-sm"></div>
-                        <span class="hidden md:inline font-medium"></span>
+                <!-- Right Content Area: Selected Deployment Details -->
+                <section class="w-full md:w-3/4 lg:w-4/5">
+                    <div id="projectSelectionPrompt" class="glass-card p-8 text-center">
+                        <i class="fas fa-arrow-left text-4xl text-slate-500 mb-4"></i>
+                        <p class="text-slate-400 text-lg">Select a project from the list or add a new one to get started.</p>
                     </div>
-                    <a href="/api/logout" class="text-slate-400 hover:text-white transition-colors p-2 rounded-full hover:bg-slate-800/50"><i class="fas fa-sign-out-alt text-lg"></i></a>
-                </div>
-            </nav>
 
-            <main class="flex-1 p-4 sm:p-6 md:p-8">
-                <!-- DASHBOARD VIEW -->
-                <div id="dashboard-view" class="max-w-7xl mx-auto hidden">
-                    <div class="mb-8 fade-in-up">
-                        <h1 class="text-3xl md:text-4xl font-bold text-white mb-2">Your Deployments</h1>
-                        <p class="text-slate-400">Manage and monitor all your deployed applications</p>
-                    </div>
-                    <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 fade-in-up" style="animation-delay: 0.1s">
-                        <div class="relative w-full md:w-2/3 lg:w-1/3"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="project-search-input" placeholder="Search projects..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg"></div>
-                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-                            <div class="relative"><button class="btn-secondary flex items-center justify-center space-x-2 text-slate-300 px-4 py-3 rounded-lg transition-colors w-full"><i class="fas fa-sort-amount-up text-sm opacity-70"></i><span>Created Time</span><i class="fas fa-chevron-down text-xs opacity-50"></i></button></div>
-                            <button id="new-deployment-btn" class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center justify-center space-x-2 group w-full"><i class="fas fa-plus group-hover:rotate-90 transition-transform"></i><span>New Project</span></button>
-                        </div>
-                    </div>
-                    <div id="deployments-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"></div>
-                </div>
-
-                <!-- REPO SELECTION VIEW -->
-                <div id="repo-selection-view" class="hidden max-w-4xl mx-auto">
-                    <div class="mb-8"><button id="back-to-dashboard-btn" class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Projects</span></button></div>
-                    <div class="theme-card rounded-2xl p-6 mb-6">
-                        <h2 class="text-2xl md:text-3xl font-bold mb-2 text-white">Select a Repository</h2>
-                        <p class="text-slate-400 mb-6">Choose a GitHub repository to deploy</p>
-                        <div class="relative mb-6"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="repo-search-input" placeholder="Search repositories..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg"></div>
-                        <div class="theme-card rounded-lg overflow-hidden"><ul id="repos-list" class="divide-y divide-slate-800/50 max-h-[60vh] overflow-y-auto"></ul></div>
-                    </div>
-                </div>
-
-                <!-- DETAILS VIEW -->
-                <div id="details-view" class="hidden max-w-7xl mx-auto">
-                    <div class="mb-6"><button id="back-to-dashboard-btn-2" class="flex items-center space-x-2 text-slate-300 hover:text-white transition-colors group"><i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i><span>Back to Projects</span></button></div>
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                        <div class="lg:col-span-4 space-y-6">
-                            <div id="service-card-container" class="theme-card rounded-2xl p-5 service-card"></div>
-                            <div id="live-url-container" class="theme-card rounded-2xl p-5 hidden space-y-4"></div>
-                            <div class="theme-card rounded-2xl p-5"><h3 class="font-semibold text-lg mb-3 flex items-center space-x-2"><i class="fas fa-tachometer-alt text-sm text-cyan-400"></i><span>Quick Actions</span></h3><div class="space-y-2"><button id="redeploy-quick-btn" class="w-full text-left px-3 py-2 rounded-lg bg-slate-800/50 hover:bg-slate-800/70 transition-colors text-slate-300 hover:text-white flex items-center space-x-2 group"><i class="fas fa-code-branch text-xs opacity-70 group-hover:rotate-180 transition-transform"></i><span>Redeploy</span></button></div></div>
-                        </div>
-                        <div class="lg:col-span-8 space-y-6">
-                            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                                <div><h2 id="details-repo-name" class="text-2xl md:text-3xl font-bold text-white"></h2><div id="deploy-status-indicator" class="flex items-center text-sm mt-1"></div></div>
-                                <button id="deploy-redeploy-btn" class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center space-x-2 group"></button>
-                            </div>
-                            <div class="theme-card rounded-xl p-1"><div class="tabs flex overflow-x-auto"><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="domain-tab"><i class="fas fa-globe mr-2"></i>Domain</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
-                            <div id="deploy-logs-tab" class="tab-content">
-                                <div class="terminal-effect rounded-lg overflow-hidden">
-                                    <div class="terminal-header flex justify-between items-center p-3">
-                                        <div class="flex items-center gap-2">
-                                            <div class="flex gap-1.5">
-                                                <div class="terminal-dot bg-red-500"></div>
-                                                <div class="terminal-dot bg-yellow-500"></div>
-                                                <div class="terminal-dot bg-green-500"></div>
-                                            </div>
-                                            <span class="text-sm text-slate-300">Deployment Logs</span>
+                    <div id="deploymentDetails" class="hidden">
+                        <div class="glass-card mb-6">
+                            <div class="p-4 sm:p-6 border-b border-slate-700 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                                <div>
+                                    <h1 id="detailsRepoName" class="text-2xl font-bold text-white mb-1"></h1>
+                                    <div class="flex items-center text-sm text-slate-400 gap-4 flex-wrap">
+                                        <div id="detailsStatus" class="flex items-center">
+                                            <span class="status-dot"></span><span class="status-text"></span>
                                         </div>
-                                        <button id="clear-logs-btn" class="text-slate-400 hover:text-white p-1" title="Clear logs">
-                                            <i class="fas fa-trash-alt text-xs"></i>
+                                        <a id="detailsSubdomainUrl" href="#" target="_blank" class="hover:text-violet-400 break-all">
+                                            <i class="fas fa-link mr-1"></i> <span class="url-text"></span>
+                                        </a>
+                                         <span id="detailsCustomDomainInfo" class="hidden items-center">
+                                             <i class="fas fa-globe mr-1"></i> <a id="detailsCustomDomainUrl" href="#" target="_blank" class="hover:text-violet-400 break-all"></a>
+                                         </span>
+                                    </div>
+                                </div>
+                                <div class="flex gap-2 flex-shrink-0">
+                                    <button id="redeployBtn" class="btn-base btn-primary btn-sm">
+                                        <i class="fas fa-sync-alt"></i> Redeploy
+                                    </button>
+                                     <button id="deleteBtn" class="btn-base btn-danger btn-sm">
+                                         <i class="fas fa-trash-alt"></i> Delete
+                                     </button>
+                                </div>
+                            </div>
+                            <!-- Tabs Navigation -->
+                            <div class="px-4 sm:px-6 pt-4 flex flex-wrap gap-x-4 gap-y-2 border-b border-slate-700">
+                                <button class="tab-button active" data-tab="logsTab"><i class="fas fa-scroll mr-1"></i> Deploy Logs</button>
+                                <button class="tab-button" data-tab="buildSettingsTab"><i class="fas fa-wrench mr-1"></i> Build Settings</button>
+                                <button class="tab-button" data-tab="domainTab"><i class="fas fa-globe mr-1"></i> Domain</button>
+                                <button class="tab-button" data-tab="variablesTab"><i class="fas fa-code mr-1"></i> Variables</button>
+                                <button class="tab-button" data-tab="settingsTab"><i class="fas fa-cog mr-1"></i> Settings</button>
+                            </div>
+                            <!-- Tabs Content -->
+                            <div class="p-4 sm:p-6">
+                                <!-- Logs Tab -->
+                                <div id="logsTab" class="tab-content active">
+                                    <div class="flex justify-between items-center mb-3">
+                                        <h3 class="text-lg font-semibold text-white">Real-time Logs</h3>
+                                        <button id="clearLogsBtn" class="text-xs text-slate-400 hover:text-white"><i class="fas fa-eraser mr-1"></i> Clear Logs</button>
+                                    </div>
+                                    <div id="logsContainer" class="bg-black/30 p-4 rounded-md font-mono text-xs overflow-y-auto" style="max-height: 400px; min-height: 100px;">
+                                        Waiting for logs...
+                                    </div>
+                                </div>
+
+                                <!-- Build Settings Tab -->
+                                <div id="buildSettingsTab" class="tab-content">
+                                    <h3 class="text-lg font-semibold text-white mb-4">Build & Start Commands</h3>
+                                    <form id="buildSettingsForm" class="space-y-4">
+                                        <div>
+                                            <label for="buildCommand" class="block text-sm font-medium text-slate-300 mb-1">Build Command (optional)</label>
+                                            <input type="text" id="buildCommand" name="buildCommand" placeholder="e.g., npm run build" class="input-glass w-full text-sm">
+                                            <p class="text-xs text-slate-500 mt-1">Leave blank to use defaults (e.g., 'npm install').</p>
+                                        </div>
+                                        <div>
+                                            <label for="startCommand" class="block text-sm font-medium text-slate-300 mb-1">Start Command (optional)</label>
+                                            <input type="text" id="startCommand" name="startCommand" placeholder="e.g., npm start" class="input-glass w-full text-sm">
+                                            <p class="text-xs text-slate-500 mt-1">Leave blank to use defaults (e.g., 'npm start').</p>
+                                        </div>
+                                        <button type="submit" class="btn-base btn-primary">
+                                            <i class="fas fa-save"></i> Save & Redeploy
                                         </button>
-                                    </div>
-                                    <div class="relative h-[60vh]">
-                                        <div id="logs-body" class="absolute inset-0 overflow-y-auto font-mono text-sm p-4 pb-10"></div>
-                                    </div>
+                                         <p id="buildSettingsMessage" class="text-sm mt-2"></p>
+                                    </form>
                                 </div>
-                            </div>
-                            <div id="build-settings-tab" class="tab-content hidden">
-                                <a id="github-install-btn" href="https://github.com/apps/zeeploy-xyz/installations/new" target="_blank" class="flex items-center justify-center w-full space-x-3 bg-slate-800/50 hover:bg-slate-800/70 text-white py-3 px-6 rounded-xl text-md font-semibold transition-all border border-slate-700 hover:border-violet-500/30 hover:shadow-lg hover:shadow-violet-500/20 mb-6">
-                                    <i class="fab fa-github text-xl"></i>
-                                    <span>Install the app for auto deploy on commits</span>
-                                </a>
-                                <div class="theme-card rounded-2xl p-6">
-                                    <h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-cogs text-cyan-400"></i><span>Build & Run Settings</span></h3>
-                                    <div class="space-y-6">
-                                        <div class="form-group">
-                                            <label for="build-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-terminal text-xs opacity-70"></i><span>Build Command</span></label>
-                                            <input type="text" id="build-command-input" placeholder="e.g., npm install && npm run build" class="input-field w-full px-4 py-3 rounded-lg">
-                                            <p class="mt-1 text-xs text-slate-500">Leave empty if no build step is needed</p>
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="start-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-play text-xs opacity-70"></i><span>Start Command</span></label>
-                                            <input type="text" id="start-command-input" placeholder="e.g., npm start or node dist/index.js" class="input-field w-full px-4 py-3 rounded-lg">
-                                            <p class="mt-1 text-xs text-slate-500">Required to start your application</p>
-                                            <p class="mt-2 text-xs text-amber-400/80 bg-amber-500/10 p-2 rounded-md"><i class="fas fa-info-circle mr-1"></i><strong>Important:</strong> Your application must listen on the port provided by the <code>PORT</code> environment variable (e.g., <code>process.env.PORT</code> in Node.js).</p>
-                                        </div>
+
+                                <!-- Domain Tab -->
+                                <div id="domainTab" class="tab-content">
+                                    <h3 class="text-lg font-semibold text-white mb-4">Manage Domain</h3>
+                                    <div class="mb-6 p-4 bg-slate-800/50 rounded-md border border-slate-700">
+                                        <p class="text-sm text-slate-400 mb-1">Default Subdomain:</p>
+                                        <a id="defaultDomainLink" href="#" target="_blank" class="text-violet-400 hover:text-violet-300 break-all font-medium"></a>
                                     </div>
-                                    <div class="mt-6 flex justify-end">
-                                        <button id="save-build-settings-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save & Redeploy</button>
-                                    </div>
-                                </div>
-                            </div>
-                            <div id="domain-tab" class="tab-content hidden">
-                                <div class="theme-card rounded-2xl p-6">
-                                    <h3 class="text-xl font-semibold mb-4 flex items-center space-x-2"><i class="fas fa-globe text-cyan-400"></i><span>Custom Domain</span></h3>
-                                    <div class="space-y-6">
-                                        <div class="form-group">
-                                            <label for="custom-domain-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-globe text-xs opacity-70"></i><span>Domain Name</span></label>
-                                            <div class="flex items-center space-x-2">
-                                                <input type="text" id="custom-domain-input" placeholder="e.g., app.yourdomain.com" class="input-field w-full px-4 py-3 rounded-lg">
-                                                <div id="domain-status-indicator" class="flex-shrink-0"></div>
-                                            </div>
-                                            <p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to <strong id="cname-target-text">www.zeeploy.xyz</strong>.</p>
-                                        </div>
-                                        <div class="mt-6 p-4 rounded-lg bg-slate-900/50 border border-slate-800/50">
-                                            <h4 class="font-semibold text-slate-300 mb-2">How to Connect Your Domain</h4>
-                                            <p class="text-sm text-slate-400 mb-4">
-                                             In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new 
-                                                 <strong>CNAME</strong> record with the name <strong>www</strong> pointing to your preview URL <strong id="instructional-preview-url" class="text-cyan-400 break-all"></strong>.
+                                    <form id="domainForm" class="space-y-4">
+                                        <div>
+                                            <label for="customDomain" class="block text-sm font-medium text-slate-300 mb-1">Custom Domain (requires paid plan)</label>
+                                            <input type="text" id="customDomain" name="customDomain" placeholder="e.g., www.yourdomain.com" class="input-glass w-full text-sm disabled:opacity-50" disabled>
+                                            <p class="text-xs text-slate-500 mt-1">
+                                                Add a CNAME record pointing to <strong id="cnameTarget" class="text-violet-400">your-subdomain.zeeploy.xyz</strong>
                                             </p>
-                                            <img src="https://i.postimg.cc/B6zfKSQV/Screenshot-2025-08-23-162837.png" 
-                                                 alt="CNAME record example" 
-                                                 class="rounded-md border border-slate-700 w-full">
                                         </div>
-                                    </div>
-                                    <div class="mt-6 flex justify-end">
-                                        <button id="save-domain-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save & Redeploy</button>
+                                        <button type="submit" id="saveDomainBtn" class="btn-base btn-primary disabled:opacity-50" disabled>
+                                            <i class="fas fa-save"></i> Save Domain
+                                        </button>
+                                         <button type="button" id="removeDomainBtn" class="btn-base btn-danger disabled:opacity-50" disabled>
+                                             <i class="fas fa-times"></i> Remove Domain
+                                         </button>
+                                         <p id="domainMessage" class="text-sm mt-2"></p>
+                                    </form>
+                                    <div id="paidPlanDomainNote" class="mt-4 p-3 bg-yellow-900/30 border border-yellow-700 rounded-md text-yellow-300 text-sm hidden">
+                                        <i class="fas fa-exclamation-triangle mr-1"></i> Custom domains are available on paid plans only. Please upgrade your plan.
                                     </div>
                                 </div>
+
+                                <!-- Variables Tab -->
+                                <div id="variablesTab" class="tab-content">
+                                    <h3 class="text-lg font-semibold text-white mb-4">Environment Variables</h3>
+                                    <div id="variablesList" class="space-y-2 mb-4">
+                                        <!-- Variables will be loaded here -->
+                                        <p class="text-slate-500 text-sm">No variables added yet.</p>
+                                    </div>
+                                    <form id="variableForm" class="flex flex-col sm:flex-row gap-3 items-end">
+                                        <div class="flex-grow w-full">
+                                            <label for="varKey" class="block text-xs font-medium text-slate-400 mb-1">Key</label>
+                                            <input type="text" id="varKey" placeholder="VARIABLE_NAME" required class="input-glass w-full text-sm">
+                                        </div>
+                                        <div class="flex-grow w-full">
+                                            <label for="varValue" class="block text-xs font-medium text-slate-400 mb-1">Value</label>
+                                            <input type="password" id="varValue" placeholder="Secret Value" required class="input-glass w-full text-sm">
+                                        </div>
+                                        <button type="submit" class="btn-base btn-secondary whitespace-nowrap w-full sm:w-auto">
+                                            <i class="fas fa-plus"></i> Add
+                                        </button>
+                                    </form>
+                                     <p id="variableMessage" class="text-sm mt-2"></p>
+                                      <p class="text-xs text-slate-500 mt-3">Changes require redeployment to take effect.</p>
+                                </div>
+
+                                <!-- Settings Tab -->
+                                <div id="settingsTab" class="tab-content">
+                                    <h3 class="text-lg font-semibold text-white mb-4">Project Settings</h3>
+                                    <div class="space-y-4">
+                                        <div>
+                                            <h4 class="text-md font-semibold text-slate-300 mb-2">Danger Zone</h4>
+                                            <div class="p-4 bg-red-900/30 border border-red-700 rounded-md">
+                                                <p class="text-red-300 text-sm mb-3">Deleting your project is irreversible. It will stop the deployment, remove all associated data, logs, and settings.</p>
+                                                <button id="deleteProjectBtnSettings" class="btn-base btn-danger">
+                                                    <i class="fas fa-trash-alt"></i> Delete This Project
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
                             </div>
-                            <div id="vars-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div><form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3"><div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-2"><button type="submit" class="btn-secondary text-white w-full px-4 py-3 rounded-lg font-semibold"><i class="fas fa-plus mr-1"></i> Add</button></div></form></div></div>
-                            <div id="settings-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2 text-red-400"><i class="fas fa-exclamation-triangle"></i><span>Danger Zone</span></h3><div class="space-y-6"><div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><h4 class="font-semibold text-slate-300">Delete Project</h4><p class="text-sm text-slate-500 mt-1">This will permanently delete the project and all data. This action cannot be undone.</p></div><button id="delete-btn" class="bg-gradient-to-r from-red-600 to-pink-600 text-white px-4 py-2 rounded-lg font-semibold whitespace-nowrap hover:opacity-90 transition-opacity"><i class="fas fa-trash-alt mr-1"></i> Delete Project</button></div></div></div></div></div>
                         </div>
                     </div>
-                </div>
-            </main>
+                </section>
+            </div>
         </div>
-    </div>
 
-    <!-- New Floating Action Button Menu -->
-    <div id="fab-menu-container" class="hidden fixed bottom-6 right-8 z-40">
-        <div class="fab-options absolute bottom-full right-0 mb-4 flex flex-col items-end space-y-4 opacity-0 transform translate-y-2 transition-all duration-300 pointer-events-none">
-            <!-- Docs Link -->
-            <a href="docs" class="fab-option" title="Docs">
-                <span class="font-semibold mr-3">Docs</span>
-                <div class="icon-bg bg-gradient-to-r from-purple-500 to-indigo-500">
-                    <i class="fas fa-file-alt"></i>
+        <!-- Add Project Modal -->
+        <div id="addProjectModal" class="modal">
+            <div class="modal-content glass-card !m-8 sm:!m-auto">
+                <h2 class="text-xl font-bold mb-4 text-white">Add New Project</h2>
+                 <div class="flex border-b border-slate-700 mb-4">
+                     <button id="tabGithub" class="tab-button active flex-1" onclick="switchTab('github')">From GitHub</button>
+                     <button id="tabManual" class="tab-button flex-1" onclick="switchTab('manual')">Manual Upload</button>
+                 </div>
+
+                <!-- GitHub Tab -->
+                <div id="githubContent" class="tab-content active">
+                    <p class="text-slate-400 text-sm mb-4">Select a repository to deploy:</p>
+                    <div class="relative mb-3">
+                         <input type="text" id="repoSearch" placeholder="Search repositories..." class="input-glass w-full !pl-8 text-sm">
+                         <i class="fas fa-search absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"></i>
+                    </div>
+                    <div id="repoListContainer" class="max-h-60 overflow-y-auto border border-slate-700 rounded-md p-2 text-left space-y-1 bg-black/20">
+                        <p id="repoLoading" class="text-slate-500 text-center p-4">
+                           <span class="loader !w-4 !h-4 !border-2"></span> Loading repositories...
+                        </p>
+                         <div id="repoList"></div>
+                    </div>
+                    <p id="repoError" class="text-red-400 mt-2 text-sm"></p>
+                    <div class="modal-buttons">
+                        <button onclick="closeModal('addProjectModal')" class="btn-base btn-secondary">Cancel</button>
+                    </div>
                 </div>
-            </a>
-            <!-- Support Link -->
-            <a href="support" class="fab-option" title="Support">
-                 <span class="font-semibold mr-3">Support</span>
-                <div class="icon-bg bg-gradient-to-r from-cyan-500 to-blue-500">
-                    <i class="fas fa-headset"></i>
+
+                <!-- Manual Upload Tab -->
+                 <div id="manualContent" class="tab-content">
+                    <form id="manualUploadForm">
+                        <p class="text-slate-400 text-sm mb-4">Upload your project as a .zip file.</p>
+                         <input type="text" id="manualProjectName" placeholder="Project Name (e.g., my-cool-app)" required class="input-glass w-full mb-3 text-sm">
+                        <input type="file" id="projectZip" name="projectZip" accept=".zip" required class="block w-full text-sm text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-violet-500/10 file:text-violet-300 hover:file:bg-violet-500/20 mb-4 cursor-pointer">
+                        <div class="modal-buttons">
+                           <button type="button" onclick="closeModal('addProjectModal')" class="btn-base btn-secondary">Cancel</button>
+                           <button type="submit" id="uploadManualBtn" class="btn-base btn-primary">
+                               <span id="uploadSpinner" class="hidden loader !w-4 !h-4 !border-2"></span>
+                               Upload & Create
+                           </button>
+                       </div>
+                       <p id="manualUploadError" class="text-red-400 mt-3 text-sm"></p>
+                    </form>
                 </div>
-            </a>
+            </div>
         </div>
-        <button id="fab-main-btn" class="bg-gradient-to-r from-pink-500 to-orange-500 text-white w-14 h-14 rounded-full flex items-center justify-center shadow-lg transform hover:scale-110 transition-transform focus:outline-none">
-            <svg class="w-6 h-6 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path>
-            </svg>
-        </button>
-    </div>
 
-    <!-- Core libraries that are always needed -->
-    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/lib/ansi_to_html.js"></script>
-    
+         <!-- Delete Confirmation Modal -->
+        <div id="deleteConfirmModal" class="modal">
+            <div class="modal-content glass-card">
+                <h2 class="text-xl font-bold mb-4 text-white">Confirm Deletion</h2>
+                <p class="text-slate-300 mb-6">Are you sure you want to delete the project "<strong id="deleteConfirmRepoName"></strong>"? This action cannot be undone.</p>
+                <div class="modal-buttons">
+                    <button id="cancelDeleteBtn" class="btn-base btn-secondary">Cancel</button>
+                    <button id="confirmDeleteBtn" class="btn-base btn-danger">
+                        <span id="deleteSpinner" class="hidden loader !w-4 !h-4 !border-2"></span>
+                        Delete Project
+                    </button>
+                </div>
+                 <p id="deleteError" class="text-red-400 mt-3 text-sm"></p>
+            </div>
+        </div>
+
+    </main>
+
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-
-            // --- MAIN APPLICATION LOGIC ---
-            const ansiConverter = typeof AnsiToHtml !== 'undefined' ? new AnsiToHtml({
-                fg: '#E2E8F0',
-                bg: '#01050f'
-            }) : null;
-            const BASE_DOMAIN = 'zeeploy.xyz';
-            const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
-
-            // MODIFIED: Updated support text for consistency. Bandwidth info remains for internal calculations.
-            const PLANS = {
-                free: { name: 'Free', price: 0, apps: 1, ram: '256MB', cpu: '0.1 vCPU', storage: '500MB', bandwidth: '5GB/month', bandwidthGB: 5, support: 'Community' },
-                hobby: { name: 'Hobby', price: 3, apps: 4, ram: '2GB', cpu: '1 vCPU', storage: '5GB', bandwidth: '70GB/month', bandwidthGB: 70, support: 'Email' },
-                production: { name: 'Production', price: 10, apps: 10, ram: '5GB', cpu: '2 vCPU', storage: '15GB', bandwidth: 'Unlimited', bandwidthGB: Infinity, support: 'Priority' }
-            };
-
-            const views = {
-                app: document.getElementById('app-shell'),
-                dashboard: document.getElementById('dashboard-view'),
-                repoSelection: document.getElementById('repo-selection-view'),
-                details: document.getElementById('details-view')
-            };
-            const loadingIndicator = document.getElementById('loading-indicator');
-            const confirmationModal = document.getElementById('confirmation-modal');
-            const subscriptionModal = document.getElementById('subscription-modal');
-            const emailPromptModal = document.getElementById('email-prompt-modal');
-            const planDetailsModal = document.getElementById('plan-details-modal');
-            const createProjectModal = document.getElementById('create-project-modal');
-            const manualUploadModal = document.getElementById('manual-upload-modal');
-            let confirmCallback = null,
-                currentUser = null,
-                currentRepo = null,
-                allUserRepos = [],
-                allDeployments = [],
-                socket = null;
-
-            let currentView = 'dashboard';
-
-            // NEW: Helper function to format bytes into KB, MB, GB
-            const formatBytes = (bytes, decimals = 2) => {
-                if (bytes === 0) return '0 Bytes';
-                const k = 1024;
-                const dm = decimals < 0 ? 0 : decimals;
-                const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
-                const i = Math.floor(Math.log(bytes) / Math.log(k));
-                return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
-            }
-
-            const showNotification = (message, type = 'info', duration = 4000) => {
-                const container = document.getElementById('notification-container');
-                if (!container) return;
-                const notification = document.createElement('div');
-                notification.className = `notification ${type}`;
-                const icons = {
-                    success: 'fa-check-circle',
-                    error: 'fa-exclamation-triangle',
-                    warning: 'fa-exclamation-circle',
-                    info: 'fa-info-circle'
-                };
-                notification.innerHTML = `<i class="fas ${icons[type]}"></i><span>${message}</span>`;
-                container.appendChild(notification);
-                
-                requestAnimationFrame(() => {
-                    notification.classList.add('show');
-                });
-
-                setTimeout(() => {
-                    notification.classList.remove('show');
-                    notification.addEventListener('transitionend', () => notification.remove(), { once: true });
-                }, duration);
-            };
-
-            const apiFetch = async (url, options = {}) => {
-                try {
-                    const res = await fetch(url, options);
-                    if (res.status === 401) {
-                        window.location.href = '/';
-                        throw new Error('Unauthorized');
-                    }
-                    if (res.ok) {
-                        const contentType = res.headers.get("content-type");
-                        if (contentType && contentType.indexOf("application/json") !== -1) {
-                            return res.json();
-                        }
-                        return res.text();
-                    } else {
-                        console.error(`API Error: ${res.status} on ${url}`);
-                        let errorData;
-                        try {
-                            errorData = await res.json();
-                        } catch (e) {
-                           errorData = { error: `HTTP error! Status: ${res.status}` };
-                        }
-                        throw new Error(errorData.error || `HTTP error! Status: ${res.status}`);
-                    }
-                } catch (error) {
-                    console.error(`API Fetch Error on ${url}:`, error);
-                    throw error;
-                }
-            };
-
-            const api = {
-                getUser: () => apiFetch('/api/user'),
-                saveEmail: (email) => apiFetch('/api/user/email', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email })
-                }),
-                getDeployments: () => apiFetch('/api/deployments'),
-                getRepos: () => apiFetch('/api/repos'),
-                getLogs: (repoName) => apiFetch(`/api/logs/${repoName}`),
-                getVars: (repoName) => apiFetch(`/api/vars/${repoName}`),
-                // START FIX: Pass repoUrl to api.addVar
-                addVar: (repoName, key, value, repoUrl) => apiFetch(`/api/vars/${repoName}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ key, value, repoUrl }) // Add repoUrl to the body
-                }),
-                // END FIX
-                deleteDeployment: (repoName) => apiFetch(`/api/deployments/${repoName}`, { method: 'DELETE' }),
-                createInvoice: (plan) => apiFetch('/api/create-invoice', { 
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ plan })
-                }),
-                checkDomainStatus: (domain) => apiFetch(`/api/check-domain-status/${domain}`),
-                updateDomain: (repoName, customDomain) => apiFetch(`/api/deployments/${repoName}/domain`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ customDomain })
-                }),
-                startDeployment: (data) => apiFetch('/api/deploy', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(data)
-                })
-            };
-
-            // --- BATCHED LOG RENDERING ---
-            let logQueue = [];
-            let isProcessingLogs = false;
-            const MAX_LOGS = 1000;
-
-            function processLogQueue() {
-                if (logQueue.length === 0) {
-                    isProcessingLogs = false;
-                    return;
-                }
-                isProcessingLogs = true;
-
-                const logsBody = document.getElementById('logs-body');
-                if (!logsBody) {
-                    isProcessingLogs = false;
-                    return;
-                }
-
-                const isScrolledToBottom = logsBody.scrollHeight - logsBody.clientHeight <= logsBody.scrollTop + 5; // Give a 5px buffer
-
-                const fragment = document.createDocumentFragment();
-                const logsToProcess = logQueue.splice(0, logQueue.length); // Process all pending logs in the current batch
-
-                logsToProcess.forEach(log => {
-                    const row = document.createElement('div');
-                    let type = log.type;
-                    const formattedMessage = ansiConverter ? ansiConverter.toHtml(log.message) : log.message;
-
-                    // Auto-detect type if it's generic 'info'
-                    if (type === 'info') {
-                        if (log.message.includes('Redeploy triggered')) type = 'redeploy';
-                        else if (log.message.includes('ERR') || log.message.includes('Error') || log.message.includes('error') || log.message.includes('FAIL') || log.message.includes('failed')) type = 'error';
-                        else if (log.message.includes('WARN') || log.message.includes('Warning') || log.message.includes('warning')) type = 'warning';
-                        else if (log.message.includes('SUCCESS') || log.message.includes('Success') || log.message.includes('✅') || log.message.includes('🚀') || log.message.includes('complete')) type = 'success';
-                        else if (log.message.includes('---') && log.message.includes('DEPLOYMENT')) type = 'deployment';
-                    }
-                    
-                    row.className = `log-line ${type}`;
-                    row.innerHTML = `
-                        <div class="flex items-start space-x-2">
-                            <span class="text-xs text-slate-500 flex-shrink-0 font-mono">[${log.timeStr}]</span>
-                            <div class="break-all flex-1 whitespace-pre-wrap">${formattedMessage}</div>
-                        </div>
-                    `;
-                    fragment.appendChild(row);
-                });
-
-                logsBody.appendChild(fragment);
-
-                // Trim old logs after adding the new ones
-                while (logsBody.children.length > MAX_LOGS) {
-                    logsBody.removeChild(logsBody.firstChild);
-                }
-                
-                if (isScrolledToBottom) {
-                    logsBody.scrollTop = logsBody.scrollHeight;
-                }
-
-                // Schedule the next frame
-                requestAnimationFrame(processLogQueue);
-            }
-
-            const addLogRow = (message, type = 'info', timestamp = null) => {
-                const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
-                logQueue.push({ message, type, timeStr });
-                
-                // If a processing loop isn't already running, start one.
-                if (!isProcessingLogs) {
-                    requestAnimationFrame(processLogQueue);
-                }
-            };
-
-            const renderLogs = async () => {
-                const logsBody = document.getElementById('logs-body');
-                if (!logsBody) return;
-                logsBody.innerHTML = '';
-                addLogRow('📋 Loading previous logs...', 'info');
-                try {
-                    const data = await api.getLogs(currentRepo.repoName);
-                    logsBody.innerHTML = ''; // Clear "loading" message
-                    if (data.logs && data.logs.trim()) {
-                        data.logs.split('\n').forEach(line => {
-                            if (line.trim()) {
-                                const timestampMatch = line.match(/^\[([^\]]+)\]/);
-                                let logMessage = line;
-                                let logTime = null;
-                                if (timestampMatch) {
-                                    logTime = new Date(timestampMatch[1]);
-                                    logMessage = line.substring(timestampMatch[0].length).trim();
-                                }
-                                addLogRow(logMessage, 'info', logTime);
-                            }
-                        });
-                    } else {
-                        addLogRow('📝 No previous logs found.', 'info');
-                    }
-                } catch (e) {
-                    console.error('Error loading logs:', e);
-                    addLogRow('❌ Could not load previous logs.', 'error');
-                }
-            };
-            
-            // --- SOCKET.IO CONNECTION FIX ---
-            const connectToLogStream = () => {
-                if (socket) {
-                    socket.disconnect();
-                }
-
-                if (!currentRepo || !currentRepo.repoName) {
-                    addLogRow('⚠️ No repository selected for log streaming.', 'warning');
-                    return;
-                }
-
-                // This is the crucial fix: ensure all connections from the dashboard
-                // use the dedicated path for platform communications.
-                socket = io({
-                    path: "/platform-socket/",
-                    reconnectionAttempts: 5,
-                    reconnectionDelay: 2000,
-                });
-
-                socket.on('connect', () => {
-                    console.log('Connected to log server.');
-                    updateConnectionStatus('connected', 'Live');
-                    socket.emit('join-room', currentRepo.repoName);
-                });
-
-                socket.on('room-joined', (data) => {
-                    addLogRow(`📡 Joined deployment room for ${data.repoName}`, 'info');
-                });
-
-                socket.on('deployment-status', (data) => {
-                    addLogRow(`📊 Current deployment status: ${data.status}`, 'info');
-                    updateStatusUI(data.status);
-                });
-
-                socket.on('log', (data) => {
-                    addLogRow(data.log, 'info', data.timestamp);
-                });
-
-                socket.on('deployment-success', (data) => {
-                    showNotification('🎉 Deployment completed successfully!', 'success');
-                    addLogRow(data.log, 'success');
-                    if (data.deployment) {
-                        currentRepo = { ...currentRepo, ...data.deployment };
-                    }
-                    updateStatusUI('running');
-                });
-
-                socket.on('deployment-failed', (data) => {
-                    const errorMessage = data.error || data.log || '';
-                    if (errorMessage.includes("Start command is required")) {
-                        showNotification('Unsupported project or missing start command. Supported: Node.js, Python, Go, PHP, Static. For others, provide a start command.', 'warning', 8000);
-                        addLogRow('⚠️ ' + errorMessage, 'warning');
-                    } else {
-                        showNotification(`❌ Deployment failed: ${errorMessage}`, 'error');
-                        addLogRow(errorMessage, 'error');
-                    }
-                    updateStatusUI('failed');
-                });
-
-                socket.on('disconnect', () => {
-                    console.log('Disconnected from log server.');
-                    updateConnectionStatus('disconnected', 'Disconnected');
-                });
-                
-                socket.on('connect_error', () => {
-                    console.error('Connection to log server failed.');
-                    updateConnectionStatus('error', 'Connection Failed');
-                });
-            };
-
-            const startDeployment = async (repoUrl, repoName, buildCommand, startCommand, customDomain) => {
-                navigateTo('details');
-                _showTab('deploy-logs-tab');
-
-                const deployBtn = document.getElementById('deploy-redeploy-btn');
-                deployBtn.disabled = true;
-                deployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
-                
-                addLogRow('🚀 STARTING DEPLOYMENT', 'deployment');
-                updateStatusUI('deploying');
-
-                try {
-                    if (socket) socket.disconnect();
-
-                    // This is the second crucial fix, ensuring the socket connection
-                    // for a new deployment also uses the correct, dedicated path.
-                    socket = io({ 
-                        path: "/platform-socket/",
-                        reconnectionAttempts: 5, 
-                        reconnectionDelay: 2000 
-                    });
-
-                    await new Promise((resolve, reject) => {
-                        const timeout = setTimeout(() => reject(new Error('Socket connection timeout')), 5000);
-                        
-                        socket.on('connect', () => {
-                            clearTimeout(timeout);
-                            console.log('Connected to log server.');
-                            updateConnectionStatus('connected', 'Live');
-                            socket.emit('join-room', repoName);
-                            addLogRow('📡 Connected to deployment logs', 'info');
-                            resolve();
-                        });
-
-                        socket.on('connect_error', (error) => {
-                            clearTimeout(timeout);
-                            reject(error);
-                        });
-                    });
-
-                    socket.on('log', (data) => addLogRow(data.log, 'info', data.timestamp));
-                    socket.on('deployment-success', (data) => {
-                        showNotification('🎉 Deployment completed successfully!', 'success');
-                        addLogRow(data.log, 'success');
-                        if (data.deployment) {
-                            currentRepo = { ...currentRepo, ...data.deployment };
-                            const index = allDeployments.findIndex(d => d._id === currentRepo._id);
-                            if (index !== -1) allDeployments[index] = currentRepo;
-                            else allDeployments.push(currentRepo);
-                            updateStatusUI('running');
-                            renderLiveUrls();
-                        }
-                        deployBtn.disabled = false;
-                        deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                    });
-                    socket.on('deployment-failed', (data) => {
-                        const errorMessage = data.error || data.log || '';
-                        if (errorMessage.includes("Start command is required")) {
-                            showNotification('Unsupported project or missing start command. Supported: Node.js, Python, Go, PHP, Static. For others, provide a start command.', 'warning', 8000);
-                            addLogRow('⚠️ ' + errorMessage, 'warning');
-                        } else {
-                            showNotification(`❌ Deployment failed: ${errorMessage}`, 'error');
-                            addLogRow(errorMessage, 'error');
-                        }
-                        updateStatusUI('failed');
-                        deployBtn.disabled = false;
-                        deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                    });
-                    socket.on('disconnect', () => updateConnectionStatus('disconnected', 'Disconnected'));
-                    socket.on('connect_error', () => updateConnectionStatus('error', 'Connection Failed'));
-
-                    addLogRow('📋 Starting deployment process...', 'info');
-                    await api.startDeployment({ repoUrl, repoName, buildCommand, startCommand, customDomain });
-                    addLogRow('✅ Deployment request submitted successfully', 'success');
-                    
-                } catch (error) {
-                    console.error('Deployment error:', error);
-                    showNotification(`Error starting deployment: ${error.message}`, 'error');
-                    addLogRow(`❌ Error starting deployment: ${error.message}`, 'error');
-                    deployBtn.disabled = false;
-                    deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                    updateStatusUI('failed');
-                    if (socket) {
-                        socket.disconnect();
-                        socket = null;
-                    }
-                }
-            };
-            // --- END OF FIX ---
-            
-            const _displayView = (viewName) => {
-                if (socket) {
-                    socket.disconnect();
-                    socket = null;
-                }
-                
-                Object.keys(views).forEach(key => {
-                    if (key !== 'app' && views[key]) views[key].classList.add('hidden');
-                });
-                
-                if (views[viewName]) {
-                    views[viewName].classList.remove('hidden');
-                } else {
-                    views.dashboard.classList.remove('hidden'); // Fallback
-                }
-                
-                // Logic to show/hide floating action button
-                const fabMenu = document.getElementById('fab-menu-container');
-                if (fabMenu) {
-                    if (viewName === 'dashboard') {
-                        fabMenu.classList.remove('hidden');
-                    } else {
-                        fabMenu.classList.add('hidden');
-                        fabMenu.classList.remove('open'); // Close menu when leaving dashboard
-                    }
-                }
-
-                currentView = viewName;
-                loadingIndicator.classList.add('hidden');
-            };
-
-            const navigateTo = (viewName, replace = false) => {
-                if (currentView === viewName && !replace) return;
-                _displayView(viewName);
-                const state = { view: viewName };
-                const url = `#${viewName}`;
-                if (replace) {
-                    history.replaceState(state, '', url);
-                } else {
-                    history.pushState(state, '', url);
-                }
-            };
-
-            const renderLiveUrls = () => {
-                const liveUrlContainer = document.getElementById('live-url-container');
-                liveUrlContainer.innerHTML = '';
-                if (currentRepo.subdomain) {
-                    const previewUrl = `https://${currentRepo.subdomain}.${BASE_DOMAIN}`;
-                    liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Preview URL</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${previewUrl}" readonly class="input-field w-full px-3 py-2 rounded-lg text-sm text-slate-300"><a href="${previewUrl}" target="_blank" class="flex-shrink-0 btn-secondary text-white px-3 py-2 rounded-lg text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
-                    if (currentRepo.customDomain) {
-                        const customUrl = `https://${currentRepo.customDomain}`;
-                        liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Custom Domain</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${customUrl}" readonly class="input-field w-full px-3 py-2 rounded-lg text-sm text-slate-300"><a href="${customUrl}" target="_blank" class="flex-shrink-0 btn-secondary text-white px-3 py-2 rounded-lg text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
-                    }
-                    liveUrlContainer.classList.remove('hidden');
-                } else {
-                    liveUrlContainer.classList.add('hidden');
-                }
-            };
-
-            const showDetailsView = async (deployment) => {
-                currentRepo = deployment;
-                sessionStorage.setItem('currentRepoName', deployment.repoName);
-                navigateTo('details');
-                
-                document.getElementById('details-repo-name').textContent = currentRepo.repoName;
-                document.getElementById('build-command-input').value = currentRepo.buildCommand || '';
-                document.getElementById('start-command-input').value = currentRepo.startCommand || '';
-                document.getElementById('custom-domain-input').value = currentRepo.customDomain || '';
-                document.getElementById('deploy-redeploy-btn').innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                updateStatusUI(deployment.status);
-                document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold text-lg">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
-                
-                const cnameTarget = document.getElementById('cname-target-text');
-                const instructionalUrl = document.getElementById('instructional-preview-url');
-
-                if (currentRepo.subdomain) {
-                    const previewUrl = `${currentRepo.subdomain}.${BASE_DOMAIN}`;
-                    if (cnameTarget) cnameTarget.textContent = previewUrl;
-                    if (instructionalUrl) instructionalUrl.textContent = previewUrl;
-                } else {
-                    if (cnameTarget) cnameTarget.textContent = MAIN_APP_DOMAIN;
-                    if (instructionalUrl) instructionalUrl.textContent = `your preview URL (e.g., ${MAIN_APP_DOMAIN})`;
-                }
-
-                renderLiveUrls();
-                if (currentRepo.customDomain) checkDomainStatus(currentRepo.customDomain);
-                else document.getElementById('domain-status-indicator').innerHTML = '';
-                
-                _showTab('deploy-logs-tab');
-                await renderEnvVars();
-                await renderLogs();
-                setTimeout(connectToLogStream, 1000);
-            };
-
-            const _showTab = (tabId) => {
-                document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
-                document.querySelectorAll('.tab-button').forEach(t => t.classList.remove('active'));
-                const tabContent = document.getElementById(tabId);
-                if (tabContent) tabContent.classList.remove('hidden');
-                const tabButton = document.querySelector(`[data-tab="${tabId}"]`);
-                if (tabButton) tabButton.classList.add('active');
-            };
-
-            const showTab = (tabId) => {
-                _showTab(tabId);
-                if (tabId === 'deploy-logs-tab') {
-                    setTimeout(createConnectionStatusIndicator, 100);
-                }
-            };
-
-            const createConnectionStatusIndicator = () => {
-                const logsContainer = document.querySelector('#deploy-logs-tab .relative.h-\\[60vh\\]');
-                if (logsContainer && !document.getElementById('connection-status')) {
-                    const statusDiv = document.createElement('div');
-                    statusDiv.id = 'connection-status';
-                    statusDiv.className = 'text-xs text-center py-2 border-t border-slate-700 absolute bottom-0 left-0 right-0 bg-black/50 backdrop-blur-sm';
-                    statusDiv.innerHTML = '<span class="text-slate-500">Awaiting connection...</span>';
-                    logsContainer.appendChild(statusDiv);
-                }
-            };
-
-            const updateConnectionStatus = (status, message) => {
-                let statusDiv = document.getElementById('connection-status');
-                if (!statusDiv) {
-                    createConnectionStatusIndicator();
-                    statusDiv = document.getElementById('connection-status');
-                    if(!statusDiv) return;
-                }
-                let iconClass = 'fas fa-circle';
-                let colorClass = 'text-slate-500';
-                switch (status) {
-                    case 'connected': iconClass = 'fas fa-circle'; colorClass = 'text-green-400 animate-pulse'; break;
-                    case 'connecting': iconClass = 'fas fa-spinner fa-spin'; colorClass = 'text-yellow-400'; break;
-                    case 'disconnected': iconClass = 'fas fa-circle'; colorClass = 'text-red-400'; break;
-                    case 'error': iconClass = 'fas fa-exclamation-triangle'; colorClass = 'text-red-400'; break;
-                }
-                statusDiv.innerHTML = `<span class="${colorClass}"><i class="${iconClass} mr-1"></i>${message}</span>`;
-            };
-            
-            const animateModalIn = (modalContent) => {
-                if (!modalContent) return;
-                modalContent.parentElement.classList.remove('hidden');
-                requestAnimationFrame(() => {
-                    modalContent.classList.remove('scale-95', 'opacity-0');
-                    modalContent.classList.add('scale-100', 'opacity-100');
-                });
-            };
-            const animateModalOut = (modalContent) => {
-                if (!modalContent) return;
-                modalContent.classList.remove('scale-100', 'opacity-100');
-                modalContent.classList.add('scale-95', 'opacity-0');
-                modalContent.addEventListener('transitionend', () => {
-                    modalContent.parentElement.classList.add('hidden');
-                }, { once: true });
-            };
-
-            const showConfirmationModal = (title, message, onConfirm) => {
-                const modalContent = document.getElementById('modal-content');
-                document.getElementById('modal-title').textContent = title;
-                document.getElementById('modal-message').textContent = message;
-
-                const confirmBtn = document.getElementById('modal-confirm-btn');
-                const cancelBtn = document.getElementById('modal-cancel-btn');
-                const overlay = confirmationModal.querySelector('.bg-black\\/70');
-
-                // Clone and replace to remove any old listeners, preventing bugs
-                const newConfirmBtn = confirmBtn.cloneNode(true);
-                confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
-
-                const newCancelBtn = cancelBtn.cloneNode(true);
-                cancelBtn.parentNode.replaceChild(newCancelBtn, cancelBtn);
-
-                const handleConfirm = () => {
-                    if (onConfirm) {
-                        onConfirm();
-                    }
-                    hideModal(confirmationModal); // Always hide after action
-                };
-
-                const handleCancel = () => {
-                    hideModal(confirmationModal);
-                };
-
-                // Add fresh, single-use listeners
-                newConfirmBtn.addEventListener('click', handleConfirm, { once: true });
-                newCancelBtn.addEventListener('click', handleCancel, { once: true });
-                overlay.addEventListener('click', handleCancel, { once: true });
-
-                animateModalIn(modalContent);
-            };
-            
-            // MODIFIED: This function now dynamically builds the pricing modal based on your request
-            const showPricingModal = () => {
-                const plansContainer = document.getElementById('plans-container');
-                const modalContent = document.getElementById('subscription-modal-content');
-                plansContainer.innerHTML = ''; // Clear previous content
-
-                const plansToShow = [
-                    { id: 'free', ...PLANS.free, description: 'For personal projects & testing.', priceText: '$0 / forever', buttonText: 'Your Current Plan', isRecommended: false, buttonClass: 'btn-secondary' },
-                    { id: 'hobby', ...PLANS.hobby, description: 'For indie devs & small projects.', priceText: `$${PLANS.hobby.price} / month`, buttonText: 'Choose Hobby', isRecommended: true, buttonClass: 'btn-primary' },
-                    { id: 'production', ...PLANS.production, description: 'For businesses & high-traffic apps.', priceText: `$${PLANS.production.price} / month`, buttonText: 'Choose Production', isRecommended: false, buttonClass: 'btn-primary' }
-                ];
-                
-                modalContent.classList.remove('max-w-4xl');
-                modalContent.classList.add('max-w-5xl');
-
-                plansToShow.forEach(planDetails => {
-                    const isCurrentPlan = currentUser && currentUser.plan === planDetails.id;
-                    const card = document.createElement('div');
-                    card.className = `relative plan-card rounded-2xl p-6 flex flex-col ${planDetails.isRecommended ? 'recommended' : ''}`;
-                    
-                    // MODIFICATION: Dynamically create feature list to better highlight plan differences
-                    let features = [];
-                    if (planDetails.id === 'free') {
-                        features = [
-                            `<strong>1</strong> Project`,
-                            `<strong>256MB</strong> RAM / <strong>0.1 vCPU</strong>`,
-                            `<strong>500MB</strong> Storage`,
-                            `Community Support`
-                        ];
-                    } else if (planDetails.id === 'hobby') {
-                        features = [
-                            `Up to <strong>${planDetails.apps}</strong> Projects`,
-                            `<strong>${planDetails.ram}</strong> RAM / <strong>${planDetails.cpu}</strong>`,
-                            `<strong>${planDetails.storage}</strong> Storage`,
-                            `Limited Usage`,
-                            `99.99% Uptime`,
-                            `Email Support`
-                        ];
-                    } else if (planDetails.id === 'production') {
-                        features = [
-                            `Up to <strong>${planDetails.apps}</strong> Projects`,
-                            `<strong>${planDetails.ram}</strong> RAM / <strong>${planDetails.cpu}</strong> <span class="text-pink-400 font-semibold ml-1">(2.5x Performance)</span>`,
-                            `<strong>${planDetails.storage}</strong> Storage <span class="text-pink-400 font-semibold ml-1">(3x More)</span>`,
-                            `Unlimited Usage`,
-                            `99.99% Uptime`,
-                            `<strong>Priority</strong> Support`
-                        ];
-                    }
-
-                    const featuresHtml = features.map(feature => `<li class="flex items-center space-x-3"><i class="fas fa-check text-slate-400"></i><span>${feature}</span></li>`).join('');
-
-
-                    card.innerHTML = `
-                        ${planDetails.isRecommended ? '<div class="absolute top-0 left-1/2 -translate-x-1/2 -mt-4 bg-pink-500 text-white text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider">Most Popular</div>' : ''}
-                        <h3 class="text-2xl font-bold text-white mb-2 text-center">${planDetails.name}</h3>
-                        <p class="text-slate-400 mb-6 text-center h-10">${planDetails.description}</p>
-                        <div class="text-4xl font-bold mb-6 text-center">${planDetails.priceText}</div>
-                        <ul class="space-y-4 mb-8 text-slate-300 flex-grow">
-                            ${featuresHtml}
-                        </ul>
-                        <button class="upgrade-plan-btn ${planDetails.buttonClass} w-full py-3 rounded-lg font-semibold ${isCurrentPlan ? 'opacity-50 cursor-not-allowed' : ''}" data-plan="${planDetails.id}" ${isCurrentPlan ? 'disabled' : ''}>${isCurrentPlan ? 'Your Current Plan' : planDetails.buttonText}</button>
-                    `;
-                    plansContainer.appendChild(card);
-                });
-
-                modalContent.querySelector('h2').textContent = 'Upgrade Your Plan';
-                modalContent.querySelector('p').textContent = 'Choose a plan that fits your needs to unlock more features.';
-                animateModalIn(modalContent);
-            };
-
-
-            const showEmailPromptModal = () => animateModalIn(document.getElementById('email-prompt-modal-content'));
-            const showCreateProjectModal = () => animateModalIn(document.getElementById('create-project-modal-content'));
-
-            // MODIFIED: This function now dynamically builds the plan details and calculates monetary balance
-            const showPlanDetailsModal = (planId) => {
-                const modalContent = document.getElementById('plan-details-modal-content');
-                const title = document.getElementById('plan-modal-title');
-                const featuresList = document.getElementById('plan-modal-features');
-                
-                const plan = PLANS[planId];
-                if (!plan) return;
-
-                title.textContent = `${plan.name} Plan Details`;
-                
-                let balanceDisplay = '';
-                const bandwidthUsedInBytes = currentUser ? currentUser.bandwidthUsed : 0;
-                
-                if (planId === 'free') {
-                    const bandwidthLimitGB = plan.bandwidthGB;
-                    balanceDisplay = `<strong>${formatBytes(bandwidthUsedInBytes)} / ${bandwidthLimitGB}GB</strong>`;
-                } else if (plan.bandwidthGB === Infinity) {
-                    balanceDisplay = `<strong>${formatBytes(bandwidthUsedInBytes)} used / Unlimited</strong>`;
-                } else { // Handle paid, limited plans like 'hobby'
-                    const bandwidthLimitBytes = plan.bandwidthGB * 1024 * 1024 * 1024;
-                    // Ensure we don't divide by zero if limit is somehow 0
-                    const usedCost = bandwidthLimitBytes > 0 ? (bandwidthUsedInBytes / bandwidthLimitBytes) * plan.price : 0;
-                    
-                    balanceDisplay = `<strong>$${usedCost.toFixed(2)} / $${plan.price.toFixed(2)} used</strong>`;
-                }
-
-                const featuresHtml = [
-                    `Deploy up to <strong>${plan.apps} application(s)</strong>`,
-                    `Compute: <strong>${plan.ram} RAM</strong>, <strong>${plan.cpu}</strong>`,
-                    `Storage: <strong>${plan.storage}</strong>`,
-                    `Bandwidth: ${balanceDisplay}`,
-                    `Support: <strong>${plan.support}</strong>`
-                ].map(feature => `<li class="flex items-start"><i class="fas fa-check-circle text-emerald-400 mr-3 mt-1"></i><span>${feature}</span></li>`).join('');
-
-                featuresList.innerHTML = featuresHtml;
-                animateModalIn(modalContent);
-            };
-
-
-            const hideModal = (modal) => {
-                if (!modal) return;
-                const modalContent = modal.querySelector('div[id$="-content"]');
-                animateModalOut(modalContent);
-                if (modal.id === 'confirmation-modal') confirmCallback = null;
-            };
-            
-            const getLanguageIcon = (language) => {
-                const lang = (language || 'unknown').toLowerCase();
-                const icons = { 
-                    nodejs: 'fab fa-node-js text-green-500', 
-                    python: 'fab fa-python text-blue-500', 
-                    java: 'fab fa-java text-red-500', 
-                    go: 'fab fa-golang text-cyan-400', 
-                    php: 'fab fa-php text-purple-400',
-                    unknown: 'fas fa-code text-gray-400', 
-                    static: 'fas fa-file-code text-indigo-400' 
-                };
-                return `<i class="${icons[lang] || icons.unknown}"></i>`;
-            };
-            const formatDate = (dateString) => new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-
-            const renderDeployments = (deploymentsToRender) => {
-                const grid = document.getElementById('deployments-grid');
-                if (!grid) return;
-                grid.innerHTML = '';
-                if (deploymentsToRender.length === 0) {
-                    grid.innerHTML = `<div class="theme-card rounded-2xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-4"><i class="fas fa-cloud-upload-alt text-2xl text-slate-400"></i></div><h3 class="text-lg font-semibold text-white mb-2">No Projects Found</h3><p class="text-slate-400 mb-4">You have no projects deployed yet.</p><button id="new-deployment-empty-btn" class="btn-primary text-white px-6 py-2 rounded-lg font-semibold">New Project</button></div>`;
-                    document.getElementById('new-deployment-empty-btn').addEventListener('click', handleNewDeploymentClick);
-                    return;
-                }
-                deploymentsToRender.forEach((dep, index) => {
-                    const card = document.createElement('div');
-                    card.className = `theme-card rounded-2xl p-6 cursor-pointer`;
-                    card.style.animation = `fadeIn 0.6s ease-out ${index * 0.1}s forwards`;
-                    card.style.opacity = 0;
-                    const status = dep.status || 'unknown';
-                    const statusClass = `status-${status.toLowerCase()}`;
-                    let statusIcon = 'fa-circle-question';
-                    switch (status) {
-                        case 'running': statusIcon = 'fa-circle-check'; break;
-                        case 'paused': statusIcon = 'fa-circle-pause'; break;
-                        case 'failed': statusIcon = 'fa-circle-exclamation'; break;
-                        case 'deploying': statusIcon = 'fa-circle-notch fa-spin'; break;
-                    }
-                    const previewUrl = dep.subdomain ? `https://${dep.subdomain}.${BASE_DOMAIN}` : '#';
-                    const liveUrl = dep.customDomain ? `https://${dep.customDomain}` : previewUrl;
-                    const displayUrl = dep.customDomain || `${dep.subdomain}.${BASE_DOMAIN}`;
-                    card.innerHTML = `<div class="h-full flex flex-col"><div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-semibold text-white">${dep.repoName}</h3><a href="${liveUrl}" target="_blank" class="text-xs text-cyan-400 hover:underline break-all">${displayUrl}</a></div><div class="status-badge ${statusClass} flex-shrink-0"><i class="fas ${statusIcon} mr-1"></i>${status.charAt(0).toUpperCase() + status.slice(1)}</div></div><div class="mt-auto flex justify-between items-center text-xs text-slate-400"><span>${getLanguageIcon(dep.language)} ${dep.language || 'unknown'}</span><span>${formatDate(dep.createdAt)}</span></div></div>`;
-                    card.addEventListener('click', () => showDetailsView(dep));
-                    grid.appendChild(card);
-                });
-            };
-
-            const fetchAndRenderDashboard = async () => {
-                navigateTo('dashboard');
-                const grid = document.getElementById('deployments-grid');
-                if (!grid) return;
-                grid.innerHTML = `<div class="col-span-full flex justify-center items-center h-64"><div class="animate-spin rounded-full h-12 w-12 border-4 border-violet-500 border-t-transparent"></div></div>`;
-                try {
-                    allDeployments = await api.getDeployments();
-                    renderDeployments(allDeployments);
-                } catch (e) {
-                    grid.innerHTML = `<div class="theme-card rounded-2xl p-6 text-center col-span-full"><p class="text-red-400">Could not load deployments.</p></div>`;
-                }
-            };
-
-            const handleNewDeploymentClick = () => {
-                const planLimits = PLANS[currentUser.plan];
-                if (allDeployments.length >= planLimits.apps) {
-                    showNotification(`You've reached the ${planLimits.apps} app limit for the ${currentUser.plan} plan.`, 'warning');
-                    if(currentUser.plan === 'free') {
-                        showPricingModal();
-                    }
-                    return;
-                }
-                showCreateProjectModal();
-            };
-
-            const handleConnectGitHub = () => {
-                hideModal(createProjectModal);
-                if (currentUser && currentUser.githubId) {
-                    renderRepoSelection();
-                } else {
-                    window.location.href = '/auth/github';
-                }
-            };
-
-            const renderRepoSelection = async () => {
-                const planLimits = PLANS[currentUser.plan];
-                if (allDeployments.length >= planLimits.apps) {
-                    showNotification(`You've reached the ${planLimits.apps} app limit for the ${currentUser.plan} plan.`, 'warning');
-                    if(currentUser.plan === 'free') {
-                        showPricingModal();
-                    }
-                    return;
-                }
-                
-                navigateTo('repoSelection');
-                const list = document.getElementById('repos-list');
-                list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
-                try {
-                    allUserRepos = await api.getRepos();
-                    displayFilteredRepos('');
-                } catch (e) {
-                    list.innerHTML = '<li class="px-4 py-6 text-center text-red-400">Error fetching repositories.</li>';
-                }
-            };
-
-            const displayFilteredRepos = (searchTerm) => {
-                const list = document.getElementById('repos-list');
-                list.innerHTML = '';
-                const filtered = allUserRepos.filter(repo => repo.name.toLowerCase().includes(searchTerm.toLowerCase()));
-                if (filtered.length === 0) {
-                    list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400">No repositories match your search.</li>';
-                    return;
-                }
-                filtered.forEach(repo => {
-                    const li = document.createElement('li');
-                    li.className = 'px-4 py-4 hover:bg-slate-800/30 transition-colors';
-                    const language = repo.language || 'Unknown';
-                    li.innerHTML = `<div class="flex items-center justify-between"><span class="font-medium">${repo.name}</span><button class="deploy-repo-btn btn-secondary flex items-center space-x-2 text-slate-300 px-3 py-2 rounded-md text-sm" data-url="${repo.clone_url}" data-name="${repo.name}" data-language="${language}"><span>Deploy</span></button></div>`;
-                    list.appendChild(li);
-                });
-            };
-
-           const showDeployConfigView = (repoUrl, repoName, language) => {
-                currentRepo = { 
-                    repoUrl, 
-                    repoName, 
-                    status: 'new', 
-                    customDomain: null, 
-                    subdomain: null, 
-                    buildCommand: null, 
-                    startCommand: null 
-                };
-                
-                navigateTo('details');
-                document.getElementById('details-repo-name').textContent = repoName;
-                document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${repoName}</h3><p class="text-sm text-slate-400">New Deployment</p>`;
-                
-                const buildInput = document.getElementById('build-command-input');
-                const startInput = document.getElementById('start-command-input');
-                
-                buildInput.value = '';
-                startInput.value = '';
-                
-                const lang = language ? language.toLowerCase() : 'unknown';
-
-                switch(lang) {
-                    case 'javascript':
-                    case 'typescript':
-                    case 'node':
-                        buildInput.placeholder = 'e.g., npm install && npm run build';
-                        startInput.placeholder = 'e.g., npm start';
-                        buildInput.value = 'npm install';
-                        startInput.value = 'npm start';
-                        break;
-                    case 'python':
-                        buildInput.placeholder = 'e.g., pip install -r requirements.txt';
-                        startInput.placeholder = 'e.g., python app.py';
-                        buildInput.value = 'pip install -r requirements.txt';
-                        startInput.value = 'python main.py';
-                        break;
-                    case 'go':
-                        buildInput.placeholder = 'e.g., go build ./...';
-                        startInput.placeholder = 'e.g., ./your-executable-name';
-                        buildInput.value = 'go build -o main .';
-                        startInput.value = './main';
-                        break;
-                    case 'php':
-                         buildInput.placeholder = 'e.g., composer install';
-                         startInput.placeholder = 'Auto-detected by Zeeploy';
-                         buildInput.value = 'composer install';
-                         startInput.value = ''; // Backend will handle this
-                        break;
-                    case 'html': // for static sites
-                         buildInput.placeholder = 'No build command needed';
-                         startInput.placeholder = 'Auto-detected by Zeeploy';
-                         buildInput.value = '';
-                         startInput.value = '';
-                        break;
-                    default: // This will catch 'unknown' and others
-                         buildInput.placeholder = 'e.g., npm install && npm run build';
-                         startInput.placeholder = 'e.g., npm start or node index.js';
-                         buildInput.value = ''; // Leave empty for user to fill
-                         startInput.value = ''; // Leave empty for user to fill
-                        break;
-                }
-
-                const deployBtn = document.getElementById('deploy-redeploy-btn');
-                deployBtn.innerHTML = '<i class="fas fa-rocket mr-2"></i> Deploy Now';
-                deployBtn.disabled = false;
-                document.getElementById('live-url-container').classList.add('hidden');
-                document.getElementById('domain-status-indicator').innerHTML = '';
-                
-                document.getElementById('cname-target-text').textContent = MAIN_APP_DOMAIN;
-
-                _showTab('build-settings-tab');
-                document.getElementById('env-vars-list').innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
-                document.getElementById('logs-body').innerHTML = '<div class="text-sm font-mono text-slate-400 p-2">Ready to deploy. Configure settings and click Deploy Now.</div>';
-            };
-
-            const checkDomainStatus = async (domain) => {
-                const statusIndicator = document.getElementById('domain-status-indicator');
-                statusIndicator.innerHTML = `<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`;
-                try {
-                    const { overall } = await api.checkDomainStatus(domain);
-                    let statusText = '', statusColor = '', statusIcon = '';
-                    switch (overall) {
-                        case 'live': statusText = 'Live'; statusColor = 'text-green-400'; statusIcon = 'fa-check-circle'; break;
-                        case 'ssl_pending': statusText = 'SSL Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
-                        case 'dns_pending': statusText = 'DNS Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
-                        case 'not_configured': statusText = 'Not Configured'; statusColor = 'text-gray-400'; statusIcon = 'fa-circle-question'; break;
-                        default: statusText = 'Error'; statusColor = 'text-red-400'; statusIcon = 'fa-times-circle';
-                    }
-                    statusIndicator.innerHTML = `<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`;
-                } catch (e) {
-                    statusIndicator.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>Error</span>`;
-                }
-            };
-
-            const customDomainInput = document.getElementById('custom-domain-input');
-            let debounceTimeout;
-            if (customDomainInput) {
-                customDomainInput.addEventListener('input', () => {
-                    clearTimeout(debounceTimeout);
-                    const domain = customDomainInput.value.trim();
-                    if (domain.length > 0) {
-                        debounceTimeout = setTimeout(() => checkDomainStatus(domain), 500);
-                    } else {
-                        document.getElementById('domain-status-indicator').innerHTML = '';
-                    }
-                });
-            }
-            
-            const updateStatusUI = (status) => {
-                const statusIndicator = document.getElementById('deploy-status-indicator');
-                if (!statusIndicator) return;
-                let statusColorClass = '', statusMessage = '', statusIcon = '';
-                const s = (status || 'unknown').toLowerCase();
-                switch (s) {
-                    case 'running': statusColorClass = 'text-green-400'; statusMessage = 'Running'; statusIcon = 'fa-circle-check'; break;
-                    case 'paused': statusColorClass = 'text-yellow-400'; statusMessage = 'Paused'; statusIcon = 'fa-circle-pause'; break;
-                    case 'failed': statusColorClass = 'text-red-400'; statusMessage = 'Failed'; statusIcon = 'fa-circle-exclamation'; break;
-                    case 'deploying': statusColorClass = 'text-cyan-400'; statusMessage = 'Deploying'; statusIcon = 'fa-circle-notch fa-spin'; break;
-                    default: statusColorClass = 'text-gray-400'; statusMessage = 'Unknown'; statusIcon = 'fa-circle-question';
-                }
-                statusIndicator.innerHTML = `<span class="${statusColorClass} mr-2"><i class="fas ${statusIcon}"></i></span><span class="text-slate-300">${statusMessage}</span>`;
-            };
-            
-            const renderEnvVars = async () => {
-                const list = document.getElementById('env-vars-list');
-                if (!list) return;
-                list.innerHTML = '<div class="text-center py-4 text-slate-500">Loading variables...</div>';
-                try {
-                    const vars = await api.getVars(currentRepo.repoName);
-                    list.innerHTML = '';
-                    if (vars.length === 0) {
-                        list.innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
-                        return;
-                    }
-                    vars.forEach(v => {
-                        const div = document.createElement('div');
-                        div.className = 'grid grid-cols-12 gap-4 items-center p-3 rounded-lg bg-slate-900/50';
-                        div.innerHTML = `<div class="col-span-5 font-mono text-sm">${v.key}</div><div class="col-span-5 font-mono text-sm">••••••••</div><div class="col-span-2 flex justify-end"><button class="text-slate-400 hover:text-red-400 p-1"><i class="fas fa-trash-alt text-xs"></i></button></div>`;
-                        list.appendChild(div);
-                    });
-                } catch (e) {
-                    list.innerHTML = '<div class="text-center py-4 text-red-400">Error loading variables</div>';
-                }
-            };
-
-            const handleDelete = () => {
-                showConfirmationModal('Delete Project?', `This will permanently delete ${currentRepo.repoName}.`, () => {
-                    // Optimistically update the UI for a faster user experience
-                    const repoNameToDelete = currentRepo.repoName;
-                    
-                    // 1. Immediately remove the project from the local array
-                    allDeployments = allDeployments.filter(d => d._id !== currentRepo._id);
-                    // 2. Re-render the dashboard with the project gone
-                    renderDeployments(allDeployments);
-                    // 3. Navigate back to the main dashboard view
-                    navigateTo('dashboard');
-                    
-                    // 4. Send the delete request to the server in the background
-                    api.deleteDeployment(repoNameToDelete)
-                        .then(() => {
-                            // The server will handle the slow cleanup. The UI is already updated.
-                            showNotification(`Deletion of '${repoNameToDelete}' has started.`, 'info');
-                        })
-                        .catch(e => {
-                            // If the initial request fails, show an error and refresh to get the real state back.
-                            showNotification(`Failed to start deletion: ${e.message}`, 'error');
-                            // Refresh the dashboard to undo the optimistic update
-                            fetchAndRenderDashboard();
-                        });
-                });
-            };
-            
-            const init = async () => {
-                try {
-                    currentUser = await api.getUser();
-                    if (!currentUser.username) {
-                         window.location.href = '/';
-                         return;
-                    }
-                    if (!currentUser.email) {
-                        loadingIndicator.classList.add('hidden');
-                        showEmailPromptModal();
-                        return;
-                    }
-                    const username = currentUser.username || 'user';
-                    const userInfo = document.getElementById('user-info');
-                    if (userInfo) {
-                        userInfo.querySelector('div').textContent = username.substring(0, 2).toUpperCase();
-                        userInfo.querySelector('span').textContent = username;
-                    }
-
-                    const userPlanBadge = document.getElementById('user-plan-badge');
-                    const upgradeBtn = document.getElementById('upgrade-btn');
-                    const planName = currentUser.plan.charAt(0).toUpperCase() + currentUser.plan.slice(1);
-                    userPlanBadge.textContent = planName;
-                    
-                    if(currentUser.plan === 'free'){
-                        userPlanBadge.classList.add('text-cyan-400', 'border-slate-700');
-                        upgradeBtn.classList.remove('hidden');
-                    } else {
-                        userPlanBadge.classList.add('text-yellow-400', 'border-yellow-700');
-                        upgradeBtn.classList.add('hidden');
-                    }
-                    if (currentUser.subscriptionStatus === 'inactive' && currentUser.plan !== 'free') {
-                        userPlanBadge.textContent = 'Payment Failed';
-                        userPlanBadge.classList.remove('text-yellow-400', 'border-yellow-700');
-                        userPlanBadge.classList.add('text-red-400', 'border-red-700');
-                        showNotification('Your last payment failed. Please update your subscription.', 'error');
-                    }
-
-
-                    const githubInstallBtn = document.getElementById('github-install-btn');
-                    if (githubInstallBtn && currentUser.githubId) {
-                        githubInstallBtn.href = `https://github.com/apps/zeeploy-xyz/installations/new/permissions?target_id=${currentUser.githubId}`;
-                    }
-                    
-                    document.getElementById('app-shell').classList.remove('hidden');
-                    
-                    const initialView = window.location.hash.substring(1) || 'dashboard';
-                    
-                    if (initialView.startsWith('details')) {
-                        const savedRepoName = sessionStorage.getItem('currentRepoName');
-                        if (savedRepoName) {
-                            await fetchAndRenderDashboard();
-                            const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
-                            if (deploymentToLoad) {
-                                showDetailsView(deploymentToLoad);
-                            } else {
-                                navigateTo('dashboard', true);
-                            }
-                        } else {
-                             navigateTo('dashboard', true);
-                             await fetchAndRenderDashboard();
-                        }
-                    } else {
-                        navigateTo(initialView, true);
-                        if (initialView === 'dashboard') {
-                            await fetchAndRenderDashboard();
-                        }
-                    }
-                } catch (e) {
-                    console.error("Initialization failed:", e);
-                }
-            };
-
-            const handleMainSaveAndRedeploy = async () => {
-                if (!currentRepo) return;
-
-                const buildCommand = document.getElementById('build-command-input').value.trim() || null;
-                const startCommand = document.getElementById('start-command-input').value.trim() || null;
-                const customDomainFromInput = document.getElementById('custom-domain-input').value.trim() || null;
-
-                const isExistingDeployment = currentRepo._id;
-
-                if (isExistingDeployment) {
-                    // BUG FIX: Check which tab is active. Only attempt a sensitive domain update if the user is on the domain tab.
-                    const domainTabIsActive = !document.getElementById('domain-tab').classList.contains('hidden');
-
-                    if (domainTabIsActive && customDomainFromInput !== currentRepo.customDomain) {
-                        // MODIFIED: Check if user is on a paid plan before allowing domain change
-                        if (currentUser.plan === 'free' && customDomainFromInput) {
-                            showNotification('Custom domains require a paid plan. Please upgrade.', 'warning');
-                            showPricingModal();
-                            return;
-                        }
-
-                        try {
-                            // This block now only runs when the user is actively managing the domain, preventing accidental failures.
-                            const result = await api.updateDomain(currentRepo.repoName, customDomainFromInput);
-                            showNotification('Custom domain saved!', 'success');
-                            // Update the local state to reflect the change immediately.
-                            currentRepo.customDomain = customDomainFromInput;
-                            if (result.deployment) currentRepo = { ...currentRepo, ...result.deployment };
-                            if (customDomainFromInput) checkDomainStatus(customDomainFromInput);
-                        } catch (err) {
-                            showNotification(`Error updating domain: ${err.message}`, 'error');
-                            return; // IMPORTANT: Stop the process if the intended domain update fails.
-                        }
-                    }
-                    
-                    // Always proceed with the deployment using the most up-to-date domain value from the repo object. 
-                    // If the domain update above was successful, this uses the new domain. 
-                    // If the user was on another tab, this uses the existing, unchanged domain.
-                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, currentRepo.customDomain);
-
-                } else {
-                    // This is the logic for a brand new deployment.
-                    if (currentUser.plan === 'free' && customDomainFromInput) {
-                        showNotification('Custom domains require a paid plan. Please upgrade.', 'warning');
-                        showPricingModal();
-                        return;
-                    }
-                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, customDomainFromInput);
-                    // We can tentatively set the domain on the local object.
-                    currentRepo.customDomain = customDomainFromInput;
-                }
-            };
-
-            // Event listeners
-            const eventListeners = [
-                { id: 'subscription-cancel-btn', event: 'click', handler: () => hideModal(subscriptionModal) },
-                { id: 'plan-details-close-btn', event: 'click', handler: () => hideModal(planDetailsModal) },
-                { id: 'plan-details-overlay', event: 'click', handler: () => hideModal(planDetailsModal) },
-                { id: 'user-plan-badge', event: 'click', handler: () => showPlanDetailsModal(currentUser.plan) },
-                { id: 'upgrade-btn', event: 'click', handler: () => showPricingModal() },
-                { id: 'subscription-modal', event: 'click', handler: async (e) => {
-                    const btn = e.target.closest('.upgrade-plan-btn');
-                    if (btn) {
-                        const plan = btn.dataset.plan;
-                        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-                        btn.disabled = true;
-                        try {
-                            const { invoiceUrl } = await api.createInvoice(plan);
-                            window.location.href = invoiceUrl;
-                        } catch (error) {
-                            showNotification(`Could not create invoice: ${error.message}`, 'error');
-                            btn.innerHTML = `Select ${PLANS[plan].name}`;
-                            btn.disabled = false;
-                        }
-                    }
-                }},
-                { id: 'project-search-input', event: 'input', handler: (e) => renderDeployments(allDeployments.filter(d => d.repoName.toLowerCase().includes(e.target.value.toLowerCase()))) },
-                { id: 'new-deployment-btn', event: 'click', handler: handleNewDeploymentClick },
-                { id: 'back-to-dashboard-btn', event: 'click', handler: fetchAndRenderDashboard },
-                { id: 'back-to-dashboard-btn-2', event: 'click', handler: fetchAndRenderDashboard },
-                { id: 'nav-brand', event: 'click', handler: (e) => { e.preventDefault(); if (currentUser) fetchAndRenderDashboard(); } },
-                { id: 'repos-list', event: 'click', handler: (e) => { const btn = e.target.closest('.deploy-repo-btn'); if (btn) showDeployConfigView(btn.dataset.url, btn.dataset.name, btn.dataset.language); } },
-                { id: 'repo-search-input', event: 'input', handler: (e) => displayFilteredRepos(e.target.value) },
-                { id: 'deploy-redeploy-btn', event: 'click', handler: handleMainSaveAndRedeploy},
-                { id: 'save-build-settings-btn', event: 'click', handler: handleMainSaveAndRedeploy},
-                { id: 'save-domain-btn', event: 'click', handler: handleMainSaveAndRedeploy},
-                { id: 'redeploy-quick-btn', event: 'click', handler: () => { if (currentRepo) startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand, currentRepo.startCommand, currentRepo.customDomain); } },
-                { id: 'add-env-var-form', event: 'submit', handler: async (e) => {
-                    e.preventDefault();
-                    const keyInput = document.getElementById('env-key');
-                    const valueInput = document.getElementById('env-value');
-                    if (!currentRepo || !keyInput.value || !valueInput.value) return;
-                    
-                    // START FIX: Pass currentRepo.repoUrl to api.addVar
-                    try {
-                        await api.addVar(currentRepo.repoName, keyInput.value, valueInput.value, currentRepo.repoUrl);
-                        keyInput.value = ''; valueInput.value = '';
-                        showNotification('Environment variable added', 'success');
-                        await renderEnvVars();
-                    } catch (error) {
-                        showNotification(`Error: ${error.message}`, 'error');
-                    }
-                    // END FIX
-                }},
-                { id: 'delete-btn', event: 'click', handler: handleDelete },
-                { id: 'clear-logs-btn', event: 'click', handler: () => {
-                    const logsBody = document.getElementById('logs-body');
-                    if(logsBody) logsBody.innerHTML = '';
-                    addLogRow('🗑️ Logs cleared manually', 'info');
-                    if (currentRepo && (currentRepo.status === 'running' || currentRepo.status === 'deploying')) {
-                        setTimeout(connectToLogStream, 500);
-                    }
-                }},
-                { id: 'email-prompt-form', event: 'submit', handler: async (e) => {
-                    e.preventDefault();
-                    const emailInput = document.getElementById('email-input');
-                    const email = emailInput.value.trim();
-                    const errorMsg = document.getElementById('email-error-message');
-                    const submitBtn = document.getElementById('email-submit-btn');
-                    errorMsg.textContent = '';
-                    submitBtn.disabled = true;
-                    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
-                    try {
-                        const result = await api.saveEmail(email);
-                        currentUser = result.user;
-                        showNotification('Welcome! Your email has been saved.', 'success');
-                        hideModal(emailPromptModal);
-                        setTimeout(async () => {
-                            loadingIndicator.classList.remove('hidden');
-                            await init();
-                        }, 300);
-                    } catch (error) {
-                        errorMsg.textContent = error.message || 'An error occurred.';
-                        submitBtn.disabled = false;
-                        submitBtn.textContent = 'Continue';
-                    }
-                }},
-                { id: 'connect-github-btn', event: 'click', handler: handleConnectGitHub },
-                { id: 'upload-manual-btn', event: 'click', handler: () => {
-                    const planLimits = PLANS[currentUser.plan];
-                    if (allDeployments.length >= planLimits.apps) {
-                       showNotification(`You've reached the ${planLimits.apps} app limit for the ${currentUser.plan} plan.`, 'warning');
-                       if(currentUser.plan === 'free') {
-                           showPricingModal();
-                       }
-                       return;
-                    }
-                    hideModal(createProjectModal);
-                    animateModalIn(document.getElementById('manual-upload-modal-content'));
-                }},
-                { id: 'manual-upload-cancel-btn', event: 'click', handler: () => hideModal(manualUploadModal) },
-                { id: 'manual-upload-form', event: 'submit', handler: async (e) => {
-                    e.preventDefault();
-                    const submitBtn = document.getElementById('manual-upload-submit-btn');
-                    const errorMsg = document.getElementById('upload-error-message');
-                    const projectName = document.getElementById('project-name-input').value;
-                    const zipFile = document.getElementById('zip-file-input').files[0];
-
-                    if (!projectName || !zipFile) {
-                        errorMsg.textContent = 'Please provide a project name and a zip file.';
-                        return;
-                    }
-
-                    submitBtn.disabled = true;
-                    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Uploading...';
-                    errorMsg.textContent = '';
-
-                    const formData = new FormData();
-                    formData.append('projectName', projectName);
-                    formData.append('projectZip', zipFile);
-
-                    try {
-                        const response = await fetch('/api/upload/manual', {
-                            method: 'POST',
-                            body: formData
-                        });
-
-                        if (!response.ok) {
-                            let errorResult;
-                            try {
-                                errorResult = await response.json();
-                            } catch (jsonError) {
-                                throw new Error(`Upload failed with status: ${response.status}`);
-                            }
-                            throw new Error(errorResult.error || 'Upload failed');
-                        }
-
-                        const result = await response.json();
-                        
-                        showNotification('Project uploaded successfully!', 'success');
-                        hideModal(manualUploadModal);
-                        showDeployConfigView(result.repoUrl, result.repoName);
-
-                    } catch (error) {
-                        errorMsg.textContent = error.message;
-                    } finally {
-                        submitBtn.disabled = false;
-                        submitBtn.textContent = 'Upload & Continue';
-                    }
-                }},
-                { id: 'create-project-cancel-btn', event: 'click', handler: () => hideModal(createProjectModal) },
-                
-                { id: 'fab-main-btn', event: 'click', handler: () => {
-                    document.getElementById('fab-menu-container').classList.toggle('open');
-                }},
-            ];
-
-            eventListeners.forEach(({ id, event, handler }) => {
-                const element = document.getElementById(id);
-                if (element) element.addEventListener(event, handler);
-            });
-            
-            document.querySelectorAll('.tab-button').forEach(tab => tab.addEventListener('click', () => showTab(tab.dataset.tab)));
-            
-            document.addEventListener('click', (e) => {
-                if (!e.target.closest('#fab-menu-container')) {
-                    document.getElementById('fab-menu-container').classList.remove('open');
+        let currentUser = null;
+        let deployments = [];
+        let selectedRepoUrl = null;
+        let selectedRepoName = null;
+        let socket; // Define socket globally
+
+         // --- Socket.IO Connection ---
+        function connectSocket() {
+             // Use the correct path for the platform's socket server
+            socket = io({ path: "/platform-socket/" });
+
+            socket.on('connect', () => {
+                console.log('Socket connected:', socket.id);
+                // Join room for the initially selected project if any
+                if (selectedRepoName) {
+                    socket.emit('join-room', selectedRepoName);
                 }
             });
 
-            window.addEventListener('popstate', (e) => {
-                const view = e.state?.view || (window.location.hash.substring(1)) || 'dashboard';
-                if (view === 'details') {
-                     const savedRepoName = sessionStorage.getItem('currentRepoName');
-                     if (savedRepoName) {
-                         const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
-                         if (deploymentToLoad) {
-                             showDetailsView(deploymentToLoad);
+            socket.on('disconnect', (reason) => {
+                console.log('Socket disconnected:', reason);
+                // Optionally handle reconnection logic here
+                 appendLog(`--- Socket disconnected: ${reason} ---`);
+            });
+
+             socket.on('connect_error', (error) => {
+                 console.error('Socket connection error:', error);
+                 appendLog(`--- Socket connection error: ${error.message} ---`);
+             });
+
+            socket.on('log', (data) => {
+                // Only append logs if the current view matches the log's origin
+                if (data.repoName === selectedRepoName) {
+                    appendLog(data.log, data.timestamp);
+                }
+            });
+
+             socket.on('deployment-status', (data) => {
+                  if (data.repoName === selectedRepoName) {
+                      updateDeploymentStatusUI(data.status);
+                  }
+             });
+
+            socket.on('deployment-success', (data) => {
+                if (data.repoName === selectedRepoName) {
+                    console.log('Deployment success message received:', data);
+                    appendLog(`✅ ${data.log}`, Date.now());
+                    updateDeploymentStatusUI('running');
+                    // Refresh deployment details to show updated URL if necessary
+                    fetchDeploymentDetails(selectedRepoUrl);
+                }
+                 // Refresh the entire list to update statuses
+                 fetchDeployments();
+            });
+
+            socket.on('deployment-failed', (data) => {
+                if (data.repoName === selectedRepoName) {
+                    appendLog(`❌ Deployment Failed: ${data.error}`, Date.now());
+                    updateDeploymentStatusUI('failed');
+                }
+                 // Refresh the entire list to update statuses
+                 fetchDeployments();
+            });
+
+             socket.on('room-joined', (data) => {
+                 console.log(`Successfully joined room for ${data.repoName}`);
+                 // Clear logs when joining a new room
+                 clearLogs();
+                 appendLog(`--- Joined log stream for ${data.repoName} ---`);
+             });
+        }
+
+
+        // --- Utility Functions ---
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+            // Reset modal specific things if needed
+             if(modalId === 'addProjectModal') {
+                document.getElementById('repoSearch').value = '';
+                filterRepos('');
+                document.getElementById('repoError').textContent = '';
+                document.getElementById('manualUploadForm').reset();
+                document.getElementById('manualUploadError').textContent = '';
+                document.getElementById('uploadSpinner').classList.add('hidden');
+                document.getElementById('uploadManualBtn').disabled = false;
+                switchTab('github'); // Default back to GitHub tab
+             } else if (modalId === 'deleteConfirmModal') {
+                 document.getElementById('deleteError').textContent = '';
+                 document.getElementById('deleteSpinner').classList.add('hidden');
+                 document.getElementById('confirmDeleteBtn').disabled = false;
+             }
+        }
+
+        function showModal(modalId) {
+            document.getElementById(modalId).style.display = 'block';
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+            document.querySelectorAll('.tab-button').forEach(tb => tb.classList.remove('active'));
+            document.getElementById(`${tabName}Content`).classList.add('active');
+            document.getElementById(`tab${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`).classList.add('active');
+        }
+
+        function appendLog(message, timestamp = Date.now()) {
+            const logsContainer = document.getElementById('logsContainer');
+            if (!logsContainer) return;
+
+             // Clean up initial message if logs arrive
+             if (logsContainer.textContent.includes("Waiting for logs...")) {
+                 logsContainer.innerHTML = '';
+             }
+
+             const date = new Date(timestamp);
+             const timeString = date.toLocaleTimeString();
+
+             // Create elements for structure and potential styling
+             const logLine = document.createElement('div');
+             logLine.classList.add('log-line');
+
+             const timeSpan = document.createElement('span');
+             timeSpan.classList.add('log-timestamp');
+             timeSpan.textContent = `[${timeString}]`;
+
+             const messageSpan = document.createElement('span');
+             messageSpan.textContent = message;
+
+             logLine.appendChild(timeSpan);
+             logLine.appendChild(messageSpan);
+
+             logsContainer.appendChild(logLine);
+
+             // Auto-scroll to the bottom
+             logsContainer.scrollTop = logsContainer.scrollHeight;
+        }
+
+        function clearLogs() {
+            const logsContainer = document.getElementById('logsContainer');
+             if(logsContainer) {
+                 logsContainer.innerHTML = '<p class="text-slate-500">Logs cleared. Waiting for new logs...</p>';
+             }
+        }
+
+
+         function updateDeploymentStatusUI(status) {
+            const statusDot = document.querySelector('#detailsStatus .status-dot');
+            const statusText = document.querySelector('#detailsStatus .status-text');
+            if (!statusDot || !statusText) return;
+
+             // Remove old classes
+             statusDot.className = 'status-dot'; // Reset classes
+
+            switch (status) {
+                case 'deploying':
+                    statusDot.classList.add('status-deploying');
+                    statusText.textContent = 'Deploying';
+                    break;
+                case 'running':
+                    statusDot.classList.add('status-running');
+                    statusText.textContent = 'Running';
+                    break;
+                case 'paused':
+                    statusDot.classList.add('status-paused');
+                    statusText.textContent = 'Paused';
+                    break;
+                case 'failed':
+                    statusDot.classList.add('status-failed');
+                    statusText.textContent = 'Failed';
+                    break;
+                default:
+                    statusDot.classList.add('status-paused');
+                    statusText.textContent = 'Unknown';
+            }
+        }
+
+        function displayMessage(elementId, message, isError = false) {
+             const el = document.getElementById(elementId);
+             if (el) {
+                 el.textContent = message;
+                 el.className = `text-sm mt-2 ${isError ? 'text-red-400' : 'text-green-400'}`;
+                 setTimeout(() => el.textContent = '', 5000); // Clear after 5s
+             }
+         }
+
+        // --- API Fetch Functions ---
+        async function fetchUserData() {
+            try {
+                const response = await fetch('/api/user');
+                if (!response.ok) {
+                    if (response.status === 401) window.location.href = '/'; // Redirect if not authenticated
+                    throw new Error('Failed to fetch user data');
+                }
+                currentUser = await response.json();
+                document.getElementById('username').textContent = `Hi, ${currentUser.username}`;
+                document.getElementById('username').classList.remove('hidden');
+
+                if (!currentUser.email) {
+                    document.getElementById('emailPrompt').classList.remove('hidden');
+                } else {
+                     document.getElementById('emailPrompt').classList.add('hidden');
+                     initializeDashboard(); // Only load main content if email exists
+                }
+
+                // Enable/disable domain tab based on plan
+                 const domainInput = document.getElementById('customDomain');
+                 const saveDomainBtn = document.getElementById('saveDomainBtn');
+                 const removeDomainBtn = document.getElementById('removeDomainBtn');
+                 const paidPlanNote = document.getElementById('paidPlanDomainNote');
+
+                if (currentUser.plan === 'free') {
+                    domainInput.disabled = true;
+                    saveDomainBtn.disabled = true;
+                    removeDomainBtn.disabled = true;
+                    paidPlanNote.classList.remove('hidden');
+                } else {
+                    domainInput.disabled = false;
+                    saveDomainBtn.disabled = false;
+                    removeDomainBtn.disabled = false;
+                    paidPlanNote.classList.add('hidden');
+                }
+
+
+            } catch (error) {
+                console.error('Error fetching user data:', error);
+                document.getElementById('loading').textContent = 'Error loading dashboard. Please try again.';
+            }
+        }
+
+        async function fetchDeployments() {
+             try {
+                const response = await fetch('/api/deployments');
+                deployments = await response.json();
+                renderDeploymentsList();
+             } catch (error) {
+                 console.error('Error fetching deployments:', error);
+                 document.getElementById('deploymentsList').innerHTML = '<p class="text-red-400 text-sm">Failed to load projects.</p>';
+             }
+         }
+
+        async function fetchDeploymentDetails(repoUrl) {
+            if (!repoUrl) return;
+
+            // Find repoName from the full URL
+            const repoName = repoUrl.startsWith('manual:') ? repoUrl.split(':')[2] : repoUrl.split('/').pop().replace('.git', '');
+            if (!repoName) {
+                console.error("Could not extract repoName from URL:", repoUrl);
+                return;
+            }
+
+            selectedRepoUrl = repoUrl;
+            selectedRepoName = repoName; // Set global selectedRepoName
+
+             // Join the Socket.IO room for this specific deployment
+             if (socket && socket.connected) {
+                console.log(`Joining room for ${repoName}`);
+                 socket.emit('join-room', repoName);
+             } else {
+                 console.warn("Socket not connected when trying to join room.");
+                 // Optionally try to reconnect or wait
+             }
+
+            try {
+                document.getElementById('deploymentDetails').classList.add('hidden'); // Hide while loading
+                document.getElementById('projectSelectionPrompt').classList.add('hidden');
+                // Consider adding a loading state here
+
+                const response = await fetch(`/api/deployments/${repoName}/status`);
+                if (!response.ok) throw new Error('Deployment not found or error fetching status');
+                const { deployment, activeStatus } = await response.json();
+
+                document.getElementById('detailsRepoName').textContent = deployment.repoName;
+                updateDeploymentStatusUI(deployment.status || 'unknown'); // Use DB status as fallback
+
+                 const subdomainLink = document.getElementById('detailsSubdomainUrl');
+                 const subdomainText = document.querySelector('#detailsSubdomainUrl .url-text');
+                 if (deployment.subdomainUrl) {
+                     subdomainLink.href = deployment.subdomainUrl;
+                     subdomainText.textContent = deployment.subdomainUrl.replace('https://', '');
+                     subdomainLink.classList.remove('hidden');
+                 } else {
+                     subdomainLink.classList.add('hidden');
+                 }
+
+                 // Update Custom Domain info
+                 const customDomainInfo = document.getElementById('detailsCustomDomainInfo');
+                 const customDomainLink = document.getElementById('detailsCustomDomainUrl');
+                 if (deployment.customDomain) {
+                     customDomainLink.href = `https://${deployment.customDomain}`;
+                     customDomainLink.textContent = deployment.customDomain;
+                     customDomainInfo.classList.remove('hidden');
+                 } else {
+                     customDomainInfo.classList.add('hidden');
+                 }
+
+
+                // Set Build Settings
+                document.getElementById('buildCommand').value = deployment.buildCommand || '';
+                document.getElementById('startCommand').value = deployment.startCommand || '';
+
+                // Set Domain Settings
+                 document.getElementById('customDomain').value = deployment.customDomain || '';
+                 document.getElementById('cnameTarget').textContent = deployment.subdomainUrl ? deployment.subdomainUrl.replace('https://', '') : 'loading...';
+                 document.getElementById('removeDomainBtn').disabled = !deployment.customDomain || currentUser.plan === 'free';
+
+
+                // Fetch and Render Variables
+                fetchVariables(repoName);
+
+                // Fetch logs
+                fetchLogs(repoName);
+
+                document.getElementById('deploymentDetails').classList.remove('hidden'); // Show details
+                 setActiveDeploymentItem(repoUrl); // Highlight in the list
+
+                 // Ensure the logs tab is active by default when switching projects
+                 switchTabContent('logsTab');
+
+
+            } catch (error) {
+                console.error('Error fetching deployment details:', error);
+                document.getElementById('projectSelectionPrompt').classList.remove('hidden');
+                document.getElementById('projectSelectionPrompt').innerHTML = `<p class="text-red-400">Error loading project details.</p>`;
+            }
+        }
+
+
+        async function fetchRepos() {
+            const repoListDiv = document.getElementById('repoList');
+            const repoLoading = document.getElementById('repoLoading');
+            const repoError = document.getElementById('repoError');
+            repoLoading.classList.remove('hidden');
+            repoError.textContent = '';
+            repoListDiv.innerHTML = '';
+
+            try {
+                const response = await fetch('/api/repos');
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                const repos = await response.json();
+
+                 if (repos.length === 0) {
+                     repoListDiv.innerHTML = '<p class="text-slate-500 text-center p-4">No GitHub repositories found. Make sure you granted access.</p>';
+                     return;
+                 }
+
+                // Store repos globally for filtering
+                window.allRepos = repos;
+                renderRepoList(repos);
+
+            } catch (error) {
+                console.error('Error fetching repos:', error);
+                 repoError.textContent = 'Failed to load repositories. Ensure Zeeploy has access to your GitHub account.';
+                 repoListDiv.innerHTML = `<p class="text-red-400 text-center p-4">${repoError.textContent}</p>`;
+            } finally {
+                repoLoading.classList.add('hidden');
+            }
+        }
+
+        async function fetchVariables(repoName) {
+            const variablesListDiv = document.getElementById('variablesList');
+            variablesListDiv.innerHTML = '<p class="text-slate-500 text-sm">Loading variables...</p>';
+            try {
+                const response = await fetch(`/api/vars/${repoName}`);
+                if (!response.ok) throw new Error('Failed to fetch variables');
+                const variables = await response.json();
+                renderVariables(variables);
+            } catch (error) {
+                console.error('Error fetching variables:', error);
+                variablesListDiv.innerHTML = '<p class="text-red-400 text-sm">Could not load variables.</p>';
+            }
+        }
+
+        async function fetchLogs(repoName) {
+             clearLogs(); // Clear previous logs
+             appendLog(`--- Fetching logs for ${repoName} ---`);
+             try {
+                 const response = await fetch(`/api/logs/${repoName}`);
+                 if (!response.ok) throw new Error('Failed to fetch logs');
+                 const data = await response.json();
+                 // Overwrite container with historical logs first
+                 const logsContainer = document.getElementById('logsContainer');
+                 logsContainer.innerHTML = ''; // Clear "waiting" message
+                 data.logs.split('\n').forEach(line => {
+                     if (line.trim()) {
+                         // Attempt to parse timestamp (basic check)
+                         const match = line.match(/^\[(.*?)\]\s(.*)/);
+                         if (match) {
+                             appendLog(match[2], new Date(match[1]).getTime());
                          } else {
-                             fetchAndRenderDashboard();
+                             appendLog(line); // Append raw if no timestamp found
                          }
-                     } else {
-                         fetchAndRenderDashboard();
                      }
-                } else if (view === 'repoSelection') {
-                    renderRepoSelection();
-                } else {
-                    fetchAndRenderDashboard();
-                }
-            });
+                 });
+                 appendLog("--- Historical logs loaded ---");
+             } catch (error) {
+                 console.error('Error fetching logs:', error);
+                 appendLog(`--- Error fetching historical logs: ${error.message} ---`);
+             }
+         }
 
-            init();
-        });
+
+        // --- Rendering Functions ---
+        function renderDeploymentsList() {
+            const listDiv = document.getElementById('deploymentsList');
+            if (deployments.length === 0) {
+                listDiv.innerHTML = '<p class="text-slate-500 text-sm px-2">No projects deployed yet.</p>';
+                return;
+            }
+
+            listDiv.innerHTML = deployments.map(dep => {
+                 const repoName = dep.repoName || (dep.repoUrl ? (dep.repoUrl.startsWith('manual:') ? dep.repoUrl.split(':')[2] : dep.repoUrl.split('/').pop().replace('.git', '')) : 'Unknown Project');
+                 let statusClass = 'status-paused'; // Default
+                 let statusText = dep.status.charAt(0).toUpperCase() + dep.status.slice(1);
+                 switch (dep.status) {
+                     case 'running': statusClass = 'status-running'; break;
+                     case 'deploying': statusClass = 'status-deploying'; break;
+                     case 'failed': statusClass = 'status-failed'; break;
+                     case 'paused': statusClass = 'status-paused'; break;
+                 }
+                return `
+                    <button class="w-full text-left px-3 py-2 rounded-md hover:bg-slate-700/50 transition duration-150 ease-in-out deployment-item ${dep.repoUrl === selectedRepoUrl ? 'bg-slate-700/50' : ''}" data-repo-url="${dep.repoUrl}">
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm font-medium text-white truncate pr-2">${repoName}</span>
+                            <span class="status-dot !m-0 ${statusClass}" title="${statusText}"></span>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+
+            // Add event listeners after rendering
+            listDiv.querySelectorAll('.deployment-item').forEach(item => {
+                item.addEventListener('click', () => fetchDeploymentDetails(item.dataset.repoUrl));
+            });
+        }
+
+        function setActiveDeploymentItem(repoUrl) {
+            document.querySelectorAll('#deploymentsList .deployment-item').forEach(item => {
+                item.classList.toggle('bg-slate-700/50', item.dataset.repoUrl === repoUrl);
+             });
+        }
+
+        function renderRepoList(repos) {
+            const repoListDiv = document.getElementById('repoList');
+            if (!repos || repos.length === 0) {
+                repoListDiv.innerHTML = '<p class="text-slate-500 text-center p-4">No repositories found matching your search.</p>';
+                return;
+            }
+            repoListDiv.innerHTML = repos.map(repo => `
+                <button class="w-full text-left p-2 rounded hover:bg-slate-600/50 transition text-sm flex justify-between items-center" onclick="selectRepo('${repo.clone_url}')">
+                    <span class="truncate pr-2">${repo.full_name}</span>
+                    <i class="fas fa-chevron-right text-xs text-slate-500"></i>
+                </button>
+            `).join('');
+        }
+
+         function filterRepos(searchTerm) {
+             const lowerSearchTerm = searchTerm.toLowerCase();
+             const filteredRepos = (window.allRepos || []).filter(repo =>
+                 repo.full_name.toLowerCase().includes(lowerSearchTerm)
+             );
+             renderRepoList(filteredRepos);
+         }
+
+        function renderVariables(variables) {
+            const variablesListDiv = document.getElementById('variablesList');
+            if (variables.length === 0) {
+                variablesListDiv.innerHTML = '<p class="text-slate-500 text-sm">No variables added yet.</p>';
+                return;
+            }
+            variablesListDiv.innerHTML = variables.map(v => `
+                <div class="flex justify-between items-center p-2 bg-slate-800/50 rounded text-sm">
+                    <span class="font-mono text-slate-300">${v.key}</span>
+                    <span class="text-slate-500 mr-4">${v.value}</span>
+                     <button onclick="deleteVariable('${v.key}')" class="text-red-500 hover:text-red-400 text-xs">
+                         <i class="fas fa-trash-alt"></i>
+                     </button>
+                </div>
+            `).join('');
+        }
+
+
+        // --- Event Handlers ---
+        async function handleEmailSubmit(event) {
+            event.preventDefault();
+            const email = document.getElementById('emailInput').value;
+            const errorP = document.getElementById('emailError');
+            errorP.textContent = '';
+
+            try {
+                const response = await fetch('/api/user/email', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email }),
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    throw new Error(result.error || 'Failed to save email');
+                }
+                currentUser = result.user; // Update user data
+                document.getElementById('emailPrompt').classList.add('hidden');
+                initializeDashboard(); // Load dashboard now
+            } catch (error) {
+                errorP.textContent = error.message;
+            }
+        }
+
+        async function selectRepo(repoUrl) {
+             closeModal('addProjectModal');
+             // Show placeholder immediately
+             document.getElementById('deploymentDetails').classList.add('hidden');
+             document.getElementById('projectSelectionPrompt').classList.remove('hidden');
+             document.getElementById('projectSelectionPrompt').innerHTML = `<div class="loader"></div> Deploying project... Select configuration options below.`;
+
+             try {
+                const response = await fetch('/api/deploy', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ repoUrl }) // Send only repoUrl initially
+                });
+                const result = await response.json();
+
+                if (!response.ok) throw new Error(result.error || 'Deployment failed');
+
+                // Important: Fetch deployments to update list, then fetch details for the new one
+                 await fetchDeployments();
+                 fetchDeploymentDetails(repoUrl); // This will show the details section
+
+
+            } catch (error) {
+                 console.error('Initial deploy error:', error);
+                 document.getElementById('projectSelectionPrompt').innerHTML = `<p class="text-red-400">Failed to start deployment: ${error.message}</p>`;
+                  // Optionally clear selectedRepoUrl/Name if initial deploy fails fundamentally
+                  // selectedRepoUrl = null;
+                  // selectedRepoName = null;
+            }
+        }
+
+        async function handleManualUpload(event) {
+            event.preventDefault();
+            const projectNameInput = document.getElementById('manualProjectName');
+            const zipFileInput = document.getElementById('projectZip');
+            const errorP = document.getElementById('manualUploadError');
+            const submitBtn = document.getElementById('uploadManualBtn');
+            const spinner = document.getElementById('uploadSpinner');
+            errorP.textContent = '';
+
+            if (!zipFileInput.files.length) {
+                errorP.textContent = 'Please select a zip file.';
+                return;
+            }
+            if (!projectNameInput.value.trim()) {
+                 errorP.textContent = 'Please enter a project name.';
+                 return;
+            }
+             if (!/^[a-zA-Z0-9-_]+$/.test(projectNameInput.value.trim())) {
+                errorP.textContent = 'Invalid project name. Use letters, numbers, hyphens, underscores only.';
+                return;
+            }
+
+
+            const formData = new FormData();
+            formData.append('projectName', projectNameInput.value.trim());
+            formData.append('projectZip', zipFileInput.files[0]);
+
+            submitBtn.disabled = true;
+            spinner.classList.remove('hidden');
+
+            try {
+                const response = await fetch('/api/upload/manual', {
+                    method: 'POST',
+                    body: formData,
+                    // No 'Content-Type' header needed, browser sets it for FormData
+                });
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.error || 'Failed to upload project.');
+                }
+
+                closeModal('addProjectModal');
+                // Refresh list and select the new manual deployment
+                await fetchDeployments();
+                // Manually construct the expected repoUrl for manual uploads
+                const manualRepoUrl = `manual:${currentUser._id}:${projectNameInput.value.trim()}`;
+                fetchDeploymentDetails(manualRepoUrl);
+
+            } catch (error) {
+                errorP.textContent = error.message;
+            } finally {
+                 submitBtn.disabled = false;
+                 spinner.classList.add('hidden');
+            }
+        }
+
+
+        async function handleBuildSettingsSubmit(event) {
+             event.preventDefault();
+             if (!selectedRepoUrl) return;
+
+             const buildCommand = document.getElementById('buildCommand').value;
+             const startCommand = document.getElementById('startCommand').value;
+             const messageP = document.getElementById('buildSettingsMessage');
+             messageP.textContent = 'Saving and redeploying...';
+             messageP.className = 'text-sm mt-2 text-yellow-400';
+
+
+            try {
+                 const response = await fetch('/api/deploy', {
+                     method: 'POST',
+                     headers: { 'Content-Type': 'application/json' },
+                     body: JSON.stringify({
+                         repoUrl: selectedRepoUrl,
+                         buildCommand: buildCommand,
+                         startCommand: startCommand
+                         // We don't resend customDomain here unless we intend to change it via this form too
+                     })
+                 });
+                 const result = await response.json();
+                 if (!response.ok) throw new Error(result.error || 'Failed to save settings and redeploy.');
+
+                  displayMessage('buildSettingsMessage', 'Settings saved. Redeployment started.');
+                  updateDeploymentStatusUI('deploying'); // Optimistically update UI
+                  fetchLogs(selectedRepoName); // Refresh logs view
+
+
+             } catch(error) {
+                 console.error('Error saving build settings:', error);
+                 displayMessage('buildSettingsMessage', `Error: ${error.message}`, true);
+             }
+        }
+
+        async function handleDomainSubmit(event) {
+             event.preventDefault();
+             if (!selectedRepoUrl || currentUser.plan === 'free') return;
+
+             const customDomain = document.getElementById('customDomain').value.trim();
+             const messageP = document.getElementById('domainMessage');
+             messageP.textContent = 'Verifying and saving domain...';
+             messageP.className = 'text-sm mt-2 text-yellow-400';
+
+            try {
+                 const response = await fetch(`/api/deployments/${selectedRepoName}/domain`, {
+                     method: 'POST',
+                     headers: { 'Content-Type': 'application/json' },
+                     body: JSON.stringify({ customDomain: customDomain || null }) // Send null if empty to remove
+                 });
+                 const result = await response.json();
+                 if (!response.ok) throw new Error(result.error || 'Failed to update domain.');
+
+                 displayMessage('domainMessage', result.message || 'Domain updated successfully.');
+                 // Update the UI immediately
+                 const customDomainInfo = document.getElementById('detailsCustomDomainInfo');
+                 const customDomainLink = document.getElementById('detailsCustomDomainUrl');
+                  if (customDomain) {
+                      customDomainLink.href = `https://${customDomain}`;
+                      customDomainLink.textContent = customDomain;
+                      customDomainInfo.classList.remove('hidden');
+                      document.getElementById('removeDomainBtn').disabled = false;
+                  } else {
+                      customDomainInfo.classList.add('hidden');
+                      document.getElementById('removeDomainBtn').disabled = true;
+                  }
+
+
+             } catch(error) {
+                  console.error('Error saving domain:', error);
+                  displayMessage('domainMessage', `Error: ${error.message}`, true);
+             }
+        }
+
+         async function handleRemoveDomain() {
+             if (!selectedRepoUrl || currentUser.plan === 'free') return;
+
+             const messageP = document.getElementById('domainMessage');
+             messageP.textContent = 'Removing domain...';
+             messageP.className = 'text-sm mt-2 text-yellow-400';
+             document.getElementById('customDomain').value = ''; // Clear input
+
+              try {
+                 const response = await fetch(`/api/deployments/${selectedRepoName}/domain`, {
+                     method: 'POST', // Still POST, but send null domain
+                     headers: { 'Content-Type': 'application/json' },
+                     body: JSON.stringify({ customDomain: null })
+                 });
+                 const result = await response.json();
+                 if (!response.ok) throw new Error(result.error || 'Failed to remove domain.');
+
+                  displayMessage('domainMessage', 'Custom domain removed.');
+                  // Update UI
+                  document.getElementById('detailsCustomDomainInfo').classList.add('hidden');
+                  document.getElementById('removeDomainBtn').disabled = true;
+
+             } catch(error) {
+                 console.error('Error removing domain:', error);
+                 displayMessage('domainMessage', `Error: ${error.message}`, true);
+                 // Re-populate the input if removal failed? Maybe not needed.
+                 // fetchDeploymentDetails(selectedRepoUrl);
+             }
+         }
+
+
+        async function handleVariableSubmit(event) {
+             event.preventDefault();
+             if (!selectedRepoUrl || !selectedRepoName) return;
+
+             const keyInput = document.getElementById('varKey');
+             const valueInput = document.getElementById('varValue');
+             const messageP = document.getElementById('variableMessage');
+
+             const key = keyInput.value.trim();
+             const value = valueInput.value.trim(); // Keep value as is, don't trim secrets
+
+             if (!key || !value) {
+                 displayMessage('variableMessage', 'Key and Value are required.', true);
+                 return;
+             }
+              // Basic validation for env var names
+             if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key)) {
+                 displayMessage('variableMessage', 'Invalid Key format (letters, numbers, underscores, must start with letter or underscore).', true);
+                 return;
+             }
+
+
+             messageP.textContent = 'Adding variable...';
+             messageP.className = 'text-sm mt-2 text-yellow-400';
+
+            try {
+                 const response = await fetch(`/api/vars/${selectedRepoName}`, {
+                     method: 'POST',
+                     headers: { 'Content-Type': 'application/json' },
+                     // Also send repoUrl for the case where the deployment record might not exist yet
+                     body: JSON.stringify({ key, value, repoUrl: selectedRepoUrl })
+                 });
+                 const result = await response.json();
+                 if (!response.ok) throw new Error(result.error || 'Failed to add variable.');
+
+                 displayMessage('variableMessage', 'Variable added. Redeploy for changes to take effect.');
+                 keyInput.value = '';
+                 valueInput.value = '';
+                 fetchVariables(selectedRepoName); // Refresh the list
+
+             } catch(error) {
+                 console.error('Error adding variable:', error);
+                 displayMessage('variableMessage', `Error: ${error.message}`, true);
+             }
+        }
+
+        async function deleteVariable(key) {
+             if (!selectedRepoUrl || !selectedRepoName || !key) return;
+
+             if (!confirm(`Are you sure you want to delete the variable "${key}"?`)) {
+                 return;
+             }
+
+             const messageP = document.getElementById('variableMessage');
+             messageP.textContent = `Deleting variable ${key}...`;
+             messageP.className = 'text-sm mt-2 text-yellow-400';
+
+            try {
+                 // *** Make the DELETE request ***
+                 const response = await fetch(`/api/vars/${selectedRepoName}`, {
+                     method: 'DELETE', // Use DELETE method
+                     headers: { 'Content-Type': 'application/json' },
+                     body: JSON.stringify({ key: key }) // Send the key in the body
+                 });
+                 // *****************************
+
+                 const result = await response.json();
+                 if (!response.ok) throw new Error(result.error || 'Failed to delete variable.');
+
+                 displayMessage('variableMessage', `Variable "${key}" deleted. Redeploy for changes to take effect.`);
+                 fetchVariables(selectedRepoName); // Refresh the list
+
+             } catch(error) {
+                 console.error('Error deleting variable:', error);
+                 displayMessage('variableMessage', `Error: ${error.message}`, true);
+             }
+         }
+
+         function confirmDeleteProject() {
+             if (!selectedRepoName) return;
+             document.getElementById('deleteConfirmRepoName').textContent = selectedRepoName;
+             showModal('deleteConfirmModal');
+         }
+
+        async function handleDeleteProject() {
+            if (!selectedRepoUrl || !selectedRepoName) return;
+
+             const confirmBtn = document.getElementById('confirmDeleteBtn');
+             const spinner = document.getElementById('deleteSpinner');
+             const errorP = document.getElementById('deleteError');
+             errorP.textContent = '';
+             confirmBtn.disabled = true;
+             spinner.classList.remove('hidden');
+
+             try {
+                const response = await fetch(`/api/deployments/${selectedRepoName}`, {
+                    method: 'DELETE',
+                });
+                 const result = await response.json(); // Even if it's 202, get the message
+                 if (!response.ok && response.status !== 202) { // 202 Accepted is fine here
+                    throw new Error(result.error || 'Failed to start deletion process.');
+                 }
+
+                 // If deletion started successfully (200 or 202)
+                 closeModal('deleteConfirmModal');
+                 document.getElementById('deploymentDetails').classList.add('hidden');
+                 document.getElementById('projectSelectionPrompt').classList.remove('hidden');
+                 document.getElementById('projectSelectionPrompt').innerHTML = `<p class="text-yellow-400">Project "${selectedRepoName}" deletion in progress...</p>`;
+
+                 selectedRepoUrl = null;
+                 selectedRepoName = null;
+
+                 // Refresh the deployments list after a short delay to allow backend cleanup
+                 setTimeout(fetchDeployments, 2000);
+
+
+             } catch (error) {
+                 console.error("Delete error:", error);
+                 errorP.textContent = `Error: ${error.message}`;
+                 confirmBtn.disabled = false;
+                 spinner.classList.add('hidden');
+             }
+
+        }
+
+        async function handleRedeploy() {
+             if (!selectedRepoUrl) return;
+             appendLog('--- Redeployment requested ---');
+             updateDeploymentStatusUI('deploying');
+              // Optionally disable redeploy button while deploying
+             // document.getElementById('redeployBtn').disabled = true;
+
+             try {
+                 const response = await fetch('/api/deploy', {
+                     method: 'POST',
+                     headers: { 'Content-Type': 'application/json' },
+                      // Send existing config for redeploy
+                     body: JSON.stringify({
+                         repoUrl: selectedRepoUrl,
+                         buildCommand: document.getElementById('buildCommand').value || null,
+                         startCommand: document.getElementById('startCommand').value || null,
+                         customDomain: document.getElementById('customDomain').value || null
+                     })
+                 });
+                 const result = await response.json();
+                 if (!response.ok) throw new Error(result.error || 'Redeployment failed');
+
+                 // Success is handled by socket events, but maybe show a temp message
+                 appendLog('--- Redeployment initiated successfully ---');
+
+             } catch (error) {
+                 console.error('Redeploy error:', error);
+                 appendLog(`--- Redeployment failed to start: ${error.message} ---`);
+                 updateDeploymentStatusUI('failed'); // Show failure if API call fails
+                 // Re-enable button on failure
+                 // document.getElementById('redeployBtn').disabled = false;
+             }
+        }
+
+
+        // --- Initialization ---
+        function initializeDashboard() {
+             document.getElementById('loading').classList.add('hidden');
+             document.getElementById('dashboardContent').classList.remove('hidden');
+             connectSocket(); // Connect socket AFTER email is confirmed
+             fetchDeployments();
+
+             // Add basic event listeners
+             document.getElementById('addProjectBtn').addEventListener('click', () => {
+                 showModal('addProjectModal');
+                 fetchRepos(); // Fetch repos when modal is opened
+             });
+             document.getElementById('emailForm').addEventListener('submit', handleEmailSubmit);
+             document.getElementById('repoSearch').addEventListener('input', (e) => filterRepos(e.target.value));
+
+              // Deployment detail listeners
+              document.getElementById('redeployBtn').addEventListener('click', handleRedeploy);
+              document.getElementById('deleteBtn').addEventListener('click', confirmDeleteProject); // Opens modal
+              document.getElementById('deleteProjectBtnSettings').addEventListener('click', confirmDeleteProject); // Also opens modal
+
+              document.getElementById('buildSettingsForm').addEventListener('submit', handleBuildSettingsSubmit);
+              document.getElementById('domainForm').addEventListener('submit', handleDomainSubmit);
+              document.getElementById('removeDomainBtn').addEventListener('click', handleRemoveDomain);
+              document.getElementById('variableForm').addEventListener('submit', handleVariableSubmit);
+              document.getElementById('clearLogsBtn').addEventListener('click', clearLogs);
+
+              // Modal listeners
+              document.getElementById('cancelDeleteBtn').addEventListener('click', () => closeModal('deleteConfirmModal'));
+              document.getElementById('confirmDeleteBtn').addEventListener('click', handleDeleteProject); // Actual delete action
+              document.getElementById('manualUploadForm').addEventListener('submit', handleManualUpload);
+
+
+               // Tab switching listeners
+               document.querySelectorAll('.tab-button').forEach(button => {
+                   button.addEventListener('click', () => {
+                       // Remove active class from all buttons and content panes
+                       document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+                       document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+                       // Add active class to the clicked button and corresponding content pane
+                       button.classList.add('active');
+                       const tabId = button.getAttribute('data-tab');
+                       document.getElementById(tabId).classList.add('active');
+                   });
+               });
+
+        }
+
+        function switchTabContent(tabId) {
+             document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+             document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+             const button = document.querySelector(`.tab-button[data-tab="${tabId}"]`);
+             if (button) button.classList.add('active');
+             const content = document.getElementById(tabId);
+             if (content) content.classList.add('active');
+         }
+
+
+        // Start fetching user data on load
+        fetchUserData();
+
     </script>
+
 </body>
 </html>
