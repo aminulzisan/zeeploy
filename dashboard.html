@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&amp;family=Prompt:wght@400;700&amp;display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&amp;display=swap" rel="stylesheet">
-    
+
     <!-- Custom Styles -->
     <style>
         body {
@@ -47,7 +47,7 @@
             border-color: rgba(167, 139, 250, 0.5);
             transform: translateY(-5px);
         }
-        
+
         .btn-primary {
             background: linear-gradient(90deg, #8B5CF6, #EC4899);
             transition: all 0.3s ease;
@@ -70,14 +70,14 @@
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
-        
-        .input-field { 
-            background: rgba(255, 255, 255, 0.05); 
-            border: 1px solid rgba(255, 255, 255, 0.1); 
-            transition: all 0.3s ease; 
+
+        .input-field {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
         }
-        .input-field:focus { 
-            border-color: #a78bfa; 
+        .input-field:focus {
+            border-color: #a78bfa;
             box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.3);
             background: rgba(255, 255, 255, 0.07);
         }
@@ -88,17 +88,17 @@
             transform: translateY(20px);
             animation: fadeIn 0.6s ease-out forwards;
         }
-        
+
         .status-badge { border: 1px solid; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.25rem;}
         .status-running { background: rgba(74, 222, 128, 0.1); color: #4ade80; border-color: rgba(74, 222, 128, 0.2); }
         .status-paused { background: rgba(250, 204, 21, 0.1); color: #facc15; border-color: rgba(250, 204, 21, 0.2); }
         .status-failed { background: rgba(248, 113, 113, 0.1); color: #f87171; border-color: rgba(248, 113, 113, 0.2); }
         .status-deploying { background: rgba(56, 189, 248, 0.1); color: #38bdf8; border-color: rgba(56, 189, 248, 0.2); }
 
-        .terminal-effect { 
-            background: #01050f; 
+        .terminal-effect {
+            background: #01050f;
             border: 1px solid rgba(255, 255, 255, 0.1);
-            font-family: 'Fira Code', monospace; 
+            font-family: 'Fira Code', monospace;
         }
         .terminal-header { background: rgba(255, 255, 255, 0.05); }
         .terminal-dot { width: 12px; height: 12px; border-radius: 50%; }
@@ -138,9 +138,9 @@
         .log-line.warning { border-left-color: rgba(250, 204, 21, 0.5); color: #facc15; }
         .log-line.error { border-left-color: rgba(248, 113, 113, 0.5); color: #f87171; background-color: rgba(248, 113, 113, 0.05);}
         .log-line.deployment { border-left-color: #a78bfa; background-color: rgba(167, 139, 250, 0.1); color: #a78bfa; font-weight: bold; }
-        .log-line.redeploy { 
+        .log-line.redeploy {
             border-left-color: #A78BFA; /* Violet */
-            background-color: rgba(167, 139, 250, 0.1); 
+            background-color: rgba(167, 139, 250, 0.1);
             color: #c4b5fd; /* Lighter violet */
             font-weight: 500;
         }
@@ -199,7 +199,7 @@
         }
 
     </style>
-<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;border-width:0}.pointer-events-none{pointer-events:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.bottom-4{bottom:1rem}.bottom-6{bottom:1.5rem}.bottom-full{bottom:100%}.left-4{left:1rem}.left-\[-15\%\]{left:-15%}.left-\[10\%\]{left:10%}.right-0{right:0px}.right-4{right:1rem}.right-8{right:2rem}.right-\[-20\%\]{right:-20%}.top-0{top:0px}.top-1\/2{top:50%}.top-\[-10\%\]{top:-10%}.top-\[30\%\]{top:30%}.top-\[70\%\]{top:70%}.z-10{z-index:10}.z-40{z-index:40}.z-50{z-index:50}.mx-auto{margin-left:auto;margin-right:auto}.mb-2{margin-bottom:0.5rem}.mb-3{margin-bottom:0.75rem}.mb-4{margin-bottom:1rem}.mb-6{margin-bottom:1.5rem}.mb-8{margin-bottom:2rem}.mr-1{margin-right:0.25rem}.mr-2{margin-right:0.5rem}.mr-3{margin-right:0.75rem}.mt-1{margin-top:0.25rem}.mt-2{margin-top:0.5rem}.mt-6{margin-top:1.5rem}.block{display:block}.flex{display:flex}.grid{display:grid}.hidden{display:none}.h-14{height:3.5rem}.h-16{height:4rem}.h-5{height:1.25rem}.h-6{height:1.5rem}.h-8{height:2rem}.h-\[60vh\]{height:60vh}.max-h-\[60vh\]{max-height:60vh}.min-h-screen{min-height:100vh}.w-14{width:3.5rem}.w-16{width:4rem}.w-6{width:1.5rem}.w-8{width:2rem}.w-full{width:100%}.max-w-4xl{max-width:56rem}.max-w-5xl{max-width:64rem}.max-w-7xl{max-width:80rem}.max-w-lg{max-width:32rem}.max-w-md{max-width:28rem}.flex-1{flex:1 1 0%}.flex-shrink-0{flex-shrink:0}.-translate-y-1\/2{--tw-translate-y:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.translate-y-2{--tw-translate-y:0.5rem;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.scale-95{--tw-scale-x:.95;--tw-scale-y:.95;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.transform{transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}@keyframes spin{to{transform:rotate(360deg)}}.animate-spin{animation:spin 1s linear infinite}.cursor-pointer{cursor:pointer}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.flex-col{flex-direction:column}.items-start{align-items:flex-start}.items-end{align-items:flex-end}.items-center{align-items:center}.items-stretch{align-items:stretch}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-8{gap:2rem}.space-x-2 > :not([hidden]) ~ :not([hidden]){--tw-space-x-reverse:0;margin-right:calc(0.5rem * var(--tw-space-x-reverse));margin-left:calc(0.5rem * calc(1 - var(--tw-space-x-reverse)))}.space-x-3 > :not([hidden]) ~ :not([hidden]){--tw-space-x-reverse:0;margin-right:calc(0.75rem * var(--tw-space-x-reverse));margin-left:calc(0.75rem * calc(1 - var(--tw-space-x-reverse)))}.space-x-4 > :not([hidden]) ~ :not([hidden]){--tw-space-x-reverse:0;margin-right:calc(1rem * var(--tw-space-x-reverse));margin-left:calc(1rem * calc(1 - var(--tw-space-x-reverse)))}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-6 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.5rem * var(--tw-space-y-reverse))}.divide-y > :not([hidden]) ~ :not([hidden]){--tw-divide-y-reverse:0;border-top-width:calc(1px * calc(1 - var(--tw-divide-y-reverse)));border-bottom-width:calc(1px * var(--tw-divide-y-reverse))}.divide-slate-800\/50 > :not([hidden]) ~ :not([hidden]){border-color:rgb(30 41 59 / 0.5)}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.overflow-x-hidden{overflow-x:hidden}.whitespace-nowrap{white-space:nowrap}.break-all{word-break:break-all}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-md{border-radius:0.375rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-4{border-width:4px}.border-b{border-bottom-width:1px}.border-slate-700{--tw-border-opacity:1;border-color:rgb(51 65 85 / var(--tw-border-opacity, 1))}.border-slate-800{--tw-border-opacity:1;border-color:rgb(30 41 59 / var(--tw-border-opacity, 1))}.border-slate-800\/50{border-color:rgb(30 41 59 / 0.5)}.border-violet-500{--tw-border-opacity:1;border-color:rgb(139 92 246 / var(--tw-border-opacity, 1))}.border-t-transparent{border-top-color:transparent}.bg-\[\#0A0A0A\]{--tw-bg-opacity:1;background-color:rgb(10 10 10 / var(--tw-bg-opacity, 1))}.bg-amber-500\/10{background-color:rgb(245 158 11 / 0.1)}.bg-black\/50{background-color:rgb(0 0 0 / 0.5)}.bg-black\/70{background-color:rgb(0 0 0 / 0.7)}.bg-green-500{--tw-bg-opacity:1;background-color:rgb(34 197 94 / var(--tw-bg-opacity, 1))}.bg-red-500{--tw-bg-opacity:1;background-color:rgb(239 68 68 / var(--tw-bg-opacity, 1))}.bg-slate-800\/50{background-color:rgb(30 41 59 / 0.5)}.bg-slate-900\/50{background-color:rgb(15 23 42 / 0.5)}.bg-yellow-500{--tw-bg-opacity:1;background-color:rgb(234 179 8 / var(--tw-bg-opacity, 1))}.bg-gradient-to-br{background-image:linear-gradient(to bottom right, var(--tw-gradient-stops))}.bg-gradient-to-r{background-image:linear-gradient(to right, var(--tw-gradient-stops))}.from-cyan-500{--tw-gradient-from:#06b6d4 var(--tw-gradient-from-position);--tw-gradient-to:rgb(6 182 212 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-pink-500{--tw-gradient-from:#ec4899 var(--tw-gradient-from-position);--tw-gradient-to:rgb(236 72 153 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-purple-500{--tw-gradient-from:#a855f7 var(--tw-gradient-from-position);--tw-gradient-to:rgb(168 85 247 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-purple-600{--tw-gradient-from:#9333ea var(--tw-gradient-from-position);--tw-gradient-to:rgb(147 51 234 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-red-600{--tw-gradient-from:#dc2626 var(--tw-gradient-from-position);--tw-gradient-to:rgb(220 38 38 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.to-blue-500{--tw-gradient-to:#3b82f6 var(--tw-gradient-to-position)}.to-indigo-500{--tw-gradient-to:#6366f1 var(--tw-gradient-to-position)}.to-orange-500{--tw-gradient-to:#f97316 var(--tw-gradient-to-position)}.to-pink-500{--tw-gradient-to:#ec4899 var(--tw-gradient-to-position)}.to-pink-600{--tw-gradient-to:#db2777 var(--tw-gradient-to-position)}.p-1{padding:0.25rem}.p-2{padding:0.5rem}.p-3{padding:0.75rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-6{padding:1.5rem}.p-8{padding:2rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-4{padding-left:1rem;padding-right:1rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.pb-10{padding-bottom:2.5rem}.pl-10{padding-left:2.5rem}.pr-4{padding-right:1rem}.text-left{text-align:left}.text-center{text-align:center}.font-mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}.text-2xl{font-size:1.5rem;line-height:2rem}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.text-amber-400\/80{color:rgb(251 191 36 / 0.8)}.text-cyan-400{--tw-text-opacity:1;color:rgb(34 211 238 / var(--tw-text-opacity, 1))}.text-red-400{--tw-text-opacity:1;color:rgb(248 113 113 / var(--tw-text-opacity, 1))}.text-slate-300{--tw-text-opacity:1;color:rgb(203 213 225 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.opacity-0{opacity:0}.opacity-50{opacity:0.5}.opacity-70{opacity:0.7}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.backdrop-blur-sm{--tw-backdrop-blur:blur(4px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-colors{transition-property:color, background-color, border-color, fill, stroke, -webkit-text-decoration-color;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, -webkit-text-decoration-color;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-opacity{transition-property:opacity;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-transform{transition-property:transform;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-300{transition-duration:300ms}.file\:mr-4::file-selector-button{margin-right:1rem}.file\:rounded-full::file-selector-button{border-radius:9999px}.file\:border-0::file-selector-button{border-width:0px}.file\:bg-violet-50::file-selector-button{--tw-bg-opacity:1;background-color:rgb(245 243 255 / var(--tw-bg-opacity, 1))}.file\:px-4::file-selector-button{padding-left:1rem;padding-right:1rem}.file\:py-2::file-selector-button{padding-top:0.5rem;padding-bottom:0.5rem}.file\:text-sm::file-selector-button{font-size:0.875rem;line-height:1.25rem}.file\:font-semibold::file-selector-button{font-weight:600}.file\:text-violet-700::file-selector-button{--tw-text-opacity:1;color:rgb(109 40 217 / var(--tw-text-opacity, 1))}.hover\:scale-105:hover{--tw-scale-x:1.05;--tw-scale-y:1.05;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:scale-110:hover{--tw-scale-x:1.1;--tw-scale-y:1.1;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:border-violet-500\/30:hover{border-color:rgb(139 92 246 / 0.3)}.hover\:bg-slate-800\/50:hover{background-color:rgb(30 41 59 / 0.5)}.hover\:bg-slate-800\/70:hover{background-color:rgb(30 41 59 / 0.7)}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.hover\:opacity-90:hover{opacity:0.9}.hover\:shadow-lg:hover{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.hover\:shadow-violet-500\/20:hover{--tw-shadow-color:rgb(139 92 246 / 0.2);--tw-shadow:var(--tw-shadow-colored)}.hover\:file\:bg-violet-100::file-selector-button:hover{--tw-bg-opacity:1;background-color:rgb(237 233 254 / var(--tw-bg-opacity, 1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.group:hover .group-hover\:-translate-x-1{--tw-translate-x:-0.25rem;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.group:hover .group-hover\:rotate-180{--tw-rotate:180deg;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.group:hover .group-hover\:rotate-90{--tw-rotate:90deg;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}@media (min-width: 640px){.sm\:col-span-2{grid-column:span 2 / span 2}.sm\:col-span-5{grid-column:span 5 / span 5}.sm\:inline{display:inline}.sm\:grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}.sm\:flex-row{flex-direction:row}.sm\:items-center{align-items:center}.sm\:space-x-4 > :not([hidden]) ~ :not([hidden]){--tw-space-x-reverse:0;margin-right:calc(1rem * var(--tw-space-x-reverse));margin-left:calc(1rem * calc(1 - var(--tw-space-x-reverse)))}.sm\:space-x-6 > :not([hidden]) ~ :not([hidden]){--tw-space-x-reverse:0;margin-right:calc(1.5rem * var(--tw-space-x-reverse));margin-left:calc(1.5rem * calc(1 - var(--tw-space-x-reverse)))}.sm\:p-6{padding:1.5rem}.sm\:px-4{padding-left:1rem;padding-right:1rem}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}}@media (min-width: 768px){.md\:block{display:block}.md\:inline{display:inline}.md\:w-2\/3{width:66.666667%}.md\:w-auto{width:auto}.md\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.md\:flex-row{flex-direction:row}.md\:p-8{padding:2rem}.md\:text-3xl{font-size:1.875rem;line-height:2.25rem}.md\:text-4xl{font-size:2.25rem;line-height:2.5rem}}@media (min-width: 1024px){.lg\:col-span-4{grid-column:span 4 / span 4}.lg\:col-span-8{grid-column:span 8 / span 8}.lg\:w-1\/3{width:33.333333%}.lg\:grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}.lg\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}}</style></head>
+</head>
 
 <body class="min-h-screen">
     <div class="relative w-full overflow-x-hidden">
@@ -238,7 +238,7 @@
                 </form>
             </div>
         </div>
-        
+
         <!-- MODIFIED: Subscription modal HTML updated slightly to accommodate a 3-column layout -->
        <div id="subscription-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
@@ -254,7 +254,7 @@
             </div>
         </div>
 
-        
+
         <div id="plan-details-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" id="plan-details-overlay"></div>
             <div class="theme-card rounded-2xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="plan-details-modal-content">
@@ -442,7 +442,7 @@
                                         <div class="mt-6 p-4 rounded-lg bg-slate-900/50 border border-slate-800/50">
                                             <h4 class="font-semibold text-slate-300 mb-2">How to Connect Your Domain</h4>
                                             <p class="text-sm text-slate-400 mb-4">
-                                             In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new 
+                                             In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new
                                                  <strong>CNAME</strong> record with the name <strong>www</strong> pointing to your preview URL <strong id="instructional-preview-url" class="text-cyan-400 break-all"></strong>.
                                             </p>
                                             <img src="https://i.postimg.cc/B6zfKSQV/Screenshot-2025-08-23-162837.png" alt="CNAME record example" class="rounded-md border border-slate-700 w-full">
@@ -490,7 +490,7 @@
     <!-- Core libraries that are always needed -->
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/lib/ansi_to_html.js"></script>
-    
+
     <script>
         document.addEventListener('DOMContentLoaded', () => {
 
@@ -554,7 +554,7 @@
                 };
                 notification.innerHTML = `<i class="fas ${icons[type]}"></i><span>${message}</span>`;
                 container.appendChild(notification);
-                
+
                 requestAnimationFrame(() => {
                     notification.classList.add('show');
                 });
@@ -605,13 +605,20 @@
                 getRepos: () => apiFetch('/api/repos'),
                 getLogs: (repoName) => apiFetch(`/api/logs/${repoName}`),
                 getVars: (repoName) => apiFetch(`/api/vars/${repoName}`),
-                addVar: (repoName, key, value) => apiFetch(`/api/vars/${repoName}`, {
+                addVar: (repoName, key, value, repoUrl) => apiFetch(`/api/vars/${repoName}`, { // Added repoUrl
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ key, value })
+                    body: JSON.stringify({ key, value, repoUrl }) // Added repoUrl
                 }),
+                // *** FIX: Added deleteVar function ***
+                deleteVar: (repoName, key) => apiFetch(`/api/vars/${repoName}`, {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key })
+                }),
+                // *** End of fix ***
                 deleteDeployment: (repoName) => apiFetch(`/api/deployments/${repoName}`, { method: 'DELETE' }),
-                createInvoice: (plan) => apiFetch('/api/create-invoice', { 
+                createInvoice: (plan) => apiFetch('/api/create-invoice', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ plan })
@@ -665,7 +672,7 @@
                         else if (log.message.includes('SUCCESS') || log.message.includes('Success') || log.message.includes('✅') || log.message.includes('🚀') || log.message.includes('complete')) type = 'success';
                         else if (log.message.includes('---') && log.message.includes('DEPLOYMENT')) type = 'deployment';
                     }
-                    
+
                     row.className = `log-line ${type}`;
                     row.innerHTML = `
                         <div class="flex items-start space-x-2">
@@ -682,7 +689,7 @@
                 while (logsBody.children.length > MAX_LOGS) {
                     logsBody.removeChild(logsBody.firstChild);
                 }
-                
+
                 if (isScrolledToBottom) {
                     logsBody.scrollTop = logsBody.scrollHeight;
                 }
@@ -694,7 +701,7 @@
             const addLogRow = (message, type = 'info', timestamp = null) => {
                 const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
                 logQueue.push({ message, type, timeStr });
-                
+
                 // If a processing loop isn't already running, start one.
                 if (!isProcessingLogs) {
                     requestAnimationFrame(processLogQueue);
@@ -730,7 +737,7 @@
                     addLogRow('❌ Could not load previous logs.', 'error');
                 }
             };
-            
+
             // --- SOCKET.IO CONNECTION FIX ---
             const connectToLogStream = () => {
                 if (socket) {
@@ -794,7 +801,7 @@
                     console.log('Disconnected from log server.');
                     updateConnectionStatus('disconnected', 'Disconnected');
                 });
-                
+
                 socket.on('connect_error', () => {
                     console.error('Connection to log server failed.');
                     updateConnectionStatus('error', 'Connection Failed');
@@ -808,7 +815,7 @@
                 const deployBtn = document.getElementById('deploy-redeploy-btn');
                 deployBtn.disabled = true;
                 deployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
-                
+
                 addLogRow('🚀 STARTING DEPLOYMENT', 'deployment');
                 updateStatusUI('deploying');
 
@@ -817,15 +824,15 @@
 
                     // This is the second crucial fix, ensuring the socket connection
                     // for a new deployment also uses the correct, dedicated path.
-                    socket = io({ 
+                    socket = io({
                         path: "/platform-socket/",
-                        reconnectionAttempts: 5, 
-                        reconnectionDelay: 2000 
+                        reconnectionAttempts: 5,
+                        reconnectionDelay: 2000
                     });
 
                     await new Promise((resolve, reject) => {
                         const timeout = setTimeout(() => reject(new Error('Socket connection timeout')), 5000);
-                        
+
                         socket.on('connect', () => {
                             clearTimeout(timeout);
                             console.log('Connected to log server.');
@@ -875,7 +882,7 @@
                     addLogRow('📋 Starting deployment process...', 'info');
                     await api.startDeployment({ repoUrl, repoName, buildCommand, startCommand, customDomain });
                     addLogRow('✅ Deployment request submitted successfully', 'success');
-                    
+
                 } catch (error) {
                     console.error('Deployment error:', error);
                     showNotification(`Error starting deployment: ${error.message}`, 'error');
@@ -890,23 +897,23 @@
                 }
             };
             // --- END OF FIX ---
-            
+
             const _displayView = (viewName) => {
                 if (socket) {
                     socket.disconnect();
                     socket = null;
                 }
-                
+
                 Object.keys(views).forEach(key => {
                     if (key !== 'app' && views[key]) views[key].classList.add('hidden');
                 });
-                
+
                 if (views[viewName]) {
                     views[viewName].classList.remove('hidden');
                 } else {
                     views.dashboard.classList.remove('hidden'); // Fallback
                 }
-                
+
                 // Logic to show/hide floating action button
                 const fabMenu = document.getElementById('fab-menu-container');
                 if (fabMenu) {
@@ -954,7 +961,7 @@
                 currentRepo = deployment;
                 sessionStorage.setItem('currentRepoName', deployment.repoName);
                 navigateTo('details');
-                
+
                 document.getElementById('details-repo-name').textContent = currentRepo.repoName;
                 document.getElementById('build-command-input').value = currentRepo.buildCommand || '';
                 document.getElementById('start-command-input').value = currentRepo.startCommand || '';
@@ -962,7 +969,7 @@
                 document.getElementById('deploy-redeploy-btn').innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
                 updateStatusUI(deployment.status);
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold text-lg">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
-                
+
                 const cnameTarget = document.getElementById('cname-target-text');
                 const instructionalUrl = document.getElementById('instructional-preview-url');
 
@@ -978,11 +985,17 @@
                 renderLiveUrls();
                 if (currentRepo.customDomain) checkDomainStatus(currentRepo.customDomain);
                 else document.getElementById('domain-status-indicator').innerHTML = '';
-                
+
                 _showTab('deploy-logs-tab');
-                await renderEnvVars();
-                await renderLogs();
-                setTimeout(connectToLogStream, 1000);
+                await renderEnvVars(); // Load vars first
+                await renderLogs();    // Then load logs
+                // Only connect to stream if the deployment is active
+                if (currentRepo.status === 'running' || currentRepo.status === 'deploying') {
+                     setTimeout(connectToLogStream, 1000);
+                } else {
+                     addLogRow(`ℹ️ Deployment is ${currentRepo.status}. Logs are not streaming live.`, 'info');
+                     updateConnectionStatus('disconnected', 'Not Live');
+                }
             };
 
             const _showTab = (tabId) => {
@@ -998,6 +1011,16 @@
                 _showTab(tabId);
                 if (tabId === 'deploy-logs-tab') {
                     setTimeout(createConnectionStatusIndicator, 100);
+                     // Reconnect to stream if the deployment is active
+                     if (currentRepo && (currentRepo.status === 'running' || currentRepo.status === 'deploying')) {
+                         setTimeout(connectToLogStream, 500);
+                     } else if (currentRepo) {
+                         updateConnectionStatus('disconnected', 'Not Live');
+                     }
+                } else if (socket) {
+                    // Disconnect socket when leaving logs tab
+                    socket.disconnect();
+                    socket = null;
                 }
             };
 
@@ -1029,7 +1052,7 @@
                 }
                 statusDiv.innerHTML = `<span class="${colorClass}"><i class="${iconClass} mr-1"></i>${message}</span>`;
             };
-            
+
             const animateModalIn = (modalContent) => {
                 if (!modalContent) return;
                 modalContent.parentElement.classList.remove('hidden');
@@ -1081,7 +1104,7 @@
 
                 animateModalIn(modalContent);
             };
-            
+
             // MODIFIED: This function now dynamically builds the pricing modal based on your request
             const showPricingModal = () => {
                 const plansContainer = document.getElementById('plans-container');
@@ -1093,7 +1116,7 @@
                     { id: 'hobby', ...PLANS.hobby, description: 'For indie devs & small projects.', priceText: `$${PLANS.hobby.price} / month`, buttonText: 'Choose Hobby', isRecommended: true, buttonClass: 'btn-primary' },
                     { id: 'production', ...PLANS.production, description: 'For businesses & high-traffic apps.', priceText: `$${PLANS.production.price} / month`, buttonText: 'Choose Production', isRecommended: false, buttonClass: 'btn-primary' }
                 ];
-                
+
                 modalContent.classList.remove('max-w-4xl');
                 modalContent.classList.add('max-w-5xl');
 
@@ -1101,7 +1124,7 @@
                     const isCurrentPlan = currentUser && currentUser.plan === planDetails.id;
                     const card = document.createElement('div');
                     card.className = `relative plan-card rounded-2xl p-6 flex flex-col ${planDetails.isRecommended ? 'recommended' : ''}`;
-                    
+
                     // MODIFICATION: Dynamically create feature list to better highlight plan differences
                     let features = [];
                     if (planDetails.id === 'free') {
@@ -1161,15 +1184,15 @@
                 const modalContent = document.getElementById('plan-details-modal-content');
                 const title = document.getElementById('plan-modal-title');
                 const featuresList = document.getElementById('plan-modal-features');
-                
+
                 const plan = PLANS[planId];
                 if (!plan) return;
 
                 title.textContent = `${plan.name} Plan Details`;
-                
+
                 let balanceDisplay = '';
                 const bandwidthUsedInBytes = currentUser ? currentUser.bandwidthUsed : 0;
-                
+
                 if (planId === 'free') {
                     const bandwidthLimitGB = plan.bandwidthGB;
                     balanceDisplay = `<strong>${formatBytes(bandwidthUsedInBytes)} / ${bandwidthLimitGB}GB</strong>`;
@@ -1179,7 +1202,7 @@
                     const bandwidthLimitBytes = plan.bandwidthGB * 1024 * 1024 * 1024;
                     // Ensure we don't divide by zero if limit is somehow 0
                     const usedCost = bandwidthLimitBytes > 0 ? (bandwidthUsedInBytes / bandwidthLimitBytes) * plan.price : 0;
-                    
+
                     balanceDisplay = `<strong>$${usedCost.toFixed(2)} / $${plan.price.toFixed(2)} used</strong>`;
                 }
 
@@ -1202,17 +1225,17 @@
                 animateModalOut(modalContent);
                 if (modal.id === 'confirmation-modal') confirmCallback = null;
             };
-            
+
             const getLanguageIcon = (language) => {
                 const lang = (language || 'unknown').toLowerCase();
-                const icons = { 
-                    nodejs: 'fab fa-node-js text-green-500', 
-                    python: 'fab fa-python text-blue-500', 
-                    java: 'fab fa-java text-red-500', 
-                    go: 'fab fa-golang text-cyan-400', 
+                const icons = {
+                    nodejs: 'fab fa-node-js text-green-500',
+                    python: 'fab fa-python text-blue-500',
+                    java: 'fab fa-java text-red-500',
+                    go: 'fab fa-golang text-cyan-400',
                     php: 'fab fa-php text-purple-400',
-                    unknown: 'fas fa-code text-gray-400', 
-                    static: 'fas fa-file-code text-indigo-400' 
+                    unknown: 'fas fa-code text-gray-400',
+                    static: 'fas fa-file-code text-indigo-400'
                 };
                 return `<i class="${icons[lang] || icons.unknown}"></i>`;
             };
@@ -1293,7 +1316,7 @@
                     }
                     return;
                 }
-                
+
                 navigateTo('repoSelection');
                 const list = document.getElementById('repos-list');
                 list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
@@ -1323,26 +1346,26 @@
             };
 
            const showDeployConfigView = (repoUrl, repoName, language) => {
-                currentRepo = { 
-                    repoUrl, 
-                    repoName, 
-                    status: 'new', 
-                    customDomain: null, 
-                    subdomain: null, 
-                    buildCommand: null, 
-                    startCommand: null 
+                currentRepo = {
+                    repoUrl,
+                    repoName,
+                    status: 'new',
+                    customDomain: null,
+                    subdomain: null,
+                    buildCommand: null,
+                    startCommand: null
                 };
-                
+
                 navigateTo('details');
                 document.getElementById('details-repo-name').textContent = repoName;
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${repoName}</h3><p class="text-sm text-slate-400">New Deployment</p>`;
-                
+
                 const buildInput = document.getElementById('build-command-input');
                 const startInput = document.getElementById('start-command-input');
-                
+
                 buildInput.value = '';
                 startInput.value = '';
-                
+
                 const lang = language ? language.toLowerCase() : 'unknown';
 
                 switch(lang) {
@@ -1391,7 +1414,7 @@
                 deployBtn.disabled = false;
                 document.getElementById('live-url-container').classList.add('hidden');
                 document.getElementById('domain-status-indicator').innerHTML = '';
-                
+
                 document.getElementById('cname-target-text').textContent = MAIN_APP_DOMAIN;
 
                 _showTab('build-settings-tab');
@@ -1431,7 +1454,7 @@
                     }
                 });
             }
-            
+
             const updateStatusUI = (status) => {
                 const statusIndicator = document.getElementById('deploy-status-indicator');
                 if (!statusIndicator) return;
@@ -1446,7 +1469,7 @@
                 }
                 statusIndicator.innerHTML = `<span class="${statusColorClass} mr-2"><i class="fas ${statusIcon}"></i></span><span class="text-slate-300">${statusMessage}</span>`;
             };
-            
+
             const renderEnvVars = async () => {
                 const list = document.getElementById('env-vars-list');
                 if (!list) return;
@@ -1461,7 +1484,16 @@
                     vars.forEach(v => {
                         const div = document.createElement('div');
                         div.className = 'grid grid-cols-12 gap-4 items-center p-3 rounded-lg bg-slate-900/50';
-                        div.innerHTML = `<div class="col-span-5 font-mono text-sm">${v.key}</div><div class="col-span-5 font-mono text-sm">••••••••</div><div class="col-span-2 flex justify-end"><button class="text-slate-400 hover:text-red-400 p-1"><i class="fas fa-trash-alt text-xs"></i></button></div>`;
+                        // *** FIX: Added data-key and class to delete button ***
+                        div.innerHTML = `
+                            <div class="col-span-5 font-mono text-sm break-all">${v.key}</div>
+                            <div class="col-span-5 font-mono text-sm">••••••••</div>
+                            <div class="col-span-2 flex justify-end">
+                                <button class="delete-var-btn text-slate-400 hover:text-red-400 p-1" data-key="${v.key}" title="Delete variable ${v.key}">
+                                    <i class="fas fa-trash-alt text-xs"></i>
+                                </button>
+                            </div>`;
+                        // *** End of fix ***
                         list.appendChild(div);
                     });
                 } catch (e) {
@@ -1469,18 +1501,35 @@
                 }
             };
 
+            // *** FIX: Added function to handle environment variable deletion ***
+            const handleDeleteVar = async (key) => {
+                 if (!currentRepo || !key) return;
+
+                 showConfirmationModal(`Delete Variable "${key}"?`, `Are you sure you want to delete the environment variable "${key}"? This action cannot be undone.`, async () => {
+                     try {
+                         await api.deleteVar(currentRepo.repoName, key);
+                         showNotification(`Variable "${key}" deleted successfully.`, 'success');
+                         await renderEnvVars(); // Refresh the list
+                     } catch (error) {
+                         showNotification(`Failed to delete variable: ${error.message}`, 'error');
+                         console.error('Error deleting env var:', error);
+                     }
+                 });
+            };
+            // *** End of fix ***
+
             const handleDelete = () => {
                 showConfirmationModal('Delete Project?', `This will permanently delete ${currentRepo.repoName}.`, () => {
                     // Optimistically update the UI for a faster user experience
                     const repoNameToDelete = currentRepo.repoName;
-                    
+
                     // 1. Immediately remove the project from the local array
                     allDeployments = allDeployments.filter(d => d._id !== currentRepo._id);
                     // 2. Re-render the dashboard with the project gone
                     renderDeployments(allDeployments);
                     // 3. Navigate back to the main dashboard view
                     navigateTo('dashboard');
-                    
+
                     // 4. Send the delete request to the server in the background
                     api.deleteDeployment(repoNameToDelete)
                         .then(() => {
@@ -1495,7 +1544,7 @@
                         });
                 });
             };
-            
+
             const init = async () => {
                 try {
                     currentUser = await api.getUser();
@@ -1519,7 +1568,7 @@
                     const upgradeBtn = document.getElementById('upgrade-btn');
                     const planName = currentUser.plan.charAt(0).toUpperCase() + currentUser.plan.slice(1);
                     userPlanBadge.textContent = planName;
-                    
+
                     if(currentUser.plan === 'free'){
                         userPlanBadge.classList.add('text-cyan-400', 'border-slate-700');
                         upgradeBtn.classList.remove('hidden');
@@ -1539,20 +1588,30 @@
                     if (githubInstallBtn && currentUser.githubId) {
                         githubInstallBtn.href = `https://github.com/apps/zeeploy-xyz/installations/new/permissions?target_id=${currentUser.githubId}`;
                     }
-                    
+
                     document.getElementById('app-shell').classList.remove('hidden');
-                    
+
                     const initialView = window.location.hash.substring(1) || 'dashboard';
-                    
+
                     if (initialView.startsWith('details')) {
                         const savedRepoName = sessionStorage.getItem('currentRepoName');
                         if (savedRepoName) {
-                            await fetchAndRenderDashboard();
+                            // Fetch all deployments first to ensure the list is populated
+                            try {
+                                allDeployments = await api.getDeployments();
+                            } catch (e) {
+                                console.error("Failed to fetch deployments on init", e);
+                                navigateTo('dashboard', true); // Fallback to dashboard if fetch fails
+                                await fetchAndRenderDashboard();
+                                return;
+                            }
+
                             const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
                             if (deploymentToLoad) {
                                 showDetailsView(deploymentToLoad);
                             } else {
-                                navigateTo('dashboard', true);
+                                navigateTo('dashboard', true); // If repo not found, go to dashboard
+                                await fetchAndRenderDashboard(); // Render dashboard content
                             }
                         } else {
                              navigateTo('dashboard', true);
@@ -1566,6 +1625,13 @@
                     }
                 } catch (e) {
                     console.error("Initialization failed:", e);
+                    // Attempt to redirect to login if initialization fails badly
+                    if (!currentUser && !window.location.pathname.startsWith('/auth')) {
+                         window.location.href = '/';
+                    } else {
+                        // Show generic error if user is somewhat loaded but something else failed
+                         loadingIndicator.innerHTML = '<p class="text-red-400">Failed to load dashboard. Please try again later.</p>';
+                    }
                 }
             };
 
@@ -1603,9 +1669,9 @@
                             return; // IMPORTANT: Stop the process if the intended domain update fails.
                         }
                     }
-                    
-                    // Always proceed with the deployment using the most up-to-date domain value from the repo object. 
-                    // If the domain update above was successful, this uses the new domain. 
+
+                    // Always proceed with the deployment using the most up-to-date domain value from the repo object.
+                    // If the domain update above was successful, this uses the new domain.
                     // If the user was on another tab, this uses the existing, unchanged domain.
                     startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, currentRepo.customDomain);
 
@@ -1661,11 +1727,21 @@
                     const keyInput = document.getElementById('env-key');
                     const valueInput = document.getElementById('env-value');
                     if (!currentRepo || !keyInput.value || !valueInput.value) return;
-                    await api.addVar(currentRepo.repoName, keyInput.value, valueInput.value);
+                    // Pass currentRepo.repoUrl when adding, needed if deployment doesn't exist yet
+                    await api.addVar(currentRepo.repoName, keyInput.value, valueInput.value, currentRepo.repoUrl);
                     keyInput.value = ''; valueInput.value = '';
                     showNotification('Environment variable added', 'success');
                     await renderEnvVars();
                 }},
+                 // *** FIX: Add event listener for delete buttons using event delegation ***
+                { id: 'env-vars-list', event: 'click', handler: (e) => {
+                    const deleteButton = e.target.closest('.delete-var-btn');
+                    if (deleteButton) {
+                        const keyToDelete = deleteButton.dataset.key;
+                        handleDeleteVar(keyToDelete);
+                    }
+                }},
+                // *** End of fix ***
                 { id: 'delete-btn', event: 'click', handler: handleDelete },
                 { id: 'clear-logs-btn', event: 'click', handler: () => {
                     const logsBody = document.getElementById('logs-body');
@@ -1750,7 +1826,7 @@
                         }
 
                         const result = await response.json();
-                        
+
                         showNotification('Project uploaded successfully!', 'success');
                         hideModal(manualUploadModal);
                         showDeployConfigView(result.repoUrl, result.repoName);
@@ -1763,7 +1839,7 @@
                     }
                 }},
                 { id: 'create-project-cancel-btn', event: 'click', handler: () => hideModal(createProjectModal) },
-                
+
                 { id: 'fab-main-btn', event: 'click', handler: () => {
                     document.getElementById('fab-menu-container').classList.toggle('open');
                 }},
@@ -1773,9 +1849,9 @@
                 const element = document.getElementById(id);
                 if (element) element.addEventListener(event, handler);
             });
-            
+
             document.querySelectorAll('.tab-button').forEach(tab => tab.addEventListener('click', () => showTab(tab.dataset.tab)));
-            
+
             document.addEventListener('click', (e) => {
                 if (!e.target.closest('#fab-menu-container')) {
                     document.getElementById('fab-menu-container').classList.remove('open');
@@ -1806,8 +1882,4 @@
             init();
         });
     </script>
-
-
-
-
 </body></html>
