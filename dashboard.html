@@ -609,11 +609,13 @@
                 getRepos: () => apiFetch('/api/repos'),
                 getLogs: (repoName) => apiFetch(`/api/logs/${repoName}`),
                 getVars: (repoName) => apiFetch(`/api/vars/${repoName}`),
-                addVar: (repoName, key, value) => apiFetch(`/api/vars/${repoName}`, {
+                // START FIX: Pass repoUrl to api.addVar
+                addVar: (repoName, key, value, repoUrl) => apiFetch(`/api/vars/${repoName}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ key, value })
+                    body: JSON.stringify({ key, value, repoUrl }) // Add repoUrl to the body
                 }),
+                // END FIX
                 deleteDeployment: (repoName) => apiFetch(`/api/deployments/${repoName}`, { method: 'DELETE' }),
                 createInvoice: (plan) => apiFetch('/api/create-invoice', { 
                     method: 'POST',
@@ -1665,10 +1667,17 @@
                     const keyInput = document.getElementById('env-key');
                     const valueInput = document.getElementById('env-value');
                     if (!currentRepo || !keyInput.value || !valueInput.value) return;
-                    await api.addVar(currentRepo.repoName, keyInput.value, valueInput.value);
-                    keyInput.value = ''; valueInput.value = '';
-                    showNotification('Environment variable added', 'success');
-                    await renderEnvVars();
+                    
+                    // START FIX: Pass currentRepo.repoUrl to api.addVar
+                    try {
+                        await api.addVar(currentRepo.repoName, keyInput.value, valueInput.value, currentRepo.repoUrl);
+                        keyInput.value = ''; valueInput.value = '';
+                        showNotification('Environment variable added', 'success');
+                        await renderEnvVars();
+                    } catch (error) {
+                        showNotification(`Error: ${error.message}`, 'error');
+                    }
+                    // END FIX
                 }},
                 { id: 'delete-btn', event: 'click', handler: handleDelete },
                 { id: 'clear-logs-btn', event: 'click', handler: () => {
@@ -1812,5 +1821,3 @@
     </script>
 </body>
 </html>
-
-
