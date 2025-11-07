@@ -146,6 +146,11 @@
         }
         .log-line:hover { background: rgba(255, 255, 255, 0.03); }
 
+        /* UX FIX: Prevent main page scroll when scrolling log panel */
+        #logs-body {
+            overscroll-behavior: contain;
+        }
+
         /* Floating Action Button Styles */
         .fab-option {
             display: flex;
@@ -636,28 +641,30 @@
                 })
             };
 
-            // --- BATCHED LOG RENDERING ---
+            // --- BATCHED LOG RENDERING (FIXED) ---
             let logQueue = [];
             let isProcessingLogs = false;
             const MAX_LOGS = 1000;
+            const LOG_CHUNK_SIZE = 100; // Process 100 logs per frame
 
             function processLogQueue() {
                 if (logQueue.length === 0) {
-                    isProcessingLogs = false;
+                    isProcessingLogs = false; // Queue is empty, stop processing
                     return;
                 }
-                isProcessingLogs = true;
 
                 const logsBody = document.getElementById('logs-body');
                 if (!logsBody) {
-                    isProcessingLogs = false;
+                    isProcessingLogs = false; // Can't render, stop
                     return;
                 }
 
-                const isScrolledToBottom = logsBody.scrollHeight - logsBody.clientHeight <= logsBody.scrollTop + 5; // Give a 5px buffer
+                // Check scroll position *before* adding new content
+                const isScrolledToBottom = logsBody.scrollHeight - logsBody.clientHeight <= logsBody.scrollTop + 10; // 10px buffer
 
                 const fragment = document.createDocumentFragment();
-                const logsToProcess = logQueue.splice(0, logQueue.length); // Process all pending logs in the current batch
+                // Process in chunks to avoid freezing the browser
+                const logsToProcess = logQueue.splice(0, LOG_CHUNK_SIZE);
 
                 logsToProcess.forEach(log => {
                     const row = document.createElement('div');
@@ -694,8 +701,12 @@
                     logsBody.scrollTop = logsBody.scrollHeight;
                 }
 
-                // Schedule the next frame
-                requestAnimationFrame(processLogQueue);
+                // If there are still logs in the queue, schedule the next frame.
+                if (logQueue.length > 0) {
+                    requestAnimationFrame(processLogQueue);
+                } else {
+                    isProcessingLogs = false; // Go to sleep
+                }
             }
 
             const addLogRow = (message, type = 'info', timestamp = null) => {
@@ -704,9 +715,12 @@
 
                 // If a processing loop isn't already running, start one.
                 if (!isProcessingLogs) {
+                    isProcessingLogs = true; // Set the flag immediately
                     requestAnimationFrame(processLogQueue);
                 }
             };
+            // --- END OF LOGGING FIX ---
+
 
             const renderLogs = async () => {
                 const logsBody = document.getElementById('logs-body');
