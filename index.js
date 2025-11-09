@@ -28,12 +28,19 @@ const {
 } = require("socket.io");
 const multer = require('multer');
 const AdmZip = require('adm-zip');
-// SECURITY: Import helmet to set various secure HTTP headers
-const helmet = require('helmet');
-// SECURITY: Import rate-limiter to prevent brute-force attacks
-const rateLimit = require('express-rate-limit');
-// NEW: Required for getting container stats
 const os = require('os');
+
+// --- NEW: Security & Utility Imports ---
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const mongoSanitize = require('express-mongo-sanitize');
+const winston = require('winston');
+const {
+    body,
+    param,
+    query,
+    validationResult
+} = require('express-validator');
 
 
 // --- Environment & Setup ---
@@ -43,17 +50,39 @@ const dnsPromises = dns.promises;
 const app = express();
 const server = http.createServer(app);
 
+// --- NEW: Logger Setup (Replaces console.log) ---
+const logger = winston.createLogger({
+    level: process.env.LOG_LEVEL || 'info',
+    format: winston.format.combine(
+        winston.format.timestamp(),
+        winston.format.json()
+    ),
+    transports: [
+        new winston.transports.Console({
+            format: winston.format.combine(
+                winston.format.colorize(),
+                winston.format.simple()
+            )
+        }),
+        // Optionally, add a file transport
+        // new winston.transports.File({ filename: 'zeeploy-error.log', level: 'error' }),
+        // new winston.transports.File({ filename: 'zeeploy-combined.log' }),
+    ],
+});
+
 // We assign a unique path to the platform's internal Socket.IO server.
 // This prevents it from conflicting with the default '/socket.io/' path
 // used by the applications your users deploy.
 const io = new Server(server, {
     path: "/platform-socket/", // Use a dedicated path for the platform's dashboard communication
+    // NEW: Stricter CORS for production
     cors: {
-        origin: "*",
+        origin: process.env.NODE_ENV === 'production' ?
+            [`https://${process.env.MAIN_APP_DOMAIN || 'www.zeeploy.xyz'}`, `https://${process.env.BASE_DOMAIN || 'zeeploy.xyz'}`] :
+            "*", // Allow all for dev, but restrict in prod
         methods: ["GET", "POST"],
         credentials: true
     },
-    // FIX: Add robust connection handling to detect and close zombie connections.
     pingInterval: 25000,
     pingTimeout: 20000,
 });
@@ -61,8 +90,11 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 3000;
 const MONGODB_URI = process.env.MONGODB_URI;
-const MAIN_APP_DOMAIN = 'www.zeeploy.xyz';
-const BASE_DOMAIN = 'zeeploy.xyz';
+
+// --- NEW: Consolidate domain constants ---
+const BASE_DOMAIN = process.env.BASE_DOMAIN || 'zeeploy.xyz';
+const MAIN_APP_DOMAIN = process.env.MAIN_APP_DOMAIN || `www.${BASE_DOMAIN}`;
+
 const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET;
 
 // --- Admin Configuration ---
@@ -74,7 +106,7 @@ const NOWPAYMENTS_API_KEY = process.env.NOWPAYMENTS_API_KEY;
 const NOWPAYMENTS_IPN_SECRET_KEY = process.env.NOWPAYMENTS_IPN_SECRET_KEY;
 const NOWPAYMENTS_API_URL = 'https://api.nowpayments.io/v1';
 
-// NEW: Plan Definitions (FIXED: Hobby plan now has 4 apps to match frontend)
+// Plan Definitions
 const PLANS = {
     free: {
         name: 'Free',
@@ -89,7 +121,7 @@ const PLANS = {
     hobby: {
         name: 'Hobby',
         price: 3,
-        apps: 4, // <-- UPDATED: Changed from 5 back to 4 as per your request
+        apps: 4,
         ram: '2g',
         cpu: '1.0',
         storage: '5GB',
@@ -110,7 +142,6 @@ const PLANS = {
 
 
 // --- Directory & Upload Setup ---
-// SECURITY: Base directories are established. User-specific subdirectories will be created inside these.
 const LOGS_DIR = path.join(__dirname, 'logs');
 if (!fs.existsSync(LOGS_DIR)) fs.mkdirSync(LOGS_DIR);
 
@@ -120,19 +151,26 @@ if (!fs.existsSync(REPOS_DIR)) fs.mkdirSync(REPOS_DIR);
 const UPLOAD_DIR = path.join(__dirname, 'uploads');
 if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR);
 
+// NEW: Secure Multer Configuration
+const allowedMimeTypes = ['application/zip', 'application/x-zip-compressed', 'multipart/x-zip'];
 const upload = multer({
     dest: UPLOAD_DIR,
-    // SECURITY: Add file size limits and other validations as needed
     limits: {
-        fileSize: 100 * 1024 * 1024
-    } // 100MB limit
+        fileSize: 100 * 1024 * 1024 // 100MB limit
+    },
+    fileFilter: (req, file, cb) => {
+        if (allowedMimeTypes.includes(file.mimetype)) {
+            cb(null, true);
+        } else {
+            logger.warn(`User ${req.user?.id} attempted to upload invalid file type: ${file.mimetype}`);
+            cb(new Error('Invalid file type. Only .zip files are allowed.'), false);
+        }
+    }
 });
 
 const activeDeployments = {};
 const portRegistry = new Set();
-// NEW: Store container bandwidth history to calculate deltas
 const containerBandwidthHistory = {};
-// FIX: Define the missing object to prevent shutdown crashes.
 const activeBandwidthMonitors = {};
 
 
@@ -156,8 +194,6 @@ async function sendEmail({
     text
 }) {
     try {
-        // FIX: The 'from' address must match the authenticated user (SMTP_USER) when using Gmail SMTP.
-        // Using a different address can cause emails to be rejected.
         const info = await transporter.sendMail({
             from: `"Zeeploy" <${process.env.SMTP_USER}>`,
             to: to,
@@ -165,9 +201,9 @@ async function sendEmail({
             text: text,
             html: html,
         });
-        console.log("Message sent: %s", info.messageId);
+        logger.info(`Message sent: ${info.messageId}`);
     } catch (error) {
-        console.error("Error sending email:", error);
+        logger.error("Error sending email:", error);
     }
 }
 
@@ -229,7 +265,6 @@ const EmailTemplates = {
             </div>
         `
     }),
-    // FIX: Added the missing email template for domain connection notifications.
     domainConnected: (username, repoName, domain) => ({
         subject: `✅ Your domain for ${repoName} is live!`,
         html: `
@@ -249,7 +284,6 @@ const EmailTemplates = {
             </div>
         `
     }),
-    // FIX: Added the missing email template for successful deployments.
     deploymentSuccess: (username, repoName, url) => ({
         subject: `🚀 Your project "${repoName}" is live!`,
         html: `
@@ -277,11 +311,11 @@ const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY;
 const ALGORITHM = 'aes-256-gcm';
 
 if (!ENCRYPTION_KEY || ENCRYPTION_KEY.length !== 32) {
-    console.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-    console.error("!! FATAL SECURITY ERROR: ENCRYPTION_KEY environment variable is not set     !!");
-    console.error("!! or is not 32 characters long. GitHub tokens will not be encrypted.       !!");
-    console.warn("!! For production, generate a secure random 32-character string and set it. !!");
-    console.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+    logger.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+    logger.error("!! FATAL SECURITY ERROR: ENCRYPTION_KEY environment variable is not set     !!");
+    logger.error("!! or is not 32 characters long. GitHub tokens will not be encrypted.       !!");
+    logger.warn("!! For production, generate a secure random 32-character string and set it. !!");
+    logger.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
     process.exit(1);
 }
 
@@ -321,7 +355,7 @@ function decrypt(hash) {
         const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
         return decrypted.toString('utf8');
     } catch (error) {
-        console.error(`Decryption failed: ${error.message}. Hash: ${hash}`);
+        logger.error(`Decryption failed: ${error.message}. Hash: ${hash}`);
         // Return null on failure to prevent application crashes from corrupted data
         return null;
     }
@@ -371,7 +405,6 @@ const UserSchema = new mongoose.Schema({
         type: Date,
         default: () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // Default to 30 days from now
     },
-    // NEW: Add a field to track when the current paid plan expires.
     planExpiresAt: {
         type: Date
     },
@@ -515,49 +548,143 @@ const Ticket = mongoose.model('Ticket', TicketSchema);
 
 
 // --- Middleware ---
-app.set('trust proxy', 1);
+app.set('trust proxy', 1); // Trust Caddy as a proxy
 
-// SECURITY: Use Helmet to set secure HTTP headers
+// --- NEW: HTTPS Redirect Middleware ---
+app.use((req, res, next) => {
+    if (process.env.NODE_ENV === 'production' && req.headers['x-forwarded-proto'] !== 'https') {
+        return res.redirect(`https://${req.get('host')}${req.originalUrl}`);
+    }
+    next();
+});
+
+// --- NEW: Content Security Policy (CSP) ---
+const cspDirectives = {
+    directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: [
+            "'self'",
+            "'unsafe-inline'", // Allow inline scripts (dashboard.html needs this)
+            "https://cdn.tailwindcss.com",
+            "https://cdnjs.cloudflare.com",
+            "https://cdn.socket.io",
+            "https://widget.trustpilot.com",
+            "https://cdn.jsdelivr.net",
+            "https://www.googletagmanager.com",
+            "https://cdn-b.saashub.com", // For SaaSHub badge
+        ],
+        styleSrc: [
+            "'self'",
+            "'unsafe-inline'", // Allow inline styles (dashboard.html needs this)
+            "https://cdnjs.cloudflare.com",
+            "https://fonts.googleapis.com",
+        ],
+        imgSrc: [
+            "'self'",
+            "data:",
+            "https://iili.io", // Logo
+            "https://i.postimg.cc", // CNAME example
+            "https://i.pravatar.cc", // Testimonials
+            "https://upload.wikimedia.org", // World map
+            "https://cdn-b.saashub.com", // SaaSHub badge
+            "https://user-images.trustpilot.com", // Trustpilot
+            "https://iili.io", // Norton logo
+        ],
+        fontSrc: [
+            "'self'",
+            "https://cdnjs.cloudflare.com",
+            "https://fonts.gstatic.com"
+        ],
+        connectSrc: [
+            "'self'",
+            "https://api.github.com",
+            "https://www.google-analytics.com",
+            "https://widget.trustpilot.com", // Trustpilot
+            "https://*.saashub.com", // SaaSHub
+            // Allow WebSocket connections to our own domain
+            `wss://${MAIN_APP_DOMAIN}`,
+            `wss://${BASE_DOMAIN}`,
+        ],
+        frameSrc: [
+            "'self'",
+            "https->//www.youtube.com", // Tutorial video
+            "https://trustpilot.com", // Trustpilot widget
+        ],
+        objectSrc: ["'none'"],
+        upgradeInsecureRequests: [],
+    },
+};
 app.use(helmet({
-    contentSecurityPolicy: false, // Be cautious with CSP, it can break things. Configure properly if needed.
+    contentSecurityPolicy: cspDirectives,
+    // Disable HSTS if Caddy is handling it
+    // hsts: false, 
 }));
 
-// SECURITY: Apply a rate limiter to all API requests to prevent abuse
+// --- NEW: Rate Limiter (Per-User/IP) ---
 const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 100, // Limit each IP to 100 requests per windowMs
+    max: 100, // Limit each user/IP to 100 requests per windowMs
     standardHeaders: true,
     legacyHeaders: false,
+    keyGenerator: (req, res) => {
+        // Use user ID if authenticated, otherwise fall back to IP
+        return req.user?.id || req.ip;
+    },
+    handler: (req, res, next, options) => {
+        logger.warn(`Rate limit exceeded for ${req.user?.id || req.ip} on ${req.path}`);
+        res.status(options.statusCode).json({ error: options.message });
+    }
 });
 app.use('/api/', apiLimiter);
+
+// Raw body parser for webhooks (must come before express.json)
+app.post('/api/github-webhook', express.raw({
+    type: 'application/json',
+    limit: '10mb'
+}), handleGitHubWebhook);
+app.post('/api/nowpayments-webhook', express.raw({
+    type: 'application/json'
+}), handleNowPaymentsWebhook);
+
+// Standard body parsers
+app.use(express.json({
+    limit: '10mb'
+}));
+app.use(express.urlencoded({
+    extended: true,
+    limit: '10mb'
+}));
+
+// --- NEW: Mongo Sanitize (must come after body parsers) ---
+app.use(mongoSanitize());
+
 
 // --- SESSION FIX: Ensure a persistent session secret ---
 const SESSION_SECRET = process.env.SESSION_SECRET;
 if (!SESSION_SECRET) {
-    console.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-    console.error("!! FATAL ERROR: SESSION_SECRET environment variable is not set. !!");
-    console.warn("!! Using a temporary, insecure secret for this session.       !!");
-    console.warn("!! All user logins will be lost on the next server restart.   !!");
-    console.warn("!! For production, set a long, random string as SESSION_SECRET. !!");
-    console.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+    logger.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+    logger.error("!! FATAL ERROR: SESSION_SECRET environment variable is not set. !!");
+    logger.warn("!! Using a temporary, insecure secret for this session.       !!");
+    logger.warn("!! All user logins will be lost on the next server restart.   !!");
+    logger.warn("!! For production, set a long, random string as SESSION_SECRET. !!");
+    logger.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
 }
 
-
 const sessionMiddleware = session({
-    // Use the persistent secret from env vars, or a temporary one with a warning.
     secret: SESSION_SECRET || 'temporary_insecure_secret_for_dev_only_12345',
     store: MongoStore.create({
         mongoUrl: MONGODB_URI,
-        touchAfter: 24 * 3600
+        touchAfter: 24 * 3600, // 24 hours
+        ttl: 14 * 24 * 60 * 60, // NEW: 14 days TTL for sessions
     }),
     resave: false,
     saveUninitialized: false,
     cookie: {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
-        maxAge: 30 * 24 * 60 * 60 * 1000,
-        domain: process.env.NODE_ENV === 'production' ? '.zeeploy.xyz' : undefined,
-        sameSite: 'lax' // SECURITY: Mitigate CSRF attacks
+        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+        domain: process.env.NODE_ENV === 'production' ? `.${BASE_DOMAIN}` : undefined,
+        sameSite: 'lax'
     }
 });
 
@@ -575,16 +702,16 @@ io.use((socket, next) => {
     if (socket.request.user) {
         next();
     } else {
-        console.log(`Socket connection rejected: unauthorized.`);
+        logger.warn(`Socket connection rejected: unauthorized.`);
         next(new Error("unauthorized"));
     }
 });
 
 io.on('connection', (socket) => {
-    console.log(`Socket connected: ${socket.id} for user: ${socket.request.user.username}`);
+    logger.info(`Socket connected: ${socket.id} for user: ${socket.request.user.username}`);
 
     socket.on('join-room', (repoName) => {
-        console.log(`User ${socket.request.user.username} joining room for ${repoName}`);
+        logger.info(`User ${socket.request.user.username} joining room for ${repoName}`);
 
         socket.rooms.forEach(room => {
             if (room !== socket.id) {
@@ -611,11 +738,11 @@ io.on('connection', (socket) => {
     });
 
     socket.on('disconnect', (reason) => {
-        console.log(`Socket ${socket.id} disconnected: ${reason}`);
+        logger.info(`Socket ${socket.id} disconnected: ${reason}`);
     });
 
     socket.on('error', (error) => {
-        console.error(`Socket ${socket.id} error:`, error);
+        logger.error(`Socket ${socket.id} error:`, error);
     });
 });
 
@@ -676,16 +803,21 @@ function releasePort(port) {
 }
 
 async function detectLanguage(projectPath) {
-    const files = await fs.promises.readdir(projectPath);
-    if (files.includes('package.json')) return 'nodejs';
-    if (files.includes('requirements.txt') || files.includes('Pipfile') || files.includes('setup.py')) return 'python';
-    if (files.includes('go.mod')) return 'go';
-    if (files.includes('composer.json') || files.includes('index.php')) return 'php';
-    if (files.includes('Gemfile')) return 'ruby';
-    if (files.includes('pom.xml')) return 'java';
-    if (files.includes('Cargo.toml')) return 'rust';
-    if (files.includes('index.html')) return 'static';
-    return 'unknown';
+    try {
+        const files = await fs.promises.readdir(projectPath);
+        if (files.includes('package.json')) return 'nodejs';
+        if (files.includes('requirements.txt') || files.includes('Pipfile') || files.includes('setup.py')) return 'python';
+        if (files.includes('go.mod')) return 'go';
+        if (files.includes('composer.json') || files.includes('index.php')) return 'php';
+        if (files.includes('Gemfile')) return 'ruby';
+        if (files.includes('pom.xml')) return 'java';
+        if (files.includes('Cargo.toml')) return 'rust';
+        if (files.includes('index.html')) return 'static';
+        return 'unknown';
+    } catch (err) {
+        logger.error(`Error detecting language in ${projectPath}: ${err.message}`);
+        return 'unknown';
+    }
 }
 
 /**
@@ -703,10 +835,10 @@ function parseNetworkValue(value) {
         'GB': 1000 * 1000 * 1000,
         'TB': 1000 * 1000 * 1000 * 1000,
     };
-    
+
     const match = value.match(/^([\d.]+)\s*([a-zA-Z]+)$/i); // Made case-insensitive
     if (!match) return 0;
-    
+
     const [, num, unit] = match;
     // Find the correct unit key by making it uppercase, and handle 'kib' vs 'KB' etc.
     const unitKey = Object.keys(units).find(u => u.toLowerCase() === unit.toLowerCase());
@@ -721,22 +853,29 @@ function parseNetworkValue(value) {
 async function getContainerNetworkStats(containerId) {
     try {
         // Use docker stats to get actual network I/O with the corrected format string
-        const { stdout } = await execPromise(
+        const {
+            stdout
+        } = await execPromise(
             `docker stats ${containerId} --no-stream --format "{{.NetIO}}"`
         );
-        
+
         const networkIO = stdout.trim();
-        
+
         // Handle cases where there's no traffic or the container is just starting
         if (!networkIO || networkIO.toLowerCase().includes('0b / 0b')) {
-            return { id: containerId, received: 0, sent: 0, total: 0 };
+            return {
+                id: containerId,
+                received: 0,
+                sent: 0,
+                total: 0
+            };
         }
-        
+
         // Parse network I/O (format: "1.5MiB / 2.3GiB" or similar)
         const [receivedStr, sentStr] = networkIO.split(' / ');
         const received = parseNetworkValue(receivedStr.trim());
         const sent = parseNetworkValue(sentStr.trim());
-        
+
         return {
             id: containerId,
             received,
@@ -746,7 +885,7 @@ async function getContainerNetworkStats(containerId) {
     } catch (err) {
         // Don't log an error if the container is simply not found (it might have been stopped/removed)
         if (!err.message.toLowerCase().includes('no such object')) {
-            console.error(`Failed to get network stats for container ${containerId}:`, err.message);
+            logger.warn(`Failed to get network stats for container ${containerId}:`, err.message);
         }
         return null;
     }
@@ -758,33 +897,35 @@ async function getContainerNetworkStats(containerId) {
  * This is the primary, robust method for tracking bandwidth.
  */
 async function trackAllContainerBandwidth() {
-    console.log('[Bandwidth Tracker] Running periodic check...');
+    logger.debug('[Bandwidth Tracker] Running periodic check...');
     try {
-        const runningDeployments = await Deployment.find({ status: 'running' }).populate('userId');
+        const runningDeployments = await Deployment.find({
+            status: 'running'
+        }).populate('userId');
 
         if (runningDeployments.length === 0) {
-            console.log('[Bandwidth Tracker] No deployments with status "running" found in database.');
+            logger.debug('[Bandwidth Tracker] No deployments with status "running" found in database.');
             return;
         }
-        
-        console.log(`[Bandwidth Tracker] Found ${runningDeployments.length} running deployment(s) to check.`);
+
+        logger.debug(`[Bandwidth Tracker] Found ${runningDeployments.length} running deployment(s) to check.`);
 
         for (const deployment of runningDeployments) {
             const user = deployment.userId;
             if (!user) {
-                console.log(`[Bandwidth Tracker] Skipping deployment ${deployment.repoName}, user not found.`);
+                logger.warn(`[Bandwidth Tracker] Skipping deployment ${deployment.repoName}, user not found.`);
                 continue;
             }
-            
+
             // Use the deterministic container name to find the container
             const containerName = `zeeploy-app-${user._id}-${deployment.repoName}`.toLowerCase();
             const stats = await getContainerNetworkStats(containerName);
-            
+
             if (!stats) {
-                console.log(`[Bandwidth Tracker] Could not get stats for container ${containerName}. It may be stopped or starting up.`);
+                logger.debug(`[Bandwidth Tracker] Could not get stats for container ${containerName}. It may be stopped or starting up.`);
                 continue;
             }
-            
+
             const containerId = stats.id;
 
             // Initialize history if this is the first time tracking this container instance
@@ -794,11 +935,7 @@ async function trackAllContainerBandwidth() {
                     repoName: deployment.repoName,
                     userId: user._id
                 };
-                console.log(`[Bandwidth] Started tracking container ${containerName} (initial total: ${stats.total} bytes). New usage will be tracked from this point.`);
-                
-                // FIX: REMOVED the block that incorrectly added the initial total to the user's bandwidth.
-                // We only want to record the starting point and track deltas from now on.
-                
+                logger.info(`[Bandwidth] Started tracking container ${containerName} (initial total: ${stats.total} bytes). New usage will be tracked from this point.`);
                 continue; // Move to the next container
             }
 
@@ -808,25 +945,29 @@ async function trackAllContainerBandwidth() {
             // Only update if there's new bandwidth usage
             if (delta > 0) {
                 history.lastTotal = stats.total;
-                console.log(`[Bandwidth Delta] ${deployment.repoName}: +${delta} bytes (Container Total: ${stats.total})`);
-                
+                logger.debug(`[Bandwidth Delta] ${deployment.repoName}: +${delta} bytes (Container Total: ${stats.total})`);
+
                 try {
                     const result = await User.findByIdAndUpdate(
-                        user._id,
-                        { $inc: { bandwidthUsed: delta } },
-                        { new: true }
+                        user._id, {
+                            $inc: {
+                                bandwidthUsed: delta
+                            }
+                        }, {
+                            new: true
+                        }
                     );
-                    
+
                     if (result) {
-                        console.log(`[Bandwidth Updated] User: ${result.username}, New Total Used: ${result.bandwidthUsed} bytes`);
+                        logger.debug(`[Bandwidth Updated] User: ${result.username}, New Total Used: ${result.bandwidthUsed} bytes`);
                     }
                 } catch (dbErr) {
-                    console.error(`[Bandwidth] Failed to update user bandwidth for ${user.username}:`, dbErr.message);
+                    logger.error(`[Bandwidth] Failed to update user bandwidth for ${user.username}:`, dbErr.message);
                 }
             }
         }
     } catch (error) {
-        console.error('[Bandwidth Tracker] A fatal error occurred in the tracking cycle:', error.message);
+        logger.error('[Bandwidth Tracker] A fatal error occurred in the tracking cycle:', error.message);
     }
 }
 
@@ -836,7 +977,7 @@ async function trackAllContainerBandwidth() {
  */
 function cleanupContainerBandwidthHistory(containerId) {
     if (containerBandwidthHistory[containerId]) {
-        console.log(`[Bandwidth] Cleared history for container ${containerId}`);
+        logger.info(`[Bandwidth] Cleared history for container ${containerId}`);
         delete containerBandwidthHistory[containerId];
     }
 }
@@ -874,6 +1015,7 @@ app.use(async (req, res, next) => {
             const user = runningDeployment.userId;
 
             if (user && user.subscriptionStatus === 'inactive') {
+                logger.warn(`Blocking access for inactive user ${user.username} to ${hostname}`);
                 return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused due to a subscription issue or exceeded bandwidth limits. Please check your dashboard.</p>');
             }
 
@@ -883,7 +1025,7 @@ app.use(async (req, res, next) => {
                 ws: true,
                 logLevel: 'warn',
                 onError: (err, proxyReq, proxyRes) => {
-                    console.error(`[Proxy Error] for ${hostname}:`, err.message);
+                    logger.error(`[Proxy Error] for ${hostname}:`, err.message);
                     if (proxyRes && !proxyRes.headersSent) {
                         proxyRes.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable.</p>');
                     }
@@ -913,6 +1055,7 @@ app.use(async (req, res, next) => {
         }
 
         // If no deployment found, serve 404
+        logger.warn(`404 Not Found for hostname: ${hostname}`);
         res.status(404).send(`
             <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
                 <h1>404 Not Found</h1>
@@ -922,7 +1065,7 @@ app.use(async (req, res, next) => {
         `);
 
     } catch (error) {
-        console.error('[Proxy] Middleware error:', error);
+        logger.error('[Proxy] Middleware error:', error);
         if (!res.headersSent) {
             res.status(500).send('<h1>500 Internal Server Error</h1><p>An error occurred in the proxy.</p>');
         }
@@ -944,17 +1087,16 @@ passport.use(new GitHubStrategy({
     async (accessToken, refreshToken, profile, done) => {
         try {
             const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
-            console.log(`[GitHub Auth] Attempting login for user: ${profile.username}, email: ${email}`);
+            logger.info(`[GitHub Auth] Attempting login for user: ${profile.username}, email: ${email}`);
 
             const role = ADMIN_GITHUB_IDS.includes(profile.id) ? 'admin' : 'user';
-
             const encryptedAccessToken = encrypt(accessToken);
 
             let user = await User.findOne({
                 githubId: profile.id
             });
             if (user) {
-                console.log(`[GitHub Auth] Found existing user by GitHub ID: ${user.username}`);
+                logger.info(`[GitHub Auth] Found existing user by GitHub ID: ${user.username}`);
                 user.username = profile.username;
                 user.accessToken = encryptedAccessToken;
                 user.role = role;
@@ -968,7 +1110,7 @@ passport.use(new GitHubStrategy({
                     email: email
                 });
                 if (user) {
-                    console.log(`[GitHub Auth] Found existing user by email: ${user.username}. Linking GitHub account.`);
+                    logger.info(`[GitHub Auth] Found existing user by email: ${user.username}. Linking GitHub account.`);
                     user.githubId = profile.id;
                     user.accessToken = encryptedAccessToken;
                     user.role = role;
@@ -984,21 +1126,26 @@ passport.use(new GitHubStrategy({
                 accessToken: encryptedAccessToken,
                 role
             });
-            console.log(`[GitHub Auth] New user created: ${newUser.username}`);
+            logger.info(`[GitHub Auth] New user created: ${newUser.username}`);
 
-            // FIX: Send a welcome email to the new user if they have an email.
             if (newUser.email) {
-                const { subject, html } = EmailTemplates.welcome(newUser.username);
-                // Use setImmediate to avoid holding up the authentication flow.
+                const {
+                    subject,
+                    html
+                } = EmailTemplates.welcome(newUser.username);
                 setImmediate(() => {
-                    sendEmail({ to: newUser.email, subject, html }).catch(console.error);
+                    sendEmail({
+                        to: newUser.email,
+                        subject,
+                        html
+                    }).catch(logger.error);
                 });
             }
 
             return done(null, newUser);
 
         } catch (err) {
-            console.error('GitHub auth error:', err);
+            logger.error('GitHub auth error:', err);
             return done(err, null);
         }
     }));
@@ -1010,10 +1157,10 @@ passport.use(new GoogleStrategy({
     async (accessToken, refreshToken, profile, done) => {
         try {
             const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
-            console.log(`[Google Auth] Attempting login for email: ${email}`);
+            logger.info(`[Google Auth] Attempting login for email: ${email}`);
 
             if (!email) {
-                console.error('[Google Auth] No email found in Google profile.');
+                logger.error('[Google Auth] No email found in Google profile.');
                 return done(new Error('No email found in your Google profile.'), null);
             }
 
@@ -1021,7 +1168,7 @@ passport.use(new GoogleStrategy({
                 googleId: profile.id
             });
             if (user) {
-                console.log(`[Google Auth] Found existing user by Google ID: ${user.username}`);
+                logger.info(`[Google Auth] Found existing user by Google ID: ${user.username}`);
                 user.username = profile.displayName;
                 user.email = email;
                 await user.save();
@@ -1032,7 +1179,7 @@ passport.use(new GoogleStrategy({
                 email: email
             });
             if (user) {
-                console.log(`[Google Auth] Found existing user by email: ${user.username}. Linking Google account.`);
+                logger.info(`[Google Auth] Found existing user by email: ${user.username}. Linking Google account.`);
                 user.googleId = profile.id;
                 await user.save();
                 return done(null, user);
@@ -1043,19 +1190,24 @@ passport.use(new GoogleStrategy({
                 username: profile.displayName,
                 email: email
             });
-            console.log(`[Google Auth] New user created: ${newUser.username}`);
+            logger.info(`[Google Auth] New user created: ${newUser.username}`);
 
-            // FIX: Send a welcome email to the new user.
-            const { subject, html } = EmailTemplates.welcome(newUser.username);
-            // Use setImmediate to avoid holding up the authentication flow.
+            const {
+                subject,
+                html
+            } = EmailTemplates.welcome(newUser.username);
             setImmediate(() => {
-                sendEmail({ to: newUser.email, subject, html }).catch(console.error);
+                sendEmail({
+                    to: newUser.email,
+                    subject,
+                    html
+                }).catch(logger.error);
             });
-            
+
             return done(null, newUser);
 
         } catch (err) {
-            console.error('Google auth error:', err);
+            logger.error('Google auth error:', err);
             return done(err, null);
         }
     }));
@@ -1113,6 +1265,19 @@ function ensureAdmin(req, res, next) {
     res.status(403).json({
         error: 'Forbidden: Admin access required.'
     });
+}
+
+// --- NEW: Validation Error Handler ---
+// This middleware checks for validation errors and sends a 400 response
+function handleValidationErrors(req, res, next) {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+        logger.warn(`Validation error for ${req.user?.id} on ${req.path}: ${errors.array()[0].msg}`);
+        return res.status(400).json({
+            error: errors.array()[0].msg
+        });
+    }
+    next();
 }
 
 
@@ -1179,7 +1344,7 @@ app.get('/api/blogs', (req, res) => {
 
     fs.readdir(blogsDir, (err, files) => {
         if (err) {
-            console.error("Could not list the directory.", err);
+            logger.error("Could not list the directory.", err);
             return res.status(500).json({
                 error: 'Failed to retrieve blog list.'
             });
@@ -1214,12 +1379,79 @@ app.get('/auth/google/callback', passport.authenticate('google', {
 
 // --- API Routes ---
 
-app.post('/api/github-webhook', express.raw({
-    type: 'application/json',
-    limit: '10mb'
-}), async (req, res) => {
+// Webhook routes are defined earlier, before express.json()
+
+// NEW: Validation chains
+const validateEmail = [
+    body('email', 'Invalid email format.').isEmail().normalizeEmail(),
+    handleValidationErrors
+];
+const validatePlan = [
+    body('plan').isIn(['hobby', 'production']).withMessage('Invalid plan selected.'),
+    handleValidationErrors
+];
+const validateManualUpload = [
+    body('projectName', 'Project name is required.').notEmpty(),
+    body('projectName', 'Invalid project name. Use letters, numbers, hyphens, and underscores only.').isString().matches(/^[a-zA-Z0-9-_]+$/),
+    handleValidationErrors
+];
+const validateDeploy = [
+    body('repoUrl', 'Repository URL is required.').isString().notEmpty(),
+    body('buildCommand', 'Build command must be a string.').optional().isString(),
+    body('startCommand', 'Start command must be a string.').optional().isString(),
+    body('customDomain', 'Invalid custom domain format.').optional({
+        checkFalsy: true
+    }).isFQDN(),
+    handleValidationErrors
+];
+const validateDomain = [
+    param('repoName', 'Invalid repository name.').isString().matches(/^[a-zA-Z0-9-_]+$/),
+    body('customDomain', 'Invalid custom domain format.').optional({
+        checkFalsy: true
+    }).isFQDN(),
+    handleValidationErrors
+];
+const validateRepoName = [
+    param('repoName', 'Invalid repository name.').isString().matches(/^[a-zA-Z0-9-_]+$/),
+    handleValidationErrors
+];
+const validateEnvVar = [
+    param('repoName', 'Invalid repository name.').isString().matches(/^[a-zA-Z0-9-_]+$/),
+    body('key', 'Key is required.').isString().notEmpty(),
+    body('value', 'Value is required.').isString(),
+    body('key', 'Invalid environment variable key.').isString().matches(/^[a-zA-Z_][a-zA-Z0-9_]*$/),
+    handleValidationErrors
+];
+const validateEnvVarDelete = [
+    param('repoName', 'Invalid repository name.').isString().matches(/^[a-zA-Z0-9-_]+$/),
+    body('key', 'Key is required.').isString().notEmpty(),
+    body('key', 'Invalid environment variable key.').isString().matches(/^[a-zA-Z_][a-zA-Z0-9_]*$/),
+    handleValidationErrors
+];
+const validateTicket = [
+    body('subject', 'Subject is required.').isString().notEmpty().trim().escape(),
+    body('message', 'Message is required.').isString().notEmpty().trim().escape(),
+    handleValidationErrors
+];
+const validateTicketId = [
+    param('id', 'Invalid ticket ID.').isMongoId(),
+    handleValidationErrors
+];
+const validateTicketReply = [
+    param('id', 'Invalid ticket ID.').isMongoId(),
+    body('message', 'Reply message cannot be empty.').isString().notEmpty().trim().escape(),
+    handleValidationErrors
+];
+const validateTicketStatus = [
+    param('id', 'Invalid ticket ID.').isMongoId(),
+    body('status').isIn(['open', 'in-progress', 'closed']).withMessage('Invalid status.'),
+    handleValidationErrors
+];
+
+
+async function handleGitHubWebhook(req, res) {
     try {
-        console.log('GitHub webhook received:', {
+        logger.info('GitHub webhook received:', {
             event: req.headers['x-github-event'],
             delivery: req.headers['x-github-delivery'],
             bodyLength: req.body ? req.body.length : 0,
@@ -1233,7 +1465,7 @@ app.post('/api/github-webhook', express.raw({
         if (GITHUB_WEBHOOK_SECRET) {
 
             if (!signature) {
-                console.warn('Webhook secret is configured but no signature received.');
+                logger.warn('Webhook secret is configured but no signature received.');
                 return res.status(401).send('Signature required.');
             }
 
@@ -1242,23 +1474,23 @@ app.post('/api/github-webhook', express.raw({
             const calculatedSignature = `sha256=${hmac.digest('hex')}`;
 
             if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(calculatedSignature))) {
-                console.warn('Invalid webhook signature received.');
+                logger.warn('Invalid webhook signature received.');
                 return res.status(401).send('Invalid signature.');
             }
-            console.log('Webhook signature verified successfully.');
+            logger.info('Webhook signature verified successfully.');
         } else {
-            console.warn('No webhook secret configured. Accepting webhook without signature verification.');
+            logger.warn('No webhook secret configured. Accepting webhook without signature verification.');
         }
 
         let payload;
         try {
             payload = JSON.parse(req.body.toString());
         } catch (parseError) {
-            console.error('Failed to parse webhook payload:', parseError);
+            logger.error('Failed to parse webhook payload:', parseError);
             return res.status(400).send('Invalid JSON payload.');
         }
 
-        console.log('Webhook payload processed:', {
+        logger.info('Webhook payload processed:', {
             event: req.headers['x-github-event'],
             repository: payload.repository?.full_name,
             ref: payload.ref,
@@ -1266,12 +1498,12 @@ app.post('/api/github-webhook', express.raw({
         });
 
         if (req.headers['x-github-event'] !== 'push') {
-            console.log(`Ignoring ${req.headers['x-github-event']} event`);
+            logger.info(`Ignoring ${req.headers['x-github-event']} event`);
             return res.status(200).send('Event ignored - not a push event.');
         }
 
         if (!payload.repository || !payload.repository.clone_url) {
-            console.error('Invalid payload: missing repository information');
+            logger.error('Invalid payload: missing repository information');
             return res.status(400).send('Invalid payload: missing repository information.');
         }
 
@@ -1280,11 +1512,11 @@ app.post('/api/github-webhook', express.raw({
         const pushedBranch = payload.ref ? payload.ref.replace('refs/heads/', '') : null;
 
         if (!pushedBranch) {
-            console.error('Invalid payload: missing ref information');
+            logger.error('Invalid payload: missing ref information');
             return res.status(400).send('Invalid payload: missing ref information.');
         }
 
-        console.log('Branch analysis:', {
+        logger.info('Branch analysis:', {
             pushedBranch,
             defaultBranch,
             isDefaultBranch: pushedBranch === defaultBranch,
@@ -1292,39 +1524,41 @@ app.post('/api/github-webhook', express.raw({
         });
 
         if (payload.ref === `refs/heads/${defaultBranch}`) {
-            console.log(`✅ Push to default branch '${defaultBranch}' detected for ${repoUrl}`);
+            logger.info(`✅ Push to default branch '${defaultBranch}' detected for ${repoUrl}`);
 
             const deployments = await Deployment.find({
                 repoUrl
             });
             if (!deployments.length) {
-                console.log(`❌ No deployment found for repository: ${repoUrl}`);
+                logger.info(`❌ No deployment found for repository: ${repoUrl}`);
                 return res.status(200).send('No deployment configured for this repository.');
             }
 
             for (const deployment of deployments) {
-                console.log(`📦 Found deployment: ${deployment.repoName} (${deployment._id})`);
+                logger.info(`📦 Found deployment: ${deployment.repoName} (${deployment._id})`);
 
                 const user = await User.findById(deployment.userId);
                 if (!user) {
-                    console.error(`❌ User not found for deployment: ${deployment._id}`);
+                    logger.error(`❌ User not found for deployment: ${deployment._id}`);
                     continue;
                 }
 
-                console.log(`👤 Found user: ${user.username} (subscription: ${user.subscriptionStatus})`);
+                logger.info(`👤 Found user: ${user.username} (subscription: ${user.subscriptionStatus})`);
 
                 const planLimits = PLANS[user.plan];
-                const currentAppCount = await Deployment.countDocuments({ userId: user._id });
+                const currentAppCount = await Deployment.countDocuments({
+                    userId: user._id
+                });
                 if (currentAppCount > planLimits.apps && user.subscriptionStatus === 'inactive') {
-                     console.log(`❌ User ${user.username} is over app limit for free plan, skipping auto-deployment`);
-                     continue;
+                    logger.info(`❌ User ${user.username} is over app limit for free plan, skipping auto-deployment`);
+                    continue;
                 }
                 if (user.subscriptionStatus === 'inactive' && user.plan !== 'free') {
-                    console.log(`❌ User ${user.username} has inactive subscription, skipping auto-deployment`);
+                    logger.info(`❌ User ${user.username} has inactive subscription, skipping auto-deployment`);
                     continue;
                 }
 
-                console.log(`🚀 Starting auto-deployment for ${user.username}/${deployment.repoName}`);
+                logger.info(`🚀 Starting auto-deployment for ${user.username}/${deployment.repoName}`);
 
                 await Deployment.findByIdAndUpdate(deployment._id, {
                     status: 'deploying'
@@ -1338,10 +1572,10 @@ app.post('/api/github-webhook', express.raw({
                         deployment.startCommand,
                         deployment.customDomain
                     ).catch(err => {
-                        console.error(`[FATAL] Unhandled error in webhook-triggered deployment for ${repoUrl}:`, err);
+                        logger.error(`[FATAL] Unhandled error in webhook-triggered deployment for ${repoUrl}:`, err);
                         Deployment.findByIdAndUpdate(deployment._id, {
                             status: 'failed'
-                        }).catch(console.error);
+                        }).catch(logger.error);
                     });
                 });
             }
@@ -1353,25 +1587,24 @@ app.post('/api/github-webhook', express.raw({
             });
 
         } else {
-            console.log(`⏭️  Push to non-default branch '${pushedBranch}' ignored (default: '${defaultBranch}')`);
+            logger.info(`⏭️  Push to non-default branch '${pushedBranch}' ignored (default: '${defaultBranch}')`);
             res.status(200).send(`Ignored: Push to '${pushedBranch}' branch. Only '${defaultBranch}' branch triggers deployment.`);
         }
 
     } catch (error) {
-        console.error('❌ Error processing GitHub webhook:', error);
+        logger.error('❌ Error processing GitHub webhook:', error);
         res.status(500).json({
             error: 'Internal Server Error',
             message: error.message
         });
     }
-});
+}
 
-app.post('/api/nowpayments-webhook', express.raw({
-    type: 'application/json'
-}), async (req, res) => {
+async function handleNowPaymentsWebhook(req, res) {
     try {
         const receivedSignature = req.headers['x-nowpayments-sig'];
         if (!receivedSignature) {
+            logger.warn('[Webhook] NOWPayments webhook received with no signature.');
             return res.status(401).send('No signature provided.');
         }
 
@@ -1389,6 +1622,7 @@ app.post('/api/nowpayments-webhook', express.raw({
         const calculatedSignature = hmac.digest('hex');
 
         if (calculatedSignature !== receivedSignature) {
+            logger.warn('[Webhook] Invalid NOWPayments signature.');
             return res.status(401).send('Invalid signature.');
         }
 
@@ -1400,7 +1634,7 @@ app.post('/api/nowpayments-webhook', express.raw({
         if (payment_status === 'finished') {
             const orderParts = order_id.split('-');
             if (orderParts.length < 4) {
-                console.error(`[Webhook] Invalid order_id format: ${order_id}`);
+                logger.error(`[Webhook] Invalid order_id format: ${order_id}`);
                 return res.status(400).send('Invalid order format.');
             }
 
@@ -1408,7 +1642,7 @@ app.post('/api/nowpayments-webhook', express.raw({
             const plan = orderParts[2];
 
             if (!PLANS[plan]) {
-                console.error(`[Webhook] Invalid plan in order_id: ${plan}`);
+                logger.error(`[Webhook] Invalid plan in order_id: ${plan}`);
                 return res.status(400).send('Invalid plan in order.');
             }
 
@@ -1419,32 +1653,25 @@ app.post('/api/nowpayments-webhook', express.raw({
                 user.nowPaymentsInvoiceId = invoice_id;
                 user.bandwidthUsed = 0;
                 user.bandwidthResetDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-                // NEW: Set the plan expiration date to 30 days from payment.
                 user.planExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
                 await user.save();
-                console.log(`[Webhook] User ${user.username} successfully subscribed to ${plan} plan. Expiry set and bandwidth reset.`);
+                logger.info(`[Webhook] User ${user.username} successfully subscribed to ${plan} plan. Expiry set and bandwidth reset.`);
                 await enforcePlanLimits(user._id, true);
             } else {
-                console.error(`[Webhook] User not found for ID: ${userId}`);
+                logger.error(`[Webhook] User not found for ID: ${userId}`);
             }
         }
         res.status(200).send('Webhook processed successfully.');
     } catch (error) {
-        console.error('NOWPayments webhook error:', error);
+        logger.error('NOWPayments webhook error:', error);
         res.status(500).send('Internal Server Error');
     }
-});
+}
 
 
-app.use(express.json({
-    limit: '10mb'
-}));
-app.use(express.urlencoded({
-    extended: true,
-    limit: '10mb'
-}));
-
-app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip'), async (req, res) => {
+app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip'), validateManualUpload, async (req, res) => {
+    // Note: multer fileFilter handles file type validation
+    // express-validator handles 'projectName' validation
     const {
         projectName
     } = req.body;
@@ -1462,15 +1689,9 @@ app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip
         });
     }
 
-
-    if (!projectName || !req.file) {
+    if (!req.file) {
         return res.status(400).json({
-            error: 'Project name and zip file are required.'
-        });
-    }
-    if (!/^[a-zA-Z0-9-_]+$/.test(projectName)) {
-        return res.status(400).json({
-            error: 'Invalid project name. Use letters, numbers, hyphens, and underscores only.'
+            error: 'Project zip file is required.'
         });
     }
 
@@ -1511,7 +1732,7 @@ app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip
         res.status(201).json(deployment);
 
     } catch (error) {
-        console.error('Manual upload error:', error);
+        logger.error('Manual upload error:', error);
         if (req.file && fs.existsSync(req.file.path)) {
             fs.unlinkSync(req.file.path);
         }
@@ -1544,22 +1765,17 @@ app.get('/api/user', async (req, res) => {
             });
         }
     } catch (error) {
+        logger.error(`Error fetching user ${req.user?.id}:`, error);
         res.status(500).json({
             error: 'Internal server error'
         });
     }
 });
 
-app.post('/api/user/email', ensureApiAuthenticated, async (req, res) => {
+app.post('/api/user/email', ensureApiAuthenticated, validateEmail, async (req, res) => {
     const {
         email
     } = req.body;
-    if (!email || !/\S+@\S+\.\S+/.test(email)) {
-        return res.status(400).json({
-            error: 'Invalid email format.'
-        });
-    }
-
     try {
         const user = await User.findById(req.user.id);
         if (!user) {
@@ -1600,7 +1816,7 @@ app.post('/api/user/email', ensureApiAuthenticated, async (req, res) => {
                 error: 'This email is already in use.'
             });
         }
-        console.error('Error saving email:', error);
+        logger.error('Error saving email:', error);
         res.status(500).json({
             error: 'Failed to save email.'
         });
@@ -1609,30 +1825,27 @@ app.post('/api/user/email', ensureApiAuthenticated, async (req, res) => {
 
 
 app.get('/api/logout', (req, res, next) => {
+    const username = req.user?.username || 'User';
     req.logout(function(err) {
         if (err) {
+            logger.error('Logout error:', err);
             return next(err);
         }
         req.session.destroy((err) => {
             if (err) {
-                console.error('Session destroy error:', err);
+                logger.error('Session destroy error:', err);
             }
+            logger.info(`User ${username} logged out.`);
             res.clearCookie('connect.sid');
             res.redirect('/');
         });
     });
 });
 
-app.post('/api/create-invoice', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+app.post('/api/create-invoice', ensureApiAuthenticated, ensureEmailProvided, validatePlan, async (req, res) => {
     const {
         plan
     } = req.body;
-
-    if (!plan || !PLANS[plan] || PLANS[plan].price === 0) {
-        return res.status(400).json({
-            error: 'Invalid plan selected for payment.'
-        });
-    }
 
     const selectedPlan = PLANS[plan];
 
@@ -1667,7 +1880,7 @@ app.post('/api/create-invoice', ensureApiAuthenticated, ensureEmailProvided, asy
             throw new Error('Invalid response from NOWPayments API');
         }
     } catch (error) {
-        console.error('Create invoice error:', error.message);
+        logger.error('Create invoice error:', error.message);
         res.status(500).json({
             error: 'Failed to create payment invoice.'
         });
@@ -1703,6 +1916,7 @@ app.get('/api/github-webhook/config', ensureApiAuthenticated, async (req, res) =
             note: 'If you want to use webhook secrets for security, set the GITHUB_WEBHOOK_SECRET environment variable and add the same secret to your GitHub webhook configuration.'
         });
     } catch (error) {
+        logger.error('Failed to get webhook config:', error);
         res.status(500).json({
             error: 'Failed to get webhook configuration'
         });
@@ -1710,7 +1924,7 @@ app.get('/api/github-webhook/config', ensureApiAuthenticated, async (req, res) =
 });
 
 
-app.get('/api/deployments/:repoName/status', ensureApiAuthenticated, async (req, res) => {
+app.get('/api/deployments/:repoName/status', ensureApiAuthenticated, validateRepoName, async (req, res) => {
     try {
         const {
             repoName
@@ -1739,6 +1953,7 @@ app.get('/api/deployments/:repoName/status', ensureApiAuthenticated, async (req,
             processPid: activeDeployment?.process?.pid || null
         });
     } catch (error) {
+        logger.error('Failed to get deployment status:', error);
         res.status(500).json({
             error: 'Failed to get deployment status'
         });
@@ -1782,6 +1997,7 @@ app.get('/api/deployments', ensureApiAuthenticated, async (req, res) => {
         });
         res.json(deploymentsWithUrls);
     } catch (error) {
+        logger.error('Failed to fetch deployments:', error);
         res.status(500).json({
             error: 'Failed to fetch deployments'
         });
@@ -1792,6 +2008,7 @@ app.get('/api/repos', ensureApiAuthenticated, async (req, res) => {
     try {
         const decryptedToken = decrypt(req.user.accessToken);
         if (!decryptedToken) {
+            logger.warn(`Failed to decrypt token for user ${req.user.id}`);
             return res.status(500).json({
                 error: 'Failed to authenticate with GitHub. Please try logging out and back in.'
             });
@@ -1805,14 +2022,14 @@ app.get('/api/repos', ensureApiAuthenticated, async (req, res) => {
         });
         res.json(response.data);
     } catch (error) {
-        console.error('GitHub repo fetch error:', error.message);
+        logger.error('GitHub repo fetch error:', error.message);
         res.status(500).json({
             error: 'Failed to fetch repositories from GitHub.'
         });
     }
 });
 
-app.post('/api/deploy', ensureApiAuthenticated, async (req, res) => {
+app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res) => {
     const {
         repoUrl,
         buildCommand,
@@ -1820,13 +2037,7 @@ app.post('/api/deploy', ensureApiAuthenticated, async (req, res) => {
         customDomain
     } = req.body;
 
-    console.log(`[${new Date().toISOString()}] Received deployment request for: ${repoUrl}`);
-
-    if (!repoUrl) {
-        return res.status(400).json({
-            error: 'Repository URL is required.'
-        });
-    }
+    logger.info(`[${new Date().toISOString()}] Received deployment request for: ${repoUrl}`);
 
     const user = await User.findById(req.user.id);
     const isNewDeployment = !(await Deployment.findOne({
@@ -1847,9 +2058,9 @@ app.post('/api/deploy', ensureApiAuthenticated, async (req, res) => {
     }
 
 
-    if (customDomain && !/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(customDomain.trim())) {
-        return res.status(400).json({
-            error: 'Invalid custom domain format.'
+    if (customDomain && user.plan === 'free') {
+        return res.status(403).json({
+            error: 'Custom domains require a paid subscription. Please upgrade your plan.'
         });
     }
 
@@ -1871,7 +2082,7 @@ app.post('/api/deploy', ensureApiAuthenticated, async (req, res) => {
 
     triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain)
         .catch(err => {
-            console.error(`[FATAL] Unhandled error in deployment trigger for ${repoUrl}:`, err);
+            logger.error(`[FATAL] Unhandled error in deployment trigger for ${repoUrl}:`, err);
             io.to(userSpecificRoom).emit('deployment-failed', {
                 log: `Fatal error: ${err.message}`,
                 error: err.message
@@ -2019,16 +2230,16 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     try {
         projectRoot = getSafePath(user.id, repoName);
     } catch (e) {
-        console.error(`[SECURITY] Invalid path for deployment: ${e.message}`);
+        logger.error(`[SECURITY] Invalid path for deployment: ${e.message}`);
         return;
     }
 
 
     try {
         fs.writeFileSync(logFilePath, '');
-        console.log(`Cleared previous logs for ${repoName}`);
+        logger.info(`Cleared previous logs for ${repoName}`);
     } catch (err) {
-        console.error(`Could not clear log file for ${repoName}:`, err);
+        logger.warn(`Could not clear log file for ${repoName}:`, err);
     }
 
     const appendToLog = createLogAppender(logFilePath, user.id, repoName);
@@ -2054,6 +2265,11 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         await fs.promises.mkdir(path.dirname(projectRoot), {
             recursive: true
         });
+        // SECURITY TODO: The user's point about sandboxing build commands is valid.
+        // In a production-grade system, this `execPromise` and subsequent build/run
+        // steps should be isolated in a sandbox (e.g., Firecracker, gVisor, or a
+        // dedicated, ephemeral Docker container with limited privileges).
+        // Running `git clone` from the main server process is a security risk.
         await execPromise(`git clone --depth 1 ${authenticatedUrl} "${projectRoot}"`);
         appendToLog('Repository cloned successfully.');
     };
@@ -2100,7 +2316,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog('Creating new deployment record...');
 
             if (customDomain && customDomain.trim() !== '') {
-                if(user.plan === 'free'){
+                if (user.plan === 'free') {
                     throw new Error("Custom domains require a paid plan.");
                 }
                 const existingDomainDeployment = await Deployment.findOne({
@@ -2130,7 +2346,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog('Updating existing deployment record...');
 
             if (customDomain && customDomain.trim() !== '') {
-                 if(user.plan === 'free'){
+                if (user.plan === 'free') {
                     throw new Error("Custom domains require a paid plan.");
                 }
                 const existingDomainDeployment = await Deployment.findOne({
@@ -2148,11 +2364,11 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             deployment.port = newPort;
 
             if (customDomain !== undefined) {
-                 if(user.plan !== 'free'){
+                if (user.plan !== 'free') {
                     deployment.customDomain = (customDomain && customDomain.trim() !== '') ? customDomain.trim() : undefined;
-                 } else {
+                } else {
                     deployment.customDomain = undefined;
-                 }
+                }
             }
 
             await deployment.save();
@@ -2245,12 +2461,20 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         appendToLog('Generated optimized Dockerfile for a wide range of languages.');
 
         appendToLog(`Building Docker image: ${imageName}...`);
+        // SECURITY TODO: As with `git clone`, this command should be sandboxed.
+        // A user could potentially define a malicious `buildCommand` in their
+        // `package.json` that executes during `docker build`.
         await execPromise(`docker build -t ${imageName} .`, {
             cwd: projectRoot
         });
         appendToLog('Docker image built successfully.');
 
         appendToLog(`Starting container ${containerName}...`);
+        // SECURITY TODO: This is the most critical command to sandbox.
+        // The `startCommand` is user-defined and executed here.
+        // A user could set their `startCommand` to `rm -rf /` or something malicious.
+        // Running this in an isolated, unprivileged environment is non-negotiable for
+        // a real-world multi-tenant PaaS.
         const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" -p ${newPort}:8080 ${imageName}`;
         const {
             stdout: containerIdStdout
@@ -2298,7 +2522,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             try {
                 containerLogs = await execPromise(`docker logs ${containerName}`);
             } catch (logErr) {
-                console.error(`Failed to retrieve logs for container ${containerName}:`, logErr.message);
+                logger.error(`Failed to retrieve logs for container ${containerName}:`, logErr.message);
                 appendToLog(`Warning: Could not retrieve logs for the failed container.`);
             }
 
@@ -2328,18 +2552,23 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             }
         });
 
-        // FIX: Send a success email to the user if their email exists and this isn't a startup redeploy.
         if (sendSuccessEmail && user.email) {
-            const { subject, html } = EmailTemplates.deploymentSuccess(user.username, repoName, finalUrl);
-            // Use setImmediate to send the email in the background without blocking.
+            const {
+                subject,
+                html
+            } = EmailTemplates.deploymentSuccess(user.username, repoName, finalUrl);
             setImmediate(() => {
-                sendEmail({ to: user.email, subject, html }).catch(console.error);
+                sendEmail({
+                    to: user.email,
+                    subject,
+                    html
+                }).catch(logger.error);
             });
         }
 
     } catch (error) {
         appendToLog(`❌ DEPLOYMENT FAILED: ${error.message}`);
-        console.error(`[DEPLOYMENT ERROR] ${repoUrl}:`, error);
+        logger.error(`[DEPLOYMENT ERROR] ${repoUrl}:`, error);
 
         const currentDeployment = activeDeployments[repoUrl];
         if (currentDeployment && currentDeployment.logStreamProcess) {
@@ -2350,7 +2579,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             try {
                 await execPromise(`docker rm -f ${containerName}`);
                 appendToLog('Stopped and removed failed container.');
-                cleanupContainerBandwidthHistory(containerId); // ADD THIS LINE
+                cleanupContainerBandwidthHistory(containerId);
             } catch (e) {
                 appendToLog('Cleanup: Could not remove failed container.');
             }
@@ -2373,7 +2602,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 }
 
 
-app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaidSubscription, ensureEmailProvided, async (req, res) => {
+app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaidSubscription, ensureEmailProvided, validateDomain, async (req, res) => {
     try {
         const {
             repoName
@@ -2397,11 +2626,6 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaid
 
         if (customDomain && customDomain.trim() !== '') {
             const trimmedDomain = customDomain.trim();
-            if (!/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmedDomain)) {
-                return res.status(400).json({
-                    error: 'Invalid domain format provided.'
-                });
-            }
 
             const existingDeployment = await Deployment.findOne({
                 customDomain: trimmedDomain,
@@ -2425,6 +2649,7 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaid
                     });
                 }
             } catch (error) {
+                logger.warn(`CNAME lookup failed for ${trimmedDomain}: ${error.message}`);
                 return res.status(400).json({
                     error: `Could not verify CNAME record for ${trimmedDomain}. This can happen due to DNS propagation delays. Please ensure the record is set up correctly and try again in a few minutes.`
                 });
@@ -2435,7 +2660,6 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaid
             await deployment.save();
 
             if (trimmedDomain !== oldDomain && req.user.email) {
-                // FIX: Correctly call the now-existing email template function.
                 const {
                     subject,
                     html
@@ -2468,7 +2692,7 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaid
         }
 
     } catch (error) {
-        console.error('Error setting custom domain:', error);
+        logger.error('Error setting custom domain:', error);
         res.status(500).json({
             error: 'Failed to set custom domain.'
         });
@@ -2476,7 +2700,7 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaid
 });
 
 
-app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProvided, validateRepoName, async (req, res) => {
     try {
         const {
             repoName
@@ -2497,24 +2721,24 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
 
         setImmediate(async () => {
             try {
-                console.log(`Starting background cleanup for project: ${repoName}`);
+                logger.info(`Starting background cleanup for project: ${repoName}`);
 
                 const active = activeDeployments[deployment.repoUrl];
                 if (active) {
                     if (active.logStreamProcess) {
                         active.logStreamProcess.kill('SIGTERM');
-                        console.log(`Stopped log stream for ${repoName}`);
+                        logger.info(`Stopped log stream for ${repoName}`);
                     }
                     if (active.containerName) {
                         try {
                             await execPromise(`docker stop ${active.containerName}`);
-                            console.log(`Stopped container for ${repoName}`);
+                            logger.info(`Stopped container for ${repoName}`);
                         } catch (err) {
-                            console.warn(`Could not stop container for ${repoName}: ${err.message}`);
+                            logger.warn(`Could not stop container for ${repoName}: ${err.message}`);
                         }
                     }
                     if (active.containerId) {
-                        cleanupContainerBandwidthHistory(active.containerId); // ADD THIS
+                        cleanupContainerBandwidthHistory(active.containerId);
                     }
                     if (active.port) releasePort(active.port);
                     delete activeDeployments[deployment.repoUrl];
@@ -2527,23 +2751,23 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                         recursive: true,
                         force: true
                     })
-                    .then(() => console.log(`Deleted project directory: ${cloneDir}`))
-                    .catch(err => console.warn(`Failed to remove clone directory ${cloneDir}:`, err));
+                    .then(() => logger.info(`Deleted project directory: ${cloneDir}`))
+                    .catch(err => logger.warn(`Failed to remove clone directory ${cloneDir}:`, err));
 
                 if (fs.existsSync(logFilePath)) {
                     fs.promises.unlink(logFilePath)
-                        .then(() => console.log(`Deleted log file: ${logFilePath}`))
-                        .catch(err => console.warn(`Failed to remove log file ${logFilePath}:`, err));
+                        .then(() => logger.info(`Deleted log file: ${logFilePath}`))
+                        .catch(err => logger.warn(`Failed to remove log file ${logFilePath}:`, err));
                 }
 
                 await EnvironmentVariable.deleteMany({
                     deploymentId: deployment._id
                 });
                 await Deployment.findByIdAndDelete(deployment._id);
-                console.log(`Successfully cleaned up database records for project: ${repoName}`);
+                logger.info(`Successfully cleaned up database records for project: ${repoName}`);
 
             } catch (cleanupError) {
-                console.error(`[FATAL] Error during background cleanup for ${repoName}:`, cleanupError);
+                logger.error(`[FATAL] Error during background cleanup for ${repoName}:`, cleanupError);
             }
         });
 
@@ -2553,13 +2777,17 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                 error: error.message
             });
         }
+        logger.error('Failed to initiate deployment deletion:', error);
         res.status(500).json({
             error: 'Failed to initiate deployment deletion.'
         });
     }
 });
 
-app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailProvided, [
+    param('domain', 'Invalid domain format.').isFQDN(),
+    handleValidationErrors
+], async (req, res) => {
     const {
         domain
     } = req.params;
@@ -2591,6 +2819,7 @@ app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailP
                 });
             }
         } else {
+            logger.error(`Error checking domain status for ${domain}:`, error);
             res.status(500).json({
                 overall: 'error'
             });
@@ -2598,18 +2827,12 @@ app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailP
     }
 });
 
-app.get('/api/check-domain-tls', async (req, res) => {
+app.get('/api/check-domain-tls', [
+    query('domain', 'Domain query parameter is required.').isFQDN(),
+    handleValidationErrors
+], async (req, res) => {
     const domain = req.query.domain;
     const timestamp = new Date().toISOString();
-
-    if (!domain) {
-        return res.status(400).send("Bad Request: Domain query parameter is required.");
-    }
-
-    const domainRegex = /^[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9](?:\.[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9])*$/;
-    if (!domainRegex.test(domain)) {
-        return res.status(400).send("Bad Request: Invalid domain format.");
-    }
 
     try {
         let deployment;
@@ -2631,18 +2854,22 @@ app.get('/api/check-domain-tls', async (req, res) => {
 
         if (deployment) {
             if (deployment.userId.subscriptionStatus === 'inactive') {
+                logger.warn(`[TLS] Denying TLS for inactive user ${deployment.userId.username} on ${domain}`);
                 return res.status(403).send("User subscription inactive.");
             }
+            logger.info(`[TLS] Authorizing TLS certificate for domain: ${domain}`);
             return res.status(200).end();
         } else {
+            logger.warn(`[TLS] Denying TLS, domain not found: ${domain}`);
             return res.status(404).send("Domain not found.");
         }
     } catch (error) {
+        logger.error(`[TLS] Error checking domain ${domain}:`, error);
         res.status(500).send("Internal Server Error");
     }
 });
 
-app.get('/api/logs/:repoName', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+app.get('/api/logs/:repoName', ensureApiAuthenticated, ensureEmailProvided, validateRepoName, async (req, res) => {
     try {
         const {
             repoName
@@ -2664,6 +2891,7 @@ app.get('/api/logs/:repoName', ensureApiAuthenticated, ensureEmailProvided, asyn
             logs
         });
     } catch (error) {
+        logger.error('Failed to retrieve logs:', error);
         res.status(500).json({
             error: 'Failed to retrieve logs.'
         });
@@ -2690,7 +2918,7 @@ const truncateLogFile = async (logFilePath) => {
         }
     } catch (err) {
         if (err.code !== 'ENOENT') {
-            console.error(`Error truncating log file ${logFilePath}:`, err);
+            logger.error(`Error truncating log file ${logFilePath}:`, err);
         }
     } finally {
         delete logQueue[logFilePath];
@@ -2719,14 +2947,14 @@ const createLogAppender = (logFilePath, userId, repoName) => {
         try {
             fs.appendFileSync(logFilePath, timestampedMessage + '\n');
             truncateLogFile(logFilePath).catch(err => {
-                console.error("Background log truncation failed:", err);
+                logger.error("Background log truncation failed:", err);
             });
         } catch (err) {
-            console.error('Error writing to log file:', logFilePath, err);
+            logger.error('Error writing to log file:', logFilePath, err);
         }
     };
 };
-app.get('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+app.get('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, validateRepoName, async (req, res) => {
     try {
         const deployment = await Deployment.findOne({
             repoName: req.params.repoName,
@@ -2741,15 +2969,15 @@ app.get('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, asyn
             value: '••••••••'
         })));
     } catch (error) {
+        logger.error('Failed to get env vars:', error);
         res.status(500).json({
             error: 'Failed to get environment variables'
         });
     }
 });
 
-app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, validateEnvVar, async (req, res) => {
     try {
-        // FIX: Get repoUrl from the request body
         const {
             key,
             value,
@@ -2759,54 +2987,42 @@ app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, asy
             repoName
         } = req.params;
 
-        if (!key || !value) {
-            return res.status(400).json({
-                error: 'Key and value are required'
-            });
-        }
-        if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key)) {
-            return res.status(400).json({
-                error: 'Invalid environment variable key.'
-            });
-        }
-
-        // FIX: Find the deployment
         let deployment = await Deployment.findOne({
             repoName,
             userId: req.user._id
         });
-        
-        // FIX: If deployment doesn't exist, create it.
-        // This handles adding vars *before* the first deploy.
+
         if (!deployment) {
             if (!repoUrl) {
-                return res.status(400).json({ error: 'repoUrl is required for new deployments.' });
+                return res.status(400).json({
+                    error: 'repoUrl is required for new deployments.'
+                });
             }
 
-            // Check app limits before creating a new deployment record
             const user = await User.findById(req.user.id);
             const planLimits = PLANS[user.plan];
-            const currentAppCount = await Deployment.countDocuments({ userId: user._id });
+            const currentAppCount = await Deployment.countDocuments({
+                userId: user._id
+            });
             if (currentAppCount >= planLimits.apps) {
-                    return res.status(403).json({
+                return res.status(403).json({
                     error: `You have reached the limit of ${planLimits.apps} app(s) for the '${user.plan}' plan.`
                 });
             }
 
-            console.log(`[EnvVar] Deployment ${repoName} not found. Creating new record...`);
+            logger.info(`[EnvVar] Deployment ${repoName} not found. Creating new record...`);
             const subdomain = await generateUniqueSubdomain(repoName);
             deployment = await Deployment.create({
                 userId: req.user._id,
-                repoUrl: repoUrl, // Use the repoUrl from the body
+                repoUrl: repoUrl,
                 repoName: repoName,
                 subdomain: subdomain,
-                status: 'paused', // Start as paused, deploy will activate it
+                status: 'paused',
                 source: repoUrl.startsWith('manual:') ? 'manual' : 'github'
             });
-            console.log(`[EnvVar] Created new deployment record ${deployment._id} for ${repoName}`);
+            logger.info(`[EnvVar] Created new deployment record ${deployment._id} for ${repoName}`);
         }
 
-        // Now save the variable with the (either found or new) deploymentId
         await EnvironmentVariable.findOneAndUpdate({
             deploymentId: deployment._id,
             key: key
@@ -2821,22 +3037,21 @@ app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, asy
             message: 'Variable saved.'
         });
     } catch (error) {
-        console.error('Failed to save env var:', error);
+        logger.error('Failed to save env var:', error);
         res.status(500).json({
             error: 'Failed to save environment variable'
         });
     }
 });
 
-// *** NEW: ADDED DELETE ROUTE FOR ENV VARS ***
-app.delete('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+app.delete('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, validateEnvVarDelete, async (req, res) => {
     try {
-        const { key } = req.body;
-        const { repoName } = req.params;
-
-        if (!key) {
-            return res.status(400).json({ error: 'Key is required' });
-        }
+        const {
+            key
+        } = req.body;
+        const {
+            repoName
+        } = req.params;
 
         const deployment = await Deployment.findOne({
             repoName: repoName,
@@ -2844,7 +3059,9 @@ app.delete('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, a
         });
 
         if (!deployment) {
-            return res.status(404).json({ error: 'Deployment not found' });
+            return res.status(404).json({
+                error: 'Deployment not found'
+            });
         }
 
         const result = await EnvironmentVariable.findOneAndDelete({
@@ -2853,31 +3070,30 @@ app.delete('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, a
         });
 
         if (!result) {
-            return res.status(404).json({ error: 'Environment variable not found' });
+            return res.status(404).json({
+                error: 'Environment variable not found'
+            });
         }
 
-        res.status(200).json({ message: 'Variable deleted successfully.' });
+        res.status(200).json({
+            message: 'Variable deleted successfully.'
+        });
 
     } catch (error) {
-        console.error('Failed to delete env var:', error);
-        res.status(500).json({ error: 'Failed to delete environment variable' });
+        logger.error('Failed to delete env var:', error);
+        res.status(500).json({
+            error: 'Failed to delete environment variable'
+        });
     }
 });
-// *** END OF NEW ROUTE ***
-
 
 // --- Support Ticket API Routes ---
 
-app.post('/api/tickets', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+app.post('/api/tickets', ensureApiAuthenticated, ensureEmailProvided, validateTicket, async (req, res) => {
     const {
         subject,
         message
     } = req.body;
-    if (!subject || !message) {
-        return res.status(400).json({
-            error: 'Subject and message are required.'
-        });
-    }
     try {
         const existingTicket = await Ticket.findOne({
             userId: req.user._id,
@@ -2898,18 +3114,16 @@ app.post('/api/tickets', ensureApiAuthenticated, ensureEmailProvided, async (req
             message
         });
 
-        // Find all admin users to notify them
         const admins = await User.find({
             role: 'admin'
         });
-        const adminEmails = admins.map(admin => admin.email).filter(Boolean); // Get emails and filter out any null/undefined
+        const adminEmails = admins.map(admin => admin.email).filter(Boolean);
 
         if (adminEmails.length > 0) {
             const {
                 subject: emailSubject,
                 html
             } = EmailTemplates.newTicketAdminNotification(req.user.username, ticket.subject, ticket._id.toString().slice(-6));
-            // Send email to all admins
             await sendEmail({
                 to: adminEmails.join(','),
                 subject: emailSubject,
@@ -2919,6 +3133,7 @@ app.post('/api/tickets', ensureApiAuthenticated, ensureEmailProvided, async (req
 
         res.status(201).json(ticket);
     } catch (error) {
+        logger.error('Failed to create ticket:', error);
         res.status(500).json({
             error: 'Failed to create ticket.'
         });
@@ -2937,13 +3152,14 @@ app.get('/api/tickets', ensureApiAuthenticated, async (req, res) => {
             .populate('userId', 'username');
         res.json(tickets);
     } catch (error) {
+        logger.error('Failed to retrieve tickets:', error);
         res.status(500).json({
             error: 'Failed to retrieve tickets.'
         });
     }
 });
 
-app.get('/api/tickets/:id', ensureApiAuthenticated, async (req, res) => {
+app.get('/api/tickets/:id', ensureApiAuthenticated, validateTicketId, async (req, res) => {
     try {
         const query = req.user.role === 'admin' ?
             {
@@ -2965,22 +3181,18 @@ app.get('/api/tickets/:id', ensureApiAuthenticated, async (req, res) => {
         }
         res.json(ticket);
     } catch (error) {
+        logger.error('Failed to retrieve ticket:', error);
         res.status(500).json({
             error: 'Failed to retrieve ticket.'
         });
     }
 });
 
-app.post('/api/tickets/:id/reply', ensureApiAuthenticated, ensureEmailProvided, async (req, res) => {
+app.post('/api/tickets/:id/reply', ensureApiAuthenticated, ensureEmailProvided, validateTicketReply, async (req, res) => {
     try {
         const {
             message
         } = req.body;
-        if (!message) {
-            return res.status(400).json({
-                error: 'Reply message cannot be empty.'
-            });
-        }
 
         const query = req.user.role === 'admin' ?
             {
@@ -3003,8 +3215,6 @@ app.post('/api/tickets/:id/reply', ensureApiAuthenticated, ensureEmailProvided, 
             });
         }
 
-        // FIX: The check for prior admin replies was flawed. 
-        // It must happen *before* the new reply is added to the array.
         const hasPriorAdminReply = ticket.replies.some(r => r.isAdmin);
 
         const reply = {
@@ -3021,7 +3231,6 @@ app.post('/api/tickets/:id/reply', ensureApiAuthenticated, ensureEmailProvided, 
         await ticket.save();
         await ticket.populate('userId', 'username email');
 
-        // Now the condition `!hasPriorAdminReply` will correctly trigger on the first admin reply.
         if (reply.isAdmin && ticket.userId.email && !hasPriorAdminReply) {
             const {
                 subject: emailSubject,
@@ -3038,22 +3247,18 @@ app.post('/api/tickets/:id/reply', ensureApiAuthenticated, ensureEmailProvided, 
         res.json(ticket);
 
     } catch (error) {
+        logger.error('Failed to add reply:', error);
         res.status(500).json({
             error: 'Failed to add reply.'
         });
     }
 });
 
-app.put('/api/tickets/:id/status', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+app.put('/api/tickets/:id/status', ensureApiAuthenticated, ensureAdmin, validateTicketStatus, async (req, res) => {
     try {
         const {
             status
         } = req.body;
-        if (!['open', 'in-progress', 'closed'].includes(status)) {
-            return res.status(400).json({
-                error: 'Invalid status.'
-            });
-        }
         const ticket = await Ticket.findByIdAndUpdate(req.params.id, {
             status
         }, {
@@ -3066,6 +3271,7 @@ app.put('/api/tickets/:id/status', ensureApiAuthenticated, ensureAdmin, async (r
         }
         res.json(ticket);
     } catch (error) {
+        logger.error('Failed to update ticket status:', error);
         res.status(500).json({
             error: 'Failed to update ticket status.'
         });
@@ -3127,7 +3333,7 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
         });
 
     } catch (error) {
-        console.error('Admin stats error:', error);
+        logger.error('Admin stats error:', error);
         res.status(500).json({
             error: 'Failed to retrieve platform statistics.'
         });
@@ -3135,17 +3341,20 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
 });
 
 
-// NEW: Helper function to enforce plan limits by pausing/resuming apps
+// Helper function to enforce plan limits by pausing/resuming apps
 async function enforcePlanLimits(userId, shouldResume = false) {
     const user = await User.findById(userId);
     if (!user) return;
 
     const planLimits = PLANS[user.plan];
-    const userDeployments = await Deployment.find({ userId: user._id }).sort({ createdAt: -1 });
-    
-    // Pause excess deployments if user is over the app limit for their plan
+    const userDeployments = await Deployment.find({
+        userId: user._id
+    }).sort({
+        createdAt: -1
+    });
+
     if (userDeployments.length > planLimits.apps) {
-        console.log(`[Limits] User ${user.username} is over the app limit for the '${user.plan}' plan. Pausing excess apps.`);
+        logger.info(`[Limits] User ${user.username} is over the app limit for the '${user.plan}' plan. Pausing excess apps.`);
         const deploymentsToPause = userDeployments.slice(planLimits.apps);
         for (const deployment of deploymentsToPause) {
             if (deployment.status === 'running') {
@@ -3157,75 +3366,70 @@ async function enforcePlanLimits(userId, shouldResume = false) {
                         delete activeDeployments[deployment.repoUrl];
                         deployment.status = 'paused';
                         await deployment.save();
-                        console.log(`[Limits] Paused excess deployment: ${deployment.repoName}`);
-                    } catch(err) {
-                        console.error(`[Limits] Failed to stop container for app limit enforcement: ${deployment.repoName}`);
+                        logger.info(`[Limits] Paused excess deployment: ${deployment.repoName}`);
+                    } catch (err) {
+                        logger.error(`[Limits] Failed to stop container for app limit enforcement: ${deployment.repoName}`);
                     }
                 }
             }
         }
-    } 
-    // Resume paused deployments if the user upgraded and is now under the app limit
-    else if (shouldResume && userDeployments.length <= planLimits.apps) {
-        console.log(`[Limits] User ${user.username} is under the app limit for the '${user.plan}' plan. Resuming paused apps.`);
+    } else if (shouldResume && userDeployments.length <= planLimits.apps) {
+        logger.info(`[Limits] User ${user.username} is under the app limit for the '${user.plan}' plan. Resuming paused apps.`);
         const deploymentsToResume = userDeployments.filter(d => d.status === 'paused').slice(0, planLimits.apps);
         for (const deployment of deploymentsToResume) {
-             console.log(`[Limits] Attempting to resume deployment: ${deployment.repoName}`);
-             triggerDirectExecutionDeployment(
+            logger.info(`[Limits] Attempting to resume deployment: ${deployment.repoName}`);
+            triggerDirectExecutionDeployment(
                 user,
                 deployment.repoUrl,
                 deployment.buildCommand,
                 deployment.startCommand,
                 deployment.customDomain,
                 false
-            ).catch(err => console.error(`[Limits] Failed to resume ${deployment.repoName}: ${err.message}`));
+            ).catch(err => logger.error(`[Limits] Failed to resume ${deployment.repoName}: ${err.message}`));
         }
     }
 }
 
 
-// NEW: A separate background job to handle the expiration of paid plans.
+// A separate background job to handle the expiration of paid plans.
 async function checkExpiredSubscriptions() {
-    console.log('[Subscription] Checking for expired paid plans...');
+    logger.info('[Subscription] Checking for expired paid plans...');
     const now = new Date();
     try {
-        // Find users with a paid plan whose expiration date is in the past.
         const expiredUsers = await User.find({
-            plan: { $ne: 'free' }, // Exclude free plan users
-            planExpiresAt: { $lte: now }
+            plan: {
+                $ne: 'free'
+            },
+            planExpiresAt: {
+                $lte: now
+            }
         });
 
         if (expiredUsers.length > 0) {
-            console.log(`[Subscription] Found ${expiredUsers.length} user(s) with expired plans.`);
+            logger.info(`[Subscription] Found ${expiredUsers.length} user(s) with expired plans.`);
             for (const user of expiredUsers) {
-                console.log(`[Subscription] Downgrading user ${user.username} to the free plan.`);
-                
-                // Downgrade the user to the free plan
+                logger.info(`[Subscription] Downgrading user ${user.username} to the free plan.`);
+
                 user.plan = 'free';
-                user.planExpiresAt = undefined; // Clear the expiration date
-                user.subscriptionStatus = 'active'; // The free plan is active by default
-                
-                // Reset their bandwidth for the new free cycle
+                user.planExpiresAt = undefined;
+                user.subscriptionStatus = 'active';
                 user.bandwidthUsed = 0;
                 user.bandwidthResetDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-                
+
                 await user.save();
-                
-                // Re-check and enforce the limits of the new (free) plan.
-                // This will pause any apps that exceed the free tier's app limit.
                 await enforcePlanLimits(user._id, false);
             }
         } else {
-            console.log('[Subscription] No expired plans found.');
+            logger.info('[Subscription] No expired plans found.');
         }
     } catch (error) {
-        console.error('Error in subscription expiration check job:', error);
+        logger.error('Error in subscription expiration check job:', error);
     }
 }
 
 
 async function checkBandwidthUsage() {
-    console.log('Checking user bandwidth usage...');
+    logger.info('Checking user bandwidth usage...');
     const now = new Date();
     try {
         const usersToReset = await User.find({
@@ -3234,7 +3438,7 @@ async function checkBandwidthUsage() {
             }
         });
         for (const user of usersToReset) {
-            console.log(`Resetting bandwidth for ${user.username}`);
+            logger.info(`Resetting bandwidth for ${user.username}`);
             user.bandwidthUsed = 0;
             user.bandwidthResetDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
             user.subscriptionStatus = 'active';
@@ -3251,11 +3455,14 @@ async function checkBandwidthUsage() {
 
             const limitInBytes = plan.bandwidthGB * 1024 * 1024 * 1024;
             if (user.bandwidthUsed > limitInBytes) {
-                console.log(`User ${user.username} exceeded bandwidth limit. Pausing account.`);
+                logger.warn(`User ${user.username} exceeded bandwidth limit. Pausing account.`);
                 user.subscriptionStatus = 'inactive';
                 await user.save();
-                
-                const userDeployments = await Deployment.find({ userId: user._id, status: 'running' });
+
+                const userDeployments = await Deployment.find({
+                    userId: user._id,
+                    status: 'running'
+                });
                 for (const deployment of userDeployments) {
                     const active = activeDeployments[deployment.repoUrl];
                     if (active && active.containerName) {
@@ -3266,34 +3473,34 @@ async function checkBandwidthUsage() {
                             delete activeDeployments[deployment.repoUrl];
                             deployment.status = 'paused';
                             await deployment.save();
-                        } catch(err) {
-                            console.error(`Failed to stop container for bandwidth limit: ${deployment.repoName}`);
+                        } catch (err) {
+                            logger.error(`Failed to stop container for bandwidth limit: ${deployment.repoName}`);
                         }
                     }
                 }
             }
         }
     } catch (error) {
-        console.error('Error in bandwidth check job:', error);
+        logger.error('Error in bandwidth check job:', error);
     }
 }
 
 
 async function redeployOnStartup() {
-    console.log('Checking for deployments to restart...');
+    logger.info('Checking for deployments to restart...');
     try {
         const deploymentsToRestart = await Deployment.find({
             status: 'running'
         });
-        console.log(`Found ${deploymentsToRestart.length} deployments to restart sequentially.`);
+        logger.info(`Found ${deploymentsToRestart.length} deployments to restart sequentially.`);
 
         for (const deployment of deploymentsToRestart) {
-            console.log(`Restarting deployment: ${deployment.repoName}`);
+            logger.info(`Restarting deployment: ${deployment.repoName}`);
             try {
                 const user = await User.findById(deployment.userId);
 
                 if (!user) {
-                    console.log(`User for deployment ${deployment.repoName} not found, pausing.`);
+                    logger.warn(`User for deployment ${deployment.repoName} not found, pausing.`);
                     await Deployment.findByIdAndUpdate(deployment._id, {
                         status: 'paused'
                     });
@@ -3301,7 +3508,7 @@ async function redeployOnStartup() {
                 }
 
                 if (user.subscriptionStatus === 'inactive') {
-                    console.log(`User ${user.username} has an inactive subscription, pausing deployment ${deployment.repoName}.`);
+                    logger.info(`User ${user.username} has an inactive subscription, pausing deployment ${deployment.repoName}.`);
                     await Deployment.findByIdAndUpdate(deployment._id, {
                         status: 'paused'
                     });
@@ -3317,20 +3524,20 @@ async function redeployOnStartup() {
                     false
                 );
 
-                console.log(`Finished restarting ${deployment.repoName}. Waiting before next.`);
+                logger.info(`Finished restarting ${deployment.repoName}. Waiting before next.`);
                 await new Promise(resolve => setTimeout(resolve, 5000));
 
             } catch (restartError) {
-                console.error(`Error restarting deployment ${deployment.repoName}:`, restartError);
+                logger.error(`Error restarting deployment ${deployment.repoName}:`, restartError);
                 await Deployment.findByIdAndUpdate(deployment._id, {
                     status: 'failed'
                 });
             }
         }
-        console.log('Finished startup redeployment process.');
+        logger.info('Finished startup redeployment process.');
 
     } catch (error) {
-        console.error('Error during startup redeployment:', error);
+        logger.error('Error during startup redeployment:', error);
     }
 }
 
@@ -3355,23 +3562,23 @@ app.get('/api/deployments/debug', ensureApiAuthenticated, async (req, res) => {
             portRegistry: Array.from(portRegistry)
         });
     } catch (error) {
+        logger.error('Failed to fetch debug info:', error);
         res.status(500).json({
             error: 'Failed to fetch debug info'
         });
     }
 });
 
-// =====================================================
-// Add a debug endpoint to check bandwidth stats
-// =====================================================
 
 app.get('/api/bandwidth-stats', ensureApiAuthenticated, async (req, res) => {
     try {
         const user = await User.findById(req.user._id);
-        const deployments = await Deployment.find({ userId: req.user._id });
-        
+        const deployments = await Deployment.find({
+            userId: req.user._id
+        });
+
         const containerStats = [];
-        
+
         for (const deployment of deployments) {
             const active = activeDeployments[deployment.repoUrl];
             if (active && active.containerId) {
@@ -3388,11 +3595,11 @@ app.get('/api/bandwidth-stats', ensureApiAuthenticated, async (req, res) => {
                 }
             }
         }
-        
+
         const plan = PLANS[user.plan];
         const limitInBytes = plan.bandwidthGB === Infinity ? null : plan.bandwidthGB * 1024 * 1024 * 1024;
         const percentUsed = limitInBytes ? (user.bandwidthUsed / limitInBytes * 100).toFixed(2) : 'Unlimited';
-        
+
         res.json({
             user: {
                 username: user.username,
@@ -3406,7 +3613,10 @@ app.get('/api/bandwidth-stats', ensureApiAuthenticated, async (req, res) => {
             trackingInterval: '30 seconds'
         });
     } catch (error) {
-        res.status(500).json({ error: 'Failed to get bandwidth stats' });
+        logger.error('Failed to get bandwidth stats:', error);
+        res.status(500).json({
+            error: 'Failed to get bandwidth stats'
+        });
     }
 });
 
@@ -3420,36 +3630,57 @@ app.get('/health', (req, res) => {
     });
 });
 
+// --- NEW: Generic Error Handler (MUST BE LAST) ---
+// This catches any errors passed via next(err)
 app.use((err, req, res, next) => {
-    console.error('Unhandled error:', err);
-    if (!res.headersSent) {
-        res.status(500).json({
-            error: 'Internal server error'
-        });
+    // Check if the error is from multer (e.g., file type)
+    if (err instanceof multer.MulterError) {
+        logger.warn(`Multer error: ${err.message} from ${req.ip}`);
+        return res.status(400).json({ error: err.message });
     }
+    
+    // Check for our custom multer fileFilter error
+    if (err.message === 'Invalid file type. Only .zip files are allowed.') {
+        logger.warn(`Invalid file upload attempt from ${req.ip}`);
+        return res.status(400).json({ error: err.message });
+    }
+
+    // Log the full error for debugging, but don't send it to the client
+    logger.error('Unhandled server error:', err);
+
+    if (res.headersSent) {
+        return next(err);
+    }
+
+    // Send a generic, non-leaking response
+    res.status(500).json({
+        error: 'An unexpected internal server error occurred.'
+    });
 });
 
 process.on('uncaughtException', (err) => {
-    console.error('Uncaught Exception:', err);
+    logger.error('Uncaught Exception:', err);
+    // In a production environment, you should gracefully shut down here
+    // process.exit(1);
 });
 
 process.on('unhandledRejection', (reason, promise) => {
-    console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+    logger.error('Unhandled Rejection at:', promise, 'reason:', reason);
 });
 
 const cleanup = async () => {
-    console.log('Shutting down gracefully...');
-    
-    // FIX: Removed reference to non-existent variable.
+    logger.info('Shutting down gracefully...');
+
     Object.values(activeDeployments).forEach(dep => {
         if (dep.logStreamProcess) {
             dep.logStreamProcess.kill('SIGTERM');
         }
         if (dep.containerName) {
             try {
+                // Use synchronous exec on shutdown
                 exec(`docker stop ${dep.containerName}`);
             } catch (e) {
-                console.error('Error stopping container during cleanup:', e);
+                logger.error('Error stopping container during cleanup:', e);
             }
         }
     });
@@ -3462,82 +3693,86 @@ process.on('SIGTERM', cleanup);
 process.on('SIGINT', cleanup);
 
 async function runDataMigration() {
-    console.log('Running one-time data migration for user schema...');
+    logger.info('Running one-time data migration for user schema...');
     try {
-        const result = await User.updateMany(
-            {},
-            [
-                {
-                    $set: {
-                        plan: { $ifNull: ["$plan", "free"] },
-                        subscriptionStatus: {
-                            $cond: {
-                                if: { $eq: ["$subscriptionStatus", "trial"] },
-                                then: "active",
-                                else: { $ifNull: ["$subscriptionStatus", "active"] }
+        const result = await User.updateMany({},
+            [{
+                $set: {
+                    plan: {
+                        $ifNull: ["$plan", "free"]
+                    },
+                    subscriptionStatus: {
+                        $cond: {
+                            if: {
+                                $eq: ["$subscriptionStatus", "trial"]
+                            },
+                            then: "active",
+                            else: {
+                                $ifNull: ["$subscriptionStatus", "active"]
                             }
-                        },
-                        bandwidthUsed: { $ifNull: ["$bandwidthUsed", 0] },
-                        bandwidthResetDate: { $ifNull: ["$bandwidthResetDate", new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)] },
-                    }
-                },
-                {
-                    $unset: "trialEnds"
+                        }
+                    },
+                    bandwidthUsed: {
+                        $ifNull: ["$bandwidthUsed", 0]
+                    },
+                    bandwidthResetDate: {
+                        $ifNull: ["$bandwidthResetDate", new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)]
+                    },
                 }
+            }, {
+                $unset: "trialEnds"
+            }
             ]
         );
-        console.log(`Data migration completed. Matched: ${result.matchedCount}, Modified: ${result.modifiedCount}.`);
-        console.log("IMPORTANT: You can now remove the 'runDataMigration()' call from your startup code if you wish.");
+        logger.info(`Data migration completed. Matched: ${result.matchedCount}, Modified: ${result.modifiedCount}.`);
+        logger.info("IMPORTANT: You can now remove the 'runDataMigration()' call from your startup code if you wish.");
     } catch (error) {
-        console.error('Data migration failed:', error);
+        logger.error('Data migration failed:', error);
     }
 }
 
 async function startServer() {
     try {
-        console.log('Connecting to MongoDB...');
+        logger.info('Connecting to MongoDB...');
         await mongoose.connect(MONGODB_URI, {
             connectTimeoutMS: 30000,
             socketTimeoutMS: 45000,
             serverSelectionTimeoutMS: 45000,
         });
-        console.log('MongoDB connected successfully.');
+        logger.info('MongoDB connected successfully.');
 
         await runDataMigration();
 
         transporter.verify(function(error, success) {
             if (error) {
-                console.error("SMTP Connection Error:", error);
+                logger.error("SMTP Connection Error:", error);
             } else {
-                console.log("📧 SMTP Server is ready to take our messages");
+                logger.info("📧 SMTP Server is ready to take our messages");
             }
         });
 
-        // MODIFIED: Replaced old bandwidth check with new Docker-based tracker.
-        setInterval(trackAllContainerBandwidth, 30 * 1000); // Schedule bandwidth tracking
-        setInterval(checkBandwidthUsage, 1000 * 60 * 60); // Keep hourly check for resets and enforcement
-        // NEW: Add a separate hourly check for plan expirations.
+        setInterval(trackAllContainerBandwidth, 30 * 1000);
+        setInterval(checkBandwidthUsage, 1000 * 60 * 60);
         setInterval(checkExpiredSubscriptions, 1000 * 60 * 60);
-        
-        // Run checks on startup
+
         setTimeout(() => {
-            console.log('[System] Starting initial background checks...');
+            logger.info('[System] Starting initial background checks...');
             trackAllContainerBandwidth();
             checkBandwidthUsage();
             checkExpiredSubscriptions();
         }, 5000);
 
         server.listen(PORT, () => {
-            console.log(`🚀 Server running on http://localhost:${PORT}`);
-            console.log(`📱 Main app: https://${MAIN_APP_DOMAIN}`);
-            console.log(`🌐 Subdomains: *.${BASE_DOMAIN}`);
-            console.log('🔄 Starting deployment recovery...');
+            logger.info(`🚀 Server running on http://localhost:${PORT}`);
+            logger.info(`📱 Main app: https://${MAIN_APP_DOMAIN}`);
+            logger.info(`🌐 Subdomains: *.${BASE_DOMAIN}`);
+            logger.info('🔄 Starting deployment recovery...');
 
             setTimeout(redeployOnStartup, 5000);
         });
 
     } catch (err) {
-        console.error('Failed to start server:', err);
+        logger.error('Failed to start server:', err);
         process.exit(1);
     }
 }
