@@ -474,6 +474,12 @@ const DeploymentSchema = new mongoose.Schema({
         unique: true,
         sparse: true
     },
+    // NEW: Added field to track domain verification status
+    customDomainStatus: {
+        type: String,
+        enum: ['pending', 'active'],
+        default: 'pending'
+    },
 }, {
     timestamps: true,
     indexes: [{
@@ -998,7 +1004,8 @@ app.use(async (req, res, next) => {
         if (!hostname.endsWith('.' + BASE_DOMAIN)) {
             runningDeployment = await Deployment.findOne({
                 customDomain: hostname,
-                status: 'running'
+                status: 'running',
+                customDomainStatus: 'active' // Ensure domain is verified
             }).populate('userId');
         } else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
             const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
@@ -1051,6 +1058,17 @@ app.use(async (req, res, next) => {
 
         // If a non-running deployment exists, serve offline page
         if (nonRunningDeployment) {
+            // NEW: Show a specific "domain pending" page if status is pending
+            if (nonRunningDeployment.customDomain === hostname && nonRunningDeployment.customDomainStatus === 'pending') {
+                 return res.status(503).send(`
+                    <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
+                        <h1>Domain Pending Verification</h1>
+                        <p>The domain <strong>${hostname}</strong> has been saved but is not yet active.</p>
+                        <p>Please ensure your CNAME record points to <strong>${nonRunningDeployment.subdomain}.${BASE_DOMAIN}</strong>.</p>
+                        <p>We are checking your DNS settings in the background and will activate the domain automatically.</p>
+                    </div>
+                `);
+            }
             return res.status(503).sendFile(path.join(__dirname, 'offline.html'));
         }
 
@@ -2315,10 +2333,13 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         if (!deployment) {
             appendToLog('Creating new deployment record...');
 
+            // Domain logic is now handled by the /api/deployments/:repoName/domain endpoint
+            // We just create the deployment with a subdomain.
             if (customDomain && customDomain.trim() !== '') {
-                if (user.plan === 'free') {
+                 if (user.plan === 'free') {
                     throw new Error("Custom domains require a paid plan.");
                 }
+                // Check for duplicate custom domains, but don't check for CNAME record here
                 const existingDomainDeployment = await Deployment.findOne({
                     customDomain: customDomain.trim()
                 });
@@ -2338,39 +2359,46 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 source: 'github'
             };
 
-            if (customDomain && customDomain.trim() !== '' && user.plan !== 'free') newDeploymentData.customDomain = customDomain.trim();
+            // Save the domain if provided, but set its status to pending.
+             if (customDomain && customDomain.trim() !== '' && user.plan !== 'free') {
+                newDeploymentData.customDomain = customDomain.trim();
+                newDeploymentData.customDomainStatus = 'pending';
+            }
 
             deployment = await Deployment.create(newDeploymentData);
             appendToLog(`Deployment record created with subdomain: ${subdomain}`);
         } else {
             appendToLog('Updating existing deployment record...');
 
-            if (customDomain && customDomain.trim() !== '') {
-                if (user.plan === 'free') {
-                    throw new Error("Custom domains require a paid plan.");
-                }
-                const existingDomainDeployment = await Deployment.findOne({
-                    customDomain: customDomain.trim(),
-                    _id: {
-                        $ne: deployment._id
-                    }
-                });
-                if (existingDomainDeployment) throw new Error(`Custom domain '${customDomain.trim()}' is already in use.`);
+            // Domain is updated via its own endpoint. We just read the existing value.
+            // If the user *just* added a domain and hit deploy, it will be saved here.
+            if (customDomain !== undefined) {
+                 if (user.plan !== 'free') {
+                    const trimmedDomain = (customDomain && customDomain.trim() !== '') ? customDomain.trim() : undefined;
+                     if (trimmedDomain && trimmedDomain !== deployment.customDomain) {
+                         // Check for duplicate
+                         const existingDomainDeployment = await Deployment.findOne({
+                            customDomain: trimmedDomain,
+                            _id: { $ne: deployment._id }
+                        });
+                        if (existingDomainDeployment) throw new Error(`Custom domain '${trimmedDomain}' is already in use.`);
+
+                        deployment.customDomain = trimmedDomain;
+                        deployment.customDomainStatus = 'pending'; // Set to pending when domain changes
+                     } else if (!trimmedDomain) {
+                        deployment.customDomain = undefined;
+                     }
+                 } else {
+                    deployment.customDomain = undefined;
+                 }
             }
+
 
             deployment.buildCommand = buildCommand || deployment.buildCommand;
             deployment.startCommand = startCommand || deployment.startCommand;
             deployment.status = 'deploying';
             deployment.port = newPort;
-
-            if (customDomain !== undefined) {
-                if (user.plan !== 'free') {
-                    deployment.customDomain = (customDomain && customDomain.trim() !== '') ? customDomain.trim() : undefined;
-                } else {
-                    deployment.customDomain = undefined;
-                }
-            }
-
+            
             await deployment.save();
             appendToLog('Deployment record updated.');
         }
@@ -2538,7 +2566,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         await deployment.save();
         activeDeployments[repoUrl].status = 'running';
 
-        const finalUrl = deployment.customDomain ?
+        const finalUrl = (deployment.customDomain && deployment.customDomainStatus === 'active') ?
             `https://${deployment.customDomain}` :
             `https://${deployment.subdomain}.${BASE_DOMAIN}`;
 
@@ -2602,6 +2630,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 }
 
 
+// MODIFIED: Domain handler just saves the domain, removes DNS check.
 app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaidSubscription, ensureEmailProvided, validateDomain, async (req, res) => {
     try {
         const {
@@ -2622,8 +2651,6 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaid
             });
         }
 
-        const previewUrl = `${deployment.subdomain}.${BASE_DOMAIN}`;
-
         if (customDomain && customDomain.trim() !== '') {
             const trimmedDomain = customDomain.trim();
 
@@ -2638,41 +2665,16 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaid
                     error: 'This domain is already in use by another deployment.'
                 });
             }
-
-            try {
-                const cnameRecords = await dnsPromises.resolveCname(trimmedDomain);
-                const isValid = cnameRecords.includes(previewUrl);
-
-                if (!isValid) {
-                    return res.status(400).json({
-                        error: `CNAME record for ${trimmedDomain} must point to ${previewUrl}.`
-                    });
-                }
-            } catch (error) {
-                logger.warn(`CNAME lookup failed for ${trimmedDomain}: ${error.message}`);
-                return res.status(400).json({
-                    error: `Could not verify CNAME record for ${trimmedDomain}. This can happen due to DNS propagation delays. Please ensure the record is set up correctly and try again in a few minutes.`
-                });
-            }
-
-            const oldDomain = deployment.customDomain;
+            
+            // Set domain and mark as pending
             deployment.customDomain = trimmedDomain;
+            deployment.customDomainStatus = 'pending';
             await deployment.save();
-
-            if (trimmedDomain !== oldDomain && req.user.email) {
-                const {
-                    subject,
-                    html
-                } = EmailTemplates.domainConnected(req.user.username, deployment.repoName, trimmedDomain);
-                await sendEmail({
-                    to: req.user.email,
-                    subject,
-                    html
-                });
-            }
+            
+            logger.info(`[Domain] User ${req.user.username} saved domain ${trimmedDomain} for ${repoName}. Status set to pending.`);
 
             res.json({
-                message: `Custom domain set to ${trimmedDomain}`,
+                message: `Custom domain ${trimmedDomain} saved. We are verifying your DNS settings in the background.`,
                 deployment: {
                     ...deployment.toObject(),
                     subdomainUrl: `https://${deployment.subdomain}.${BASE_DOMAIN}`
@@ -2680,10 +2682,15 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaid
             });
 
         } else {
+            // User is removing the domain
             deployment.customDomain = null;
+            deployment.customDomainStatus = 'pending'; // Reset status
             await deployment.save();
+            
+            logger.info(`[Domain] User ${req.user.username} removed domain from ${repoName}.`);
+            
             res.json({
-                message: 'Custom domain removed',
+                message: 'Custom domain removed.',
                 deployment: {
                     ...deployment.toObject(),
                     subdomainUrl: `https://${deployment.subdomain}.${BASE_DOMAIN}`
@@ -2784,6 +2791,7 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
     }
 });
 
+// MODIFIED: This endpoint now reads the status from the database, it doesn't perform a live DNS check.
 app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailProvided, [
     param('domain', 'Invalid domain format.').isFQDN(),
     handleValidationErrors
@@ -2792,38 +2800,29 @@ app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailP
         domain
     } = req.params;
     try {
-        const cnameRecords = await dnsPromises.resolveCname(domain);
-
-        let overallStatus = 'dns_pending';
-        if (cnameRecords.some(cname => cname.includes(BASE_DOMAIN))) {
-            overallStatus = 'live';
-        }
-
-        res.json({
-            overall: overallStatus
+        const deployment = await Deployment.findOne({
+            customDomain: domain,
+            userId: req.user._id
         });
+        
+        if (deployment) {
+            // Return the saved status from the database
+            res.json({
+                status: deployment.customDomainStatus,
+                cnameTarget: `${deployment.subdomain}.${BASE_DOMAIN}`
+            });
+        } else {
+            // This domain isn't configured for this user
+            res.json({
+                status: 'not_configured'
+            });
+        }
 
     } catch (error) {
-        if (['ENOTFOUND', 'ENODATA', 'NODATA'].includes(error.code)) {
-            const deployment = await Deployment.findOne({
-                customDomain: domain,
-                userId: req.user._id
-            });
-            if (deployment) {
-                res.json({
-                    overall: 'dns_pending'
-                });
-            } else {
-                res.json({
-                    overall: 'not_configured'
-                });
-            }
-        } else {
-            logger.error(`Error checking domain status for ${domain}:`, error);
-            res.status(500).json({
-                overall: 'error'
-            });
-        }
+        logger.error(`Error checking domain status for ${domain}:`, error);
+        res.status(500).json({
+            status: 'error'
+        });
     }
 });
 
@@ -2840,7 +2839,8 @@ app.get('/api/check-domain-tls', [
         if (!domain.endsWith('.' + BASE_DOMAIN)) {
             deployment = await Deployment.findOne({
                 customDomain: domain,
-                status: 'running'
+                status: 'running',
+                customDomainStatus: 'active' // Only issue certs for active domains
             }).populate('userId');
         } else {
             const subdomain = getSubdomainFromHostname(domain, BASE_DOMAIN);
@@ -2860,8 +2860,8 @@ app.get('/api/check-domain-tls', [
             logger.info(`[TLS] Authorizing TLS certificate for domain: ${domain}`);
             return res.status(200).end();
         } else {
-            logger.warn(`[TLS] Denying TLS, domain not found: ${domain}`);
-            return res.status(404).send("Domain not found.");
+            logger.warn(`[TLS] Denying TLS, domain not found or not active: ${domain}`);
+            return res.status(404).send("Domain not found or not active.");
         }
     } catch (error) {
         logger.error(`[TLS] Error checking domain ${domain}:`, error);
@@ -3464,7 +3464,7 @@ async function checkBandwidthUsage() {
                     status: 'running'
                 });
                 for (const deployment of userDeployments) {
-                    const active = activeDeployments[deployment.repoUrl];
+                    const active = activeDeployMENTS[deployment.repoUrl];
                     if (active && active.containerName) {
                         try {
                             cleanupContainerBandwidthHistory(active.containerId);
@@ -3482,6 +3482,56 @@ async function checkBandwidthUsage() {
         }
     } catch (error) {
         logger.error('Error in bandwidth check job:', error);
+    }
+}
+
+
+// NEW: Background job to check and activate pending domains
+async function checkPendingDomains() {
+    logger.info('[Domain Check] Running background job for pending domains...');
+    try {
+        const pendingDeployments = await Deployment.find({
+            customDomain: { $ne: null },
+            customDomainStatus: 'pending'
+        }).populate('userId');
+
+        if (pendingDeployments.length === 0) {
+            logger.info('[Domain Check] No pending domains found.');
+            return;
+        }
+
+        logger.info(`[Domain Check] Found ${pendingDeployments.length} pending domain(s) to check.`);
+
+        for (const deployment of pendingDeployments) {
+            const previewUrl = `${deployment.subdomain}.${BASE_DOMAIN}`;
+            try {
+                const cnameRecords = await dnsPromises.resolveCname(deployment.customDomain);
+                
+                if (cnameRecords.includes(previewUrl)) {
+                    // CNAME record is valid!
+                    deployment.customDomainStatus = 'active';
+                    await deployment.save();
+                    
+                    logger.info(`[Domain Check] SUCCESS: Domain ${deployment.customDomain} for user ${deployment.userId.username} is now active.`);
+
+                    const user = deployment.userId;
+                    if (user && user.email) {
+                        const { subject, html } = EmailTemplates.domainConnected(user.username, deployment.repoName, deployment.customDomain);
+                        // Send email in the background
+                        setImmediate(() => {
+                            sendEmail({ to: user.email, subject, html }).catch(logger.error);
+                        });
+                    }
+                } else {
+                     logger.info(`[Domain Check] PENDING: ${deployment.customDomain} CNAME not yet pointing to ${previewUrl}.`);
+                }
+            } catch (error) {
+                // DNS lookup failed (e.g., ENOTFOUND, ENODATA)
+                logger.warn(`[Domain Check] FAILED_LOOKUP: Could not resolve CNAME for ${deployment.customDomain}: ${error.message}`);
+            }
+        }
+    } catch (error) {
+        logger.error('Error in pending domain check job:', error);
     }
 }
 
@@ -3751,15 +3801,19 @@ async function startServer() {
             }
         });
 
-        setInterval(trackAllContainerBandwidth, 30 * 1000);
-        setInterval(checkBandwidthUsage, 1000 * 60 * 60);
-        setInterval(checkExpiredSubscriptions, 1000 * 60 * 60);
+        // Setup background jobs
+        setInterval(trackAllContainerBandwidth, 30 * 1000); // 30 seconds
+        setInterval(checkBandwidthUsage, 1000 * 60 * 60); // 1 hour
+        setInterval(checkExpiredSubscriptions, 1000 * 60 * 60); // 1 hour
+        setInterval(checkPendingDomains, 1000 * 60 * 5); // NEW: 5 minutes
+        
 
         setTimeout(() => {
             logger.info('[System] Starting initial background checks...');
             trackAllContainerBandwidth();
             checkBandwidthUsage();
             checkExpiredSubscriptions();
+            checkPendingDomains(); // Run on startup
         }, 5000);
 
         server.listen(PORT, () => {
