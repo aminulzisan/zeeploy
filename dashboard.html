@@ -1,20 +1,20 @@
-<html lang="en"><head>
+<!DOCTYPE html>
+<html lang="en">
+<head>
     <!-- Core -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Zeeploy | Dashboard</title>
     <meta name="description" content="Manage your Zeeploy cloud deployments.">
     <meta name="robots" content="noindex, nofollow">
 
     <link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png">
-
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdn.tailwindcss.com"></script> <!-- NOTE: For production, you should buildd and purge your CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&amp;family=Prompt:wght@400;700&amp;display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&amp;display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
 
     <!-- Custom Styles -->
     <style>
@@ -64,7 +64,6 @@
         .btn-secondary:hover {
              background-color: rgba(255, 255, 255, 0.15);
         }
-        /* New Delete Button Style */
         .btn-danger {
             background-color: rgba(239, 68, 68, 0.1);
             border: 1px solid rgba(239, 68, 68, 0.2);
@@ -159,12 +158,10 @@
         }
         .log-line:hover { background: rgba(255, 255, 255, 0.03); }
 
-        /* UX FIX: Prevent main page scroll when scrolling log panel */
         #logs-body {
             overscroll-behavior: contain;
         }
 
-        /* Floating Action Button Styles */
         .fab-option {
             display: flex;
             align-items: center;
@@ -193,17 +190,15 @@
             box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
         }
 
-
         #fab-menu-container.open .fab-options {
             opacity: 1;
             transform: translateY(0);
             pointer-events: auto;
         }
-
         #fab-menu-container.open #fab-main-btn svg {
             transform: rotate(-180deg);
         }
-        /* MODIFIED: Plan card styling */
+
         .plan-card {
             border: 2px solid rgba(255, 255, 255, 0.1);
             transition: all 0.3s ease;
@@ -215,7 +210,6 @@
         .plan-card.recommended {
              border-color: #EC4899;
         }
-
     </style>
 </head>
 
@@ -247,7 +241,7 @@
                 <form id="email-prompt-form">
                     <div class="mb-4">
                         <label for="email-input" class="sr-only">Email Address</label>
-                        <input type="email" id="email-input" placeholder="you@example.com" required="" class="input-field w-full px-4 py-3 rounded-lg text-lg text-center">
+                        <input type="email" id="email-input" placeholder="you@example.com" required class="input-field w-full px-4 py-3 rounded-lg text-lg text-center">
                     </div>
                     <p id="email-error-message" class="text-red-400 text-sm text-center mb-4 h-5"></p>
                     <button type="submit" id="email-submit-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">
@@ -257,7 +251,6 @@
             </div>
         </div>
 
-        <!-- MODIFIED: Subscription modal HTML updated slightly to accommodate a 3-column layout -->
        <div id="subscription-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
             <div class="theme-card rounded-2xl p-8 max-w-5xl w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="subscription-modal-content">
@@ -271,7 +264,6 @@
                 </div>
             </div>
         </div>
-
 
         <div id="plan-details-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" id="plan-details-overlay"></div>
@@ -312,11 +304,11 @@
                 <form id="manual-upload-form">
                     <div class="mb-4">
                         <label for="project-name-input" class="block text-sm font-medium text-slate-300 mb-2">Project Name</label>
-                        <input type="text" id="project-name-input" placeholder="my-awesome-app" required="" class="input-field w-full px-4 py-3 rounded-lg">
+                        <input type="text" id="project-name-input" placeholder="my-awesome-app" required class="input-field w-full px-4 py-3 rounded-lg">
                     </div>
                     <div class="mb-6">
                         <label for="zip-file-input" class="block text-sm font-medium text-slate-300 mb-2">Project .zip File</label>
-                        <input type="file" id="zip-file-input" accept=".zip" required="" class="input-field w-full file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100">
+                        <input type="file" id="zip-file-input" accept=".zip" required class="input-field w-full file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100">
                     </div>
                     <p id="upload-error-message" class="text-red-400 text-sm text-center mb-4 h-5"></p>
                     <div class="flex items-center space-x-4">
@@ -392,7 +384,30 @@
                         <div class="lg:col-span-4 space-y-6">
                             <div id="service-card-container" class="theme-card rounded-2xl p-5 service-card"></div>
                             <div id="live-url-container" class="theme-card rounded-2xl p-5 hidden space-y-4"></div>
-                            <div class="theme-card rounded-2xl p-5"><h3 class="font-semibold text-lg mb-3 flex items-center space-x-2"><i class="fas fa-tachometer-alt text-sm text-cyan-400"></i><span>Quick Actions</span></h3><div class="space-y-2"><button id="redeploy-quick-btn" class="w-full text-left px-3 py-2 rounded-lg bg-slate-800/50 hover:bg-slate-800/70 transition-colors text-slate-300 hover:text-white flex items-center space-x-2 group"><i class="fas fa-code-branch text-xs opacity-70 group-hover:rotate-180 transition-transform"></i><span>Redeploy</span></button></div></div>
+                            <!-- ================================== -->
+                            <!-- === MODIFIED QUICK ACTIONS === -->
+                            <!-- ================================== -->
+                            <div class="theme-card rounded-2xl p-5">
+                                <h3 class="font-semibold text-lg mb-3 flex items-center space-x-2">
+                                    <i class="fas fa-tachometer-alt text-sm text-cyan-400"></i><span>Quick Actions</span>
+                                </h3>
+                                <div class="space-y-2">
+                                    <button id="redeploy-quick-btn" class="hidden w-full text-left px-3 py-2 rounded-lg bg-slate-800/50 hover:bg-slate-800/70 transition-colors text-slate-300 hover:text-white flex items-center space-x-2 group">
+                                        <i class="fas fa-code-branch text-xs opacity-70 group-hover:rotate-180 transition-transform"></i><span>Redeploy</span>
+                                    </button>
+                                    <!-- NEW PAUSE/RESUME BUTTONS -->
+                                    <button id="pause-quick-btn" class="hidden w-full text-left px-3 py-2 rounded-lg bg-yellow-800/30 hover:bg-yellow-800/50 transition-colors text-yellow-300 hover:text-yellow-200 flex items-center space-x-2 group">
+                                        <i class="fas fa-pause text-xs opacity-70"></i><span>Pause Application</span>
+                                    </button>
+                                    <button id="resume-quick-btn" class="hidden w-full text-left px-3 py-2 rounded-lg bg-green-800/30 hover:bg-green-800/50 transition-colors text-green-300 hover:text-green-200 flex items-center space-x-2 group">
+                                        <i class="fas fa-play text-xs opacity-70"></i><span>Resume Application</span>
+                                    </button>
+                                    <!-- END NEW BUTTONS -->
+                                </div>
+                            </div>
+                            <!-- ================================== -->
+                            <!-- === END QUICK ACTIONS === -->
+                            <!-- ================================== -->
                         </div>
                         <div class="lg:col-span-8 space-y-6">
                             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -445,14 +460,10 @@
                                     </div>
                                 </div>
                             </div>
-                            <!-- ================================== -->
-                            <!-- === MODIFIED DOMAIN TAB START === -->
-                            <!-- ================================== -->
                             <div id="domain-tab" class="tab-content hidden">
                                 <div class="theme-card rounded-2xl p-6">
                                     <h3 class="text-xl font-semibold mb-4 flex items-center space-x-2"><i class="fas fa-globe text-cyan-400"></i><span>Custom Domain</span></h3>
                                     
-                                    <!-- View when a domain is saved -->
                                     <div id="saved-domain-view" class="hidden">
                                         <div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50">
                                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -467,7 +478,6 @@
                                         </div>
                                     </div>
 
-                                    <!-- View to add a new domain -->
                                     <div id="add-domain-view">
                                         <div class="space-y-6">
                                             <div class="form-group">
@@ -496,10 +506,7 @@
 
                                 </div>
                             </div>
-                            <!-- ================================ -->
-                            <!-- === MODIFIED DOMAIN TAB END === -->
-                            <!-- ================================ -->
-                            <div id="vars-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div><form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3"><div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY" required="" class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE" required="" class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-2"><button type="submit" class="btn-secondary text-white w-full px-4 py-3 rounded-lg font-semibold"><i class="fas fa-plus mr-1"></i> Add</button></div></form></div></div>
+                            <div id="vars-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div><form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3"><div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-2"><button type="submit" class="btn-secondary text-white w-full px-4 py-3 rounded-lg font-semibold"><i class="fas fa-plus mr-1"></i> Add</button></div></form></div></div>
                             <div id="settings-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2 text-red-400"><i class="fas fa-exclamation-triangle"></i><span>Danger Zone</span></h3><div class="space-y-6"><div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><h4 class="font-semibold text-slate-300">Delete Project</h4><p class="text-sm text-slate-500 mt-1">This will permanently delete the project and all data. This action cannot be undone.</p></div><button id="delete-btn" class="bg-gradient-to-r from-red-600 to-pink-600 text-white px-4 py-2 rounded-lg font-semibold whitespace-nowrap hover:opacity-90 transition-opacity"><i class="fas fa-trash-alt mr-1"></i> Delete Project</button></div></div></div></div></div>
                         </div>
                     </div>
@@ -508,17 +515,15 @@
         </div>
     </div>
 
-    <!-- New Floating Action Button Menu -->
+    <!-- Floating Action Button Menu -->
     <div id="fab-menu-container" class="hidden fixed bottom-6 right-8 z-40">
         <div class="fab-options absolute bottom-full right-0 mb-4 flex flex-col items-end space-y-4 opacity-0 transform translate-y-2 transition-all duration-300 pointer-events-none">
-            <!-- Docs Link -->
             <a href="docs" class="fab-option" title="Docs">
                 <span class="font-semibold mr-3">Docs</span>
                 <div class="icon-bg bg-gradient-to-r from-purple-500 to-indigo-500">
                     <i class="fas fa-file-alt"></i>
                 </div>
             </a>
-            <!-- Support Link -->
             <a href="support" class="fab-option" title="Support">
                  <span class="font-semibold mr-3">Support</span>
                 <div class="icon-bg bg-gradient-to-r from-cyan-500 to-blue-500">
@@ -533,7 +538,7 @@
         </button>
     </div>
 
-    <!-- Core libraries that are always needed -->
+    <!-- Core libraries -->
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/lib/ansi_to_html.js"></script>
 
@@ -548,7 +553,6 @@
             const BASE_DOMAIN = 'zeeploy.xyz';
             const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
 
-            // MODIFIED: Updated support text for consistency. Bandwidth info remains for internal calculations.
             const PLANS = {
                 free: { name: 'Free', price: 0, apps: 1, ram: '256MB', cpu: '0.1 vCPU', storage: '500MB', bandwidth: '5GB/month', bandwidthGB: 5, support: 'Community' },
                 hobby: { name: 'Hobby', price: 3, apps: 4, ram: '2GB', cpu: '1 vCPU', storage: '5GB', bandwidth: '70GB/month', bandwidthGB: 70, support: 'Email' },
@@ -577,7 +581,6 @@
 
             let currentView = 'dashboard';
 
-            // NEW: Helper function to format bytes into KB, MB, GB
             const formatBytes = (bytes, decimals = 2) => {
                 if (bytes === 0) return '0 Bytes';
                 const k = 1024;
@@ -651,27 +654,23 @@
                 getRepos: () => apiFetch('/api/repos'),
                 getLogs: (repoName) => apiFetch(`/api/logs/${repoName}`),
                 getVars: (repoName) => apiFetch(`/api/vars/${repoName}`),
-                addVar: (repoName, key, value, repoUrl) => apiFetch(`/api/vars/${repoName}`, { // Added repoUrl
+                addVar: (repoName, key, value, repoUrl) => apiFetch(`/api/vars/${repoName}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ key, value, repoUrl }) // Added repoUrl
+                    body: JSON.stringify({ key, value, repoUrl })
                 }),
-                // *** FIX: Added deleteVar function ***
                 deleteVar: (repoName, key) => apiFetch(`/api/vars/${repoName}`, {
                     method: 'DELETE',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ key })
                 }),
-                // *** End of fix ***
                 deleteDeployment: (repoName) => apiFetch(`/api/deployments/${repoName}`, { method: 'DELETE' }),
                 createInvoice: (plan) => apiFetch('/api/create-invoice', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ plan })
                 }),
-                // MODIFIED: This API call now just reads the DB status, which is correct.
                 checkDomainStatus: (domain) => apiFetch(`/api/check-domain-status/${domain}`),
-                // MODIFIED: This API call just saves the domain and sets it to 'pending', which is correct.
                 updateDomain: (repoName, customDomain) => apiFetch(`/api/deployments/${repoName}/domain`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -681,32 +680,30 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(data)
-                })
+                }),
+                // --- NEW PAUSE/RESUME API FUNCTIONS ---
+                pauseDeployment: (repoName) => apiFetch(`/api/deployments/${repoName}/pause`, { method: 'POST' }),
+                resumeDeployment: (repoName) => apiFetch(`/api/deployments/${repoName}/resume`, { method: 'POST' }),
             };
 
-            // --- BATCHED LOG RENDERING (FIXED) ---
+            // --- BATCHED LOG RENDERING ---
             let logQueue = [];
             let isProcessingLogs = false;
             const MAX_LOGS = 1000;
-            const LOG_CHUNK_SIZE = 100; // Process 100 logs per frame
+            const LOG_CHUNK_SIZE = 100;
 
             function processLogQueue() {
                 if (logQueue.length === 0) {
-                    isProcessingLogs = false; // Queue is empty, stop processing
+                    isProcessingLogs = false;
                     return;
                 }
-
                 const logsBody = document.getElementById('logs-body');
                 if (!logsBody) {
-                    isProcessingLogs = false; // Can't render, stop
+                    isProcessingLogs = false;
                     return;
                 }
-
-                // Check scroll position *before* adding new content
-                const isScrolledToBottom = logsBody.scrollHeight - logsBody.clientHeight <= logsBody.scrollTop + 10; // 10px buffer
-
+                const isScrolledToBottom = logsBody.scrollHeight - logsBody.clientHeight <= logsBody.scrollTop + 10;
                 const fragment = document.createDocumentFragment();
-                // Process in chunks to avoid freezing the browser
                 const logsToProcess = logQueue.splice(0, LOG_CHUNK_SIZE);
 
                 logsToProcess.forEach(log => {
@@ -714,7 +711,6 @@
                     let type = log.type;
                     const formattedMessage = ansiConverter ? ansiConverter.toHtml(log.message) : log.message;
 
-                    // Auto-detect type if it's generic 'info'
                     if (type === 'info') {
                         if (log.message.includes('Redeploy triggered')) type = 'redeploy';
                         else if (log.message.includes('ERR') || log.message.includes('Error') || log.message.includes('error') || log.message.includes('FAIL') || log.message.includes('failed')) type = 'error';
@@ -734,37 +730,28 @@
                 });
 
                 logsBody.appendChild(fragment);
-
-                // Trim old logs after adding the new ones
                 while (logsBody.children.length > MAX_LOGS) {
                     logsBody.removeChild(logsBody.firstChild);
                 }
-
                 if (isScrolledToBottom) {
                     logsBody.scrollTop = logsBody.scrollHeight;
                 }
-
-                // If there are still logs in the queue, schedule the next frame.
                 if (logQueue.length > 0) {
                     requestAnimationFrame(processLogQueue);
                 } else {
-                    isProcessingLogs = false; // Go to sleep
+                    isProcessingLogs = false;
                 }
             }
 
             const addLogRow = (message, type = 'info', timestamp = null) => {
                 const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
                 logQueue.push({ message, type, timeStr });
-
-                // If a processing loop isn't already running, start one.
                 if (!isProcessingLogs) {
-                    isProcessingLogs = true; // Set the flag immediately
+                    isProcessingLogs = true;
                     requestAnimationFrame(processLogQueue);
                 }
             };
-            // --- END OF LOGGING FIX ---
-
-
+            
             const renderLogs = async () => {
                 const logsBody = document.getElementById('logs-body');
                 if (!logsBody) return;
@@ -772,7 +759,7 @@
                 addLogRow('📋 Loading previous logs...', 'info');
                 try {
                     const data = await api.getLogs(currentRepo.repoName);
-                    logsBody.innerHTML = ''; // Clear "loading" message
+                    logsBody.innerHTML = '';
                     if (data.logs && data.logs.trim()) {
                         data.logs.split('\n').forEach(line => {
                             if (line.trim()) {
@@ -795,19 +782,14 @@
                 }
             };
 
-            // --- SOCKET.IO CONNECTION FIX ---
             const connectToLogStream = () => {
                 if (socket) {
                     socket.disconnect();
                 }
-
                 if (!currentRepo || !currentRepo.repoName) {
                     addLogRow('⚠️ No repository selected for log streaming.', 'warning');
                     return;
                 }
-
-                // This is the crucial fix: ensure all connections from the dashboard
-                // use the dedicated path for platform communications.
                 socket = io({
                     path: "/platform-socket/",
                     reconnectionAttempts: 5,
@@ -819,20 +801,16 @@
                     updateConnectionStatus('connected', 'Live');
                     socket.emit('join-room', currentRepo.repoName);
                 });
-
                 socket.on('room-joined', (data) => {
                     addLogRow(`📡 Joined deployment room for ${data.repoName}`, 'info');
                 });
-
                 socket.on('deployment-status', (data) => {
                     addLogRow(`📊 Current deployment status: ${data.status}`, 'info');
                     updateStatusUI(data.status);
                 });
-
                 socket.on('log', (data) => {
                     addLogRow(data.log, 'info', data.timestamp);
                 });
-
                 socket.on('deployment-success', (data) => {
                     showNotification('🎉 Deployment completed successfully!', 'success');
                     addLogRow(data.log, 'success');
@@ -841,7 +819,6 @@
                     }
                     updateStatusUI('running');
                 });
-
                 socket.on('deployment-failed', (data) => {
                     const errorMessage = data.error || data.log || '';
                     if (errorMessage.includes("Start command is required")) {
@@ -853,12 +830,10 @@
                     }
                     updateStatusUI('failed');
                 });
-
                 socket.on('disconnect', () => {
                     console.log('Disconnected from log server.');
                     updateConnectionStatus('disconnected', 'Disconnected');
                 });
-
                 socket.on('connect_error', () => {
                     console.error('Connection to log server failed.');
                     updateConnectionStatus('error', 'Connection Failed');
@@ -878,9 +853,6 @@
 
                 try {
                     if (socket) socket.disconnect();
-
-                    // This is the second crucial fix, ensuring the socket connection
-                    // for a new deployment also uses the correct, dedicated path.
                     socket = io({
                         path: "/platform-socket/",
                         reconnectionAttempts: 5,
@@ -889,7 +861,6 @@
 
                     await new Promise((resolve, reject) => {
                         const timeout = setTimeout(() => reject(new Error('Socket connection timeout')), 5000);
-
                         socket.on('connect', () => {
                             clearTimeout(timeout);
                             console.log('Connected to log server.');
@@ -898,7 +869,6 @@
                             addLogRow('📡 Connected to deployment logs', 'info');
                             resolve();
                         });
-
                         socket.on('connect_error', (error) => {
                             clearTimeout(timeout);
                             reject(error);
@@ -953,35 +923,29 @@
                     }
                 }
             };
-            // --- END OF FIX ---
-
+            
             const _displayView = (viewName) => {
                 if (socket) {
                     socket.disconnect();
                     socket = null;
                 }
-
                 Object.keys(views).forEach(key => {
                     if (key !== 'app' && views[key]) views[key].classList.add('hidden');
                 });
-
                 if (views[viewName]) {
                     views[viewName].classList.remove('hidden');
                 } else {
                     views.dashboard.classList.remove('hidden'); // Fallback
                 }
-
-                // Logic to show/hide floating action button
                 const fabMenu = document.getElementById('fab-menu-container');
                 if (fabMenu) {
                     if (viewName === 'dashboard') {
                         fabMenu.classList.remove('hidden');
                     } else {
                         fabMenu.classList.add('hidden');
-                        fabMenu.classList.remove('open'); // Close menu when leaving dashboard
+                        fabMenu.classList.remove('open');
                     }
                 }
-
                 currentView = viewName;
                 loadingIndicator.classList.add('hidden');
             };
@@ -1005,7 +969,6 @@
                     const previewUrl = `https://${currentRepo.subdomain}.${BASE_DOMAIN}`;
                     liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Preview URL</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${previewUrl}" readonly class="input-field w-full px-3 py-2 rounded-lg text-sm text-slate-300"><a href="${previewUrl}" target="_blank" class="flex-shrink-0 btn-secondary text-white px-3 py-2 rounded-lg text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
                     
-                    // MODIFIED: Only show custom domain if it's saved *and* active
                     if (currentRepo.customDomain && currentRepo.customDomainStatus === 'active') {
                         const customUrl = `https://${currentRepo.customDomain}`;
                         liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Custom Domain</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${customUrl}" readonly class="input-field w-full px-3 py-2 rounded-lg text-sm text-slate-300"><a href="${customUrl}" target="_blank" class="flex-shrink-0 btn-secondary text-white px-3 py-2 rounded-lg text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
@@ -1016,27 +979,22 @@
                 }
             };
 
-            // --- MODIFIED: New function to render the domain tab UI ---
             const renderDomainUI = () => {
                 const addView = document.getElementById('add-domain-view');
                 const savedView = document.getElementById('saved-domain-view');
                 const domainNameEl = document.getElementById('saved-domain-name');
                 const domainInput = document.getElementById('custom-domain-input');
                 
-                if (!addView || !savedView || !domainNameEl || !domainInput) return; // Safety check
+                if (!addView || !savedView || !domainNameEl || !domainInput) return;
 
                 if (currentRepo.customDomain) {
-                    // Domain is saved
                     addView.classList.add('hidden');
                     savedView.classList.remove('hidden');
                     domainNameEl.textContent = currentRepo.customDomain;
-                    // checkDomainStatus will be called by showDetailsView or handleSaveDomainOnly
                 } else {
-                    // No domain saved
                     addView.classList.remove('hidden');
                     savedView.classList.add('hidden');
                     domainInput.value = '';
-                    // Clear both status indicators
                     const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
                     const statusIndicatorSaved = document.getElementById('domain-status-indicator');
                     if(statusIndicatorInput) statusIndicatorInput.innerHTML = '';
@@ -1055,7 +1013,7 @@
                 document.getElementById('start-command-input').value = currentRepo.startCommand || '';
                 document.getElementById('custom-domain-input').value = currentRepo.customDomain || '';
                 document.getElementById('deploy-redeploy-btn').innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                updateStatusUI(deployment.status);
+                updateStatusUI(deployment.status); // This will now also update buttons
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold text-lg">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
 
                 const cnameTarget = document.getElementById('cname-target-text');
@@ -1066,30 +1024,30 @@
                     if (cnameTarget) cnameTarget.textContent = previewUrl;
                     if (instructionalUrl) instructionalUrl.textContent = previewUrl;
                 } else {
-                    // Fallback if subdomain isn't set yet
                     const previewUrl = `${currentRepo.repoName.toLowerCase()}.${BASE_DOMAIN}`;
                     if (cnameTarget) cnameTarget.textContent = previewUrl;
                     if (instructionalUrl) instructionalUrl.textContent = previewUrl;
                 }
 
                 renderLiveUrls();
-                
-                // --- MODIFIED: Call new UI render function and check status ---
-                renderDomainUI(); // Show/hide the correct domain view
+                renderDomainUI();
                 if (currentRepo.customDomain) {
                     checkDomainStatus(currentRepo.customDomain);
                 }
-                // --- End of modification ---
 
                 _showTab('deploy-logs-tab');
-                await renderEnvVars(); // Load vars first
-                await renderLogs();    // Then load logs
-                // Only connect to stream if the deployment is active
+                await renderEnvVars();
+                await renderLogs();
+                
                 if (currentRepo.status === 'running' || currentRepo.status === 'deploying') {
                      setTimeout(connectToLogStream, 1000);
                 } else {
-                     addLogRow(`ℹ️ Deployment is ${currentRepo.status}. Logs are not streaming live.`, 'info');
-                     updateConnectionStatus('disconnected', 'Not Live');
+                     // NEW: Handle paused state
+                     const logMessage = currentRepo.status === 'paused' ? 
+                        'ℹ️ Deployment is paused. Resume to see live logs.' :
+                        'ℹ️ Deployment is not running. Logs are not streaming live.';
+                     addLogRow(logMessage, 'info');
+                     updateConnectionStatus('disconnected', currentRepo.status === 'paused' ? 'Paused' : 'Not Live');
                 }
             };
 
@@ -1106,14 +1064,13 @@
                 _showTab(tabId);
                 if (tabId === 'deploy-logs-tab') {
                     setTimeout(createConnectionStatusIndicator, 100);
-                     // Reconnect to stream if the deployment is active
                      if (currentRepo && (currentRepo.status === 'running' || currentRepo.status === 'deploying')) {
                          setTimeout(connectToLogStream, 500);
                      } else if (currentRepo) {
-                         updateConnectionStatus('disconnected', 'Not Live');
+                         const statusMsg = currentRepo.status === 'paused' ? 'Paused' : 'Not Live';
+                         updateConnectionStatus('disconnected', statusMsg);
                      }
                 } else if (socket) {
-                    // Disconnect socket when leaving logs tab
                     socket.disconnect();
                     socket = null;
                 }
@@ -1174,7 +1131,6 @@
                 const cancelBtn = document.getElementById('modal-cancel-btn');
                 const overlay = confirmationModal.querySelector('.bg-black\\/70');
 
-                // Clone and replace to remove any old listeners, preventing bugs
                 const newConfirmBtn = confirmBtn.cloneNode(true);
                 confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
 
@@ -1185,14 +1141,13 @@
                     if (onConfirm) {
                         onConfirm();
                     }
-                    hideModal(confirmationModal); // Always hide after action
+                    hideModal(confirmationModal);
                 };
 
                 const handleCancel = () => {
                     hideModal(confirmationModal);
                 };
 
-                // Add fresh, single-use listeners
                 newConfirmBtn.addEventListener('click', handleConfirm, { once: true });
                 newCancelBtn.addEventListener('click', handleCancel, { once: true });
                 overlay.addEventListener('click', handleCancel, { once: true });
@@ -1200,11 +1155,10 @@
                 animateModalIn(modalContent);
             };
 
-            // MODIFIED: This function now dynamically builds the pricing modal based on your request
             const showPricingModal = () => {
                 const plansContainer = document.getElementById('plans-container');
                 const modalContent = document.getElementById('subscription-modal-content');
-                plansContainer.innerHTML = ''; // Clear previous content
+                plansContainer.innerHTML = '';
 
                 const plansToShow = [
                     { id: 'free', ...PLANS.free, description: 'For personal projects & testing.', priceText: '$0 / forever', buttonText: 'Your Current Plan', isRecommended: false, buttonClass: 'btn-secondary' },
@@ -1220,7 +1174,6 @@
                     const card = document.createElement('div');
                     card.className = `relative plan-card rounded-2xl p-6 flex flex-col ${planDetails.isRecommended ? 'recommended' : ''}`;
 
-                    // MODIFICATION: Dynamically create feature list to better highlight plan differences
                     let features = [];
                     if (planDetails.id === 'free') {
                         features = [
@@ -1248,9 +1201,7 @@
                             `<strong>Priority</strong> Support`
                         ];
                     }
-
                     const featuresHtml = features.map(feature => `<li class="flex items-center space-x-3"><i class="fas fa-check text-slate-400"></i><span>${feature}</span></li>`).join('');
-
 
                     card.innerHTML = `
                         ${planDetails.isRecommended ? '<div class="absolute top-0 left-1/2 -translate-x-1/2 -mt-4 bg-pink-500 text-white text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider">Most Popular</div>' : ''}
@@ -1270,37 +1221,28 @@
                 animateModalIn(modalContent);
             };
 
-
             const showEmailPromptModal = () => animateModalIn(document.getElementById('email-prompt-modal-content'));
             const showCreateProjectModal = () => animateModalIn(document.getElementById('create-project-modal-content'));
 
-            // MODIFIED: This function now dynamically builds the plan details and calculates monetary balance
             const showPlanDetailsModal = (planId) => {
                 const modalContent = document.getElementById('plan-details-modal-content');
                 const title = document.getElementById('plan-modal-title');
                 const featuresList = document.getElementById('plan-modal-features');
-
                 const plan = PLANS[planId];
                 if (!plan) return;
-
                 title.textContent = `${plan.name} Plan Details`;
-
                 let balanceDisplay = '';
                 const bandwidthUsedInBytes = currentUser ? currentUser.bandwidthUsed : 0;
-
                 if (planId === 'free') {
                     const bandwidthLimitGB = plan.bandwidthGB;
                     balanceDisplay = `<strong>${formatBytes(bandwidthUsedInBytes)} / ${bandwidthLimitGB}GB</strong>`;
                 } else if (plan.bandwidthGB === Infinity) {
                     balanceDisplay = `<strong>${formatBytes(bandwidthUsedInBytes)} used / Unlimited</strong>`;
-                } else { // Handle paid, limited plans like 'hobby'
+                } else {
                     const bandwidthLimitBytes = plan.bandwidthGB * 1024 * 1024 * 1024;
-                    // Ensure we don't divide by zero if limit is somehow 0
                     const usedCost = bandwidthLimitBytes > 0 ? (bandwidthUsedInBytes / bandwidthLimitBytes) * plan.price : 0;
-
                     balanceDisplay = `<strong>$${usedCost.toFixed(2)} / $${plan.price.toFixed(2)} used</strong>`;
                 }
-
                 const featuresHtml = [
                     `Deploy up to <strong>${plan.apps} application(s)</strong>`,
                     `Compute: <strong>${plan.ram} RAM</strong>, <strong>${plan.cpu}</strong>`,
@@ -1308,11 +1250,9 @@
                     `Bandwidth: ${balanceDisplay}`,
                     `Support: <strong>${plan.support}</strong>`
                 ].map(feature => `<li class="flex items-start"><i class="fas fa-check-circle text-emerald-400 mr-3 mt-1"></i><span>${feature}</span></li>`).join('');
-
                 featuresList.innerHTML = featuresHtml;
                 animateModalIn(modalContent);
             };
-
 
             const hideModal = (modal) => {
                 if (!modal) return;
@@ -1411,7 +1351,6 @@
                     }
                     return;
                 }
-
                 navigateTo('repoSelection');
                 const list = document.getElementById('repos-list');
                 list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
@@ -1444,9 +1383,9 @@
                 currentRepo = {
                     repoUrl,
                     repoName,
-                    status: 'new',
+                    status: 'new', // Use 'new' to signify undeployed
                     customDomain: null,
-                    customDomainStatus: 'pending', // Default status
+                    customDomainStatus: 'pending',
                     subdomain: null,
                     buildCommand: null,
                     startCommand: null
@@ -1458,10 +1397,8 @@
 
                 const buildInput = document.getElementById('build-command-input');
                 const startInput = document.getElementById('start-command-input');
-
                 buildInput.value = '';
                 startInput.value = '';
-
                 const lang = language ? language.toLowerCase() : 'unknown';
 
                 switch(lang) {
@@ -1489,19 +1426,19 @@
                          buildInput.placeholder = 'e.g., composer install';
                          startInput.placeholder = 'Auto-detected by Zeeploy';
                          buildInput.value = 'composer install';
-                         startInput.value = ''; // Backend will handle this
+                         startInput.value = '';
                         break;
-                    case 'html': // for static sites
+                    case 'html':
                          buildInput.placeholder = 'No build command needed';
                          startInput.placeholder = 'Auto-detected by Zeeploy';
                          buildInput.value = '';
                          startInput.value = '';
                         break;
-                    default: // This will catch 'unknown' and others
+                    default:
                          buildInput.placeholder = 'e.g., npm install && npm run build';
                          startInput.placeholder = 'e.g., npm start or node index.js';
-                         buildInput.value = ''; // Leave empty for user to fill
-                         startInput.value = ''; // Leave empty for user to fill
+                         buildInput.value = '';
+                         startInput.value = '';
                         break;
                 }
 
@@ -1510,21 +1447,22 @@
                 deployBtn.disabled = false;
                 document.getElementById('live-url-container').classList.add('hidden');
                 
-                renderDomainUI(); // Show the 'add domain' view
+                renderDomainUI();
 
                 document.getElementById('cname-target-text').textContent = MAIN_APP_DOMAIN;
                 document.getElementById('instructional-preview-url').textContent = `your preview URL (e.g., ${repoName.toLowerCase()}.${BASE_DOMAIN})`;
 
-
                 _showTab('build-settings-tab');
                 document.getElementById('env-vars-list').innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
                 document.getElementById('logs-body').innerHTML = '<div class="text-sm font-mono text-slate-400 p-2">Ready to deploy. Configure settings and click Deploy Now.</div>';
+                
+                // NEW: Call updateStatusUI to show correct buttons
+                updateStatusUI('new');
             };
 
-            // --- MODIFIED: checkDomainStatus to handle new backend response ---
             const checkDomainStatus = async (domain) => {
-                const statusIndicator = document.getElementById('domain-status-indicator'); // Saved view
-                const statusIndicatorInput = document.getElementById('domain-status-indicator-input'); // Input view
+                const statusIndicator = document.getElementById('domain-status-indicator');
+                const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
                 
                 const updateIndicators = (html) => {
                     if (statusIndicator) statusIndicator.innerHTML = html;
@@ -1534,14 +1472,12 @@
                 updateIndicators(`<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`);
                 
                 try {
-                    // The backend API now returns { status: 'pending' | 'active' | 'not_configured' }
                     const { status } = await api.checkDomainStatus(domain); 
                     let statusText = '', statusColor = '', statusIcon = '';
                     
                     switch (status) {
                         case 'active': 
                             statusText = 'Live'; statusColor = 'text-green-400'; statusIcon = 'fa-check-circle'; 
-                            // Refresh live URLs if domain just became active
                             if (currentRepo) {
                                 currentRepo.customDomainStatus = 'active';
                                 renderLiveUrls();
@@ -1560,7 +1496,6 @@
                 }
             };
 
-
             const customDomainInput = document.getElementById('custom-domain-input');
             let debounceTimeout;
             if (customDomainInput) {
@@ -1576,19 +1511,75 @@
                 });
             }
 
+            // --- MODIFIED: updateStatusUI (Merged updateActionButtons) ---
             const updateStatusUI = (status) => {
                 const statusIndicator = document.getElementById('deploy-status-indicator');
                 if (!statusIndicator) return;
+                
                 let statusColorClass = '', statusMessage = '', statusIcon = '';
                 const s = (status || 'unknown').toLowerCase();
+
+                // 1. Update Status Indicator Text/Icon
                 switch (s) {
                     case 'running': statusColorClass = 'text-green-400'; statusMessage = 'Running'; statusIcon = 'fa-circle-check'; break;
                     case 'paused': statusColorClass = 'text-yellow-400'; statusMessage = 'Paused'; statusIcon = 'fa-circle-pause'; break;
                     case 'failed': statusColorClass = 'text-red-400'; statusMessage = 'Failed'; statusIcon = 'fa-circle-exclamation'; break;
                     case 'deploying': statusColorClass = 'text-cyan-400'; statusMessage = 'Deploying'; statusIcon = 'fa-circle-notch fa-spin'; break;
+                    case 'new': statusColorClass = 'text-gray-400'; statusMessage = 'New'; statusIcon = 'fa-circle-question'; break;
                     default: statusColorClass = 'text-gray-400'; statusMessage = 'Unknown'; statusIcon = 'fa-circle-question';
                 }
                 statusIndicator.innerHTML = `<span class="${statusColorClass} mr-2"><i class="fas ${statusIcon}"></i></span><span class="text-slate-300">${statusMessage}</span>`;
+
+                // 2. Update Action Buttons
+                const pauseBtn = document.getElementById('pause-quick-btn');
+                const resumeBtn = document.getElementById('resume-quick-btn');
+                const redeployBtn = document.getElementById('redeploy-quick-btn');
+                const mainDeployBtn = document.getElementById('deploy-redeploy-btn');
+
+                if (!pauseBtn || !resumeBtn || !redeployBtn || !mainDeployBtn) return;
+
+                // Hide all action buttons first
+                pauseBtn.classList.add('hidden');
+                resumeBtn.classList.add('hidden');
+                redeployBtn.classList.add('hidden');
+                mainDeployBtn.classList.add('hidden'); // Hide main button by default
+
+                switch (s) {
+                    case 'running':
+                        pauseBtn.classList.remove('hidden');
+                        redeployBtn.classList.remove('hidden');
+                        mainDeployBtn.classList.remove('hidden');
+                        mainDeployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
+                        mainDeployBtn.disabled = false;
+                        break;
+                    case 'paused':
+                        resumeBtn.classList.remove('hidden');
+                        // Keep redeployBtn hidden
+                        // Keep mainDeployBtn hidden
+                        break;
+                    case 'failed':
+                        redeployBtn.classList.remove('hidden');
+                        mainDeployBtn.classList.remove('hidden');
+                        mainDeployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
+                        mainDeployBtn.disabled = false;
+                        break;
+                    case 'deploying':
+                        mainDeployBtn.classList.remove('hidden');
+                        mainDeployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
+                        mainDeployBtn.disabled = true;
+                        break;
+                    case 'new':
+                        mainDeployBtn.classList.remove('hidden');
+                        // Text ("Deploy Now") is set by showDeployConfigView
+                        mainDeployBtn.disabled = false;
+                        break;
+                    default: // 'unknown' etc.
+                        redeployBtn.classList.remove('hidden');
+                        mainDeployBtn.classList.remove('hidden');
+                        mainDeployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
+                        mainDeployBtn.disabled = false;
+                        break;
+                }
             };
 
             const renderEnvVars = async () => {
@@ -1605,7 +1596,6 @@
                     vars.forEach(v => {
                         const div = document.createElement('div');
                         div.className = 'grid grid-cols-12 gap-4 items-center p-3 rounded-lg bg-slate-900/50';
-                        // *** FIX: Added data-key and class to delete button ***
                         div.innerHTML = `
                             <div class="col-span-5 font-mono text-sm break-all">${v.key}</div>
                             <div class="col-span-5 font-mono text-sm">••••••••</div>
@@ -1614,7 +1604,6 @@
                                     <i class="fas fa-trash-alt text-xs"></i>
                                 </button>
                             </div>`;
-                        // *** End of fix ***
                         list.appendChild(div);
                     });
                 } catch (e) {
@@ -1622,49 +1611,90 @@
                 }
             };
 
-            // *** FIX: Added function to handle environment variable deletion ***
             const handleDeleteVar = async (key) => {
                  if (!currentRepo || !key) return;
-
                  showConfirmationModal(`Delete Variable "${key}"?`, `Are you sure you want to delete the environment variable "${key}"? This action cannot be undone.`, async () => {
                      try {
                          await api.deleteVar(currentRepo.repoName, key);
                          showNotification(`Variable "${key}" deleted successfully.`, 'success');
-                         await renderEnvVars(); // Refresh the list
+                         await renderEnvVars();
                      } catch (error) {
                          showNotification(`Failed to delete variable: ${error.message}`, 'error');
                          console.error('Error deleting env var:', error);
                      }
                  });
             };
-            // *** End of fix ***
 
             const handleDelete = () => {
                 showConfirmationModal('Delete Project?', `This will permanently delete ${currentRepo.repoName}.`, () => {
-                    // Optimistically update the UI for a faster user experience
                     const repoNameToDelete = currentRepo.repoName;
-
-                    // 1. Immediately remove the project from the local array
                     allDeployments = allDeployments.filter(d => d._id !== currentRepo._id);
-                    // 2. Re-render the dashboard with the project gone
                     renderDeployments(allDeployments);
-                    // 3. Navigate back to the main dashboard view
                     navigateTo('dashboard');
-
-                    // 4. Send the delete request to the server in the background
                     api.deleteDeployment(repoNameToDelete)
                         .then(() => {
-                            // The server will handle the slow cleanup. The UI is already updated.
                             showNotification(`Deletion of '${repoNameToDelete}' has started.`, 'info');
                         })
                         .catch(e => {
-                            // If the initial request fails, show an error and refresh to get the real state back.
                             showNotification(`Failed to start deletion: ${e.message}`, 'error');
-                            // Refresh the dashboard to undo the optimistic update
                             fetchAndRenderDashboard();
                         });
                 });
             };
+
+            // --- NEW: PAUSE/RESUME HANDLERS ---
+            const handlePause = async () => {
+                if (!currentRepo) return;
+                
+                showConfirmationModal('Pause Application?', `Are you sure you want to pause ${currentRepo.repoName}? The application will be stopped.`, async () => {
+                    try {
+                        addLogRow('ℹ️ Pausing application...', 'info');
+                        updateStatusUI('deploying'); // Use 'deploying' as a neutral "in-progress" state
+
+                        const result = await api.pauseDeployment(currentRepo.repoName);
+                        
+                        showNotification(result.message || 'Application pausing.', 'success');
+                        addLogRow('✅ Application successfully paused.', 'success');
+                        
+                        currentRepo.status = 'paused';
+                        updateStatusUI('paused');
+                        
+                        if (socket) {
+                            socket.disconnect();
+                            socket = null;
+                            updateConnectionStatus('disconnected', 'Not Live (Paused)');
+                        }
+
+                    } catch (error) {
+                        showNotification(`Failed to pause: ${error.message}`, 'error');
+                        addLogRow(`❌ Pause failed: ${error.message}`, 'error');
+                        updateStatusUI(currentRepo.status); // Revert to original status
+                    }
+                });
+            };
+
+            const handleResume = async () => {
+                if (!currentRepo) return;
+
+                try {
+                    addLogRow('ℹ️ Resuming application...', 'info');
+                    updateStatusUI('deploying');
+
+                    // Re-connect socket for new logs
+                    connectToLogStream();
+                    
+                    const result = await api.resumeDeployment(currentRepo.repoName);
+                    
+                    showNotification(result.message || 'Application resuming.', 'info');
+                    addLogRow('🚀 Resume request accepted. Starting new deployment...', 'redeploy');
+                    // Socket events will handle the final state update
+                } catch (error) {
+                    showNotification(`Failed to resume: ${error.message}`, 'error');
+                    addLogRow(`❌ Resume failed: ${error.message}`, 'error');
+                    updateStatusUI('failed');
+                }
+            };
+            // --- END OF NEW HANDLERS ---
 
             const init = async () => {
                 try {
@@ -1704,7 +1734,6 @@
                         showNotification('Your last payment failed. Please update your subscription.', 'error');
                     }
 
-
                     const githubInstallBtn = document.getElementById('github-install-btn');
                     if (githubInstallBtn && currentUser.githubId) {
                         githubInstallBtn.href = `https://github.com/apps/zeeploy-xyz/installations/new/permissions?target_id=${currentUser.githubId}`;
@@ -1717,22 +1746,20 @@
                     if (initialView.startsWith('details')) {
                         const savedRepoName = sessionStorage.getItem('currentRepoName');
                         if (savedRepoName) {
-                            // Fetch all deployments first to ensure the list is populated
                             try {
                                 allDeployments = await api.getDeployments();
                             } catch (e) {
                                 console.error("Failed to fetch deployments on init", e);
-                                navigateTo('dashboard', true); // Fallback to dashboard if fetch fails
+                                navigateTo('dashboard', true);
                                 await fetchAndRenderDashboard();
                                 return;
                             }
-
                             const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
                             if (deploymentToLoad) {
                                 showDetailsView(deploymentToLoad);
                             } else {
-                                navigateTo('dashboard', true); // If repo not found, go to dashboard
-                                await fetchAndRenderDashboard(); // Render dashboard content
+                                navigateTo('dashboard', true);
+                                await fetchAndRenderDashboard();
                             }
                         } else {
                              navigateTo('dashboard', true);
@@ -1746,17 +1773,14 @@
                     }
                 } catch (e) {
                     console.error("Initialization failed:", e);
-                    // Attempt to redirect to login if initialization fails badly
                     if (!currentUser && !window.location.pathname.startsWith('/auth')) {
                          window.location.href = '/';
                     } else {
-                        // Show generic error if user is somewhat loaded but something else failed
                          loadingIndicator.innerHTML = '<p class="text-red-400">Failed to load dashboard. Please try again later.</p>';
                     }
                 }
             };
 
-            // --- MODIFIED: This function ONLY saves the domain. ---
             const handleSaveDomainOnly = async () => {
                 if (!currentRepo) return;
                 const customDomainFromInput = document.getElementById('custom-domain-input').value.trim() || null;
@@ -1772,18 +1796,16 @@
                 saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
 
                 try {
-                    // This API call just saves the domain and returns
                     const result = await api.updateDomain(currentRepo.repoName, customDomainFromInput);
                     showNotification('Custom domain saved! We are checking it in the background.', 'success');
                     
-                    // Update local state
                     currentRepo.customDomain = customDomainFromInput;
                     if (result.deployment) currentRepo = { ...currentRepo, ...result.deployment };
                     
-                    renderDomainUI(); // Update UI to show saved view
+                    renderDomainUI();
                     
                     if (customDomainFromInput) {
-                        checkDomainStatus(customDomainFromInput); // This will show "pending"
+                        checkDomainStatus(customDomainFromInput);
                     }
 
                 } catch (err) {
@@ -1794,44 +1816,36 @@
                 }
             };
 
-            // --- NEW: Function to handle domain deletion ---
             const handleDeleteDomain = () => {
                 if (!currentRepo) return;
                 showConfirmationModal('Remove Domain?', `Are you sure you want to remove the domain ${currentRepo.customDomain}?`, async () => {
                     try {
-                        // Call the same update endpoint with 'null' to remove the domain
                         const result = await api.updateDomain(currentRepo.repoName, null);
                         showNotification('Domain removed.', 'success');
                         currentRepo.customDomain = null;
                         if (result.deployment) currentRepo = { ...currentRepo, ...result.deployment };
                         
-                        renderDomainUI(); // Update UI to show input view
-                        renderLiveUrls(); // Refresh the live URL card
+                        renderDomainUI();
+                        renderLiveUrls();
                     } catch (err) {
                         showNotification(`Error removing domain: ${err.message}`, 'error');
                     }
                 });
             };
 
-            // --- MODIFIED: This function no longer handles domain saving ---
             const handleMainSaveAndRedeploy = async () => {
                 if (!currentRepo) return;
 
                 const buildCommand = document.getElementById('build-command-input').value.trim() || null;
                 const startCommand = document.getElementById('start-command-input').value.trim() || null;
-                // Get the domain from the *currentRepo object*, not the input field.
                 const savedCustomDomain = currentRepo.customDomain || null;
 
                 const isExistingDeployment = currentRepo._id;
 
                 if (isExistingDeployment) {
-                    // Domain saving is handled separately. Just deploy with current settings.
                     startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain);
                 } else {
-                    // This is a new deployment.
                     if (currentUser.plan === 'free' && savedCustomDomain) {
-                        // This check is now redundant because they can't save a domain on a free plan,
-                        // but good to keep as a safeguard.
                         showNotification('Custom domains require a paid plan. Please upgrade.', 'warning');
                         showPricingModal();
                         return;
@@ -1840,8 +1854,7 @@
                 }
             };
 
-
-            // Event listeners
+            // --- MODIFIED: Added pause/resume listeners ---
             const eventListeners = [
                 { id: 'subscription-cancel-btn', event: 'click', handler: () => hideModal(subscriptionModal) },
                 { id: 'plan-details-close-btn', event: 'click', handler: () => hideModal(planDetailsModal) },
@@ -1872,26 +1885,28 @@
                 { id: 'repos-list', event: 'click', handler: (e) => { const btn = e.target.closest('.deploy-repo-btn'); if (btn) showDeployConfigView(btn.dataset.url, btn.dataset.name, btn.dataset.language); } },
                 { id: 'repo-search-input', event: 'input', handler: (e) => displayFilteredRepos(e.target.value) },
                 
-                // --- MODIFIED Event Handlers ---
                 { id: 'deploy-redeploy-btn', event: 'click', handler: handleMainSaveAndRedeploy},
                 { id: 'save-build-settings-btn', event: 'click', handler: handleMainSaveAndRedeploy},
-                { id: 'save-domain-btn', event: 'click', handler: handleSaveDomainOnly}, // Changed handler
-                { id: 'delete-domain-btn', event: 'click', handler: handleDeleteDomain }, // New handler
-                // --- End of Modification ---
+                { id: 'save-domain-btn', event: 'click', handler: handleSaveDomainOnly},
+                { id: 'delete-domain-btn', event: 'click', handler: handleDeleteDomain },
 
                 { id: 'redeploy-quick-btn', event: 'click', handler: () => { if (currentRepo) startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand, currentRepo.startCommand, currentRepo.customDomain); } },
+                
+                // --- NEW EVENT LISTENERS ---
+                { id: 'pause-quick-btn', event: 'click', handler: handlePause },
+                { id: 'resume-quick-btn', event: 'click', handler: handleResume },
+                // --- END NEW EVENT LISTENERS ---
+
                 { id: 'add-env-var-form', event: 'submit', handler: async (e) => {
                     e.preventDefault();
                     const keyInput = document.getElementById('env-key');
                     const valueInput = document.getElementById('env-value');
                     if (!currentRepo || !keyInput.value || !valueInput.value) return;
-                    // Pass currentRepo.repoUrl when adding, needed if deployment doesn't exist yet
                     await api.addVar(currentRepo.repoName, keyInput.value, valueInput.value, currentRepo.repoUrl);
                     keyInput.value = ''; valueInput.value = '';
                     showNotification('Environment variable added', 'success');
                     await renderEnvVars();
                 }},
-                 // *** FIX: Add event listener for delete buttons using event delegation ***
                 { id: 'env-vars-list', event: 'click', handler: (e) => {
                     const deleteButton = e.target.closest('.delete-var-btn');
                     if (deleteButton) {
@@ -1899,7 +1914,6 @@
                         handleDeleteVar(keyToDelete);
                     }
                 }},
-                // *** End of fix ***
                 { id: 'delete-btn', event: 'click', handler: handleDelete },
                 { id: 'clear-logs-btn', event: 'click', handler: () => {
                     const logsBody = document.getElementById('logs-body');
@@ -2040,4 +2054,5 @@
             init();
         });
     </script>
-</body></html>
+</body>
+</html>
