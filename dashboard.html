@@ -64,6 +64,19 @@
         .btn-secondary:hover {
              background-color: rgba(255, 255, 255, 0.15);
         }
+        /* New Delete Button Style */
+        .btn-danger {
+            background-color: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            color: #f87171;
+            transition: all 0.3s ease;
+        }
+        .btn-danger:hover {
+            background-color: rgba(239, 68, 68, 0.2);
+            border-color: rgba(239, 68, 68, 0.4);
+            color: #ef4444;
+        }
+
 
         .gradient-text {
             background: linear-gradient(90deg, #A78BFA, #F472B6);
@@ -432,32 +445,60 @@
                                     </div>
                                 </div>
                             </div>
+                            <!-- ================================== -->
+                            <!-- === MODIFIED DOMAIN TAB START === -->
+                            <!-- ================================== -->
                             <div id="domain-tab" class="tab-content hidden">
                                 <div class="theme-card rounded-2xl p-6">
                                     <h3 class="text-xl font-semibold mb-4 flex items-center space-x-2"><i class="fas fa-globe text-cyan-400"></i><span>Custom Domain</span></h3>
-                                    <div class="space-y-6">
-                                        <div class="form-group">
-                                            <label for="custom-domain-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-globe text-xs opacity-70"></i><span>Domain Name</span></label>
-                                            <div class="flex items-center space-x-2">
-                                                <input type="text" id="custom-domain-input" placeholder="e.g., app.yourdomain.com" class="input-field w-full px-4 py-3 rounded-lg">
-                                                <div id="domain-status-indicator" class="flex-shrink-0"></div>
+                                    
+                                    <!-- View when a domain is saved -->
+                                    <div id="saved-domain-view" class="hidden">
+                                        <div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50">
+                                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                                <div>
+                                                    <h4 id="saved-domain-name" class="font-semibold text-lg text-slate-300 break-all">app.yourdomain.com</h4>
+                                                    <div id="domain-status-indicator" class="mt-1">
+                                                        <!-- Status indicator will be populated by JS -->
+                                                    </div>
+                                                </div>
+                                                <button id="delete-domain-btn" class="btn-danger text-white px-4 py-2 rounded-lg font-semibold whitespace-nowrap"><i class="fas fa-trash-alt mr-1"></i> Remove Domain</button>
                                             </div>
-                                            <p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to <strong id="cname-target-text">www.zeeploy.xyz</strong>.</p>
-                                        </div>
-                                        <div class="mt-6 p-4 rounded-lg bg-slate-900/50 border border-slate-800/50">
-                                            <h4 class="font-semibold text-slate-300 mb-2">How to Connect Your Domain</h4>
-                                            <p class="text-sm text-slate-400 mb-4">
-                                             In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new
-                                                 <strong>CNAME</strong> record with the name <strong>www</strong> pointing to your preview URL <strong id="instructional-preview-url" class="text-cyan-400 break-all"></strong>.
-                                            </p>
-                                            <img src="https://i.postimg.cc/B6zfKSQV/Screenshot-2025-08-23-162837.png" alt="CNAME record example" class="rounded-md border border-slate-700 w-full">
                                         </div>
                                     </div>
-                                    <div class="mt-6 flex justify-end">
-                                        <button id="save-domain-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save &amp; Redeploy</button>
+
+                                    <!-- View to add a new domain -->
+                                    <div id="add-domain-view">
+                                        <div class="space-y-6">
+                                            <div class="form-group">
+                                                <label for="custom-domain-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-globe text-xs opacity-70"></i><span>Domain Name</span></label>
+                                                <div class="flex items-center space-x-2">
+                                                    <input type="text" id="custom-domain-input" placeholder="e.g., app.yourdomain.com" class="input-field w-full px-4 py-3 rounded-lg">
+                                                    <div id="domain-status-indicator-input" class="flex-shrink-0">
+                                                        <!-- Status indicator for input view -->
+                                                    </div>
+                                                </div>
+                                                <p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to your preview URL.</p>
+                                            </div>
+                                            <div class="mt-6 p-4 rounded-lg bg-slate-900/50 border border-slate-800/50">
+                                                <h4 class="font-semibold text-slate-300 mb-2">How to Connect Your Domain</h4>
+                                                <p class="text-sm text-slate-400 mb-4">
+                                                 In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new
+                                                     <strong>CNAME</strong> record. Point it to your preview URL: <strong id="instructional-preview-url" class="text-cyan-400 break-all"></strong>.
+                                                </p>
+                                                <img src="https://i.postimg.cc/B6zfKSQV/Screenshot-2025-08-23-162837.png" alt="CNAME record example" class="rounded-md border border-slate-700 w-full">
+                                            </div>
+                                        </div>
+                                        <div class="mt-6 flex justify-end">
+                                            <button id="save-domain-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save Domain</button>
+                                        </div>
                                     </div>
+
                                 </div>
                             </div>
+                            <!-- ================================ -->
+                            <!-- === MODIFIED DOMAIN TAB END === -->
+                            <!-- ================================ -->
                             <div id="vars-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div><form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3"><div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY" required="" class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE" required="" class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-2"><button type="submit" class="btn-secondary text-white w-full px-4 py-3 rounded-lg font-semibold"><i class="fas fa-plus mr-1"></i> Add</button></div></form></div></div>
                             <div id="settings-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2 text-red-400"><i class="fas fa-exclamation-triangle"></i><span>Danger Zone</span></h3><div class="space-y-6"><div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><h4 class="font-semibold text-slate-300">Delete Project</h4><p class="text-sm text-slate-500 mt-1">This will permanently delete the project and all data. This action cannot be undone.</p></div><button id="delete-btn" class="bg-gradient-to-r from-red-600 to-pink-600 text-white px-4 py-2 rounded-lg font-semibold whitespace-nowrap hover:opacity-90 transition-opacity"><i class="fas fa-trash-alt mr-1"></i> Delete Project</button></div></div></div></div></div>
                         </div>
@@ -628,7 +669,9 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ plan })
                 }),
+                // MODIFIED: This API call now just reads the DB status, which is correct.
                 checkDomainStatus: (domain) => apiFetch(`/api/check-domain-status/${domain}`),
+                // MODIFIED: This API call just saves the domain and sets it to 'pending', which is correct.
                 updateDomain: (repoName, customDomain) => apiFetch(`/api/deployments/${repoName}/domain`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -961,7 +1004,9 @@
                 if (currentRepo.subdomain) {
                     const previewUrl = `https://${currentRepo.subdomain}.${BASE_DOMAIN}`;
                     liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Preview URL</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${previewUrl}" readonly class="input-field w-full px-3 py-2 rounded-lg text-sm text-slate-300"><a href="${previewUrl}" target="_blank" class="flex-shrink-0 btn-secondary text-white px-3 py-2 rounded-lg text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
-                    if (currentRepo.customDomain) {
+                    
+                    // MODIFIED: Only show custom domain if it's saved *and* active
+                    if (currentRepo.customDomain && currentRepo.customDomainStatus === 'active') {
                         const customUrl = `https://${currentRepo.customDomain}`;
                         liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Custom Domain</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${customUrl}" readonly class="input-field w-full px-3 py-2 rounded-lg text-sm text-slate-300"><a href="${customUrl}" target="_blank" class="flex-shrink-0 btn-secondary text-white px-3 py-2 rounded-lg text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
                     }
@@ -970,6 +1015,35 @@
                     liveUrlContainer.classList.add('hidden');
                 }
             };
+
+            // --- MODIFIED: New function to render the domain tab UI ---
+            const renderDomainUI = () => {
+                const addView = document.getElementById('add-domain-view');
+                const savedView = document.getElementById('saved-domain-view');
+                const domainNameEl = document.getElementById('saved-domain-name');
+                const domainInput = document.getElementById('custom-domain-input');
+                
+                if (!addView || !savedView || !domainNameEl || !domainInput) return; // Safety check
+
+                if (currentRepo.customDomain) {
+                    // Domain is saved
+                    addView.classList.add('hidden');
+                    savedView.classList.remove('hidden');
+                    domainNameEl.textContent = currentRepo.customDomain;
+                    // checkDomainStatus will be called by showDetailsView or handleSaveDomainOnly
+                } else {
+                    // No domain saved
+                    addView.classList.remove('hidden');
+                    savedView.classList.add('hidden');
+                    domainInput.value = '';
+                    // Clear both status indicators
+                    const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
+                    const statusIndicatorSaved = document.getElementById('domain-status-indicator');
+                    if(statusIndicatorInput) statusIndicatorInput.innerHTML = '';
+                    if(statusIndicatorSaved) statusIndicatorSaved.innerHTML = '';
+                }
+            };
+
 
             const showDetailsView = async (deployment) => {
                 currentRepo = deployment;
@@ -992,13 +1066,20 @@
                     if (cnameTarget) cnameTarget.textContent = previewUrl;
                     if (instructionalUrl) instructionalUrl.textContent = previewUrl;
                 } else {
-                    if (cnameTarget) cnameTarget.textContent = MAIN_APP_DOMAIN;
-                    if (instructionalUrl) instructionalUrl.textContent = `your preview URL (e.g., ${MAIN_APP_DOMAIN})`;
+                    // Fallback if subdomain isn't set yet
+                    const previewUrl = `${currentRepo.repoName.toLowerCase()}.${BASE_DOMAIN}`;
+                    if (cnameTarget) cnameTarget.textContent = previewUrl;
+                    if (instructionalUrl) instructionalUrl.textContent = previewUrl;
                 }
 
                 renderLiveUrls();
-                if (currentRepo.customDomain) checkDomainStatus(currentRepo.customDomain);
-                else document.getElementById('domain-status-indicator').innerHTML = '';
+                
+                // --- MODIFIED: Call new UI render function and check status ---
+                renderDomainUI(); // Show/hide the correct domain view
+                if (currentRepo.customDomain) {
+                    checkDomainStatus(currentRepo.customDomain);
+                }
+                // --- End of modification ---
 
                 _showTab('deploy-logs-tab');
                 await renderEnvVars(); // Load vars first
@@ -1279,8 +1360,8 @@
                         case 'deploying': statusIcon = 'fa-circle-notch fa-spin'; break;
                     }
                     const previewUrl = dep.subdomain ? `https://${dep.subdomain}.${BASE_DOMAIN}` : '#';
-                    const liveUrl = dep.customDomain ? `https://${dep.customDomain}` : previewUrl;
-                    const displayUrl = dep.customDomain || `${dep.subdomain}.${BASE_DOMAIN}`;
+                    const liveUrl = (dep.customDomain && dep.customDomainStatus === 'active') ? `https://${dep.customDomain}` : previewUrl;
+                    const displayUrl = (dep.customDomain && dep.customDomainStatus === 'active') ? dep.customDomain : `${dep.subdomain}.${BASE_DOMAIN}`;
                     card.innerHTML = `<div class="h-full flex flex-col"><div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-semibold text-white">${dep.repoName}</h3><a href="${liveUrl}" target="_blank" class="text-xs text-cyan-400 hover:underline break-all">${displayUrl}</a></div><div class="status-badge ${statusClass} flex-shrink-0"><i class="fas ${statusIcon} mr-1"></i>${status.charAt(0).toUpperCase() + status.slice(1)}</div></div><div class="mt-auto flex justify-between items-center text-xs text-slate-400"><span>${getLanguageIcon(dep.language)} ${dep.language || 'unknown'}</span><span>${formatDate(dep.createdAt)}</span></div></div>`;
                     card.addEventListener('click', () => showDetailsView(dep));
                     grid.appendChild(card);
@@ -1365,6 +1446,7 @@
                     repoName,
                     status: 'new',
                     customDomain: null,
+                    customDomainStatus: 'pending', // Default status
                     subdomain: null,
                     buildCommand: null,
                     startCommand: null
@@ -1427,33 +1509,57 @@
                 deployBtn.innerHTML = '<i class="fas fa-rocket mr-2"></i> Deploy Now';
                 deployBtn.disabled = false;
                 document.getElementById('live-url-container').classList.add('hidden');
-                document.getElementById('domain-status-indicator').innerHTML = '';
+                
+                renderDomainUI(); // Show the 'add domain' view
 
                 document.getElementById('cname-target-text').textContent = MAIN_APP_DOMAIN;
+                document.getElementById('instructional-preview-url').textContent = `your preview URL (e.g., ${repoName.toLowerCase()}.${BASE_DOMAIN})`;
+
 
                 _showTab('build-settings-tab');
                 document.getElementById('env-vars-list').innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
                 document.getElementById('logs-body').innerHTML = '<div class="text-sm font-mono text-slate-400 p-2">Ready to deploy. Configure settings and click Deploy Now.</div>';
             };
 
+            // --- MODIFIED: checkDomainStatus to handle new backend response ---
             const checkDomainStatus = async (domain) => {
-                const statusIndicator = document.getElementById('domain-status-indicator');
-                statusIndicator.innerHTML = `<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`;
+                const statusIndicator = document.getElementById('domain-status-indicator'); // Saved view
+                const statusIndicatorInput = document.getElementById('domain-status-indicator-input'); // Input view
+                
+                const updateIndicators = (html) => {
+                    if (statusIndicator) statusIndicator.innerHTML = html;
+                    if (statusIndicatorInput) statusIndicatorInput.innerHTML = html;
+                };
+
+                updateIndicators(`<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`);
+                
                 try {
-                    const { overall } = await api.checkDomainStatus(domain);
+                    // The backend API now returns { status: 'pending' | 'active' | 'not_configured' }
+                    const { status } = await api.checkDomainStatus(domain); 
                     let statusText = '', statusColor = '', statusIcon = '';
-                    switch (overall) {
-                        case 'live': statusText = 'Live'; statusColor = 'text-green-400'; statusIcon = 'fa-check-circle'; break;
-                        case 'ssl_pending': statusText = 'SSL Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
-                        case 'dns_pending': statusText = 'DNS Pending'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
-                        case 'not_configured': statusText = 'Not Configured'; statusColor = 'text-gray-400'; statusIcon = 'fa-circle-question'; break;
-                        default: statusText = 'Error'; statusColor = 'text-red-400'; statusIcon = 'fa-times-circle';
+                    
+                    switch (status) {
+                        case 'active': 
+                            statusText = 'Live'; statusColor = 'text-green-400'; statusIcon = 'fa-check-circle'; 
+                            // Refresh live URLs if domain just became active
+                            if (currentRepo) {
+                                currentRepo.customDomainStatus = 'active';
+                                renderLiveUrls();
+                            }
+                            break;
+                        case 'pending': 
+                            statusText = 'Pending Verification'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
+                        case 'not_configured': 
+                            statusText = 'Not Configured'; statusColor = 'text-gray-400'; statusIcon = 'fa-circle-question'; break;
+                        default: 
+                            statusText = 'Error'; statusColor = 'text-red-400'; statusIcon = 'fa-times-circle';
                     }
-                    statusIndicator.innerHTML = `<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`;
+                    updateIndicators(`<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`);
                 } catch (e) {
-                    statusIndicator.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>Error</span>`;
+                    updateIndicators(`<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas fa-times-circle mr-2"></i>Error</span>`);
                 }
             };
+
 
             const customDomainInput = document.getElementById('custom-domain-input');
             let debounceTimeout;
@@ -1461,10 +1567,11 @@
                 customDomainInput.addEventListener('input', () => {
                     clearTimeout(debounceTimeout);
                     const domain = customDomainInput.value.trim();
+                    const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
                     if (domain.length > 0) {
                         debounceTimeout = setTimeout(() => checkDomainStatus(domain), 500);
                     } else {
-                        document.getElementById('domain-status-indicator').innerHTML = '';
+                        if (statusIndicatorInput) statusIndicatorInput.innerHTML = '';
                     }
                 });
             }
@@ -1649,58 +1756,90 @@
                 }
             };
 
+            // --- MODIFIED: This function ONLY saves the domain. ---
+            const handleSaveDomainOnly = async () => {
+                if (!currentRepo) return;
+                const customDomainFromInput = document.getElementById('custom-domain-input').value.trim() || null;
+
+                if (currentUser.plan === 'free' && customDomainFromInput) {
+                    showNotification('Custom domains require a paid plan. Please upgrade.', 'warning');
+                    showPricingModal();
+                    return;
+                }
+                
+                const saveBtn = document.getElementById('save-domain-btn');
+                saveBtn.disabled = true;
+                saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
+
+                try {
+                    // This API call just saves the domain and returns
+                    const result = await api.updateDomain(currentRepo.repoName, customDomainFromInput);
+                    showNotification('Custom domain saved! We are checking it in the background.', 'success');
+                    
+                    // Update local state
+                    currentRepo.customDomain = customDomainFromInput;
+                    if (result.deployment) currentRepo = { ...currentRepo, ...result.deployment };
+                    
+                    renderDomainUI(); // Update UI to show saved view
+                    
+                    if (customDomainFromInput) {
+                        checkDomainStatus(customDomainFromInput); // This will show "pending"
+                    }
+
+                } catch (err) {
+                    showNotification(`Error updating domain: ${err.message}`, 'error');
+                } finally {
+                    saveBtn.disabled = false;
+                    saveBtn.innerHTML = 'Save Domain';
+                }
+            };
+
+            // --- NEW: Function to handle domain deletion ---
+            const handleDeleteDomain = () => {
+                if (!currentRepo) return;
+                showConfirmationModal('Remove Domain?', `Are you sure you want to remove the domain ${currentRepo.customDomain}?`, async () => {
+                    try {
+                        // Call the same update endpoint with 'null' to remove the domain
+                        const result = await api.updateDomain(currentRepo.repoName, null);
+                        showNotification('Domain removed.', 'success');
+                        currentRepo.customDomain = null;
+                        if (result.deployment) currentRepo = { ...currentRepo, ...result.deployment };
+                        
+                        renderDomainUI(); // Update UI to show input view
+                        renderLiveUrls(); // Refresh the live URL card
+                    } catch (err) {
+                        showNotification(`Error removing domain: ${err.message}`, 'error');
+                    }
+                });
+            };
+
+            // --- MODIFIED: This function no longer handles domain saving ---
             const handleMainSaveAndRedeploy = async () => {
                 if (!currentRepo) return;
 
                 const buildCommand = document.getElementById('build-command-input').value.trim() || null;
                 const startCommand = document.getElementById('start-command-input').value.trim() || null;
-                const customDomainFromInput = document.getElementById('custom-domain-input').value.trim() || null;
+                // Get the domain from the *currentRepo object*, not the input field.
+                const savedCustomDomain = currentRepo.customDomain || null;
 
                 const isExistingDeployment = currentRepo._id;
 
                 if (isExistingDeployment) {
-                    // BUG FIX: Check which tab is active. Only attempt a sensitive domain update if the user is on the domain tab.
-                    const domainTabIsActive = !document.getElementById('domain-tab').classList.contains('hidden');
-
-                    if (domainTabIsActive && customDomainFromInput !== currentRepo.customDomain) {
-                        // MODIFIED: Check if user is on a paid plan before allowing domain change
-                        if (currentUser.plan === 'free' && customDomainFromInput) {
-                            showNotification('Custom domains require a paid plan. Please upgrade.', 'warning');
-                            showPricingModal();
-                            return;
-                        }
-
-                        try {
-                            // This block now only runs when the user is actively managing the domain, preventing accidental failures.
-                            const result = await api.updateDomain(currentRepo.repoName, customDomainFromInput);
-                            showNotification('Custom domain saved!', 'success');
-                            // Update the local state to reflect the change immediately.
-                            currentRepo.customDomain = customDomainFromInput;
-                            if (result.deployment) currentRepo = { ...currentRepo, ...result.deployment };
-                            if (customDomainFromInput) checkDomainStatus(customDomainFromInput);
-                        } catch (err) {
-                            showNotification(`Error updating domain: ${err.message}`, 'error');
-                            return; // IMPORTANT: Stop the process if the intended domain update fails.
-                        }
-                    }
-
-                    // Always proceed with the deployment using the most up-to-date domain value from the repo object.
-                    // If the domain update above was successful, this uses the new domain.
-                    // If the user was on another tab, this uses the existing, unchanged domain.
-                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, currentRepo.customDomain);
-
+                    // Domain saving is handled separately. Just deploy with current settings.
+                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain);
                 } else {
-                    // This is the logic for a brand new deployment.
-                    if (currentUser.plan === 'free' && customDomainFromInput) {
+                    // This is a new deployment.
+                    if (currentUser.plan === 'free' && savedCustomDomain) {
+                        // This check is now redundant because they can't save a domain on a free plan,
+                        // but good to keep as a safeguard.
                         showNotification('Custom domains require a paid plan. Please upgrade.', 'warning');
                         showPricingModal();
                         return;
                     }
-                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, customDomainFromInput);
-                    // We can tentatively set the domain on the local object.
-                    currentRepo.customDomain = customDomainFromInput;
+                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain);
                 }
             };
+
 
             // Event listeners
             const eventListeners = [
@@ -1732,9 +1871,14 @@
                 { id: 'nav-brand', event: 'click', handler: (e) => { e.preventDefault(); if (currentUser) fetchAndRenderDashboard(); } },
                 { id: 'repos-list', event: 'click', handler: (e) => { const btn = e.target.closest('.deploy-repo-btn'); if (btn) showDeployConfigView(btn.dataset.url, btn.dataset.name, btn.dataset.language); } },
                 { id: 'repo-search-input', event: 'input', handler: (e) => displayFilteredRepos(e.target.value) },
+                
+                // --- MODIFIED Event Handlers ---
                 { id: 'deploy-redeploy-btn', event: 'click', handler: handleMainSaveAndRedeploy},
                 { id: 'save-build-settings-btn', event: 'click', handler: handleMainSaveAndRedeploy},
-                { id: 'save-domain-btn', event: 'click', handler: handleMainSaveAndRedeploy},
+                { id: 'save-domain-btn', event: 'click', handler: handleSaveDomainOnly}, // Changed handler
+                { id: 'delete-domain-btn', event: 'click', handler: handleDeleteDomain }, // New handler
+                // --- End of Modification ---
+
                 { id: 'redeploy-quick-btn', event: 'click', handler: () => { if (currentRepo) startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand, currentRepo.startCommand, currentRepo.customDomain); } },
                 { id: 'add-env-var-form', event: 'submit', handler: async (e) => {
                     e.preventDefault();
