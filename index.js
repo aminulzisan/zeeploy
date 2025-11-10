@@ -1056,11 +1056,11 @@ app.use(async (req, res, next) => {
             }
         }
 
-        // If a non-running deployment exists, serve offline page
+        // If a non-running deployment exists, serve offline/paused page
         if (nonRunningDeployment) {
-            // NEW: Show a specific "domain pending" page if status is pending
+            // Check for pending domain
             if (nonRunningDeployment.customDomain === hostname && nonRunningDeployment.customDomainStatus === 'pending') {
-                 return res.status(503).send(`
+                return res.status(503).send(`
                     <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
                         <h1>Domain Pending Verification</h1>
                         <p>The domain <strong>${hostname}</strong> has been saved but is not yet active.</p>
@@ -1069,6 +1069,21 @@ app.use(async (req, res, next) => {
                     </div>
                 `);
             }
+
+            // --- PAUSE/RESUME LOGIC ---
+            // NEW: Check for paused status
+            if (nonRunningDeployment.status === 'paused') {
+                return res.status(503).send(`
+                    <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
+                        <h1>Application Paused</h1>
+                        <p>The application <strong>${nonRunningDeployment.repoName}</strong> is currently paused.</p>
+                        <p>Please resume the application from your Zeeploy dashboard to make it available.</p>
+                    </div>
+                `);
+            }
+            // --- END PAUSE/RESUME LOGIC ---
+
+            // Fallback for other non-running statuses (e.g., failed, deploying)
             return res.status(503).sendFile(path.join(__dirname, 'offline.html'));
         }
 
@@ -2790,6 +2805,153 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
         });
     }
 });
+
+// --- PAUSE/RESUME LOGIC ---
+
+app.post('/api/deployments/:repoName/pause', ensureApiAuthenticated, ensureEmailProvided, validateRepoName, async (req, res) => {
+    try {
+        const { repoName } = req.params;
+        const deployment = await Deployment.findOne({
+            repoName,
+            userId: req.user._id
+        });
+
+        if (!deployment) {
+            return res.status(404).json({ error: 'Deployment not found' });
+        }
+
+        if (deployment.status !== 'running') {
+            return res.status(400).json({ error: 'Deployment is not currently running.' });
+        }
+
+        const active = activeDeployments[deployment.repoUrl];
+        if (!active) {
+            // Database and active state are out of sync. Correct the DB.
+            deployment.status = 'paused';
+            await deployment.save();
+            return res.status(200).json({ message: 'Deployment was not active, status corrected to paused.' });
+        }
+
+        // Send response immediately to frontend
+        res.status(202).json({ message: 'Pause request accepted. Stopping application.' });
+
+        // --- Perform cleanup in the background ---
+        setImmediate(async () => {
+            try {
+                logger.info(`[PAUSE] User ${req.user.username} pausing app: ${repoName}`);
+                const userSpecificRoom = `${req.user.id}-${repoName}`;
+                const appendToLog = createLogAppender(path.join(LOGS_DIR, req.user.id.toString(), `${repoName}.log`), req.user.id, repoName);
+                
+                appendToLog(`--- APPLICATION PAUSED BY USER ---`);
+                io.to(userSpecificRoom).emit('log', { log: 'Application pause requested by user...', timestamp: Date.now() });
+
+                if (active.logStreamProcess) {
+                    active.logStreamProcess.kill('SIGTERM');
+                    appendToLog('Stopped log stream.');
+                }
+                if (active.containerName) {
+                    try {
+                        await execPromise(`docker stop ${active.containerName}`);
+                        appendToLog(`Stopped container: ${active.containerName}`);
+                        cleanupContainerBandwidthHistory(active.containerId);
+                    } catch (err) {
+                        logger.warn(`Could not stop container for pause: ${err.message}`);
+                        appendToLog(`Warning: Could not stop container ${active.containerName}.`);
+                    }
+                }
+                if (active.port) {
+                    releasePort(active.port);
+                    appendToLog(`Released port: ${active.port}`);
+                }
+                
+                delete activeDeployments[deployment.repoUrl];
+
+                deployment.status = 'paused';
+                await deployment.save();
+                
+                appendToLog(`--- APPLICATION PAUSED ---`);
+                io.to(userSpecificRoom).emit('deployment-status', { status: 'paused' });
+                logger.info(`[PAUSE] Successfully paused app: ${repoName}`);
+
+            } catch (pauseError) {
+                logger.error(`[PAUSE] Error during background pause for ${repoName}:`, pauseError);
+                // Even if cleanup fails, set status to paused
+                await Deployment.findOneAndUpdate({ _id: deployment._id }, { status: 'paused' });
+            }
+        });
+
+    } catch (error) {
+        logger.error('Failed to initiate deployment pause:', error);
+        res.status(500).json({ error: 'Failed to initiate deployment pause.' });
+    }
+});
+
+app.post('/api/deployments/:repoName/resume', ensureApiAuthenticated, ensureEmailProvided, validateRepoName, async (req, res) => {
+    try {
+        const { repoName } = req.params;
+        const deployment = await Deployment.findOne({
+            repoName,
+            userId: req.user._id
+        });
+
+        if (!deployment) {
+            return res.status(404).json({ error: 'Deployment not found' });
+        }
+
+        if (deployment.status === 'running' || deployment.status === 'deploying') {
+            return res.status(400).json({ error: 'Deployment is already running or deploying.' });
+        }
+
+        const user = await User.findById(req.user.id);
+
+        // Check plan limits before resuming
+        const planLimits = PLANS[user.plan];
+        const currentAppCount = await Deployment.countDocuments({
+            userId: user._id,
+            status: { $in: ['running', 'deploying'] } // Only count active apps
+        });
+
+        if (currentAppCount >= planLimits.apps) {
+            return res.status(403).json({
+                error: `You have reached the active app limit of ${planLimits.apps} for the '${user.plan}' plan. Please pause another app or upgrade.`
+            });
+        }
+        
+        if (user.subscriptionStatus === 'inactive') {
+            return res.status(403).json({ error: 'Cannot resume app with an inactive subscription.' });
+        }
+
+        // Respond immediately
+        res.status(202).json({ message: 'Resume request accepted. Starting application.' });
+
+        // Trigger redeployment in the background
+        setImmediate(() => {
+            const userSpecificRoom = `${req.user.id}-${repoName}`;
+            io.to(userSpecificRoom).emit('log', { log: 'Application resume requested by user...', timestamp: Date.now() });
+
+            triggerDirectExecutionDeployment(
+                user,
+                deployment.repoUrl,
+                deployment.buildCommand,
+                deployment.startCommand,
+                deployment.customDomain,
+                true // sendSuccessEmail
+            ).catch(err => {
+                logger.error(`[RESUME] Unhandled error in deployment trigger for ${repoName}:`, err);
+                io.to(userSpecificRoom).emit('deployment-failed', {
+                    log: `Resume failed: ${err.message}`,
+                    error: err.message
+                });
+            });
+        });
+
+    } catch (error) {
+        logger.error('Failed to initiate deployment resume:', error);
+        res.status(500).json({ error: 'Failed to initiate deployment resume.' });
+    }
+});
+
+// --- END PAUSE/RESUME LOGIC ---
 
 // MODIFIED: This endpoint now reads the status from the database, it doesn't perform a live DNS check.
 app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailProvided, [
