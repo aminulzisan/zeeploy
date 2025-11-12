@@ -3925,6 +3925,58 @@ app.get('/api/bandwidth-stats', ensureApiAuthenticated, async (req, res) => {
     }
 });
 
+
+// Add this endpoint (place it with your other API routes)
+app.get('/api/verify-domain', async (req, res) => {
+    try {
+        const domain = req.query.domain;
+        
+        if (!domain) {
+            logger.warn('[Domain Verify] No domain provided in query');
+            return res.status(400).send('Domain parameter required');
+        }
+
+        logger.info(`[Domain Verify] Checking domain: ${domain}`);
+
+        // Check if this is a subdomain of your base domain (always allow)
+        if (domain.endsWith('.' + BASE_DOMAIN)) {
+            const subdomain = getSubdomainFromHostname(domain, BASE_DOMAIN);
+            if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
+                const deployment = await Deployment.findOne({
+                    subdomain: subdomain,
+                    status: 'running'
+                }).populate('userId');
+
+                if (deployment && deployment.userId.subscriptionStatus === 'active') {
+                    logger.info(`[Domain Verify] ✓ Approved subdomain: ${domain}`);
+                    return res.status(200).send('OK');
+                }
+            }
+        }
+
+        // Check if this is a custom domain
+        const deployment = await Deployment.findOne({
+            customDomain: domain,
+            status: 'running',
+            customDomainStatus: 'active' // Only issue certs for verified domains
+        }).populate('userId');
+
+        if (deployment && deployment.userId.subscriptionStatus === 'active') {
+            logger.info(`[Domain Verify] ✓ Approved custom domain: ${domain}`);
+            return res.status(200).send('OK');
+        }
+
+        logger.warn(`[Domain Verify] ✗ Rejected domain: ${domain}`);
+        res.status(403).send('Domain not authorized');
+
+    } catch (error) {
+        logger.error('[Domain Verify] Error:', error);
+        res.status(500).send('Internal server error');
+    }
+});
+
+
+
 app.get('/health', (req, res) => {
     res.status(200).json({
         uptime: process.uptime(),
@@ -4089,3 +4141,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
