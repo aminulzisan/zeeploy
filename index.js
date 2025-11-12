@@ -1,5 +1,5 @@
 require('dotenv').config(); // Load environment variables from .env file
-
+const { JSDOM } = require("jsdom");
 const express = require('express');
 const mongoose = require('mongoose');
 const passport = require('passport');
@@ -3781,7 +3781,100 @@ app.get('/api/deployments/debug', ensureApiAuthenticated, async (req, res) => {
     }
 });
 
+app.get("/api/review", async (req, res) => {
+    const website = "zeeploy.xyz"; // Hardcoded as in your example
+    const url = `https://www.trustpilot.com/review/${website}`;
+    logger.info(`[Trustpilot] Fetching reviews for ${website}`);
 
+    try {
+    const response = await axios.get(url, {
+        headers: { "User-Agent": "Mozilla/5.0" }, // Use a user-agent
+    });
+
+    const dom = new JSDOM(response.data);
+    const document = dom.window.document;
+
+    // --- Extract company name ---
+    let name = "Name not found";
+    // Updated selector to be more robust
+    const nameElement = document.querySelector(
+        'h1, .typography_display-s__pKPhT, .typography_display-s__q1rZt, [data-business-unit-name-typography="true"]'
+    );
+
+    if (nameElement && nameElement.textContent.trim()) {
+        name = nameElement.textContent.trim();
+        // Clean up "Reviews" text from the company name
+        name = name.replace(/\s*Reviews?\s*\d*$/i, "").trim();
+    }
+
+    // Fallback using LD+JSON
+    if (name === "Name not found") {
+        const ldJsonScripts = document.querySelectorAll(
+        'script[type="application/ld+json"]'
+        );
+        for (const script of ldJsonScripts) {
+        try {
+            const json = JSON.parse(script.textContent);
+            if (json?.name) {
+            name = json.name.replace(/\s*Reviews?\s*\d*$/i, "").trim();
+            break;
+            } else if (Array.isArray(json) && json[0]?.name) {
+            name = json[0].name.replace(/\s*Reviews?\s*\d*$/i, "").trim();
+            break;
+            }
+        } catch (e) {
+            // Ignore parsing errors
+        }
+        }
+    }
+    
+    // --- Extract rating ---
+    const ratingElement = document.querySelector(
+        'p[data-rating-typography="true"]'
+    );
+    const rating = ratingElement?.textContent.trim() ?? "Rating not found";
+
+    // --- Extract total reviews ---
+    let totalReviews = "Total reviews not found";
+    // Try a more specific selector first
+    let reviewElement = document.querySelector('[data-service-review-count-typography="true"]');
+    if(reviewElement) {
+            const text = reviewElement.textContent.trim();
+            const match = text.match(/(\d[\d,]*)/);
+            if (match) {
+            totalReviews = (match[1] || "").replace(/,/g, "");
+            }
+    } else {
+        // Fallback to broader selectors
+        const reviewElements = document.querySelectorAll(
+            ".typography_body-l__v5JLj, .styles_reviewsAndRating__OIRXy"
+        );
+        for (const el of reviewElements) {
+            const text = el.textContent.trim();
+            const match = text.match(/(\d[\d,]*)\s*Reviews|Reviews\s*(\d[\d,]*)/i);
+            if (match) {
+            totalReviews = (match[1] || match[2] || "").replace(/,/g, "");
+            break;
+            }
+        }
+    }
+
+    // --- Return final JSON ---
+    logger.info(`[Trustpilot] Successfully scraped data for ${website}`);
+    res.json({
+        company: name,
+        url,
+        rating,
+        totalReviews,
+    });
+    } catch (error) {
+    logger.error("Error fetching Trustpilot data:", error.message);
+    res.status(500).json({
+        error: "Failed to fetch Trustpilot data",
+        details: error.message,
+    });
+    }
+});
 app.get('/api/bandwidth-stats', ensureApiAuthenticated, async (req, res) => {
     try {
         const user = await User.findById(req.user._id);
@@ -3996,3 +4089,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
