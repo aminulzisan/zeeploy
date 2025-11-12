@@ -464,20 +464,17 @@
                             
                             <!-- Trustpilot Widget Container -->
                             <div id="widget-container" class="flex flex-col items-center">
-                                <!-- 1. Logo Row -->
-                                <div class="flex items-end mb-4">
-                                    <!-- Logo Star -->
-                                    <svg class="w-9 h-9 mr-0.5" viewBox="102.5 0 46.37 46.33" xmlns="http://www.w3.org/2000/svg">
+                                <!-- 1. Logo Row (REMOVED) -->
+            
+                                <!-- 2. Company Name Row (MODIFIED) -->
+                                <div class="flex items-center justify-center mb-2"> <!-- Wrapper for star + text -->
+                                    <svg class="w-9 h-9 mr-2 flex-shrink-0" viewBox="102.5 0 46.37 46.33" xmlns="http://www.w3.org/2000/svg">
                                         <path d="M142.066994 19.711433L115.763298 38.80065l3.838215-11.797827-10.047304-7.291391h12.418975l3.837418-11.798624 3.837417 11.798624h12.418975zM125.81156 31.510075l7.183595-1.509576 2.862113 8.800152-10.045708-7.290576z" fill="#00b67a"></path>
                                     </svg>
-                                    <!-- Logo Text -->
-                                    <span class="text-2xl font-semibold text-white leading-none">Trustpilot</span> <!-- Changed text -->
+                                    <h2 id="company-name" class="text-xl font-semibold text-white mb-0 h-7 bg-slate-700 rounded animate-pulse w-3/4">
+                                        <!-- Loading... -->
+                                    </h2>
                                 </div>
-            
-                                <!-- 2. Company Name Row (Dynamic) -->
-                                <h2 id="company-name" class="text-xl font-semibold text-white mb-2 h-7 bg-slate-700 rounded animate-pulse w-3/4">
-                                    <!-- Loading... -->
-                                </h2>
             
                                 <!-- 3. Stars Row (Dynamic) -->
                                 <!-- This container will be filled by JavaScript -->
@@ -1074,8 +1071,9 @@
                 // Update company name, score, and review count
                 const companyEl = document.getElementById("company-name");
                 if (companyEl) {
-                    companyEl.textContent = company;
+                    companyEl.textContent = "Zeeploy on Trustpilot"; // Hardcoded as requested
                     companyEl.classList.remove("h-7", "bg-slate-700", "animate-pulse", "w-3/4");
+                    companyEl.classList.add("whitespace-nowrap"); // Ensure it fits on one line
                 }
                 
                 const trustScoreEl = document.getElementById("trust-score");
