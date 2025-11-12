@@ -27,7 +27,7 @@
             --glow-color-1: rgba(167, 139, 250, 0.15);
             --glow-color-2: rgba(244, 114, 182, 0.15);
             --border-color: rgba(255, 255, 255, 0.1);
-            /* --- NEW: Trustpilot Widget Styles --- */
+            /* --- Trustpilot Widget Styles --- */
             --tp-green: #00b67a;
             --tp-grey: #dcdce6;
             --tp-dark: #333333;
@@ -459,7 +459,48 @@
                              </a>
                         </div>
 
+                        <!-- === WIDGETS MOVED HERE === -->
                         <div class="mt-12 flex flex-wrap justify-center items-center gap-4 sm:gap-6 fade-in-up" style="transition-delay: 0.5s;">
+                            
+                            <!-- Trustpilot Widget Container -->
+                            <div id="widget-container" class="flex flex-col items-center">
+                                <!-- 1. Logo Row -->
+                                <div class="flex items-end mb-4">
+                                    <!-- Logo Star -->
+                                    <svg class="w-9 h-9 mr-0.5" viewBox="102.5 0 46.37 46.33" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M142.066994 19.711433L115.763298 38.80065l3.838215-11.797827-10.047304-7.291391h12.418975l3.837418-11.798624 3.837417 11.798624h12.418975zM125.81156 31.510075l7.183595-1.509576 2.862113 8.800152-10.045708-7.290576z" fill="#00b67a"></path>
+                                    </svg>
+                                    <!-- Logo Text -->
+                                    <span class="text-2xl font-semibold text-white leading-none">Trustpilot</span> <!-- Changed text -->
+                                </div>
+            
+                                <!-- 2. Company Name Row (Dynamic) -->
+                                <h2 id="company-name" class="text-xl font-semibold text-white mb-2 h-7 bg-slate-700 rounded animate-pulse w-3/4">
+                                    <!-- Loading... -->
+                                </h2>
+            
+                                <!-- 3. Stars Row (Dynamic) -->
+                                <!-- This container will be filled by JavaScript -->
+                                <div id="stars-container" class="flex items-center space-x-1">
+                                    <!-- Loading state placeholder -->
+                                    <div class="w-10 h-10 bg-slate-700 rounded animate-pulse"></div>
+                                    <div class="w-10 h-10 bg-slate-700 rounded animate-pulse"></div>
+                                    <div class="w-10 h-10 bg-slate-700 rounded animate-pulse"></div>
+                                    <div class="w-10 h-10 bg-slate-700 rounded animate-pulse"></div>
+                                    <div class="w-10 h-10 bg-slate-700 rounded animate-pulse"></div>
+                                </div>
+            
+                                <!-- 4. Text Row (Dynamic) -->
+                                <div class="mt-3">
+                                    <p class="text-base text-slate-300"> <!-- Changed text -->
+                                        <span id="trust-score" class="font-semibold">TrustScore ...</span>
+                                        <span>|</span>
+                                        <a id="total-reviews" href="#" class="font-normal text-violet-400 hover:text-violet-300" target="_blank" rel="noopener noreferrer">... reviews</a> <!-- Changed text -->
+                                    </p>
+                                </div>
+                            </div>
+                            <!-- End Trustpilot Widget -->
+
                             <a href='https://www.saashub.com/zeeploy' target='_blank'><img src="https://cdn-b.saashub.com/img/badges/approved-color.png?v=1" alt="Zeeploy on Saashub" style="max-width: 150px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); transition: all 0.3s ease; cursor: pointer;" onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 8px 25px rgba(167, 139, 250, 0.4)';" onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 4px 15px rgba(0,0,0,0.2)';"></a>
                             
                             <div style="background-color:rgba(11, 4, 53, 0.5); border: 1px solid rgba(255, 255, 255, 0.1); text-align:center; padding: 10px 15px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); transition: all 0.3s ease; display: inline-block; backdrop-filter: blur(5px);" onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 8px 25px rgba(167, 139, 250, 0.4)';" onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 4px 15px rgba(0,0,0,0.2)';">
@@ -474,6 +515,7 @@
                               </a>
                             </div>
                         </div>
+                        <!-- === END WIDGETS === -->
 
                         <div class="mt-12 fade-in-up visible" style="transition-delay: 0.6s;">
                             <h2 class="text-xs text-slate-500 font-semibold mb-6 tracking-widest">SUPPORTED TECH STACK</h2>
@@ -501,56 +543,7 @@
                 </div>
             </section>
 
-            <!-- === MOVED: TRUSTPILOT WIDGET SECTION === -->
-            <section id="trustpilot-widget-section" class="py-16 sm:py-20 md:py-24">
-                <div class="container mx-auto px-4 sm:px-6 flex flex-col items-center">
-                    <div class="text-center mb-12 sm:mb-16">
-                        <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">What Our Users Say</h2>
-                        <p class="text-base sm:text-lg text-slate-400 max-w-2xl mx-auto fade-in-up px-2" style="transition-delay: 0.2s;">
-                            Check out our live reviews on Trustpilot.
-                        </p>
-                    </div>
-                    
-                    <!-- Trustpilot Widget Container -->
-                    <div id="widget-container" class="fade-in-up flex flex-col items-center" style="transition-delay: 0.4s;">
-                        <!-- 1. Logo Row -->
-                        <div class="flex items-end mb-4">
-                            <!-- Logo Star -->
-                            <svg class="w-9 h-9 mr-0.5" viewBox="102.5 0 46.37 46.33" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M142.066994 19.711433L115.763298 38.80065l3.838215-11.797827-10.047304-7.291391h12.418975l3.837418-11.798624 3.837417 11.798624h12.418975zM125.81156 31.510075l7.183595-1.509576 2.862113 8.800152-10.045708-7.290576z" fill="#00b67a"></path>
-                            </svg>
-                            <!-- Logo Text -->
-                            <span class="text-2xl font-semibold text-white leading-none">Trustpilot</span>
-                        </div>
-    
-                        <!-- 2. Company Name Row (Dynamic) -->
-                        <h2 id="company-name" class="text-xl font-semibold text-white mb-2 h-7 bg-slate-700 rounded animate-pulse w-3/4">
-                            <!-- Loading... -->
-                        </h2>
-    
-                        <!-- 3. Stars Row (Dynamic) -->
-                        <!-- This container will be filled by JavaScript -->
-                        <div id="stars-container" class="flex items-center space-x-1">
-                            <!-- Loading state placeholder -->
-                            <div class="w-10 h-10 bg-slate-700 rounded animate-pulse"></div>
-                            <div class="w-10 h-10 bg-slate-700 rounded animate-pulse"></div>
-                            <div class="w-10 h-10 bg-slate-700 rounded animate-pulse"></div>
-                            <div class="w-10 h-10 bg-slate-700 rounded animate-pulse"></div>
-                            <div class="w-10 h-10 bg-slate-700 rounded animate-pulse"></div>
-                        </div>
-    
-                        <!-- 4. Text Row (Dynamic) -->
-                        <div class="mt-3">
-                            <p class="text-base text-slate-300">
-                                <span id="trust-score" class="font-semibold">TrustScore ...</span>
-                                <span>|</span>
-                                <a id="total-reviews" href="#" class="font-normal text-violet-400 hover:text-violet-300" target="_blank" rel="noopener noreferrer">... reviews</a>
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </section>
-            <!-- === END: TRUSTPILOT WIDGET SECTION === -->
+            <!-- === REMOVED OLD TRUSTPILOT SECTION === -->
 
             <section id="features" class="py-16 sm:py-20 md:py-24">
                 <div class="container mx-auto px-4 sm:px-6">
@@ -1001,41 +994,77 @@
             }, 2500);
 
             // --- UPDATED: Trustpilot Widget Logic ---
+            
+            // Helper function to create the star SVG element
+            function createStarIcon() {
+                const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+                svg.setAttribute("class", "w-8 h-8");
+                svg.setAttribute("fill", "white");
+                svg.setAttribute("viewBox", "102.5 0 46.37 46.33");
+                const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                path.setAttribute(
+                    "d",
+                    "M142.066994 19.711433L115.763298 38.80065l3.838215-11.797827-10.047304-7.291391h12.418975l3.837418-11.798624 3.837417 11.798624h12.418975zM125.81156 31.510075l7.183595-1.509576 2.862113 8.800152-10.045708-7.290576z"
+                );
+                path.setAttribute("fill", "white");
+                svg.appendChild(path);
+                return svg;
+            }
     
             // Helper function to create a full green star
             function createFullStar() {
                 const div = document.createElement("div");
-                div.setAttribute("class", "w-10 h-10 flex items-center justify-center");
-                div.innerHTML = `<svg class="w-8 h-8" viewBox="102.5 0 46.37 46.33" xmlns="http://www.w3.org/2000/svg"><path d="M142.066994 19.711433L115.763298 38.80065l3.838215-11.797827-10.047304-7.291391h12.418975l3.837418-11.798624 3.837417 11.798624h12.418975zM125.81156 31.510075l7.183595-1.509576 2.862113 8.800152-10.045708-7.290576z" fill="var(--tp-green)"></path></svg>`;
+                div.setAttribute(
+                    "class",
+                    "w-10 h-10 bg-tp-green flex items-center justify-center rounded-sm" // Using bg-tp-green
+                );
+                div.appendChild(createStarIcon());
                 return div;
             }
     
             // Helper function to create an empty grey star
             function createEmptyStar() {
                 const div = document.createElement("div");
-                div.setAttribute("class", "w-10 h-10 flex items-center justify-center");
-                div.innerHTML = `<svg class="w-8 h-8" viewBox="102.5 0 46.37 46.33" xmlns="http://www.w3.org/2000/svg"><path d="M142.066994 19.711433L115.763298 38.80065l3.838215-11.797827-10.047304-7.291391h12.418975l3.837418-11.798624 3.837417 11.798624h12.418975zM125.81156 31.510075l7.183595-1.509576 2.862113 8.800152-10.045708-7.290576z" fill="var(--tp-grey)"></path></svg>`;
+                div.setAttribute(
+                    "class",
+                    "w-10 h-10 bg-tp-grey flex items-center justify-center rounded-sm" // Using bg-tp-grey
+                );
+                div.appendChild(createStarIcon());
                 return div;
             }
     
             // Helper function to create a partial star
             function createPartialStar(percentage) {
-                const div = document.createElement("div");
-                div.setAttribute("class", "w-10 h-10 flex items-center justify-center");
-                const uniqueId = `grad-${Math.random().toString(36).substr(2, 9)}`;
-                div.innerHTML = `
-                    <svg class="w-8 h-8" viewBox="102.5 0 46.37 46.33" xmlns="http://www.w3.org/2000/svg">
-                        <defs>
-                            <linearGradient id="${uniqueId}" x1="0%" y1="0%" x2="100%" y2="0%">
-                                <stop offset="0%" style="stop-color:var(--tp-green);stop-opacity:1" />
-                                <stop offset="${percentage}%" style="stop-color:var(--tp-green);stop-opacity:1" />
-                                <stop offset="${percentage}%" style="stop-color:var(--tp-grey);stop-opacity:1" />
-                                <stop offset="100%" style="stop-color:var(--tp-grey);stop-opacity:1" />
-                            </linearGradient>
-                        </defs>
-                        <path d="M142.066994 19.711433L115.763298 38.80065l3.838215-11.797827-10.047304-7.291391h12.418975l3.837418-11.798624 3.837417 11.798624h12.418975zM125.81156 31.510075l7.183595-1.509576 2.862113 8.800152-10.045708-7.290576z" fill="url(#${uniqueId})"></path>
-                    </svg>`;
-                return div;
+                const container = document.createElement("div");
+                container.setAttribute(
+                    "class",
+                    "w-10 h-10 flex items-center justify-center relative overflow-hidden rounded-sm" // Using relative
+                );
+    
+                // Green part
+                const greenPart = document.createElement("div");
+                greenPart.setAttribute(
+                    "class",
+                    "absolute top-0 left-0 h-full bg-tp-green"
+                );
+                greenPart.style.width = `${percentage}%`;
+    
+                // Grey part
+                const greyPart = document.createElement("div");
+                greyPart.setAttribute(
+                    "class",
+                    "absolute top-0 right-0 h-full bg-tp-grey"
+                );
+                greyPart.style.width = `${100 - percentage}%`;
+    
+                // Star icon on top
+                const starIcon = createStarIcon();
+                starIcon.setAttribute("class", "w-8 h-8 relative z-10");
+    
+                container.appendChild(greenPart);
+                container.appendChild(greyPart);
+                container.appendChild(starIcon);
+                return container;
             }
     
             // Main function to update the widget
@@ -1081,7 +1110,7 @@
                 }
     
                 // 2. Add partial star (if needed)
-                if (fullStars < 5 && partialStarPercentage > 10) { // Only show partial if it's significant
+                if (fullStars < 5 && partialStarPercentage > 0) { // Show partial star
                     starsContainer.appendChild(createPartialStar(partialStarPercentage));
                 }
     
