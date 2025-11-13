@@ -1628,6 +1628,7 @@
                 }
                 
                 let statusText = '', statusColor = '', statusIcon = '';
+                let buttonHtml = ''; // New variable for the button
 
                 switch (status) {
                     case 'active': 
@@ -1639,6 +1640,12 @@
                         break;
                     case 'pending': 
                         statusText = 'Pending Verification'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle';
+                        // NEW: Add a re-check button
+                        buttonHtml = `
+                            <button id="recheck-domain-status-btn" class="btn-secondary text-white px-3 py-1 rounded-lg font-semibold text-xs ml-2 hover:bg-slate-700">
+                                <i class="fas fa-sync-alt mr-1"></i> Re-check
+                            </button>
+                        `;
                         // Render instructions in the "saved domain" view
                         if (instructionsContainerSaved && dnsInstructions) {
                             renderDnsInstructions(dnsInstructions, 'pending-verification-instructions');
@@ -1649,7 +1656,24 @@
                     default: 
                         statusText = 'Error'; statusColor = 'text-red-400'; statusIcon = 'fa-times-circle';
                 }
-                updateIndicators(`<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`);
+                // MODIFIED: Add buttonHtml to the indicator string
+                updateIndicators(`
+                    <span class="text-xs ${statusColor} font-semibold flex items-center">
+                        <i class="fas ${statusIcon} mr-2"></i>${statusText}
+                    </span>
+                    ${buttonHtml}
+                `);
+
+                // NEW: Add event listener for the button if it exists
+                const recheckBtn = document.getElementById('recheck-domain-status-btn');
+                if (recheckBtn) {
+                    recheckBtn.addEventListener('click', () => {
+                        if (currentRepo && currentRepo.customDomain) {
+                            // The checkDomainStatus function will immediately update the UI to "Checking..."
+                            checkDomainStatus(currentRepo.customDomain);
+                        }
+                    });
+                }
             };
 
 
