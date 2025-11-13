@@ -210,6 +210,46 @@
         .plan-card.recommended {
              border-color: #EC4899;
         }
+
+        /* NEW: DNS Record table styles */
+        .dns-record-table {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 0.5rem;
+            overflow: hidden;
+            font-family: 'Fira Code', monospace;
+        }
+        .dns-record-table th, .dns-record-table td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            font-size: 0.875rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .dns-record-table th {
+            background: rgba(255, 255, 255, 0.05);
+            color: #cbd5e1; /* slate-300 */
+        }
+        .dns-record-table td {
+            color: #e2e8f0; /* slate-200 */
+            word-break: break-all;
+        }
+        .dns-record-table tr:last-child td {
+            border-bottom: none;
+        }
+        .dns-record-table .copy-btn {
+            background: none;
+            border: none;
+            color: #94a3b8; /* slate-400 */
+            cursor: pointer;
+            transition: color 0.2s ease;
+            padding: 0.25rem;
+        }
+        .dns-record-table .copy-btn:hover {
+            color: #e2e8f0; /* slate-200 */
+        }
+        .dns-record-table .copy-btn:active {
+            transform: scale(0.9);
+        }
     </style>
 </head>
 
@@ -460,12 +500,17 @@
                                     </div>
                                 </div>
                             </div>
+                            
+                            <!-- ================================== -->
+                            <!-- === NEW DOMAIN TAB MARKUP === -->
+                            <!-- ================================== -->
                             <div id="domain-tab" class="tab-content hidden">
                                 <div class="theme-card rounded-2xl p-6">
                                     <h3 class="text-xl font-semibold mb-4 flex items-center space-x-2"><i class="fas fa-globe text-cyan-400"></i><span>Custom Domain</span></h3>
                                     
+                                    <!-- This view shows when a domain is already saved -->
                                     <div id="saved-domain-view" class="hidden">
-                                        <div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50">
+                                        <div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50 mb-6">
                                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                                 <div>
                                                     <h4 id="saved-domain-name" class="font-semibold text-lg text-slate-300 break-all">app.yourdomain.com</h4>
@@ -476,8 +521,14 @@
                                                 <button id="delete-domain-btn" class="btn-danger text-white px-4 py-2 rounded-lg font-semibold whitespace-nowrap"><i class="fas fa-trash-alt mr-1"></i> Remove Domain</button>
                                             </div>
                                         </div>
+                                        
+                                        <!-- This container shows instructions ONLY if the domain is pending -->
+                                        <div id="pending-verification-instructions" class="hidden">
+                                            <!-- Instructions will be rendered here by JS -->
+                                        </div>
                                     </div>
 
+                                    <!-- This view shows when NO domain is saved -->
                                     <div id="add-domain-view">
                                         <div class="space-y-6">
                                             <div class="form-group">
@@ -488,16 +539,14 @@
                                                         <!-- Status indicator for input view -->
                                                     </div>
                                                 </div>
-                                                <p class="mt-1 text-xs text-slate-500">Create a CNAME record for your domain that points to your preview URL.</p>
+                                                <p class="mt-1 text-xs text-slate-500">Enter your domain to get verification instructions.</p>
                                             </div>
-                                            <div class="mt-6 p-4 rounded-lg bg-slate-900/50 border border-slate-800/50">
-                                                <h4 class="font-semibold text-slate-300 mb-2">How to Connect Your Domain</h4>
-                                                <p class="text-sm text-slate-400 mb-4">
-                                                 In your domain provider's DNS settings (e.g., GoDaddy, Namecheap), create a new
-                                                     <strong>CNAME</strong> record. Point it to your preview URL: <strong id="instructional-preview-url" class="text-cyan-400 break-all"></strong>.
-                                                </p>
-                                                <img src="https://i.postimg.cc/B6zfKSQV/Screenshot-2025-08-23-162837.png" alt="CNAME record example" class="rounded-md border border-slate-700 w-full">
+
+                                            <!-- This container will show instructions AFTER saving -->
+                                            <div id="dns-instructions-container" class="hidden">
+                                                 <!-- Instructions will be rendered here by JS -->
                                             </div>
+
                                         </div>
                                         <div class="mt-6 flex justify-end">
                                             <button id="save-domain-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save Domain</button>
@@ -506,6 +555,10 @@
 
                                 </div>
                             </div>
+                            <!-- ================================== -->
+                            <!-- === END NEW DOMAIN TAB MARKUP === -->
+                            <!-- ================================== -->
+
                             <div id="vars-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div><form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3"><div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-2"><button type="submit" class="btn-secondary text-white w-full px-4 py-3 rounded-lg font-semibold"><i class="fas fa-plus mr-1"></i> Add</button></div></form></div></div>
                             <div id="settings-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2 text-red-400"><i class="fas fa-exclamation-triangle"></i><span>Danger Zone</span></h3><div class="space-y-6"><div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><h4 class="font-semibold text-slate-300">Delete Project</h4><p class="text-sm text-slate-500 mt-1">This will permanently delete the project and all data. This action cannot be undone.</p></div><button id="delete-btn" class="bg-gradient-to-r from-red-600 to-pink-600 text-white px-4 py-2 rounded-lg font-semibold whitespace-nowrap hover:opacity-90 transition-opacity"><i class="fas fa-trash-alt mr-1"></i> Delete Project</button></div></div></div></div></div>
                         </div>
@@ -580,6 +633,43 @@
                 socket = null;
 
             let currentView = 'dashboard';
+
+            // --- NEW: Copy to clipboard helper ---
+            const copyToClipboard = (text, buttonEl) => {
+                if (!navigator.clipboard) {
+                    // Fallback for insecure contexts
+                    const textArea = document.createElement("textarea");
+                    textArea.value = text;
+                    textArea.style.position = "fixed";
+                    textArea.style.left = "-9999px";
+                    document.body.appendChild(textArea);
+                    textArea.focus();
+                    textArea.select();
+                    try {
+                        document.execCommand('copy');
+                        if (buttonEl) {
+                            const originalIcon = buttonEl.innerHTML;
+                            buttonEl.innerHTML = '<i class="fas fa-check text-green-400"></i>';
+                            setTimeout(() => { buttonEl.innerHTML = originalIcon; }, 1500);
+                        }
+                    } catch (err) {
+                        console.error('Fallback: Oops, unable to copy', err);
+                        showNotification('Failed to copy text', 'error');
+                    }
+                    document.body.removeChild(textArea);
+                    return;
+                }
+                navigator.clipboard.writeText(text).then(() => {
+                    if (buttonEl) {
+                        const originalIcon = buttonEl.innerHTML;
+                        buttonEl.innerHTML = '<i class="fas fa-check text-green-400"></i>';
+                        setTimeout(() => { buttonEl.innerHTML = originalIcon; }, 1500);
+                    }
+                }).catch(err => {
+                    console.error('Async: Could not copy text: ', err);
+                    showNotification('Failed to copy text', 'error');
+                });
+            };
 
             const formatBytes = (bytes, decimals = 2) => {
                 if (bytes === 0) return '0 Bytes';
@@ -670,7 +760,9 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ plan })
                 }),
+                // MODIFIED: This API endpoint now just returns the saved status
                 checkDomainStatus: (domain) => apiFetch(`/api/check-domain-status/${domain}`),
+                // MODIFIED: This API endpoint now returns DNS instructions
                 updateDomain: (repoName, customDomain) => apiFetch(`/api/deployments/${repoName}/domain`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -979,26 +1071,100 @@
                 }
             };
 
+            // --- NEW: DNS Instruction Renderer ---
+            const renderDnsInstructions = (dnsInstructions, containerId) => {
+                const container = document.getElementById(containerId);
+                if (!container || !dnsInstructions || !dnsInstructions.aRecord || !dnsInstructions.txtRecord) {
+                    if(container) container.innerHTML = ''; // Clear if no instructions
+                    return;
+                }
+
+                const aValue = dnsInstructions.aRecord.value;
+                const txtValue = dnsInstructions.txtRecord.value;
+                const txtName = dnsInstructions.txtRecord.name;
+
+                container.innerHTML = `
+                    <h4 class="font-semibold text-slate-300 mb-2">Connect Your Domain</h4>
+                    <p class="text-sm text-slate-400 mb-4">
+                        To connect your domain, add the following records to your domain provider's DNS settings.
+                    </p>
+                    <div class="dns-record-table w-full text-left">
+                        <table class="w-full">
+                            <thead>
+                                <tr>
+                                    <th>Type</th>
+                                    <th>Name</th>
+                                    <th>Value</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>A</td>
+                                    <td>@</td>
+                                    <td id="a-record-value">${aValue}</td>
+                                    <td>
+                                        <button class="copy-btn" data-copy-value="${aValue}" title="Copy Value">
+                                            <i class="far fa-copy"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>TXT</td>
+                                    <td>${txtName}</td>
+                                    <td id="txt-record-value">${txtValue}</td>
+                                    <td>
+                                        <button class="copy-btn" data-copy-value="${txtValue}" title="Copy Value">
+                                            <i class="far fa-copy"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-4">
+                        We will check for these records automatically. DNS changes can take some time to propagate.
+                    </p>
+                `;
+                container.classList.remove('hidden');
+
+                // Add event listeners to new copy buttons
+                container.querySelectorAll('.copy-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const button = e.currentTarget;
+                        const valueToCopy = button.dataset.copyValue;
+                        copyToClipboard(valueToCopy, button);
+                    });
+                });
+            };
+
+            // --- MODIFIED: Renders domain UI and triggers status check ---
             const renderDomainUI = () => {
                 const addView = document.getElementById('add-domain-view');
                 const savedView = document.getElementById('saved-domain-view');
                 const domainNameEl = document.getElementById('saved-domain-name');
                 const domainInput = document.getElementById('custom-domain-input');
+                const instructionsContainerAdd = document.getElementById('dns-instructions-container');
+                const instructionsContainerSaved = document.getElementById('pending-verification-instructions');
                 
                 if (!addView || !savedView || !domainNameEl || !domainInput) return;
+
+                // Clear both instruction containers
+                if (instructionsContainerAdd) instructionsContainerAdd.classList.add('hidden');
+                if (instructionsContainerSaved) instructionsContainerSaved.classList.add('hidden');
 
                 if (currentRepo.customDomain) {
                     addView.classList.add('hidden');
                     savedView.classList.remove('hidden');
                     domainNameEl.textContent = currentRepo.customDomain;
+                    // Trigger a status check to show the correct status and instructions
+                    checkDomainStatus(currentRepo.customDomain);
                 } else {
                     addView.classList.remove('hidden');
                     savedView.classList.add('hidden');
                     domainInput.value = '';
                     const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
-                    const statusIndicatorSaved = document.getElementById('domain-status-indicator');
                     if(statusIndicatorInput) statusIndicatorInput.innerHTML = '';
-                    if(statusIndicatorSaved) statusIndicatorSaved.innerHTML = '';
                 }
             };
 
@@ -1011,29 +1177,16 @@
                 document.getElementById('details-repo-name').textContent = currentRepo.repoName;
                 document.getElementById('build-command-input').value = currentRepo.buildCommand || '';
                 document.getElementById('start-command-input').value = currentRepo.startCommand || '';
-                document.getElementById('custom-domain-input').value = currentRepo.customDomain || '';
+                
+                // Set domain input value, but it will be hidden by renderDomainUI if domain is saved
+                document.getElementById('custom-domain-input').value = currentRepo.customDomain || ''; 
+                
                 document.getElementById('deploy-redeploy-btn').innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
                 updateStatusUI(deployment.status); // This will now also update buttons
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold text-lg">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
 
-                const cnameTarget = document.getElementById('cname-target-text');
-                const instructionalUrl = document.getElementById('instructional-preview-url');
-
-                if (currentRepo.subdomain) {
-                    const previewUrl = `${currentRepo.subdomain}.${BASE_DOMAIN}`;
-                    if (cnameTarget) cnameTarget.textContent = previewUrl;
-                    if (instructionalUrl) instructionalUrl.textContent = previewUrl;
-                } else {
-                    const previewUrl = `${currentRepo.repoName.toLowerCase()}.${BASE_DOMAIN}`;
-                    if (cnameTarget) cnameTarget.textContent = previewUrl;
-                    if (instructionalUrl) instructionalUrl.textContent = previewUrl;
-                }
-
                 renderLiveUrls();
-                renderDomainUI();
-                if (currentRepo.customDomain) {
-                    checkDomainStatus(currentRepo.customDomain);
-                }
+                renderDomainUI(); // This will show the correct view and trigger checkDomainStatus if needed
 
                 _showTab('deploy-logs-tab');
                 await renderEnvVars();
@@ -1447,10 +1600,7 @@
                 deployBtn.disabled = false;
                 document.getElementById('live-url-container').classList.add('hidden');
                 
-                renderDomainUI();
-
-                document.getElementById('cname-target-text').textContent = MAIN_APP_DOMAIN;
-                document.getElementById('instructional-preview-url').textContent = `your preview URL (e.g., ${repoName.toLowerCase()}.${BASE_DOMAIN})`;
+                renderDomainUI(); // This will show the 'add' view
 
                 _showTab('build-settings-tab');
                 document.getElementById('env-vars-list').innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
@@ -1460,6 +1610,50 @@
                 updateStatusUI('new');
             };
 
+            // --- MODIFIED: Renders status and (if pending) instructions ---
+            const renderDomainStatusIndicatorAndInstructions = (status, dnsInstructions) => {
+                const statusIndicator = document.getElementById('domain-status-indicator');
+                const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
+                const instructionsContainerSaved = document.getElementById('pending-verification-instructions');
+
+                const updateIndicators = (html) => {
+                    if (statusIndicator) statusIndicator.innerHTML = html;
+                    if (statusIndicatorInput) statusIndicatorInput.innerHTML = html;
+                };
+
+                // Clear pending instructions first
+                if (instructionsContainerSaved) {
+                    instructionsContainerSaved.innerHTML = '';
+                    instructionsContainerSaved.classList.add('hidden');
+                }
+                
+                let statusText = '', statusColor = '', statusIcon = '';
+
+                switch (status) {
+                    case 'active': 
+                        statusText = 'Live'; statusColor = 'text-green-400'; statusIcon = 'fa-check-circle'; 
+                        if (currentRepo) {
+                            currentRepo.customDomainStatus = 'active';
+                            renderLiveUrls();
+                        }
+                        break;
+                    case 'pending': 
+                        statusText = 'Pending Verification'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle';
+                        // Render instructions in the "saved domain" view
+                        if (instructionsContainerSaved && dnsInstructions) {
+                            renderDnsInstructions(dnsInstructions, 'pending-verification-instructions');
+                        }
+                        break;
+                    case 'not_configured': 
+                        statusText = 'Not Configured'; statusColor = 'text-gray-400'; statusIcon = 'fa-circle-question'; break;
+                    default: 
+                        statusText = 'Error'; statusColor = 'text-red-400'; statusIcon = 'fa-times-circle';
+                }
+                updateIndicators(`<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`);
+            };
+
+
+            // --- MODIFIED: Fetches status AND instructions ---
             const checkDomainStatus = async (domain) => {
                 const statusIndicator = document.getElementById('domain-status-indicator');
                 const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
@@ -1472,39 +1666,46 @@
                 updateIndicators(`<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`);
                 
                 try {
-                    const { status } = await api.checkDomainStatus(domain); 
-                    let statusText = '', statusColor = '', statusIcon = '';
+                    // This API call now returns { status, dnsInstructions }
+                    const result = await api.checkDomainStatus(domain); 
                     
-                    switch (status) {
-                        case 'active': 
-                            statusText = 'Live'; statusColor = 'text-green-400'; statusIcon = 'fa-check-circle'; 
-                            if (currentRepo) {
-                                currentRepo.customDomainStatus = 'active';
-                                renderLiveUrls();
-                            }
-                            break;
-                        case 'pending': 
-                            statusText = 'Pending Verification'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle'; break;
-                        case 'not_configured': 
-                            statusText = 'Not Configured'; statusColor = 'text-gray-400'; statusIcon = 'fa-circle-question'; break;
-                        default: 
-                            statusText = 'Error'; statusColor = 'text-red-400'; statusIcon = 'fa-times-circle';
+                    if (currentRepo) {
+                        currentRepo.customDomainStatus = result.status;
+                        currentRepo.dnsInstructions = result.dnsInstructions; // Store instructions
                     }
-                    updateIndicators(`<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`);
+                    
+                    // Update UI with status and instructions
+                    renderDomainStatusIndicatorAndInstructions(result.status, result.dnsInstructions);
+
                 } catch (e) {
-                    updateIndicators(`<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas fa-times-circle mr-2"></i>Error</span>`);
+                    renderDomainStatusIndicatorAndInstructions('error', null);
                 }
             };
+
 
             const customDomainInput = document.getElementById('custom-domain-input');
             let debounceTimeout;
             if (customDomainInput) {
+                // MODIFIED: This listener is now only for the input in the "add domain" view
+                // It just shows a simple status, not instructions
                 customDomainInput.addEventListener('input', () => {
                     clearTimeout(debounceTimeout);
                     const domain = customDomainInput.value.trim();
                     const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
                     if (domain.length > 0) {
-                        debounceTimeout = setTimeout(() => checkDomainStatus(domain), 500);
+                         debounceTimeout = setTimeout(async () => {
+                            if (statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i></span>`;
+                            try {
+                                const { status } = await api.checkDomainStatus(domain);
+                                if (status === 'active' || status === 'pending') {
+                                    if(statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center" title="This domain seems to be in use or pending."><i class="fas fa-times-circle mr-2"></i></span>`;
+                                } else {
+                                     if(statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-green-400 font-semibold flex items-center" title="This domain looks available."><i class="fas fa-check-circle mr-2"></i></span>`;
+                                }
+                            } catch (e) {
+                                 if(statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center" title="Error checking domain."><i class="fas fa-times-circle mr-2"></i></span>`;
+                            }
+                        }, 500);
                     } else {
                         if (statusIndicatorInput) statusIndicatorInput.innerHTML = '';
                     }
@@ -1781,6 +1982,7 @@
                 }
             };
 
+            // --- MODIFIED: handles new API response ---
             const handleSaveDomainOnly = async () => {
                 if (!currentRepo) return;
                 const customDomainFromInput = document.getElementById('custom-domain-input').value.trim() || null;
@@ -1796,17 +1998,21 @@
                 saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
 
                 try {
+                    // API now returns { deployment, dnsInstructions }
                     const result = await api.updateDomain(currentRepo.repoName, customDomainFromInput);
-                    showNotification('Custom domain saved! We are checking it in the background.', 'success');
                     
-                    currentRepo.customDomain = customDomainFromInput;
-                    if (result.deployment) currentRepo = { ...currentRepo, ...result.deployment };
+                    currentRepo = { ...currentRepo, ...result.deployment };
+                    currentRepo.dnsInstructions = result.dnsInstructions; // Store instructions
                     
-                    renderDomainUI();
+                    showNotification('Custom domain saved! Please add the DNS records below to verify.', 'success');
                     
-                    if (customDomainFromInput) {
-                        checkDomainStatus(customDomainFromInput);
-                    }
+                    // Update the UI
+                    renderDomainUI(); // This will now show the "saved" view
+                    
+                    // renderDomainUI calls checkDomainStatus, which will see status is 'pending'
+                    // and use the just-saved 'currentRepo.dnsInstructions' to render the info.
+                    // We'll call it again just to be sure.
+                    checkDomainStatus(currentRepo.customDomain);
 
                 } catch (err) {
                     showNotification(`Error updating domain: ${err.message}`, 'error');
@@ -1894,7 +2100,7 @@
                 
                 // --- NEW EVENT LISTENERS ---
                 { id: 'pause-quick-btn', event: 'click', handler: handlePause },
-                { id: 'resume-quick-btn', event: 'click', handler: handleResume },
+                { id:D: 'resume-quick-btn', event: 'click', handler: handleResume },
                 // --- END NEW EVENT LISTENERS ---
 
                 { id: 'add-env-var-form', event: 'submit', handler: async (e) => {
