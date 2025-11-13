@@ -95,6 +95,10 @@ const MONGODB_URI = process.env.MONGODB_URI;
 const BASE_DOMAIN = process.env.BASE_DOMAIN || 'zeeploy.xyz';
 const MAIN_APP_DOMAIN = process.env.MAIN_APP_DOMAIN || `www.${BASE_DOMAIN}`;
 
+// --- NEW: Server IP for A Records ---
+// !! IMPORTANT: Set this environment variable to your server's static public IP address.
+const SERVER_IP = process.env.SERVER_IP || '213.199.58.224'; // Using your example, but MUST be set in .env
+
 const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET;
 
 // --- Admin Configuration ---
@@ -479,6 +483,12 @@ const DeploymentSchema = new mongoose.Schema({
         type: String,
         enum: ['pending', 'active'],
         default: 'pending'
+    },
+    // NEW: Added field to store the unique verification token
+    verificationToken: {
+        type: String,
+        unique: true,
+        sparse: true
     },
 }, {
     timestamps: true,
@@ -1060,12 +1070,18 @@ app.use(async (req, res, next) => {
         if (nonRunningDeployment) {
             // Check for pending domain
             if (nonRunningDeployment.customDomain === hostname && nonRunningDeployment.customDomainStatus === 'pending') {
+                // MODIFIED: Show A + TXT record instructions
                 return res.status(503).send(`
                     <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
                         <h1>Domain Pending Verification</h1>
                         <p>The domain <strong>${hostname}</strong> has been saved but is not yet active.</p>
-                        <p>Please ensure your CNAME record points to <strong>${nonRunningDeployment.subdomain}.${BASE_DOMAIN}</strong>.</p>
-                        <p>We are checking your DNS settings in the background and will activate the domain automatically.</p>
+                        <p>Please add the following DNS records to your domain provider:</p>
+                        <div style="display: inline-block; text-align: left; background: #f4f4f4; padding: 20px; border-radius: 8px; margin-top: 20px;">
+                            <pre style="margin: 0; line-height: 1.6;"><strong>Type:</strong>  A<br><strong>Name:</strong>  @<br><strong>Value:</strong> ${SERVER_IP}</pre>
+                            <hr style="border: 0; border-top: 1px solid #ddd; margin: 15px 0;">
+                            <pre style="margin: 0; line-height: 1.6;"><strong>Type:</strong>  TXT<br><strong>Name:</strong>  _zeeploy-verify<br><strong>Value:</strong> ${nonRunningDeployment.verificationToken || 'Check your dashboard'}</pre>
+                        </div>
+                        <p style="margin-top: 20px;">We are checking your DNS settings in the background and will activate the domain automatically.</p>
                     </div>
                 `);
             }
@@ -2350,11 +2366,12 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
             // Domain logic is now handled by the /api/deployments/:repoName/domain endpoint
             // We just create the deployment with a subdomain.
+            let verificationToken;
             if (customDomain && customDomain.trim() !== '') {
                  if (user.plan === 'free') {
                     throw new Error("Custom domains require a paid plan.");
                 }
-                // Check for duplicate custom domains, but don't check for CNAME record here
+                // Check for duplicate custom domains
                 const existingDomainDeployment = await Deployment.findOne({
                     customDomain: customDomain.trim()
                 });
@@ -2376,8 +2393,11 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
             // Save the domain if provided, but set its status to pending.
              if (customDomain && customDomain.trim() !== '' && user.plan !== 'free') {
+                verificationToken = crypto.randomUUID();
                 newDeploymentData.customDomain = customDomain.trim();
                 newDeploymentData.customDomainStatus = 'pending';
+                newDeploymentData.verificationToken = verificationToken;
+                appendToLog(`Generated verification token: ${verificationToken}`);
             }
 
             deployment = await Deployment.create(newDeploymentData);
@@ -2398,13 +2418,19 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                         });
                         if (existingDomainDeployment) throw new Error(`Custom domain '${trimmedDomain}' is already in use.`);
 
+                        const verificationToken = crypto.randomUUID();
                         deployment.customDomain = trimmedDomain;
                         deployment.customDomainStatus = 'pending'; // Set to pending when domain changes
+                        deployment.verificationToken = verificationToken; // Generate new token
+                        appendToLog(`Generated new verification token: ${verificationToken}`);
+
                      } else if (!trimmedDomain) {
                         deployment.customDomain = undefined;
+                        deployment.verificationToken = undefined; // Clear token
                      }
                  } else {
                     deployment.customDomain = undefined;
+                    deployment.verificationToken = undefined; // Clear token
                  }
             }
 
@@ -2645,7 +2671,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 }
 
 
-// MODIFIED: Domain handler just saves the domain, removes DNS check.
+// MODIFIED: Domain handler now generates a token and returns A + TXT instructions
 app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaidSubscription, ensureEmailProvided, validateDomain, async (req, res) => {
     try {
         const {
@@ -2681,25 +2707,45 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaid
                 });
             }
             
-            // Set domain and mark as pending
+            // Generate a verification token
+            const verificationToken = crypto.randomUUID();
+            
+            // Set domain, status, and token
             deployment.customDomain = trimmedDomain;
             deployment.customDomainStatus = 'pending';
+            deployment.verificationToken = verificationToken;
             await deployment.save();
             
-            logger.info(`[Domain] User ${req.user.username} saved domain ${trimmedDomain} for ${repoName}. Status set to pending.`);
+            logger.info(`[Domain] User ${req.user.username} saved domain ${trimmedDomain} for ${repoName}. Token: ${verificationToken}. Status set to pending.`);
+
+            // Return the DNS instructions for the frontend
+            const dnsInstructions = {
+                aRecord: {
+                    type: 'A',
+                    name: '@', // '@' usually means the root domain in DNS providers
+                    value: SERVER_IP
+                },
+                txtRecord: {
+                    type: 'TXT',
+                    name: `_zeeploy-verify`, // The user's DNS provider will add '.your-domain.com'
+                    value: verificationToken
+                }
+            };
 
             res.json({
-                message: `Custom domain ${trimmedDomain} saved. We are verifying your DNS settings in the background.`,
+                message: `Custom domain ${trimmedDomain} saved. Please add the following DNS records to verify ownership.`,
                 deployment: {
                     ...deployment.toObject(),
                     subdomainUrl: `https://${deployment.subdomain}.${BASE_DOMAIN}`
-                }
+                },
+                dnsInstructions // Send instructions to the frontend
             });
 
         } else {
             // User is removing the domain
             deployment.customDomain = null;
             deployment.customDomainStatus = 'pending'; // Reset status
+            deployment.verificationToken = null; // Clear token
             await deployment.save();
             
             logger.info(`[Domain] User ${req.user.username} removed domain from ${repoName}.`);
@@ -2953,7 +2999,7 @@ app.post('/api/deployments/:repoName/resume', ensureApiAuthenticated, ensureEmai
 
 // --- END PAUSE/RESUME LOGIC ---
 
-// MODIFIED: This endpoint now reads the status from the database, it doesn't perform a live DNS check.
+// MODIFIED: This endpoint now returns the A + TXT instructions for a pending domain.
 app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailProvided, [
     param('domain', 'Invalid domain format.').isFQDN(),
     handleValidationErrors
@@ -2969,9 +3015,25 @@ app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailP
         
         if (deployment) {
             // Return the saved status from the database
+            // and include the instructions in case it's still pending.
+            const dnsInstructions = {
+                aRecord: {
+                    type: 'A',
+                    name: '@',
+                    value: SERVER_IP
+                },
+                txtRecord: {
+                    type: 'TXT',
+                    name: `_zeeploy-verify`,
+                    value: deployment.verificationToken
+                }
+            };
+
             res.json({
                 status: deployment.customDomainStatus,
-                cnameTarget: `${deployment.subdomain}.${BASE_DOMAIN}`
+                verificationToken: deployment.verificationToken,
+                serverIp: SERVER_IP,
+                dnsInstructions
             });
         } else {
             // This domain isn't configured for this user
@@ -3648,9 +3710,9 @@ async function checkBandwidthUsage() {
 }
 
 
-// NEW: Background job to check and activate pending domains
+// MODIFIED: Background job now checks for TXT records instead of CNAME
 async function checkPendingDomains() {
-    logger.info('[Domain Check] Running background job for pending domains...');
+    logger.info('[Domain Check] Running background job for pending domains (TXT verification)...');
     try {
         const pendingDeployments = await Deployment.find({
             customDomain: { $ne: null },
@@ -3665,12 +3727,22 @@ async function checkPendingDomains() {
         logger.info(`[Domain Check] Found ${pendingDeployments.length} pending domain(s) to check.`);
 
         for (const deployment of pendingDeployments) {
-            const previewUrl = `${deployment.subdomain}.${BASE_DOMAIN}`;
+            const expectedToken = deployment.verificationToken;
+            
+            if (!expectedToken) {
+                logger.warn(`[Domain Check] Skipping ${deployment.customDomain} for user ${deployment.userId.username}, no verification token found.`);
+                continue;
+            }
+
             try {
-                const cnameRecords = await dnsPromises.resolveCname(deployment.customDomain);
+                // We check for a TXT record on _zeeploy-verify.your-domain.com
+                const txtRecords = await dnsPromises.resolveTxt(`_zeeploy-verify.${deployment.customDomain}`);
                 
-                if (cnameRecords.includes(previewUrl)) {
-                    // CNAME record is valid!
+                // resolveTxt returns an array of arrays (for SPF records etc.), so we flatten it.
+                const flatRecords = txtRecords.flat();
+                
+                if (flatRecords.includes(expectedToken)) {
+                    // TXT record is valid!
                     deployment.customDomainStatus = 'active';
                     await deployment.save();
                     
@@ -3685,11 +3757,11 @@ async function checkPendingDomains() {
                         });
                     }
                 } else {
-                     logger.info(`[Domain Check] PENDING: ${deployment.customDomain} CNAME not yet pointing to ${previewUrl}.`);
+                     logger.info(`[Domain Check] PENDING: ${deployment.customDomain} TXT record not yet found or doesn't match token.`);
                 }
             } catch (error) {
                 // DNS lookup failed (e.g., ENOTFOUND, ENODATA)
-                logger.warn(`[Domain Check] FAILED_LOOKUP: Could not resolve CNAME for ${deployment.customDomain}: ${error.message}`);
+                logger.warn(`[Domain Check] FAILED_LOOKUP: Could not resolve TXT record for _zeeploy-verify.${deployment.customDomain}: ${error.code}`);
             }
         }
     } catch (error) {
@@ -3926,7 +3998,9 @@ app.get('/api/bandwidth-stats', ensureApiAuthenticated, async (req, res) => {
 });
 
 
-// Add this endpoint (place it with your other API routes)
+// This endpoint is for Caddy's on_demand_tls.
+// It doesn't need to change, as it correctly relies on the `customDomainStatus` flag.
+// We are just changing the *method* of setting that flag (from CNAME to TXT).
 app.get('/api/verify-domain', async (req, res) => {
     try {
         const domain = req.query.domain;
@@ -4098,6 +4172,18 @@ async function startServer() {
         });
         logger.info('MongoDB connected successfully.');
 
+        // Make sure the SERVER_IP is set
+        if (!process.env.SERVER_IP) {
+            logger.warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+            logger.warn("!! WARNING: SERVER_IP environment variable is not set.                      !!");
+            logger.warn(`!! Defaulting to '${SERVER_IP}', which may be incorrect.               !!`);
+            logger.warn("!! Users will not be able to configure A records properly until this is set. !!");
+            logger.warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+        } else {
+            logger.info(`Server static IP configured for A records: ${SERVER_IP}`);
+        }
+
+
         await runDataMigration();
 
         transporter.verify(function(error, success) {
@@ -4141,4 +4227,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
