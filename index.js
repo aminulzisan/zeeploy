@@ -51,6 +51,8 @@ const app = express();
 const server = http.createServer(app);
 // --- Telegram Webhook MUST bypass all middlewares ---
 // PLACE THIS ABOVE helmet, rateLimit, session, passport, express.json, etc.
+// --- Telegram Webhook MUST bypass all middlewares ---
+// PLACE THIS ABOVE helmet, rateLimit, session, passport, express.json, etc.
 app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
     try {
         const hostname = req.hostname;
@@ -90,14 +92,12 @@ app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
             logger.warn(`[Webhook] No running deployment found for hostname: ${hostname}`);
             return res.status(404).send("No deployment for webhook");
         }
+        
+        // The req.path is '/' here because the middleware is mounted on '/webhook'.
+        // We must rewrite this path to '/webhook' for the target bot.
+        logger.info(`[Webhook] Proxying ${req.method} request (from /webhook) to localhost:${deployment.port}/webhook`);
 
-        logger.info(`[Webhook] Proxying ${req.method} request to localhost:${deployment.port}${req.path}`);
-
-        // --- FIX: Restore req.path ---
-        // Because this middleware is mounted on "/webhook", req.path becomes "/".
-        // We must restore it to "/webhook" so the proxy forwards it correctly.
-        req.path = '/webhook';
-        // --- END FIX ---
+        // --- DELETED: Unreliable req.path modification ---
 
         // CRITICAL: Don't use middleware style, directly proxy the request
         const proxy = createProxyMiddleware({
@@ -105,16 +105,19 @@ app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
             changeOrigin: true,
             ws: true, // Enable WebSocket support
             logLevel: 'warn',
-            // No pathRewrite needed now, as req.path is correct
+            // FIX: Rewrite the path from '/' (which was /webhook) back to /webhook for the bot
+            pathRewrite: {
+                '^/': '/webhook',
+            },
+            // FIX: Forward the raw buffer, not a string
             onProxyReq: (proxyReq, req, res) => {
-                // Log the raw body for debugging
-                if (req.body) {
-                    const bodyData = req.body.toString();
-                    logger.debug(`[Webhook] Proxying ${req.method} with body length: ${bodyData.length}`);
+                // req.body is a Buffer from express.raw()
+                if (req.body && req.body.length > 0) {
+                    logger.debug(`[Webhook] Proxying ${req.method} with body length: ${req.body.length}`);
                     
-                    // Rewrite the body for the proxied request
-                    proxyReq.setHeader('Content-Length', Buffer.byteLength(bodyData));
-                    proxyReq.write(bodyData);
+                    // Send the raw buffer directly
+                    proxyReq.setHeader('Content-Length', req.body.length);
+                    proxyReq.write(req.body);
                 }
             },
             onProxyRes: (proxyRes, req, res) => {
@@ -4314,3 +4317,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
