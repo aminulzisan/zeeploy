@@ -51,8 +51,6 @@ const app = express();
 const server = http.createServer(app);
 // --- Telegram Webhook MUST bypass all middlewares ---
 // PLACE THIS ABOVE helmet, rateLimit, session, passport, express.json, etc.
-// --- Telegram Webhook MUST bypass all middlewares ---
-// PLACE THIS ABOVE helmet, rateLimit, session, passport, express.json, etc.
 app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
     try {
         const hostname = req.hostname;
@@ -95,16 +93,19 @@ app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
 
         logger.info(`[Webhook] Proxying ${req.method} request to localhost:${deployment.port}${req.path}`);
 
+        // --- FIX: Restore req.path ---
+        // Because this middleware is mounted on "/webhook", req.path becomes "/".
+        // We must restore it to "/webhook" so the proxy forwards it correctly.
+        req.path = '/webhook';
+        // --- END FIX ---
+
         // CRITICAL: Don't use middleware style, directly proxy the request
         const proxy = createProxyMiddleware({
             target: `http://localhost:${deployment.port}`,
             changeOrigin: true,
             ws: true, // Enable WebSocket support
             logLevel: 'warn',
-            // Preserve the original path
-            pathRewrite: {
-                '^/webhook': '/webhook'
-            },
+            // No pathRewrite needed now, as req.path is correct
             onProxyReq: (proxyReq, req, res) => {
                 // Log the raw body for debugging
                 if (req.body) {
@@ -4313,7 +4314,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
-
-
