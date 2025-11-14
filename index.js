@@ -51,35 +51,68 @@ const app = express();
 const server = http.createServer(app);
 // --- Telegram Webhook MUST bypass all middlewares ---
 // PLACE THIS ABOVE helmet, rateLimit, session, passport, express.json, etc.
+// --- Telegram Webhook MUST bypass all middlewares ---
+// PLACE THIS ABOVE helmet, rateLimit, session, passport, express.json, etc.
 app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
     try {
         const hostname = req.hostname;
+        logger.info(`[Webhook] Incoming request to hostname: ${hostname}, path: ${req.path}`);
 
-        let deployment = await Deployment.findOne({
-            customDomain: hostname,
-            status: "running"
-        });
+        let deployment;
 
-        if (!deployment && hostname.endsWith("." + BASE_DOMAIN)) {
+        // First, try to find by subdomain (most common for Telegram bots)
+        if (hostname.endsWith("." + BASE_DOMAIN)) {
             const subdomain = hostname.replace("." + BASE_DOMAIN, "");
+            logger.info(`[Webhook] Extracted subdomain: ${subdomain}`);
+            
             deployment = await Deployment.findOne({
                 subdomain,
                 status: "running"
             });
+            
+            if (deployment) {
+                logger.info(`[Webhook] Found deployment by subdomain: ${deployment.repoName}, port: ${deployment.port}`);
+            }
+        }
+
+        // Fallback to custom domain lookup
+        if (!deployment) {
+            deployment = await Deployment.findOne({
+                customDomain: hostname,
+                status: "running",
+                customDomainStatus: "active"
+            });
+            
+            if (deployment) {
+                logger.info(`[Webhook] Found deployment by custom domain: ${deployment.repoName}, port: ${deployment.port}`);
+            }
         }
 
         if (!deployment || !deployment.port) {
+            logger.warn(`[Webhook] No running deployment found for hostname: ${hostname}`);
             return res.status(404).send("No deployment for webhook");
         }
+
+        logger.info(`[Webhook] Proxying to localhost:${deployment.port}`);
 
         return createProxyMiddleware({
             target: `http://localhost:${deployment.port}`,
             changeOrigin: true,
-            xfwd: true
+            xfwd: true,
+            logLevel: 'warn',
+            onProxyReq: (proxyReq, req, res) => {
+                logger.debug(`[Webhook] Proxying ${req.method} ${req.path} to port ${deployment.port}`);
+            },
+            onError: (err, req, res) => {
+                logger.error(`[Webhook] Proxy error for ${hostname}:`, err.message);
+                if (!res.headersSent) {
+                    res.status(502).send("Webhook proxy failed");
+                }
+            }
         })(req, res, next);
 
     } catch (err) {
-        console.error("Webhook proxy error:", err);
+        logger.error("[Webhook] Fatal error:", err);
         return res.status(500).send("Webhook Proxy Failed");
     }
 });
@@ -4263,5 +4296,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
