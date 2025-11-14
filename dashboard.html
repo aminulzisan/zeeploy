@@ -921,9 +921,24 @@
                     updateDashboardDeploymentStatus(data.repoName, data.status);
                 });
 
-                socket.on("log", (data) => { // <-- FIX 2 (Replaced listener)
-                    if (!currentRepo) return;
-                    if (data.repoName !== currentRepo.repoName) return;
+                socket.on("log", (data) => {
+                    // --- NEW DEBUGGING ---
+                    // Please check your browser's console (F12) for these messages
+                    console.log('--- LOG RECEIVED ---');
+                    console.log('Data:', data);
+                    console.log('currentRepo:', currentRepo ? currentRepo.repoName : 'NULL');
+                    
+                    if (!currentRepo) {
+                        console.log('REJECT: currentRepo is null');
+                        return;
+                    }
+                    if (data.repoName !== currentRepo.repoName) {
+                        console.log(`REJECT: Mismatch. Data: ${data.repoName} | Current: ${currentRepo.repoName}`);
+                        return;
+                    }
+
+                    console.log('PASS: Adding log row.');
+                    // --- END DEBUGGING ---
 
                     const msg = data.log || data.message || "";
                     addLogRow(msg, "info", data.timestamp);
@@ -2210,8 +2225,8 @@
                     const logsBody = document.getElementById('logs-body');
                     if(logsBody) logsBody.innerHTML = '';
                     addLogRow('🗑️ Logs cleared manually', 'info');
-                    // MODIFICATION: Call new joinLogRoom function
-                    setTimeout(() => { if(currentRepo) joinLogRoom(currentRepo.repoName); }, 500);
+                    // MODIFICATION: Removed 500ms timeout bug
+                    if(currentRepo) joinLogRoom(currentRepo.repoName);
                 }},
                 { id: 'email-prompt-form', event: 'submit', handler: async (e) => {
                     e.preventDefault();
