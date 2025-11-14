@@ -827,9 +827,7 @@
                 while (logsBody.children.length > MAX_LOGS) {
                     logsBody.removeChild(logsBody.firstChild);
                 }
-                if (isScrolledToBottom) {
-                    logsBody.scrollTop = logsBody.scrollHeight;
-                }
+                logsBody.scrollTop = logsBody.scrollHeight; // <-- FIX 3b (replaces conditional scroll)
                 if (logQueue.length > 0) {
                     requestAnimationFrame(processLogQueue);
                 } else {
@@ -854,6 +852,7 @@
                 try {
                     const data = await api.getLogs(currentRepo.repoName);
                     logsBody.innerHTML = '';
+                    logsBody.scrollTop = logsBody.scrollHeight; // <-- FIX 3a
                     if (data.logs && data.logs.trim()) {
                         data.logs.split('\n').forEach(line => {
                             if (line.trim()) {
@@ -922,10 +921,12 @@
                     updateDashboardDeploymentStatus(data.repoName, data.status);
                 });
 
-                socket.on("log", (data) => {
-                    if (currentRepo && data.repoName === currentRepo.repoName) {
-                        addLogRow(data.log, "info", data.timestamp);
-                    }
+                socket.on("log", (data) => { // <-- FIX 2 (Replaced listener)
+                    if (!currentRepo) return;
+                    if (data.repoName !== currentRepo.repoName) return;
+
+                    const msg = data.log || data.message || "";
+                    addLogRow(msg, "info", data.timestamp);
                 });
 
                 socket.on("deployment-success", (data) => {
@@ -1179,6 +1180,11 @@
 
             const showDetailsView = async (deployment) => {
                 currentRepo = deployment;
+                
+                // <<< FIX 1: JOIN ROOM IMMEDIATELY >>>
+                // Join the log room immediately when the view is shown
+                // joinLogRoom(currentRepo.repoName); // <-- REMOVED (Moved per Fix 5)
+
                 sessionStorage.setItem('currentRepoName', deployment.repoName);
                 navigateTo('details');
 
@@ -1200,11 +1206,17 @@
                 await renderEnvVars();
                 await renderLogs();
                 
+                // <<< FIX 5: Join room AFTER rendering old logs
+                joinLogRoom(currentRepo.repoName);
+
                 // MODIFICATION: Replaced if/else block with user's new join logic
                 // Connect Logs on Details Page
+                
+                /* <<< FIX 1 (Removal): This was moved to the top of showDetailsView to connect instantly
                 setTimeout(() => {
                     joinLogRoom(currentRepo.repoName);
                 }, 500);
+                */
             };
 
             const _showTab = (tabId) => {
@@ -1219,10 +1231,11 @@
             const showTab = (tabId) => {
                 _showTab(tabId);
                 if (tabId === 'deploy-logs-tab') {
-                    setTimeout(createConnectionStatusIndicator, 100);
+                    createConnectionStatusIndicator(); // <-- FIX 4 (setTimeout removed)
                     // MODIFICATION: Call new joinLogRoom function
                      if (currentRepo) {
-                         setTimeout(() => { joinLogRoom(currentRepo.repoName); }, 500);
+                         // <<< FIX 2: Join room immediately on tab switch, not after a delay
+                         joinLogRoom(currentRepo.repoName);
                      }
                 } else {
                     // We no longer disconnect the global socket
@@ -1587,6 +1600,9 @@
                     buildCommand: null,
                     startCommand: null
                 };
+                
+                // <<< FIX 1 (for new deployments): JOIN ROOM IMMEDIATELY >>>
+                joinLogRoom(currentRepo.repoName);
 
                 navigateTo('details');
                 document.getElementById('details-repo-name').textContent = repoName;
