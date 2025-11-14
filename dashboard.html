@@ -874,6 +874,9 @@
                 }
             };
 
+            // ==================================
+            // === MODIFIED FUNCTION ===
+            // ==================================
             const connectToLogStream = () => {
                 if (socket) {
                     socket.disconnect();
@@ -899,6 +902,10 @@
                 socket.on('deployment-status', (data) => {
                     addLogRow(`📊 Current deployment status: ${data.status}`, 'info');
                     updateStatusUI(data.status);
+                    // FIXED: Ensure currentRepo state is also updated
+                    if (currentRepo) {
+                        currentRepo.status = data.status;
+                    }
                 });
                 socket.on('log', (data) => {
                     addLogRow(data.log, 'info', data.timestamp);
@@ -908,8 +915,12 @@
                     addLogRow(data.log, 'success');
                     if (data.deployment) {
                         currentRepo = { ...currentRepo, ...data.deployment };
+                        // FIXED: Update allDeployments array
+                        const index = allDeployments.findIndex(d => d._id === currentRepo._id);
+                        if (index !== -1) allDeployments[index] = currentRepo;
                     }
                     updateStatusUI('running');
+                    renderLiveUrls(); // FIXED: Refresh URLs
                 });
                 socket.on('deployment-failed', (data) => {
                     const errorMessage = data.error || data.log || '';
@@ -921,6 +932,10 @@
                         addLogRow(errorMessage, 'error');
                     }
                     updateStatusUI('failed');
+                    // FIXED: Ensure currentRepo state is also updated
+                    if (currentRepo) {
+                        currentRepo.status = 'failed';
+                    }
                 });
                 socket.on('disconnect', () => {
                     console.log('Disconnected from log server.');
@@ -931,6 +946,9 @@
                     updateConnectionStatus('error', 'Connection Failed');
                 });
             };
+            // ==================================
+            // === END MODIFIED FUNCTION ===
+            // ==================================
 
             const startDeployment = async (repoUrl, repoName, buildCommand, startCommand, customDomain) => {
                 navigateTo('details');
