@@ -56,7 +56,7 @@ const server = http.createServer(app);
 app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
     try {
         const hostname = req.hostname;
-        logger.info(`[Webhook] Incoming request to hostname: ${hostname}, path: ${req.path}`);
+        logger.info(`[Webhook] ${req.method} request to hostname: ${hostname}, path: ${req.path}`);
 
         let deployment;
 
@@ -93,15 +93,31 @@ app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
             return res.status(404).send("No deployment for webhook");
         }
 
-        logger.info(`[Webhook] Proxying to localhost:${deployment.port}`);
+        logger.info(`[Webhook] Proxying ${req.method} request to localhost:${deployment.port}${req.path}`);
 
-        return createProxyMiddleware({
+        // CRITICAL: Don't use middleware style, directly proxy the request
+        const proxy = createProxyMiddleware({
             target: `http://localhost:${deployment.port}`,
             changeOrigin: true,
-            xfwd: true,
+            ws: true, // Enable WebSocket support
             logLevel: 'warn',
+            // Preserve the original path
+            pathRewrite: {
+                '^/webhook': '/webhook'
+            },
             onProxyReq: (proxyReq, req, res) => {
-                logger.debug(`[Webhook] Proxying ${req.method} ${req.path} to port ${deployment.port}`);
+                // Log the raw body for debugging
+                if (req.body) {
+                    const bodyData = req.body.toString();
+                    logger.debug(`[Webhook] Proxying ${req.method} with body length: ${bodyData.length}`);
+                    
+                    // Rewrite the body for the proxied request
+                    proxyReq.setHeader('Content-Length', Buffer.byteLength(bodyData));
+                    proxyReq.write(bodyData);
+                }
+            },
+            onProxyRes: (proxyRes, req, res) => {
+                logger.info(`[Webhook] Response from bot: ${proxyRes.statusCode}`);
             },
             onError: (err, req, res) => {
                 logger.error(`[Webhook] Proxy error for ${hostname}:`, err.message);
@@ -109,14 +125,15 @@ app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
                     res.status(502).send("Webhook proxy failed");
                 }
             }
-        })(req, res, next);
+        });
+
+        return proxy(req, res, next);
 
     } catch (err) {
         logger.error("[Webhook] Fatal error:", err);
         return res.status(500).send("Webhook Proxy Failed");
     }
 });
-
 // --- NEW: Logger Setup (Replaces console.log) ---
 const logger = winston.createLogger({
     level: process.env.LOG_LEVEL || 'info',
@@ -4296,6 +4313,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
