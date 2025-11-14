@@ -922,23 +922,15 @@
                 });
 
                 socket.on("log", (data) => {
-                    // --- NEW DEBUGGING ---
-                    // Please check your browser's console (F12) for these messages
-                    console.log('--- LOG RECEIVED ---');
-                    console.log('Data:', data);
-                    console.log('currentRepo:', currentRepo ? currentRepo.repoName : 'NULL');
+                    // --- FIX: Removed the repoName check, as the server isn't sending it. ---
+                    // We will assume any log received belongs to the current room.
                     
                     if (!currentRepo) {
-                        console.log('REJECT: currentRepo is null');
                         return;
                     }
-                    if (data.repoName !== currentRepo.repoName) {
-                        console.log(`REJECT: Mismatch. Data: ${data.repoName} | Current: ${currentRepo.repoName}`);
-                        return;
-                    }
+                    // REMOVED: if (data.repoName !== currentRepo.repoName) { ... }
 
-                    console.log('PASS: Adding log row.');
-                    // --- END DEBUGGING ---
+                    // --- END FIX ---
 
                     const msg = data.log || data.message || "";
                     addLogRow(msg, "info", data.timestamp);
