@@ -629,8 +629,10 @@
                 currentUser = null,
                 currentRepo = null,
                 allUserRepos = [],
-                allDeployments = [],
-                socket = null;
+                allDeployments = [];
+            
+            // --- MODIFICATION: Global socket variable from user fix ---
+            // let socket = null; // This is now part of the user's fix block
 
             let currentView = 'dashboard';
 
@@ -874,82 +876,112 @@
                 }
             };
 
-            // ==================================
-            // === MODIFIED FUNCTION ===
-            // ==================================
-            const connectToLogStream = () => {
-                if (socket) {
-                    socket.disconnect();
-                }
-                if (!currentRepo || !currentRepo.repoName) {
-                    addLogRow('⚠️ No repository selected for log streaming.', 'warning');
-                    return;
-                }
+            // =============================
+            // REAL-TIME SOCKET.IO FIX
+            // =============================
+            // MODIFICATION: Replaced connectToLogStream with user's new global socket system
+            let socket = null;
+            let joinedRoom = null;
+            let socketConnected = false;
+            
+            // Create global socket once
+            function initGlobalSocket() {
+                if (socket) return; // prevent duplicate
+
                 socket = io({
                     path: "/platform-socket/",
-                    reconnectionAttempts: 5,
-                    reconnectionDelay: 2000,
+                    reconnection: true,
+                    reconnectionAttempts: 10000,
+                    reconnectionDelay: 1000
                 });
 
-                socket.on('connect', () => {
-                    console.log('Connected to log server.');
-                    updateConnectionStatus('connected', 'Live');
-                    socket.emit('join-room', currentRepo.repoName);
+                socket.on("connect", () => {
+                    console.log("✓ Socket connected");
+                    socketConnected = true;
+                    updateConnectionStatus("connected", "Live");
+
+                    // rejoin current room
+                    if (joinedRoom) {
+                        socket.emit("join-room", joinedRoom);
+                    }
                 });
-                socket.on('room-joined', (data) => {
-                    addLogRow(`📡 Joined deployment room for ${data.repoName}`, 'info');
+
+                socket.on("disconnect", () => {
+                    socketConnected = false;
+                    updateConnectionStatus("disconnected", "Disconnected");
                 });
-                socket.on('deployment-status', (data) => {
-                    addLogRow(`📊 Current deployment status: ${data.status}`, 'info');
+
+                socket.on("connect_error", (err) => {
+                    console.log("Socket Connection Failed:", err.message);
+                    updateConnectionStatus("error", "Connection Failed");
+                });
+
+                // ------- GLOBAL HANDLERS -------
+                socket.on("deployment-status", (data) => {
                     updateStatusUI(data.status);
-                    // FIXED: Ensure currentRepo state is also updated
-                    if (currentRepo) {
-                        currentRepo.status = data.status;
-                    }
+                    updateDashboardDeploymentStatus(data.repoName, data.status);
                 });
-                socket.on('log', (data) => {
-                    addLogRow(data.log, 'info', data.timestamp);
-                });
-                socket.on('deployment-success', (data) => {
-                    showNotification('🎉 Deployment completed successfully!', 'success');
-                    addLogRow(data.log, 'success');
-                    if (data.deployment) {
-                        currentRepo = { ...currentRepo, ...data.deployment };
-                        // FIXED: Update allDeployments array
-                        const index = allDeployments.findIndex(d => d._id === currentRepo._id);
-                        if (index !== -1) allDeployments[index] = currentRepo;
-                    }
-                    updateStatusUI('running');
-                    renderLiveUrls(); // FIXED: Refresh URLs
-                });
-                socket.on('deployment-failed', (data) => {
-                    const errorMessage = data.error || data.log || '';
-                    if (errorMessage.includes("Start command is required")) {
-                        showNotification('Unsupported project or missing start command. Supported: Node.js, Python, Go, PHP, Static. For others, provide a start command.', 'warning', 8000);
-                        addLogRow('⚠️ ' + errorMessage, 'warning');
-                    } else {
-                        showNotification(`❌ Deployment failed: ${errorMessage}`, 'error');
-                        addLogRow(errorMessage, 'error');
-                    }
-                    updateStatusUI('failed');
-                    // FIXED: Ensure currentRepo state is also updated
-                    if (currentRepo) {
-                        currentRepo.status = 'failed';
-                    }
-                });
-                socket.on('disconnect', () => {
-                    console.log('Disconnected from log server.');
-                    updateConnectionStatus('disconnected', 'Disconnected');
-                });
-                socket.on('connect_error', () => {
-                    console.error('Connection to log server failed.');
-                    updateConnectionStatus('error', 'Connection Failed');
-                });
-            };
-            // ==================================
-            // === END MODIFIED FUNCTION ===
-            // ==================================
 
+                socket.on("log", (data) => {
+                    if (currentRepo && data.repoName === currentRepo.repoName) {
+                        addLogRow(data.log, "info", data.timestamp);
+                    }
+                });
+
+                socket.on("deployment-success", (data) => {
+                    showNotification("🎉 Deployment Successful!", "success");
+                    updateStatusUI("running");
+                    updateDashboardDeploymentStatus(data.repoName, "running");
+
+                    if (currentRepo && data.repoName === currentRepo.repoName) {
+                        addLogRow(data.log, "success");
+                        if (data.deployment) {
+                            currentRepo = { ...currentRepo, ...data.deployment };
+                        }
+                        renderLiveUrls();
+                    }
+                });
+
+                socket.on("deployment-failed", (data) => {
+                    showNotification("❌ Deployment Failed", "error");
+                    updateStatusUI("failed");
+                    updateDashboardDeploymentStatus(data.repoName, "failed");
+
+                    if (currentRepo && data.repoName === currentRepo.repoName) {
+                        const errorMessage = data.error || data.log || '';
+                        if (errorMessage.includes("Start command is required")) {
+                            showNotification('Unsupported project or missing start command. Supported: Node.js, Python, Go, PHP, Static. For others, provide a start command.', 'warning', 8000);
+                            addLogRow('⚠️ ' + errorMessage, 'warning');
+                        } else {
+                            addLogRow(errorMessage, "error");
+                        }
+                    }
+                });
+            }
+            
+            // join room when entering details view
+            function joinLogRoom(repoName) {
+                if (!repoName) {
+                    console.warn('joinLogRoom called without repoName');
+                    return;
+                }
+                joinedRoom = repoName;
+
+                if (!socket) initGlobalSocket();
+
+                // If already connected
+                if (socketConnected) {
+                    socket.emit("join-room", repoName);
+                }
+            }
+            
+            // AUTO INIT SOCKET
+            initGlobalSocket();
+            // =============================
+            // END REAL-TIME SOCKET.IO FIX
+            // =============================
+
+            // MODIFICATION: Refactored startDeployment to use the global socket
             const startDeployment = async (repoUrl, repoName, buildCommand, startCommand, customDomain) => {
                 navigateTo('details');
                 _showTab('deploy-logs-tab');
@@ -962,59 +994,10 @@
                 updateStatusUI('deploying');
 
                 try {
-                    if (socket) socket.disconnect();
-                    socket = io({
-                        path: "/platform-socket/",
-                        reconnectionAttempts: 5,
-                        reconnectionDelay: 2000
-                    });
-
-                    await new Promise((resolve, reject) => {
-                        const timeout = setTimeout(() => reject(new Error('Socket connection timeout')), 5000);
-                        socket.on('connect', () => {
-                            clearTimeout(timeout);
-                            console.log('Connected to log server.');
-                            updateConnectionStatus('connected', 'Live');
-                            socket.emit('join-room', repoName);
-                            addLogRow('📡 Connected to deployment logs', 'info');
-                            resolve();
-                        });
-                        socket.on('connect_error', (error) => {
-                            clearTimeout(timeout);
-                            reject(error);
-                        });
-                    });
-
-                    socket.on('log', (data) => addLogRow(data.log, 'info', data.timestamp));
-                    socket.on('deployment-success', (data) => {
-                        showNotification('🎉 Deployment completed successfully!', 'success');
-                        addLogRow(data.log, 'success');
-                        if (data.deployment) {
-                            currentRepo = { ...currentRepo, ...data.deployment };
-                            const index = allDeployments.findIndex(d => d._id === currentRepo._id);
-                            if (index !== -1) allDeployments[index] = currentRepo;
-                            else allDeployments.push(currentRepo);
-                            updateStatusUI('running');
-                            renderLiveUrls();
-                        }
-                        deployBtn.disabled = false;
-                        deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                    });
-                    socket.on('deployment-failed', (data) => {
-                        const errorMessage = data.error || data.log || '';
-                        if (errorMessage.includes("Start command is required")) {
-                            showNotification('Unsupported project or missing start command. Supported: Node.js, Python, Go, PHP, Static. For others, provide a start command.', 'warning', 8000);
-                            addLogRow('⚠️ ' + errorMessage, 'warning');
-                        } else {
-                            showNotification(`❌ Deployment failed: ${errorMessage}`, 'error');
-                            addLogRow(errorMessage, 'error');
-                        }
-                        updateStatusUI('failed');
-                        deployBtn.disabled = false;
-                        deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                    });
-                    socket.on('disconnect', () => updateConnectionStatus('disconnected', 'Disconnected'));
-                    socket.on('connect_error', () => updateConnectionStatus('error', 'Connection Failed'));
+                    // --- MODIFIED: Use global socket ---
+                    // Join the room with the global socket
+                    joinLogRoom(repoName);
+                    // --- END MODIFIED ---
 
                     addLogRow('📋 Starting deployment process...', 'info');
                     await api.startDeployment({ repoUrl, repoName, buildCommand, startCommand, customDomain });
@@ -1027,18 +1010,25 @@
                     deployBtn.disabled = false;
                     deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
                     updateStatusUI('failed');
-                    if (socket) {
-                        socket.disconnect();
-                        socket = null;
-                    }
+                    // No need to disconnect socket here, it's global
                 }
             };
             
             const _displayView = (viewName) => {
-                if (socket) {
-                    socket.disconnect();
-                    socket = null;
+                // MODIFICATION: We no longer disconnect the socket on view change
+                // if (socket) {
+                //     socket.disconnect();
+                //     socket = null;
+                // }
+                
+                // When leaving details view, leave the room
+                if (currentView === 'details' && viewName !== 'details' && socket && joinedRoom) {
+                    // We can optionally emit a 'leave-room' if the backend supports it
+                    // socket.emit('leave-room', joinedRoom);
+                    joinedRoom = null;
+                    console.log('Left details view, cleared room context.');
                 }
+
                 Object.keys(views).forEach(key => {
                     if (key !== 'app' && views[key]) views[key].classList.add('hidden');
                 });
@@ -1210,16 +1200,11 @@
                 await renderEnvVars();
                 await renderLogs();
                 
-                if (currentRepo.status === 'running' || currentRepo.status === 'deploying') {
-                     setTimeout(connectToLogStream, 1000);
-                } else {
-                     // NEW: Handle paused state
-                     const logMessage = currentRepo.status === 'paused' ? 
-                        'ℹ️ Deployment is paused. Resume to see live logs.' :
-                        'ℹ️ Deployment is not running. Logs are not streaming live.';
-                     addLogRow(logMessage, 'info');
-                     updateConnectionStatus('disconnected', currentRepo.status === 'paused' ? 'Paused' : 'Not Live');
-                }
+                // MODIFICATION: Replaced if/else block with user's new join logic
+                // Connect Logs on Details Page
+                setTimeout(() => {
+                    joinLogRoom(currentRepo.repoName);
+                }, 500);
             };
 
             const _showTab = (tabId) => {
@@ -1235,15 +1220,16 @@
                 _showTab(tabId);
                 if (tabId === 'deploy-logs-tab') {
                     setTimeout(createConnectionStatusIndicator, 100);
-                     if (currentRepo && (currentRepo.status === 'running' || currentRepo.status === 'deploying')) {
-                         setTimeout(connectToLogStream, 500);
-                     } else if (currentRepo) {
-                         const statusMsg = currentRepo.status === 'paused' ? 'Paused' : 'Not Live';
-                         updateConnectionStatus('disconnected', statusMsg);
+                    // MODIFICATION: Call new joinLogRoom function
+                     if (currentRepo) {
+                         setTimeout(() => { joinLogRoom(currentRepo.repoName); }, 500);
                      }
-                } else if (socket) {
-                    socket.disconnect();
-                    socket = null;
+                } else {
+                    // We no longer disconnect the global socket
+                    // if (socket) {
+                    //     socket.disconnect();
+                    //     socket = null;
+                    // }
                 }
             };
 
@@ -1275,6 +1261,44 @@
                 }
                 statusDiv.innerHTML = `<span class="${colorClass}"><i class="${iconClass} mr-1"></i>${message}</span>`;
             };
+
+            // MODIFICATION: Added user's 3rd fix (new helper function)
+            function updateDashboardDeploymentStatus(repoName, status) {
+                const card = document.querySelector(`[data-repo="${repoName}"]`);
+
+                if (!card) return;
+
+                const badge = card.querySelector(".status-badge");
+                if (!badge) return;
+
+                const statusText = status.charAt(0).toUpperCase() + status.slice(1);
+                badge.textContent = statusText;
+                badge.className = `status-badge status-${status}`;
+                
+                // Also update the icon
+                const icon = badge.querySelector("i");
+                if(icon) {
+                    let statusIcon = 'fa-circle-question';
+                    switch (status) {
+                        case 'running': statusIcon = 'fa-circle-check'; break;
+                        case 'paused': statusIcon = 'fa-circle-pause'; break;
+                        case 'failed': statusIcon = 'fa-circle-exclamation'; break;
+                        case 'deploying': statusIcon = 'fa-circle-notch fa-spin'; break;
+                    }
+                    icon.className = `fas ${statusIcon} mr-1`;
+                    // Prepend icon text content
+                    badge.innerHTML = `<i class="fas ${statusIcon} mr-1"></i>${statusText}`;
+                }
+                
+                // Also update the card's service-card-container if in details view
+                if (currentRepo && currentRepo.repoName === repoName) {
+                    const serviceCard = document.getElementById('service-card-container');
+                    if(serviceCard) {
+                        const statusEl = serviceCard.querySelector('p');
+                        if(statusEl) statusEl.textContent = statusText;
+                    }
+                }
+            }
 
             const animateModalIn = (modalContent) => {
                 if (!modalContent) return;
@@ -1459,6 +1483,8 @@
                 deploymentsToRender.forEach((dep, index) => {
                     const card = document.createElement('div');
                     card.className = `theme-card rounded-2xl p-6 cursor-pointer`;
+                    // MODIFICATION: Added data-repo attribute for the new helper function
+                    card.setAttribute('data-repo', dep.repoName); 
                     card.style.animation = `fadeIn 0.6s ease-out ${index * 0.1}s forwards`;
                     card.style.opacity = 0;
                     const status = dep.status || 'unknown';
@@ -1902,11 +1928,12 @@
                         currentRepo.status = 'paused';
                         updateStatusUI('paused');
                         
-                        if (socket) {
-                            socket.disconnect();
-                            socket = null;
-                            updateConnectionStatus('disconnected', 'Not Live (Paused)');
-                        }
+                        // MODIFICATION: No need to disconnect global socket
+                        // if (socket) {
+                        //     socket.disconnect();
+                        //     socket = null;
+                        // }
+                        updateConnectionStatus('disconnected', 'Not Live (Paused)');
 
                     } catch (error) {
                         showNotification(`Failed to pause: ${error.message}`, 'error');
@@ -1923,8 +1950,8 @@
                     addLogRow('ℹ️ Resuming application...', 'info');
                     updateStatusUI('deploying');
 
-                    // Re-connect socket for new logs
-                    connectToLogStream();
+                    // MODIFICATION: Re-connect socket for new logs
+                    joinLogRoom(currentRepo.repoName);
                     
                     const result = await api.resumeDeployment(currentRepo.repoName);
                     
@@ -2167,9 +2194,8 @@
                     const logsBody = document.getElementById('logs-body');
                     if(logsBody) logsBody.innerHTML = '';
                     addLogRow('🗑️ Logs cleared manually', 'info');
-                    if (currentRepo && (currentRepo.status === 'running' || currentRepo.status === 'deploying')) {
-                        setTimeout(connectToLogStream, 500);
-                    }
+                    // MODIFICATION: Call new joinLogRoom function
+                    setTimeout(() => { if(currentRepo) joinLogRoom(currentRepo.repoName); }, 500);
                 }},
                 { id: 'email-prompt-form', event: 'submit', handler: async (e) => {
                     e.preventDefault();
