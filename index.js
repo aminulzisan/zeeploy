@@ -49,6 +49,40 @@ const dnsPromises = dns.promises;
 
 const app = express();
 const server = http.createServer(app);
+// --- Telegram Webhook MUST bypass all middlewares ---
+// PLACE THIS ABOVE helmet, rateLimit, session, passport, express.json, etc.
+app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
+    try {
+        const hostname = req.hostname;
+
+        let deployment = await Deployment.findOne({
+            customDomain: hostname,
+            status: "running"
+        });
+
+        if (!deployment && hostname.endsWith("." + BASE_DOMAIN)) {
+            const subdomain = hostname.replace("." + BASE_DOMAIN, "");
+            deployment = await Deployment.findOne({
+                subdomain,
+                status: "running"
+            });
+        }
+
+        if (!deployment || !deployment.port) {
+            return res.status(404).send("No deployment for webhook");
+        }
+
+        return createProxyMiddleware({
+            target: `http://localhost:${deployment.port}`,
+            changeOrigin: true,
+            xfwd: true
+        })(req, res, next);
+
+    } catch (err) {
+        console.error("Webhook proxy error:", err);
+        return res.status(500).send("Webhook Proxy Failed");
+    }
+});
 
 // --- NEW: Logger Setup (Replaces console.log) ---
 const logger = winston.createLogger({
@@ -998,46 +1032,7 @@ function cleanupContainerBandwidthHistory(containerId) {
     }
 }
 // Bypass all Zeeploy middleware for Telegram webhooks
-app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
-    try {
-        const hostname = req.hostname;
 
-        // Handle custom domains too (your existing code supports custom domains)
-        let deployment = null;
-
-        // 1. Check custom domain deployments
-        deployment = await Deployment.findOne({
-            customDomain: hostname,
-            status: "running"
-        });
-
-        // 2. Check subdomain deployments (*.zeeploy.xyz)
-        if (!deployment && hostname.endsWith("." + BASE_DOMAIN)) {
-            const subdomain = hostname.replace("." + BASE_DOMAIN, "");
-            deployment = await Deployment.findOne({
-                subdomain,
-                status: "running"
-            });
-        }
-
-        // If not found → continue normal routing
-        if (!deployment || !deployment.port) {
-            return next();
-        }
-
-        // DIRECT proxy to the container app
-        return createProxyMiddleware({
-            target: `http://localhost:${deployment.port}`,
-            changeOrigin: true,
-            xfwd: true,
-            ws: false // webhook does not need WebSockets
-        })(req, res, next);
-
-    } catch (err) {
-        console.error("Webhook proxy error:", err);
-        return res.status(500).send("Webhook Proxy Failed");
-    }
-});
 
 // --- Proxy Middleware (Simplified) ---
 app.use(async (req, res, next) => {
@@ -4268,4 +4263,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
