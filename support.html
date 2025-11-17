@@ -1,4 +1,4 @@
- <!DOCTYPE html> 
+<!DOCTYPE html> 
  <html lang="en"> 
  <head> 
  	<meta charset="UTF-8"> 
@@ -6,7 +6,8 @@
  	<title>Zeeploy | Support</title> 
  	<meta name="description" content="Get support for your Zeeploy cloud deployments."> 
  	<meta name="robots" content="noindex, nofollow"> 
- 	<link rel="icon" href="https://i.postimg.cc/XvvmSmQY/20250822-164412.png" type="image/png"> 
+ 	<!-- Fixed 404 error by using a placeholder favicon --> 
+ 	<link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png"> 
  	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"> 
  	<script src="https://cdn.tailwindcss.com"></script> 
  	<link rel="preconnect" href="https://fonts.googleapis.com"> 
@@ -161,6 +162,9 @@
  			let tickets = []; 
  			let ticketListPoller = null;
  			let ticketDetailPoller = null;
+ 			
+ 			// Increased poll interval
+ 			const POLL_INTERVAL = 5000; // 5 seconds
 
  			const apiFetch = async (url, options = {}) => { 
  				try { 
@@ -336,6 +340,11 @@
  			};
  			
  			const loadTicketDetails = async (id) => { 
+ 				// Stop polling the list when viewing details
+ 				if(ticketListPoller) {
+ 					clearInterval(ticketListPoller);
+ 					ticketListPoller = null;
+ 				}
  				if(ticketDetailPoller) clearInterval(ticketDetailPoller);
 
  				try { 
@@ -361,7 +370,7 @@
  							console.error(`Polling for ticket ${id} failed. Stopping poll.`, e);
  							clearInterval(ticketDetailPoller);
  						}
- 					}, 2000); // Poll every 2 seconds
+ 					}, POLL_INTERVAL); // Use new 5-second interval
  				} catch (e) { 
  					console.error("Failed to load ticket details", e); 
  				} 
@@ -371,13 +380,18 @@
  				ticketListView.classList.remove('hidden'); 
  				ticketDetailsView.classList.add('lg:flex', 'hidden'); 
  				
+ 				// Stop polling details when going back to list
  				if(ticketDetailPoller) {
  					clearInterval(ticketDetailPoller);
  					ticketDetailPoller = null;
  				}
  				currentTicket = null; 
  				renderInitialView(); 
- 				refreshTicketList(); 
+ 				refreshTicketList();
+ 				// Restart list poller if it's not already running
+ 				if (!ticketListPoller) {
+ 					ticketListPoller = setInterval(refreshTicketList, POLL_INTERVAL);
+ 				}
  			}; 
 
  			const showTicketDetailsOnly = () => { 
@@ -497,7 +511,7 @@
  					await refreshTicketList(true); // Initial load
 
  					// Start polling for ticket list updates
- 					ticketListPoller = setInterval(refreshTicketList, 2000);
+ 					ticketListPoller = setInterval(refreshTicketList, POLL_INTERVAL); // Use new 5-second interval
 
  				} catch (e) { 
  					window.location.href = '/'; 
@@ -516,4 +530,3 @@
  	</script> 
  </body> 
  </html>
-
