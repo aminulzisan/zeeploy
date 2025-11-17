@@ -593,7 +593,8 @@
 
     <!-- Core libraries -->
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/lib/ansi_to_html.js"></script>
+    <!-- FIX 1: Changed ansi-to-html from /lib/ansi_to_html.js to /bundle.js -->
+    <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/bundle.js"></script>
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
@@ -887,17 +888,19 @@
             function initGlobalSocket() {
                 if (socket) return; // prevent duplicate
 
+                // FIX 2: Add transports: ['polling'] to force long-polling
                 socket = io({
                     path: "/platform-socket/",
                     reconnection: true,
                     reconnectionAttempts: 10000,
-                    reconnectionDelay: 1000
+                    reconnectionDelay: 1000,
+                    transports: ['polling'] 
                 });
 
                 socket.on("connect", () => {
-                    console.log("✓ Socket connected");
+                    console.log("✓ Socket connected (polling)");
                     socketConnected = true;
-                    updateConnectionStatus("connected", "Live");
+                    updateConnectionStatus("connected", "Live (Polling)");
 
                     // rejoin current room
                     if (joinedRoom) {
