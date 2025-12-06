@@ -2234,10 +2234,23 @@ function generateDockerfileContent(language, buildCommand, startCommand, envVars
 
     switch (language) {
         case 'nodejs':
+            // Switched from alpine to slim to support 'canvas' and other native C++ modules better
             return `
-FROM node:20-alpine
-RUN apk add --no-cache build-base g++ python3 python3-dev py3-pip git && \\
-    apk add --no-cache cairo-dev jpeg-dev pango-dev giflib-dev
+FROM node:20-slim
+
+# Install common build dependencies for native modules (canvas, sharp, etc.)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    python3 \
+    pkg-config \
+    libcairo2-dev \
+    libpango1.0-dev \
+    libjpeg-dev \
+    libgif-dev \
+    librsvg2-dev \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 COPY package*.json ./
 RUN ${buildCommand}
@@ -4317,4 +4330,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
