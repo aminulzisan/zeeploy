@@ -20,17 +20,33 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'brand-black': '#050505',
+                        'brand-dark': '#0a0a0a',
+                        'brand-gray': '#1f1f1f',
+                        'accent-white': '#ffffff',
+                    }
+                }
+            }
+        }
+    </script>
+
     <style>
         :root {
-            --background-start-rgb: 10, 10, 10;
-            --background-end-rgb: 23, 21, 35;
-            --glow-color-1: rgba(167, 139, 250, 0.15);
-            --glow-color-2: rgba(244, 114, 182, 0.15);
-            --border-color: rgba(255, 255, 255, 0.1);
+            --background-start-rgb: 0, 0, 0;
+            --background-end-rgb: 10, 10, 10;
+            --glow-color-1: rgba(255, 255, 255, 0.08);
+            --glow-color-2: rgba(100, 100, 100, 0.05);
+            --border-color: rgba(255, 255, 255, 0.15);
+            --text-glow: 0 0 10px rgba(255, 255, 255, 0.5);
             /* --- Trustpilot Widget Styles --- */
             --tp-green: #00b67a;
-            --tp-grey: #dcdce6;
-            --tp-dark: #333333;
+            --tp-grey: #333333;
+            --tp-dark: #ffffff;
         }
 
         html, body {
@@ -39,13 +55,14 @@
 
         body {
             font-family: 'Montserrat', sans-serif;
-            background-color: rgb(var(--background-start-rgb));
-            background-image: linear-gradient(180deg, rgb(var(--background-start-rgb)) 0%, rgb(var(--background-end-rgb)) 100%);
+            background-color: #000;
+            background-image: radial-gradient(circle at center, #111 0%, #000 100%);
             color: #E2E8F0;
         }
         
         h1, h2, h3, h4, h5, h6 {
             font-family: 'Prompt', sans-serif;
+            letter-spacing: -0.02em;
         }
 
         ::-webkit-scrollbar {
@@ -53,24 +70,29 @@
         }
 
         ::-webkit-scrollbar-track {
-            background: rgba(15, 23, 42, 0.8);
+            background: #000;
         }
 
         ::-webkit-scrollbar-thumb {
-            background: linear-gradient(180deg, #8B5CF6, #EC4899);
-            border-radius: 10px;
+            background: #333;
+            border-radius: 4px;
             border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
         }
 
         * {
             scrollbar-width: thin;
-            scrollbar-color: #8B5CF6 rgba(15, 23, 42, 0.8);
+            scrollbar-color: #333 #000;
         }
 
         .gradient-text {
-            background: linear-gradient(90deg, #A78BFA, #F472B6);
+            background: linear-gradient(180deg, #FFFFFF 0%, #888888 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(255, 255, 255, 0.1);
         }
 
         .aurora-background {
@@ -81,66 +103,57 @@
             bottom: 0;
             overflow: hidden;
             z-index: -1;
+            background: radial-gradient(circle at 50% 50%, rgba(20, 20, 20, 0.5) 0%, rgba(0, 0, 0, 1) 100%);
         }
 
         .aurora-shape {
             position: absolute;
             border-radius: 50%;
-            filter: blur(100px);
-            opacity: 0.3;
+            filter: blur(120px);
+            opacity: 0.15;
         }
 
         .shape1 {
-            width: 600px;
-            height: 600px;
-            background: var(--glow-color-1);
-            top: -20%;
-            left: -10%;
-            animation: move-aurora 20s infinite alternate;
+            width: 800px;
+            height: 800px;
+            background: white;
+            top: -30%;
+            left: 20%;
+            animation: pulse-glow 10s infinite alternate;
         }
 
         .shape2 {
-            width: 500px;
-            height: 500px;
-            background: var(--glow-color-2);
-            top: 20%;
-            right: -15%;
-            animation: move-aurora 25s infinite alternate-reverse;
+            display: none; /* Simplified for cleaner black/white look */
         }
         
         .shape3 {
-            width: 400px;
-            height: 400px;
-            background: rgba(56, 189, 248, 0.15);
-            bottom: -10%;
-            left: 20%;
-            animation: move-aurora 18s infinite alternate;
+            display: none;
         }
 
-        @keyframes move-aurora {
-            0% { transform: translate(0, 0) rotate(0deg); }
-            100% { transform: translate(100px, 150px) rotate(30deg); }
+        @keyframes pulse-glow {
+            0% { opacity: 0.05; transform: scale(1); }
+            100% { opacity: 0.15; transform: scale(1.1); }
         }
 
         .glass-card {
-            background: rgba(255, 255, 255, 0.02);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            border: 1px solid var(--border-color);
-            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            background: rgba(10, 10, 10, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
             position: relative;
         }
 
         .glass-card:hover {
-            background: rgba(255, 255, 255, 0.05);
-            border-color: rgba(167, 139, 250, 0.5);
-            transform: translateY(-8px) scale(1.02);
-            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            background: rgba(20, 20, 20, 0.8);
+            border-color: rgba(255, 255, 255, 0.4);
+            transform: translateY(-5px);
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.05);
         }
 
         .btn-base {
             font-weight: 600;
-            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transition: all 0.2s ease;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -150,16 +163,20 @@
             border: none;
             cursor: pointer;
             gap: 0.5rem;
+            letter-spacing: 0.02em;
         }
 
         .btn-primary {
-            background: linear-gradient(90deg, #8B5CF6, #EC4899);
-            color: white;
+            background: #FFFFFF;
+            color: #000000;
+            border: 1px solid #FFFFFF;
         }
         
         .btn-primary:hover {
-            box-shadow: 0 0 30px rgba(139, 92, 246, 0.7);
-            transform: scale(1.05);
+            background: #CCCCCC;
+            border-color: #CCCCCC;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
         }
 
         .btn-primary:active {
@@ -167,15 +184,15 @@
         }
 
         .btn-secondary {
-            background-color: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--border-color);
+            background-color: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.2);
             color: white;
         }
 
         .btn-secondary:hover {
             background-color: rgba(255, 255, 255, 0.1);
-            border-color: #A78BFA;
-            transform: translateY(-2px);
+            border-color: #FFFFFF;
+            color: #FFFFFF;
         }
 
         .btn-secondary:active {
@@ -184,7 +201,7 @@
 
         .fade-in-up {
             opacity: 0;
-            transform: translateY(30px);
+            transform: translateY(20px);
             transition: opacity 0.6s ease-out, transform 0.6s ease-out;
         }
 
@@ -195,14 +212,23 @@
         
         .logo-scroller {
             overflow: hidden;
-            -webkit-mask-image: linear-gradient(to right, transparent, white 20%, white 80%, transparent);
-            mask-image: linear-gradient(to right, transparent, white 20%, white 80%, transparent);
+            -webkit-mask-image: linear-gradient(to right, transparent, black 20%, black 80%, transparent);
+            mask-image: linear-gradient(to right, transparent, black 20%, black 80%, transparent);
         }
         
         .logo-scroller-inner {
             display: flex;
             width: fit-content;
             animation: scroll 40s linear infinite;
+        }
+        
+        .logo-scroller-inner i {
+            filter: grayscale(100%) brightness(150%);
+            transition: filter 0.3s;
+        }
+        
+        .logo-scroller-inner i:hover {
+            filter: grayscale(0%) brightness(100%);
         }
         
         @keyframes scroll {
@@ -216,78 +242,64 @@
             width: 100%;
             height: 100%;
             background-image:
-                linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-            background-size: 40px 40px;
-            animation: pan-grid 60s linear infinite;
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
             z-index: 0;
-        }
-
-        @keyframes pan-grid {
-            0% { background-position: 0 0; }
-            100% { background-position: 1200px 1200px; }
+            /* Static clean grid looks more professional than panning */
+            mask-image: radial-gradient(circle at center, black 40%, transparent 100%);
         }
 
         .code-terminal {
-            box-shadow: 0 0 40px rgba(139, 92, 246, 0.3);
+            box-shadow: 0 0 0 1px rgba(255,255,255,0.1), 0 20px 50px -10px rgba(0, 0, 0, 0.5);
+            background: #050505;
+        }
+        
+        .terminal-header {
+            background: #111;
+            border-bottom: 1px solid #222;
         }
         
         .terminal-body {
-            color: #9CDCFE;
+            color: #D4D4D4;
         }
 
         .cursor {
-            background: #A78BFA;
+            background: #FFFFFF;
             animation: blink 1s step-end infinite;
         }
         
         .terminal-prompt {
-            color: #5EEAD4;
+            color: #FFFFFF;
+            font-weight: bold;
         }
         
         .terminal-success {
-            color: #4ADE80;
+            color: #4ADE80; /* Keep success green for semantic meaning */
         }
 
         @keyframes blink {
             50% { opacity: 0; }
         }
 
-        .pipeline-flow {
-            stroke-dasharray: 1000;
-            stroke-dashoffset: 1000;
-            animation: draw-line 5s ease-in-out infinite;
-        }
-        
-        @keyframes draw-line {
-            to { stroke-dashoffset: 0; }
-        }
-
         .map-point {
-            animation: pulse 2s infinite;
+            background-color: #FFFFFF;
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.6);
+            animation: pulse-white 2s infinite;
         }
         
-        @keyframes pulse {
-            0% {
-                transform: scale(0.95);
-                box-shadow: 0 0 0 0 rgba(167, 139, 250, 0.7);
-            }
-            70% {
-                transform: scale(1);
-                box-shadow: 0 0 0 10px rgba(167, 139, 250, 0);
-            }
-            100% {
-                transform: scale(0.95);
-                box-shadow: 0 0 0 0 rgba(167, 139, 250, 0);
-            }
+        @keyframes pulse-white {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.4); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(255, 255, 255, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
         }
 
         /* Button sizing - responsive */
-        .btn-sm { padding: 0.5rem 1rem; font-size: 0.875rem; border-radius: 0.5rem; }
-        .btn-md { padding: 0.75rem 1.5rem; font-size: 1rem; border-radius: 0.75rem; }
-        .btn-lg { padding: 1rem 2rem; font-size: 1.125rem; border-radius: 0.875rem; }
+        .btn-sm { padding: 0.5rem 1rem; font-size: 0.875rem; border-radius: 0.25rem; }
+        .btn-md { padding: 0.75rem 1.5rem; font-size: 0.95rem; border-radius: 0.25rem; }
+        .btn-lg { padding: 1rem 2.5rem; font-size: 1.1rem; border-radius: 0.25rem; }
 
-        /* CTA button container - perfect alignment */
+        /* CTA button container */
         .cta-buttons {
             display: flex;
             flex-wrap: wrap;
@@ -302,21 +314,14 @@
                 flex-direction: column;
                 gap: 0.75rem;
             }
-
             .cta-buttons .btn-base {
                 width: 100%;
-            }
-
-            .btn-lg {
-                padding: 0.875rem 1.5rem;
-                font-size: 1rem;
-                border-radius: 0.75rem;
             }
         }
 
         /* Smooth transitions */
         a {
-            transition: color 0.3s ease;
+            transition: color 0.2s ease;
         }
 
         /* Step indicators */
@@ -325,15 +330,24 @@
             align-items: center;
             justify-content: center;
             transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            background: #111;
+            border: 1px solid #333;
         }
 
         .step-circle:hover {
-            transform: scale(1.1);
+            transform: scale(1.05);
+            border-color: #fff;
+            box-shadow: 0 0 20px rgba(255,255,255,0.1);
+        }
+
+        .step-circle svg {
+            color: #fff;
         }
 
         /* Arrow styling */
         .arrow-line {
             transition: all 0.3s ease;
+            color: #333;
         }
 
         @media (max-width: 768px) {
@@ -346,50 +360,51 @@
         .bg-tp-green { background-color: var(--tp-green); }
         .bg-tp-grey { background-color: var(--tp-grey); }
         .text-tp-dark { color: var(--tp-dark); }
-        /* Removed background, shadow, padding, etc. from the widget container */
         #widget-container {
             width: 100%;
-            max-width: 20rem; /* 320px */
-            /* The flex properties are on the parent div, so this will be centered */
+            max-width: 20rem;
         }
-        /* --- END: Trustpilot Widget Styles --- */
+        
+        .section-title-line {
+            width: 1px;
+            height: 40px;
+            background: linear-gradient(to bottom, transparent, #fff, transparent);
+            margin: 0 auto 20px;
+        }
     </style>
-    <!-- This is the official widget script, but we are replacing it with our own scraper -->
-    <!-- <script type="text/javascript" src="//widget.trustpilot.com/bootstrap/v5/tp.widget.bootstrap.min.js" async></script> -->
     </head>
-<body class="antialiased min-h-screen flex flex-col">
+<body class="antialiased min-h-screen flex flex-col selection:bg-white selection:text-black">
     <div class="aurora-background">
         <div class="aurora-shape shape1"></div>
-        <div class="aurora-shape shape2"></div>
-        <div class="aurora-shape shape3"></div>
     </div>
 
     <div class="relative w-full overflow-x-hidden flex flex-col flex-grow">
-        <header id="header" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-transparent backdrop-blur-md">
+        <header id="header" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-black/50 backdrop-blur-md border-b border-transparent">
             <div class="container mx-auto px-4 sm:px-6 py-4">
                 <div class="flex items-center justify-between">
-                    <a href="#" class="flex items-center space-x-2 flex-shrink-0 hover:opacity-80 transition">
-                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto">
-                        <span class="text-xl sm:text-2xl font-bold text-white">Zeeploy</span>
+                    <a href="#" class="flex items-center space-x-2 flex-shrink-0 hover:opacity-80 transition group">
+                        <div class="relative">
+                            <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto filter grayscale group-hover:grayscale-0 transition duration-300">
+                        </div>
+                        <span class="text-xl sm:text-2xl font-bold text-white tracking-tight">Zeeploy</span>
                     </a>
 
                     <nav class="hidden lg:flex items-center space-x-8 absolute left-1/2 -translate-x-1/2">
-                        <a href="#features" class="text-slate-300 hover:text-white transition text-sm lg:text-base">Features</a>
-                        <a href="#tutorial" class="text-slate-300 hover:text-white transition text-sm lg:text-base">Tutorial</a>
-                        <a href="#pricing" class="text-slate-300 hover:text-white transition text-sm lg:text-base">Pricing</a>
-                        <a href="#testimonials" class="text-slate-300 hover:text-white transition text-sm lg:text-base">Testimonials</a>
-                        <a href="about.html" class="text-slate-300 hover:text-white transition text-sm lg:text-base">About Us</a>
+                        <a href="#features" class="text-slate-400 hover:text-white transition text-sm font-medium tracking-wide">Features</a>
+                        <a href="#tutorial" class="text-slate-400 hover:text-white transition text-sm font-medium tracking-wide">Tutorial</a>
+                        <a href="#pricing" class="text-slate-400 hover:text-white transition text-sm font-medium tracking-wide">Pricing</a>
+                        <a href="#testimonials" class="text-slate-400 hover:text-white transition text-sm font-medium tracking-wide">Testimonials</a>
+                        <a href="about.html" class="text-slate-400 hover:text-white transition text-sm font-medium tracking-wide">About Us</a>
                     </nav>
 
                     <div class="hidden lg:flex items-center space-x-3" id="header-cta-container">
-                        <div class="login-buttons flex items-center space-x-2">
-                            <a href="/auth/google" class="btn-base btn-secondary btn-sm">
-                                <i class="fab fa-google"></i>
-                                <span>Google</span>
+                        <div class="login-buttons flex items-center space-x-3">
+                            <a href="/auth/google" class="text-slate-300 hover:text-white transition text-sm font-medium">
+                                <i class="fab fa-google mr-2"></i>Login
                             </a>
                             <a href="/auth/github" class="btn-base btn-primary btn-sm">
                                 <i class="fab fa-github"></i>
-                                <span>GitHub</span>
+                                <span>Sign Up</span>
                             </a>
                         </div>
                         <a href="/dashboard" class="btn-base btn-primary btn-sm hidden" id="dashboard-btn-header">
@@ -398,28 +413,26 @@
                         </a>
                     </div>
 
-                    <button id="mobile-menu-button" aria-label="Open mobile menu" class="lg:hidden text-white p-2 hover:bg-slate-800 rounded-lg transition">
+                    <button id="mobile-menu-button" aria-label="Open mobile menu" class="lg:hidden text-white p-2 hover:bg-white/10 rounded transition">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
                     </button>
                 </div>
             </div>
-            <div id="mobile-menu" class="hidden lg:hidden bg-slate-900/80 backdrop-blur-sm">
-                <a href="#features" class="block py-3 px-6 text-slate-300 hover:bg-slate-800 transition">Features</a>
-                <a href="#tutorial" class="block py-3 px-6 text-slate-300 hover:bg-slate-800 transition">Tutorial</a>
-                <a href="#pricing" class="block py-3 px-6 text-slate-300 hover:bg-slate-800 transition">Pricing</a>
-                <a href="#testimonials" class="block py-3 px-6 text-slate-300 hover:bg-slate-800 transition">Testimonials</a>
-                <a href="about.html" class="block py-3 px-6 text-slate-300 hover:bg-slate-800 transition">About Us</a>
-                <div class="border-t border-slate-700 my-2"></div>
+            <div id="mobile-menu" class="hidden lg:hidden bg-black/95 backdrop-blur-xl border-b border-white/10">
+                <a href="#features" class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Features</a>
+                <a href="#tutorial" class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Tutorial</a>
+                <a href="#pricing" class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Pricing</a>
+                <a href="#testimonials" class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Testimonials</a>
+                <a href="about.html" class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition">About Us</a>
                 <div class="p-4 flex flex-col space-y-3" id="mobile-cta-container">
                        <div class="login-buttons flex flex-col space-y-3">
-                           <h3 class="text-center text-slate-400 text-xs font-semibold uppercase tracking-wider">Start Free Trial</h3>
                            <a href="/auth/google" class="btn-base btn-secondary btn-md w-full">
                                <i class="fab fa-google"></i>
-                               <span>Google</span>
+                               <span>Continue with Google</span>
                            </a>
                            <a href="/auth/github" class="btn-base btn-primary btn-md w-full">
                                <i class="fab fa-github"></i>
-                               <span>GitHub</span>
+                               <span>Continue with GitHub</span>
                            </a>
                        </div>
                        <a href="/dashboard" class="btn-base btn-primary btn-md w-full hidden" id="dashboard-btn-mobile">
@@ -430,109 +443,112 @@
             </div>
         </header>
 
-        <main class="pt-20 sm:pt-32 flex-grow">
-            <section class="py-16 sm:py-24 md:py-32 text-center relative min-h-screen flex items-center justify-center">
+        <main class="pt-24 sm:pt-32 flex-grow">
+            <section class="py-16 sm:py-24 md:py-32 text-center relative min-h-[90vh] flex items-center justify-center overflow-hidden">
                 <div class="animated-grid"></div>
                 <div class="container mx-auto px-4 sm:px-6 relative z-10">
-                    <div class="max-w-4xl mx-auto">
-                        <h1 class="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold text-white leading-tight mb-4 sm:mb-6 fade-in-up visible">
-                            From <span class="gradient-text">Code to Cloud</span>, Instantly.
+                    <div class="max-w-5xl mx-auto">
+                        <div class="inline-flex items-center justify-center px-3 py-1 mb-8 border border-white/20 rounded-full bg-white/5 backdrop-blur-sm fade-in-up visible">
+                            <span class="w-2 h-2 rounded-full bg-green-500 mr-2 animate-pulse"></span>
+                            <span class="text-xs text-slate-300 uppercase tracking-widest font-mono">System Operational</span>
+                        </div>
+                        
+                        <h1 class="text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-bold text-white leading-none mb-6 fade-in-up visible tracking-tighter">
+                            Deploy from <br class="hidden md:block" /> <span class="gradient-text">Code to Cloud.</span>
                         </h1>
-                        <p class="text-base sm:text-lg md:text-xl text-slate-400 max-w-2xl mx-auto mb-8 sm:mb-10 fade-in-up visible px-2" style="transition-delay: 0.2s;">
-                            Zeeploy is the next-gen PaaS for developers. Connect your GitHub, and we'll handle the build, deployment, and scaling. Focus on your code, not infrastructure.
+                        <p class="text-lg sm:text-xl md:text-2xl text-slate-400 max-w-2xl mx-auto mb-10 fade-in-up visible px-2 leading-relaxed" style="transition-delay: 0.1s;">
+                            The next-gen PaaS for modern developers. Connect GitHub, we build & deploy. <span class="text-white">Zero config. Infinite scale.</span>
                         </p>
-                        <div class="fade-in-up visible" style="transition-delay: 0.4s;">
-                            <h3 class="text-slate-400 font-semibold mb-4 uppercase tracking-wider text-xs sm:text-sm">Start Free Trial</h3>
+                        
+                        <div class="fade-in-up visible" style="transition-delay: 0.2s;">
                             <div class="cta-buttons login-buttons">
+                                <a href="/auth/github" class="btn-base btn-primary btn-lg">
+                                    <i class="fab fa-github text-xl"></i>
+                                    <span>Start Deploying</span>
+                                </a>
                                 <a href="/auth/google" class="btn-base btn-secondary btn-lg">
                                     <i class="fab fa-google"></i>
-                                    <span>Start with Google</span>
-                                </a>
-                                <a href="/auth/github" class="btn-base btn-primary btn-lg">
-                                    <i class="fab fa-github"></i>
-                                    <span>Start with GitHub</span>
+                                    <span>Google Login</span>
                                 </a>
                             </div>
                              <a href="/dashboard" class="btn-base btn-primary btn-lg hidden mt-4" id="dashboard-btn-hero">
                                  <span>Go to Dashboard</span>
                                  <i class="fas fa-arrow-right"></i>
                              </a>
+                             <p class="mt-4 text-xs text-slate-500 font-mono">No credit card required • Free tier available</p>
                         </div>
 
-                        <!-- === WIDGETS MOVED HERE === -->
-                        <div class="mt-12 flex flex-wrap justify-center items-center gap-4 sm:gap-6 fade-in-up" style="transition-delay: 0.5s;">
+                        <!-- === WIDGETS === -->
+                        <div class="mt-16 flex flex-wrap justify-center items-center gap-6 sm:gap-8 fade-in-up" style="transition-delay: 0.3s;">
                             
                             <!-- Trustpilot Widget Container -->
-                            <div id="widget-container" class="flex flex-col items-center">
-                                <!-- 1. Logo Row (REMOVED) -->
-            
-                                <!-- 2. Company Name Row (MODIFIED) -->
-                                <div class="flex items-center justify-center mb-2"> <!-- Wrapper for star + text -->
-                                    <svg class="w-9 h-9 mr-2 flex-shrink-0" viewBox="102.5 0 46.37 46.33" xmlns="http://www.w3.org/2000/svg">
+                            <div id="widget-container" class="flex flex-col items-center scale-90 sm:scale-100">
+                                <div class="flex items-center justify-center mb-2"> 
+                                    <svg class="w-7 h-7 mr-2 flex-shrink-0" viewBox="102.5 0 46.37 46.33" xmlns="http://www.w3.org/2000/svg">
                                         <path d="M142.066994 19.711433L115.763298 38.80065l3.838215-11.797827-10.047304-7.291391h12.418975l3.837418-11.798624 3.837417 11.798624h12.418975zM125.81156 31.510075l7.183595-1.509576 2.862113 8.800152-10.045708-7.290576z" fill="#00b67a"></path>
                                     </svg>
-                                    <h2 id="company-name" class="text-xl font-semibold text-white mb-0 h-7 bg-slate-700 rounded animate-pulse w-3/4">
-                                        <!-- Loading... -->
-                                    </h2>
+                                    <h2 id="company-name" class="text-lg font-medium text-white mb-0 h-6 bg-white/10 rounded animate-pulse w-32"></h2>
                                 </div>
             
-                                <!-- 3. Stars Row (Dynamic) -->
-                                <!-- This container will be filled by JavaScript -->
-                                <div id="stars-container" class="flex items-center space-x-1">
-                                    <!-- Loading state placeholder -->
-                                    <div class="w-10 h-10 bg-slate-700 rounded animate-pulse"></div>
-                                    <div class="w-10 h-10 bg-slate-700 rounded animate-pulse"></div>
-                                    <div class="w-10 h-10 bg-slate-700 rounded animate-pulse"></div>
-                                    <div class="w-10 h-10 bg-slate-700 rounded animate-pulse"></div>
-                                    <div class="w-10 h-10 bg-slate-700 rounded animate-pulse"></div>
+                                <div id="stars-container" class="flex items-center space-x-1 grayscale hover:grayscale-0 transition duration-300">
+                                    <div class="w-8 h-8 bg-white/10 rounded animate-pulse"></div>
+                                    <div class="w-8 h-8 bg-white/10 rounded animate-pulse"></div>
+                                    <div class="w-8 h-8 bg-white/10 rounded animate-pulse"></div>
+                                    <div class="w-8 h-8 bg-white/10 rounded animate-pulse"></div>
+                                    <div class="w-8 h-8 bg-white/10 rounded animate-pulse"></div>
                                 </div>
             
-                                <!-- 4. Text Row (Dynamic) -->
-                                <div class="mt-3">
-                                    <p class="text-base text-slate-300"> <!-- Changed text -->
-                                        <span id="trust-score" class="font-semibold">TrustScore ...</span>
-                                        <span>|</span>
-                                        <a id="total-reviews" href="#" class="font-normal text-violet-400 hover:text-violet-300" target="_blank" rel="noopener noreferrer">... reviews</a> <!-- Changed text -->
+                                <div class="mt-2">
+                                    <p class="text-sm text-slate-400 font-mono">
+                                        <span id="trust-score" class="font-bold text-white">TrustScore ...</span>
+                                        <span class="mx-2 text-slate-600">|</span>
+                                        <a id="total-reviews" href="#" class="font-normal text-slate-300 hover:text-white underline decoration-slate-600" target="_blank" rel="noopener noreferrer">... reviews</a>
                                     </p>
                                 </div>
                             </div>
-                            <!-- End Trustpilot Widget -->
-
-                            <a href='https://www.saashub.com/zeeploy' target='_blank'><img src="https://cdn-b.saashub.com/img/badges/approved-color.png?v=1" alt="Zeeploy on Saashub" style="max-width: 150px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); transition: all 0.3s ease; cursor: pointer;" onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 8px 25px rgba(167, 139, 250, 0.4)';" onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 4px 15px rgba(0,0,0,0.2)';"></a>
                             
-                            <div style="background-color:rgba(11, 4, 53, 0.5); border: 1px solid rgba(255, 255, 255, 0.1); text-align:center; padding: 10px 15px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); transition: all 0.3s ease; display: inline-block; backdrop-filter: blur(5px);" onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 8px 25px rgba(167, 139, 250, 0.4)';" onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 4px 15px rgba(0,0,0,0.2)';">
-                              <a href="https://safeweb.norton.com/report/show?url=zeeploy.xyz" target="_blank" rel="noopener" style="text-decoration:none; display: flex; align-items: center; justify-content: center;">
-                                <span style="font-family:'Segoe UI', Arial, sans-serif; color:#ffffff; font-size:13px; white-space: nowrap; opacity: 0.8; margin-right: 5px;">
-                                  Scanned by
-                                </span>
-                                <img src="https://iili.io/KSWl4up.md.png" alt="Norton Safe Web Logo" style="height:20px; vertical-align:middle; margin:0 5px;">
-                                <span style="font-family:'Segoe UI', Arial, sans-serif; color:#ffffff; font-size:13px; font-weight: 600; white-space: nowrap;">
-                                  Norton™ Safe Web
-                                </span>
-                              </a>
+                            <div class="h-12 w-px bg-white/10 hidden sm:block"></div>
+
+                            <div class="flex items-center gap-6">
+                                <a href='https://www.saashub.com/zeeploy' target='_blank' class="filter grayscale hover:grayscale-0 transition duration-300 opacity-70 hover:opacity-100">
+                                    <img src="https://cdn-b.saashub.com/img/badges/approved-color.png?v=1" alt="Zeeploy on Saashub" style="max-width: 130px;">
+                                </a>
+                                
+                                <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255, 255, 255, 0.1); padding: 8px 12px; border-radius: 6px; transition: all 0.3s ease; display: flex; align-items: center;" class="hover:bg-white/10">
+                                  <a href="https://safeweb.norton.com/report/show?url=zeeploy.xyz" target="_blank" rel="noopener" style="text-decoration:none; display: flex; align-items: center; justify-content: center;">
+                                    <img src="https://iili.io/KSWl4up.md.png" alt="Norton Safe Web Logo" style="height:18px; vertical-align:middle; margin-right: 8px;">
+                                    <span style="font-family:'Montserrat', sans-serif; color:#ffffff; font-size:12px; font-weight: 500;">
+                                      Norton™ Safe Web
+                                    </span>
+                                  </a>
+                                </div>
                             </div>
                         </div>
-                        <!-- === END WIDGETS === -->
 
-                        <div class="mt-12 fade-in-up visible" style="transition-delay: 0.6s;">
-                            <h2 class="text-xs text-slate-500 font-semibold mb-6 tracking-widest">SUPPORTED TECH STACK</h2>
-                            <div class="logo-scroller">
+                        <div class="mt-20 fade-in-up visible" style="transition-delay: 0.4s;">
+                            <p class="text-xs text-slate-600 font-mono mb-8 uppercase tracking-[0.2em]">Powering Next-Gen Stacks</p>
+                            <div class="logo-scroller border-y border-white/5 py-8 bg-black/20">
                                 <div class="logo-scroller-inner">
-                                    <div class="flex items-center justify-center mx-4 sm:mx-6"><i class="fab fa-node-js text-3xl sm:text-4xl text-green-500"></i></div>
-                                    <div class="flex items-center justify-center mx-4 sm:mx-6"><i class="fab fa-python text-3xl sm:text-4xl text-blue-400"></i></div>
-                                    <div class="flex items-center justify-center mx-4 sm:mx-6"><i class="fab fa-golang text-3xl sm:text-4xl text-cyan-400"></i></div>
-                                    <div class="flex items-center justify-center mx-4 sm:mx-6"><i class="fab fa-php text-3xl sm:text-4xl text-indigo-400"></i></div>
-                                    <div class="flex items-center justify-center mx-4 sm:mx-6"><i class="fas fa-file-code text-3xl sm:text-4xl text-gray-400"></i></div>
-                                    <div class="flex items-center justify-center mx-4 sm:mx-6"><i class="fab fa-html5 text-3xl sm:text-4xl text-orange-500"></i></div>
-                                    <div class="flex items-center justify-center mx-4 sm:mx-6"><i class="fab fa-js-square text-3xl sm:text-4xl text-yellow-400"></i></div>
+                                    <!-- Monochromatic Icons by default, color on hover via CSS -->
+                                    <div class="flex items-center justify-center mx-8"><i class="fab fa-node-js text-4xl text-slate-500"></i></div>
+                                    <div class="flex items-center justify-center mx-8"><i class="fab fa-python text-4xl text-slate-500"></i></div>
+                                    <div class="flex items-center justify-center mx-8"><i class="fab fa-golang text-4xl text-slate-500"></i></div>
+                                    <div class="flex items-center justify-center mx-8"><i class="fab fa-php text-4xl text-slate-500"></i></div>
+                                    <div class="flex items-center justify-center mx-8"><i class="fas fa-file-code text-4xl text-slate-500"></i></div>
+                                    <div class="flex items-center justify-center mx-8"><i class="fab fa-html5 text-4xl text-slate-500"></i></div>
+                                    <div class="flex items-center justify-center mx-8"><i class="fab fa-js-square text-4xl text-slate-500"></i></div>
+                                    <div class="flex items-center justify-center mx-8"><i class="fab fa-react text-4xl text-slate-500"></i></div>
+                                    <div class="flex items-center justify-center mx-8"><i class="fab fa-docker text-4xl text-slate-500"></i></div>
+                                    <div class="flex items-center justify-center mx-8"><i class="fab fa-rust text-4xl text-slate-500"></i></div>
                                     
-                                    <div class="flex items-center justify-center mx-4 sm:mx-6"><i class="fab fa-node-js text-3xl sm:text-4xl text-green-500"></i></div>
-                                    <div class="flex items-center justify-center mx-4 sm:mx-6"><i class="fab fa-python text-3xl sm:text-4xl text-blue-400"></i></div>
-                                    <div class="flex items-center justify-center mx-4 sm:mx-6"><i class="fab fa-golang text-3xl sm:text-4xl text-cyan-400"></i></div>
-                                    <div class="flex items-center justify-center mx-4 sm:mx-6"><i class="fab fa-php text-3xl sm:text-4xl text-indigo-400"></i></div>
-                                    <div class="flex items-center justify-center mx-4 sm:mx-6"><i class="fas fa-file-code text-3xl sm:text-4xl text-gray-400"></i></div>
-                                    <div class="flex items-center justify-center mx-4 sm:mx-6"><i class="fab fa-html5 text-3xl sm:text-4xl text-orange-500"></i></div>
-                                    <div class="flex items-center justify-center mx-4 sm:mx-6"><i class="fab fa-js-square text-3xl sm:text-4xl text-yellow-400"></i></div>
+                                    <!-- Duplicates for scroll -->
+                                    <div class="flex items-center justify-center mx-8"><i class="fab fa-node-js text-4xl text-slate-500"></i></div>
+                                    <div class="flex items-center justify-center mx-8"><i class="fab fa-python text-4xl text-slate-500"></i></div>
+                                    <div class="flex items-center justify-center mx-8"><i class="fab fa-golang text-4xl text-slate-500"></i></div>
+                                    <div class="flex items-center justify-center mx-8"><i class="fab fa-php text-4xl text-slate-500"></i></div>
+                                    <div class="flex items-center justify-center mx-8"><i class="fas fa-file-code text-4xl text-slate-500"></i></div>
+                                    <div class="flex items-center justify-center mx-8"><i class="fab fa-html5 text-4xl text-slate-500"></i></div>
+                                    <div class="flex items-center justify-center mx-8"><i class="fab fa-js-square text-4xl text-slate-500"></i></div>
                                 </div>
                             </div>
                         </div>
@@ -540,167 +556,214 @@
                 </div>
             </section>
 
-            <!-- === REMOVED OLD TRUSTPILOT SECTION === -->
-
-            <section id="features" class="py-16 sm:py-20 md:py-24">
+            <section id="features" class="py-24 border-t border-white/5 bg-[#050505]">
                 <div class="container mx-auto px-4 sm:px-6">
-                    <div class="text-center mb-12 sm:mb-16">
-                        <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">The Ultimate Developer Experience</h2>
-                        <p class="text-base sm:text-lg text-slate-400 max-w-2xl mx-auto fade-in-up px-2" style="transition-delay: 0.2s;">Everything you need to build, ship, and scale your applications with zero configuration.</p>
+                    <div class="section-title-line"></div>
+                    <div class="text-center mb-16">
+                        <h2 class="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-6 fade-in-up tracking-tight">Engineered for Performance</h2>
+                        <p class="text-slate-400 max-w-2xl mx-auto fade-in-up px-2 font-light" style="transition-delay: 0.1s;">A complete ecosystem designed to make your application faster, safer, and easier to manage.</p>
                     </div>
-                    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-                        <div class="glass-card p-6 sm:p-8 rounded-2xl fade-in-up hover:shadow-lg">
-                            <div class="bg-violet-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6 transition-transform duration-300 hover:scale-110">
-                                <i class="fab fa-github text-2xl text-violet-400"></i>
+                    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- Feature 1 -->
+                        <div class="glass-card p-8 rounded-xl fade-in-up group">
+                            <div class="w-12 h-12 rounded bg-white/5 border border-white/10 flex items-center justify-center mb-6 transition-all duration-300 group-hover:bg-white group-hover:text-black">
+                                <i class="fab fa-github text-2xl text-white group-hover:text-black transition-colors"></i>
                             </div>
-                            <h3 class="text-lg sm:text-xl font-bold text-white mb-2">Instant GitHub Deploys</h3>
-                            <p class="text-slate-400 text-sm sm:text-base">Connect your repository, and we automatically build and deploy every push. Preview deployments for every branch.</p>
+                            <h3 class="text-xl font-bold text-white mb-3">Instant Git Push</h3>
+                            <p class="text-slate-400 text-sm leading-relaxed">Connect repository. Push code. We handle the build pipeline and deployment instantly. No configuration files needed.</p>
                         </div>
-                        <div class="glass-card p-6 sm:p-8 rounded-2xl fade-in-up hover:shadow-lg" style="transition-delay: 0.1s;">
-                            <div class="bg-pink-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6 transition-transform duration-300 hover:scale-110">
-                                <i class="fas fa-rocket text-2xl text-pink-400"></i>
+                        
+                        <!-- Feature 2 -->
+                        <div class="glass-card p-8 rounded-xl fade-in-up group" style="transition-delay: 0.1s;">
+                            <div class="w-12 h-12 rounded bg-white/5 border border-white/10 flex items-center justify-center mb-6 transition-all duration-300 group-hover:bg-white group-hover:text-black">
+                                <i class="fas fa-bolt text-2xl text-white group-hover:text-black transition-colors"></i>
                             </div>
-                            <h3 class="text-lg sm:text-xl font-bold text-white mb-2">Automatic Scaling</h3>
-                            <p class="text-slate-400 text-sm sm:text-base">Our serverless infrastructure scales with your traffic, so you're always ready for production workloads without over-provisioning.</p>
+                            <h3 class="text-xl font-bold text-white mb-3">Serverless Scaling</h3>
+                            <p class="text-slate-400 text-sm leading-relaxed">Infrastructure that breathes with your traffic. Scale down to zero or up to millions of requests automatically.</p>
                         </div>
-                        <div class="glass-card p-6 sm:p-8 rounded-2xl fade-in-up hover:shadow-lg" style="transition-delay: 0.2s;">
-                            <div class="bg-sky-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6 transition-transform duration-300 hover:scale-110">
-                                <i class="fas fa-lock text-2xl text-sky-400"></i>
+                        
+                        <!-- Feature 3 -->
+                        <div class="glass-card p-8 rounded-xl fade-in-up group" style="transition-delay: 0.2s;">
+                            <div class="w-12 h-12 rounded bg-white/5 border border-white/10 flex items-center justify-center mb-6 transition-all duration-300 group-hover:bg-white group-hover:text-black">
+                                <i class="fas fa-shield-alt text-2xl text-white group-hover:text-black transition-colors"></i>
                             </div>
-                            <h3 class="text-lg sm:text-xl font-bold text-white mb-2">Custom Domains & SSL</h3>
-                            <p class="text-slate-400 text-sm sm:text-base">Easily add your custom domain. We provide free, automated SSL certificates for every deployment.</p>
+                            <h3 class="text-xl font-bold text-white mb-3">Global Edge & SSL</h3>
+                            <p class="text-slate-400 text-sm leading-relaxed">Content delivered from the edge. Automated SSL certificates for every domain. DDoS protection included.</p>
                         </div>
-                        <div class="glass-card p-6 sm:p-8 rounded-2xl fade-in-up hover:shadow-lg" style="transition-delay: 0.3s;">
-                            <div class="bg-emerald-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6 transition-transform duration-300 hover:scale-110">
-                                <i class="fas fa-code text-2xl text-emerald-400"></i>
+                        
+                        <!-- Feature 4 -->
+                        <div class="glass-card p-8 rounded-xl fade-in-up group" style="transition-delay: 0.3s;">
+                            <div class="w-12 h-12 rounded bg-white/5 border border-white/10 flex items-center justify-center mb-6 transition-all duration-300 group-hover:bg-white group-hover:text-black">
+                                <i class="fas fa-key text-2xl text-white group-hover:text-black transition-colors"></i>
                             </div>
-                            <h3 class="text-lg sm:text-xl font-bold text-white mb-2">Environment Variables</h3>
-                            <p class="text-slate-400 text-sm sm:text-base">Securely manage API keys, tokens, and other secrets. Easily add environment variables through our dashboard.</p>
+                            <h3 class="text-xl font-bold text-white mb-3">Secrets Management</h3>
+                            <p class="text-slate-400 text-sm leading-relaxed">Encrypted environment variables. Securely manage API keys and tokens without exposing them in your codebase.</p>
                         </div>
-                        <div class="glass-card p-6 sm:p-8 rounded-2xl fade-in-up hover:shadow-lg" style="transition-delay: 0.4s;">
-                            <div class="bg-amber-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6 transition-transform duration-300 hover:scale-110">
-                                <i class="fas fa-terminal text-2xl text-amber-400"></i>
+                        
+                        <!-- Feature 5 -->
+                        <div class="glass-card p-8 rounded-xl fade-in-up group" style="transition-delay: 0.4s;">
+                            <div class="w-12 h-12 rounded bg-white/5 border border-white/10 flex items-center justify-center mb-6 transition-all duration-300 group-hover:bg-white group-hover:text-black">
+                                <i class="fas fa-terminal text-2xl text-white group-hover:text-black transition-colors"></i>
                             </div>
-                            <h3 class="text-lg sm:text-xl font-bold text-white mb-2">Real-time Logs</h3>
-                            <p class="text-slate-400 text-sm sm:text-base">Stream your application's logs in real-time directly from our dashboard to debug issues and monitor performance.</p>
+                            <h3 class="text-xl font-bold text-white mb-3">Live Diagnostics</h3>
+                            <p class="text-slate-400 text-sm leading-relaxed">Real-time build logs and runtime streams. diagnose issues instantly from the dashboard command center.</p>
                         </div>
-                        <div class="glass-card p-6 sm:p-8 rounded-2xl fade-in-up hover:shadow-lg" style="transition-delay: 0.5s;">
-                            <div class="bg-rose-500/10 w-12 h-12 rounded-lg flex items-center justify-center mb-6 transition-transform duration-300 hover:scale-110">
-                               <i class="fas fa-cubes text-2xl text-rose-400"></i>
+                        
+                        <!-- Feature 6 -->
+                        <div class="glass-card p-8 rounded-xl fade-in-up group" style="transition-delay: 0.5s;">
+                            <div class="w-12 h-12 rounded bg-white/5 border border-white/10 flex items-center justify-center mb-6 transition-all duration-300 group-hover:bg-white group-hover:text-black">
+                                <i class="fas fa-layer-group text-2xl text-white group-hover:text-black transition-colors"></i>
                             </div>
-                            <h3 class="text-lg sm:text-xl font-bold text-white mb-2">Broad Language Support</h3>
-                            <p class="text-slate-400 text-sm sm:text-base">First-class support for Node.js, Python, Go, PHP, and Static sites. Run any language with a start command.</p>
+                            <h3 class="text-xl font-bold text-white mb-3">Polyglot Support</h3>
+                            <p class="text-slate-400 text-sm leading-relaxed">Native support for Node.js, Python, Go, Rust, PHP, and Static Sites. Dockerfile support for everything else.</p>
                         </div>
                     </div>
                 </div>
             </section>
             
-            <section class="py-16 sm:py-20 md:py-24">
-                <div class="container mx-auto px-4 sm:px-6">
-                    <div class="text-center mb-12 sm:mb-16">
-                        <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">How Zeeploy Works</h2>
-                        <p class="text-base sm:text-lg text-slate-400 max-w-2xl mx-auto fade-in-up px-2" style="transition-delay: 0.2s;">An automated, visual pipeline from your code to the world.</p>
+            <section class="py-24 border-t border-white/5 relative">
+                 <div class="absolute inset-0 bg-gradient-to-b from-black via-[#0a0a0a] to-black opacity-50"></div>
+                 <div class="container mx-auto px-4 sm:px-6 relative z-10">
+                    <div class="section-title-line"></div>
+                    <div class="text-center mb-20">
+                        <h2 class="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-6 fade-in-up">The Workflow</h2>
+                        <p class="text-slate-400 max-w-xl mx-auto fade-in-up px-2 font-mono text-sm" style="transition-delay: 0.1s;">COMMIT > PUSH > DEPLOY</p>
                     </div>
-                    <div class="max-w-5xl mx-auto fade-in-up">
-                        <div class="flex flex-col md:flex-row items-center justify-between gap-8 md:gap-4">
-                            <div class="flex flex-col items-center text-center flex-1">
-                                <div class="p-4 rounded-full bg-slate-800 border-2 border-slate-700 step-circle mb-4">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-12 sm:w-16 h-12 sm:h-16 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6.1a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.7 2.7 5.8 5.5 6.1-.6.5-.9 1.2-.9 2.2v3.5"></path></svg>
+                    
+                    <div class="max-w-6xl mx-auto fade-in-up">
+                        <div class="flex flex-col md:flex-row items-center justify-between gap-12 relative">
+                            <!-- Connecting Line for Desktop -->
+                            <div class="hidden md:block absolute top-1/2 left-0 w-full h-px bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-y-1/2 z-0"></div>
+
+                            <!-- Step 1 -->
+                            <div class="flex flex-col items-center text-center relative z-10 group">
+                                <div class="w-20 h-20 rounded-2xl bg-black border border-white/20 flex items-center justify-center mb-6 transition-all duration-500 group-hover:border-white group-hover:shadow-[0_0_30px_rgba(255,255,255,0.15)]">
+                                    <i class="fab fa-git-alt text-4xl text-white"></i>
                                 </div>
-                                <h3 class="text-lg sm:text-xl font-bold text-white">Push to GitHub</h3>
-                                <p class="text-slate-400 text-sm sm:text-base mt-2">Commit your code to your repository.</p>
+                                <h3 class="text-xl font-bold text-white mb-2">Push Code</h3>
+                                <p class="text-slate-500 text-sm max-w-[200px]">Git commit to your repo triggers the pipeline.</p>
                             </div>
 
-                            <div class="hidden md:block text-2xl text-slate-600 arrow-line">→</div>
-
-                            <div class="flex flex-col items-center text-center flex-1">
-                                <div class="p-4 rounded-full bg-slate-800 border-2 border-slate-700 step-circle mb-4">
-                                   <svg xmlns="http://www.w3.org/2000/svg" class="w-12 sm:w-16 h-12 sm:h-16 text-pink-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                            <!-- Step 2 -->
+                            <div class="flex flex-col items-center text-center relative z-10 group">
+                                <div class="w-20 h-20 rounded-2xl bg-black border border-white/20 flex items-center justify-center mb-6 transition-all duration-500 group-hover:border-white group-hover:shadow-[0_0_30px_rgba(255,255,255,0.15)]">
+                                   <i class="fas fa-cog fa-spin text-4xl text-white" style="animation-duration: 10s;"></i>
                                 </div>
-                                <h3 class="text-lg sm:text-xl font-bold text-white">Build & Deploy</h3>
-                                <p class="text-slate-400 text-sm sm:text-base mt-2">Zeeploy automatically deploys it.</p>
+                                <h3 class="text-xl font-bold text-white mb-2">Build & Optimize</h3>
+                                <p class="text-slate-500 text-sm max-w-[200px]">Containers built and assets optimized automatically.</p>
                             </div>
                             
-                            <div class="hidden md:block text-2xl text-slate-600 arrow-line">→</div>
-                            
-                            <div class="flex flex-col items-center text-center flex-1">
-                                <div class="p-4 rounded-full bg-slate-800 border-2 border-slate-700 step-circle mb-4">
-                                   <svg xmlns="http://www.w3.org/2000/svg" class="w-12 sm:w-16 h-12 sm:h-16 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
+                            <!-- Step 3 -->
+                            <div class="flex flex-col items-center text-center relative z-10 group">
+                                <div class="w-20 h-20 rounded-2xl bg-black border border-white/20 flex items-center justify-center mb-6 transition-all duration-500 group-hover:border-white group-hover:shadow-[0_0_30px_rgba(255,255,255,0.15)]">
+                                   <i class="fas fa-globe text-4xl text-white"></i>
                                 </div>
-                                <h3 class="text-lg sm:text-xl font-bold text-white">App is Live</h3>
-                                <p class="text-slate-400 text-sm sm:text-base mt-2">Live on our global network.</p>
+                                <h3 class="text-xl font-bold text-white mb-2">Global Deploy</h3>
+                                <p class="text-slate-500 text-sm max-w-[200px]">Live URL generated and propagated instantly.</p>
                             </div>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <section id="tutorial" class="py-16 sm:py-20 md:py-24">
+            <section id="tutorial" class="py-24 border-t border-white/5 bg-[#050505]">
                 <div class="container mx-auto px-4 sm:px-6">
-                    <div class="text-center mb-12 sm:mb-16">
-                        <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">Deployment Tutorial</h2>
-                        <p class="text-base sm:text-lg text-slate-400 max-w-2xl mx-auto fade-in-up px-2" style="transition-delay: 0.2s;">Watch this short video to see how simple it is to get your application live with Zeeploy.</p>
-                    </div>
-                    <div class="max-w-4xl mx-auto fade-in-up" style="transition-delay: 0.4s;">
-                        <div class="relative rounded-2xl overflow-hidden glass-card shadow-lg" style="padding-top: 56.25%;">
-                            <iframe class="absolute top-0 left-0 w-full h-full" width="560" height="315" src="https://www.youtube.com/embed/RY3ltXkURJo?vq=hd1080" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe>
+                    <div class="grid lg:grid-cols-2 gap-16 items-center">
+                        <div class="text-left">
+                            <h2 class="text-3xl sm:text-4xl font-bold text-white mb-6 fade-in-up">See it in Action</h2>
+                            <p class="text-slate-400 mb-8 fade-in-up text-lg font-light leading-relaxed" style="transition-delay: 0.1s;">
+                                Witness how you can go from a local project to a live URL in under 60 seconds. No complex YAML configurations, no server management. Just code.
+                            </p>
+                            <ul class="space-y-4 fade-in-up mb-8" style="transition-delay: 0.2s;">
+                                <li class="flex items-center text-slate-300"><i class="fas fa-check text-white mr-4 text-xs p-1 border border-white/30 rounded-full"></i> Import from GitHub</li>
+                                <li class="flex items-center text-slate-300"><i class="fas fa-check text-white mr-4 text-xs p-1 border border-white/30 rounded-full"></i> Automatic Framework Detection</li>
+                                <li class="flex items-center text-slate-300"><i class="fas fa-check text-white mr-4 text-xs p-1 border border-white/30 rounded-full"></i> Instant Preview URL</li>
+                            </ul>
+                            <a href="/auth/github" class="btn-base btn-primary btn-md fade-in-up" style="transition-delay: 0.3s;">Try it Yourself</a>
                         </div>
-                    </div>
-                </div>
-            </section>
-
-            <section class="py-16 sm:py-20 md:py-24">
-                <div class="container mx-auto px-4 sm:px-6">
-                    <div class="code-terminal fade-in-up glass-card rounded-2xl overflow-hidden max-w-4xl mx-auto">
-                        <div class="terminal-header flex items-center p-3 bg-slate-900/50 border-b border-slate-700">
-                            <div class="flex space-x-2">
-                                <div class="w-3 h-3 rounded-full bg-red-500"></div>
-                                <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
-                                <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                        
+                        <div class="fade-in-up" style="transition-delay: 0.2s;">
+                            <div class="relative rounded-xl overflow-hidden glass-card shadow-2xl border border-white/10 group">
+                                <div class="aspect-w-16 aspect-h-9 relative" style="padding-top: 56.25%;">
+                                    <iframe class="absolute top-0 left-0 w-full h-full grayscale group-hover:grayscale-0 transition duration-700" src="https://www.youtube.com/embed/RY3ltXkURJo?vq=hd1080&modestbranding=1&controls=1&rel=0" title="Zeeploy Tutorial" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+                                </div>
                             </div>
-                            <p class="text-center text-sm text-slate-400 flex-grow font-mono">bash -- Zeeploy</p>
-                        </div>
-                        <div class="terminal-body p-6 font-mono text-sm h-72 overflow-y-auto">
-                            <span id="terminal-output"></span><span class="cursor">&nbsp;</span>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <section id="testimonials" class="py-16 sm:py-20 md:py-24">
+            <section class="py-20 bg-black">
                 <div class="container mx-auto px-4 sm:px-6">
-                    <div class="text-center mb-12 sm:mb-16">
-                        <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">Loved by Developers Worldwide</h2>
-                        <p class="text-base sm:text-lg text-slate-400 max-w-2xl mx-auto fade-in-up px-2" style="transition-delay: 0.2s;">Don't just take our word for it. Here's what our users are saying.</p>
+                    <div class="code-terminal fade-in-up rounded-lg overflow-hidden max-w-4xl mx-auto border border-white/10 shadow-2xl">
+                        <div class="terminal-header flex items-center px-4 py-3 bg-[#111] border-b border-white/5">
+                            <div class="flex space-x-2 mr-4">
+                                <div class="w-3 h-3 rounded-full bg-[#333]"></div>
+                                <div class="w-3 h-3 rounded-full bg-[#333]"></div>
+                                <div class="w-3 h-3 rounded-full bg-[#333]"></div>
+                            </div>
+                            <p class="text-center text-xs text-slate-500 font-mono flex-grow">user@devbox:~/projects</p>
+                        </div>
+                        <div class="terminal-body p-6 font-mono text-sm h-80 overflow-y-auto bg-black bg-opacity-95 text-slate-300 leading-relaxed">
+                            <span id="terminal-output"></span><span class="cursor w-2 h-5 inline-block align-middle ml-1"></span>
+                        </div>
                     </div>
-                    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-                        <div class="glass-card p-6 sm:p-8 rounded-2xl fade-in-up hover:shadow-lg">
-                            <p class="text-slate-300 mb-6 text-sm sm:text-base">"Zeeploy has completely changed my workflow. I can push to GitHub and see my changes live in seconds. It's magical."</p>
-                            <div class="flex items-center">
-                                <img loading="lazy" decoding="async" class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=1" alt="Avatar of Sarah D.">
+                </div>
+            </section>
+
+            <section id="testimonials" class="py-24 border-t border-white/5 bg-[#050505]">
+                <div class="container mx-auto px-4 sm:px-6">
+                    <div class="section-title-line"></div>
+                    <div class="text-center mb-16">
+                        <h2 class="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-6 fade-in-up">Community Verified</h2>
+                        <p class="text-slate-400 text-lg font-light fade-in-up" style="transition-delay: 0.1s;">Developers shipping to production daily.</p>
+                    </div>
+                    <div class="grid md:grid-cols-3 gap-6">
+                        <!-- Review 1 -->
+                        <div class="glass-card p-8 rounded-xl fade-in-up">
+                            <div class="flex items-center mb-6">
+                                <div class="text-white text-xs space-x-0.5">
+                                    <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i>
+                                </div>
+                            </div>
+                            <p class="text-slate-300 mb-6 text-sm leading-relaxed">"Zeeploy stripped away all the DevOps noise. I just push my code and it works. The UI is incredibly clean and distraction-free."</p>
+                            <div class="flex items-center border-t border-white/5 pt-4">
+                                <img loading="lazy" class="w-10 h-10 rounded-full mr-3 grayscale" src="https://i.pravatar.cc/100?u=1" alt="Sarah D.">
                                 <div>
-                                    <p class="font-bold text-white text-sm sm:text-base">Sarah D.</p>
-                                    <p class="text-xs sm:text-sm text-slate-400">Frontend Developer</p>
+                                    <p class="font-bold text-white text-sm">Sarah Jenkins</p>
+                                    <p class="text-xs text-slate-500 font-mono">Frontend Lead</p>
                                 </div>
                             </div>
                         </div>
-                        <div class="glass-card p-6 sm:p-8 rounded-2xl fade-in-up hover:shadow-lg" style="transition-delay: 0.2s;">
-                            <p class="text-slate-300 mb-6 text-sm sm:text-base">"The simplicity is unmatched. I've tried other platforms, but Zeeploy's zero-config approach is a game-changer for my side projects."</p>
-                           <div class="flex items-center">
-                               <img loading="lazy" decoding="async" class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=2" alt="Avatar of Mike R.">
+                        <!-- Review 2 -->
+                        <div class="glass-card p-8 rounded-xl fade-in-up" style="transition-delay: 0.1s;">
+                            <div class="flex items-center mb-6">
+                                <div class="text-white text-xs space-x-0.5">
+                                    <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i>
+                                </div>
+                            </div>
+                            <p class="text-slate-300 mb-6 text-sm leading-relaxed">"The pricing model makes sense for indie hackers. I started free and scaled up only when my user base grew. Solid performance."</p>
+                           <div class="flex items-center border-t border-white/5 pt-4">
+                               <img loading="lazy" class="w-10 h-10 rounded-full mr-3 grayscale" src="https://i.pravatar.cc/100?u=2" alt="Mike R.">
                                <div>
-                                   <p class="font-bold text-white text-sm sm:text-base">Mike R.</p>
-                                   <p class="text-xs sm:text-sm text-slate-400">Indie Hacker</p>
-                               </div>
+                                   <p class="font-bold text-white text-sm">Mike Ross</p>
+                                   <p class="text-xs text-slate-500 font-mono">Full Stack Dev</p>
+                                </div>
                            </div>
                         </div>
-                        <div class="glass-card p-6 sm:p-8 rounded-2xl fade-in-up hover:shadow-lg" style="transition-delay: 0.4s;">
-                             <p class="text-slate-300 mb-6 text-sm sm:text-base">"Finally, a PaaS that doesn't require a DevOps degree to use. The UI is intuitive, and the performance is fantastic."</p>
-                            <div class="flex items-center">
-                                <img loading="lazy" decoding="async" class="w-12 h-12 rounded-full mr-4" src="https://i.pravatar.cc/48?u=3" alt="Avatar of Chen W.">
+                        <!-- Review 3 -->
+                        <div class="glass-card p-8 rounded-xl fade-in-up" style="transition-delay: 0.2s;">
+                             <div class="flex items-center mb-6">
+                                <div class="text-white text-xs space-x-0.5">
+                                    <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i>
+                                </div>
+                            </div>
+                             <p class="text-slate-300 mb-6 text-sm leading-relaxed">"Latency is non-existent. The global edge network really delivers. Moving from Heroku was the best decision we made."</p>
+                            <div class="flex items-center border-t border-white/5 pt-4">
+                                <img loading="lazy" class="w-10 h-10 rounded-full mr-3 grayscale" src="https://i.pravatar.cc/100?u=3" alt="Chen W.">
                                 <div>
-                                    <p class="font-bold text-white text-sm sm:text-base">Chen W.</p>
-                                    <p class="text-xs sm:text-sm text-slate-400">Backend Engineer</p>
+                                    <p class="font-bold text-white text-sm">Chen Wei</p>
+                                    <p class="text-xs text-slate-500 font-mono">CTO, StartUp Inc</p>
                                 </div>
                             </div>
                         </div>
@@ -708,101 +771,107 @@
                 </div>
             </section>
 
-            <section id="pricing" class="py-16 sm:py-20 md:py-24">
+            <section id="pricing" class="py-24 border-t border-white/5 relative bg-black">
                 <div class="container mx-auto px-4 sm:px-6">
-                    <div class="text-center mb-12 sm:mb-16">
-                        <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">Simple, Transparent Pricing</h2>
-                        <p class="text-base sm:text-lg text-slate-400 max-w-2xl mx-auto fade-in-up px-2" style="transition-delay: 0.2s;">Start for free, and scale as you grow. No hidden fees.</p>
+                    <div class="section-title-line"></div>
+                    <div class="text-center mb-16">
+                        <h2 class="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-6 fade-in-up">Transparent Pricing</h2>
+                        <p class="text-slate-400 text-lg font-light fade-in-up" style="transition-delay: 0.1s;">Pay for what you use. Scale without penalty.</p>
                     </div>
-                    <div class="max-w-7xl mx-auto grid md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-                        <div class="glass-card p-6 sm:p-8 rounded-2xl flex flex-col fade-in-up hover:shadow-lg">
-                            <h3 class="text-xl sm:text-2xl font-bold text-white">Free</h3>
-                            <p class="text-slate-400 mb-6 text-sm sm:text-base">For personal projects & testing.</p>
-                            <div class="my-4">
-                                <span class="text-4xl sm:text-5xl font-extrabold text-white">$0</span>
-                                <span class="text-slate-400 text-sm sm:text-base">/ forever</span>
+                    
+                    <div class="max-w-7xl mx-auto grid md:grid-cols-3 gap-8">
+                        <!-- Free Tier -->
+                        <div class="glass-card p-8 rounded-xl flex flex-col fade-in-up hover:border-white/30 transition-all">
+                            <h3 class="text-xl font-bold text-white font-mono">Starter</h3>
+                            <p class="text-slate-500 text-xs mb-6 uppercase tracking-wider">For Hobbyists</p>
+                            <div class="my-6 pb-6 border-b border-white/5">
+                                <span class="text-5xl font-bold text-white">$0</span>
+                                <span class="text-slate-500 text-sm">/mo</span>
                             </div>
-                            <ul class="space-y-3 text-slate-300 mb-8 flex-grow text-sm sm:text-base">
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>1</strong>&nbsp;Project</li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>256MB</strong>&nbsp;RAM / <strong>0.1</strong>&nbsp;vCPU</li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>500MB</strong>&nbsp;Storage</li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i>Community Support</li>
+                            <ul class="space-y-4 text-slate-300 mb-8 flex-grow text-sm font-light">
+                                <li class="flex items-start"><i class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>1 Project</span></li>
+                                <li class="flex items-start"><i class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>256MB RAM / 0.1 vCPU</span></li>
+                                <li class="flex items-start"><i class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>500MB Storage</span></li>
+                                <li class="flex items-start"><i class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>Community Support</span></li>
                             </ul>
-                            <a href="/auth/github" class="btn-base btn-secondary btn-md w-full">Start for Free</a>
+                            <a href="/auth/github" class="btn-base btn-secondary btn-md w-full">Start Free</a>
                         </div>
-                        <div class="relative glass-card p-6 sm:p-8 rounded-2xl flex flex-col border border-violet-500 fade-in-up hover:shadow-lg" style="transition-delay: 0.2s;">
-                            <div class="absolute top-0 right-6 sm:right-8 -translate-y-1/2 bg-violet-500 text-white text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap">MOST POPULAR</div>
-                            <h3 class="text-xl sm:text-2xl font-bold text-white">Hobby</h3>
-                            <p class="text-slate-400 mb-6 text-sm sm:text-base">For indie devs & small projects.</p>
-                            <div class="my-4">
-                                <span class="text-4xl sm:text-5xl font-extrabold text-white">$3</span>
-                                <span class="text-slate-400 text-sm sm:text-base">/ month</span>
+                        
+                        <!-- Hobby Tier (Featured) -->
+                        <div class="glass-card p-8 rounded-xl flex flex-col fade-in-up relative bg-white/[0.03] border-white/30 transform sm:-translate-y-4 shadow-[0_0_50px_rgba(255,255,255,0.05)]" style="transition-delay: 0.2s;">
+                            <div class="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white text-black text-[10px] font-bold px-4 py-1 rounded-full uppercase tracking-widest border border-black">Recommended</div>
+                            <h3 class="text-xl font-bold text-white font-mono">Pro</h3>
+                            <p class="text-slate-500 text-xs mb-6 uppercase tracking-wider">For Creators</p>
+                            <div class="my-6 pb-6 border-b border-white/5">
+                                <span class="text-5xl font-bold text-white">$3</span>
+                                <span class="text-slate-500 text-sm">/mo</span>
                             </div>
-                            <ul class="space-y-3 text-slate-300 mb-8 flex-grow text-sm sm:text-base">
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i>Up to&nbsp;<strong>4</strong> Projects</li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>2GB</strong>&nbsp;RAM / <strong>1</strong>&nbsp;vCPU</li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>5GB</strong>&nbsp;Storage</li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i>Limited Usage</li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i>99.99% Uptime</li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i>Email Support</li>
+                            <ul class="space-y-4 text-slate-300 mb-8 flex-grow text-sm font-light">
+                                <li class="flex items-start"><i class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>4 Projects</span></li>
+                                <li class="flex items-start"><i class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>2GB RAM / 1 vCPU</span></li>
+                                <li class="flex items-start"><i class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>5GB Storage</span></li>
+                                <li class="flex items-start"><i class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>99.99% Uptime SLA</span></li>
+                                <li class="flex items-start"><i class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>Standard Email Support</span></li>
                             </ul>
-                            <a href="/auth/github" class="btn-base btn-primary btn-md w-full">Choose Hobby</a>
+                            <a href="/auth/github" class="btn-base btn-primary btn-md w-full">Get Pro</a>
                         </div>
-                         <div class="glass-card p-6 sm:p-8 rounded-2xl flex flex-col fade-in-up hover:shadow-lg" style="transition-delay: 0.4s;">
-                            <h3 class="text-xl sm:text-2xl font-bold text-white">Production</h3>
-                            <p class="text-slate-400 mb-6 text-sm sm:text-base">For businesses & high-traffic apps.</p>
-                            <div class="my-4">
-                                <span class="text-4xl sm:text-5xl font-extrabold text-white">$10</span>
-                                <span class="text-slate-400 text-sm sm:text-base">/ month</span>
+                        
+                        <!-- Production Tier -->
+                         <div class="glass-card p-8 rounded-xl flex flex-col fade-in-up hover:border-white/30 transition-all" style="transition-delay: 0.4s;">
+                            <h3 class="text-xl font-bold text-white font-mono">Business</h3>
+                            <p class="text-slate-500 text-xs mb-6 uppercase tracking-wider">For Teams</p>
+                            <div class="my-6 pb-6 border-b border-white/5">
+                                <span class="text-5xl font-bold text-white">$10</span>
+                                <span class="text-slate-500 text-sm">/mo</span>
                             </div>
-                            <ul class="space-y-3 text-slate-300 mb-8 flex-grow text-sm sm:text-base">
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i>Up to&nbsp;<strong>10</strong> Projects</li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>5GB</strong>&nbsp;RAM / <strong>2</strong>&nbsp;vCPU <span class="text-pink-400 font-semibold ml-1 text-xs">(2.5x Performance)</span></li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>15GB</strong>&nbsp;Storage <span class="text-pink-400 font-semibold ml-1 text-xs">(3x More)</span></li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i>Unlimited Usage</li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i>99.99% Uptime</li>
-                                <li class="flex items-center"><i class="fas fa-check-circle text-emerald-400 mr-3 flex-shrink-0"></i><strong>Priority</strong> Support</li>
+                            <ul class="space-y-4 text-slate-300 mb-8 flex-grow text-sm font-light">
+                                <li class="flex items-start"><i class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>10 Projects</span></li>
+                                <li class="flex items-start"><i class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>5GB RAM / 2 vCPU</span></li>
+                                <li class="flex items-start"><i class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>15GB SSD Storage</span></li>
+                                <li class="flex items-start"><i class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>Unlimited Bandwidth</span></li>
+                                <li class="flex items-start"><i class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>Priority Support</span></li>
                             </ul>
-                            <a href="/auth/github" class="btn-base btn-secondary btn-md w-full">Choose Production</a>
+                            <a href="/auth/github" class="btn-base btn-secondary btn-md w-full">Contact Sales</a>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <section class="py-16 sm:py-20 md:py-24">
+            <section class="py-32 border-t border-white/5 overflow-hidden">
                 <div class="container mx-auto px-4 sm:px-6">
-                    <div class="text-center mb-12 sm:mb-16">
-                        <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-4 fade-in-up">Blazing Fast Global Network</h2>
-                        <p class="text-base sm:text-lg text-slate-400 max-w-2xl mx-auto fade-in-up px-2" style="transition-delay: 0.2s;">Deploy your applications close to your users for the lowest latency.</p>
+                    <div class="text-center mb-16">
+                        <h2 class="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-6 fade-in-up">Global Edge Network</h2>
+                        <p class="text-slate-400 text-lg font-light fade-in-up px-2" style="transition-delay: 0.1s;">Low latency, high availability. Everywhere.</p>
                     </div>
-                    <div class="relative max-w-5xl mx-auto fade-in-up" style="transition-delay: 0.4s;">
-                         <img loading="lazy" decoding="async" src="https://upload.wikimedia.org/wikipedia/commons/e/ec/World_map_blank_without_borders.svg" class="w-full h-auto opacity-20" alt="World Map">
+                    <div class="relative max-w-6xl mx-auto fade-in-up px-4" style="transition-delay: 0.2s;">
+                         <!-- Inverted World Map for Dark Theme compatibility -->
+                         <img loading="lazy" src="https://upload.wikimedia.org/wikipedia/commons/e/ec/World_map_blank_without_borders.svg" class="w-full h-auto opacity-10 invert filter" alt="World Map">
                          <div class="absolute top-0 left-0 w-full h-full">
-                             <div class="absolute w-3 h-3 bg-violet-500 rounded-full map-point" style="top: 25%; left: 20%;"></div>
-                             <div class="absolute w-3 h-3 bg-violet-500 rounded-full map-point" style="top: 20%; left: 48%; animation-delay: 0.2s;"></div>
-                             <div class="absolute w-3 h-3 bg-violet-500 rounded-full map-point" style="top: 30%; left: 72%; animation-delay: 0.4s;"></div>
-                              <div class="absolute w-3 h-3 bg-violet-500 rounded-full map-point" style="top: 65%; left: 30%; animation-delay: 0.6s;"></div>
-                             <div class="absolute w-3 h-3 bg-violet-500 rounded-full map-point" style="top: 62%; left: 83%; animation-delay: 0.8s;"></div>
+                             <!-- White Pulsing Dots -->
+                             <div class="absolute w-2 h-2 bg-white rounded-full map-point" style="top: 25%; left: 20%;"></div>
+                             <div class="absolute w-2 h-2 bg-white rounded-full map-point" style="top: 20%; left: 48%; animation-delay: 0.5s;"></div>
+                             <div class="absolute w-2 h-2 bg-white rounded-full map-point" style="top: 30%; left: 72%; animation-delay: 1s;"></div>
+                              <div class="absolute w-2 h-2 bg-white rounded-full map-point" style="top: 65%; left: 30%; animation-delay: 1.5s;"></div>
+                             <div class="absolute w-2 h-2 bg-white rounded-full map-point" style="top: 62%; left: 83%; animation-delay: 2s;"></div>
+                             <div class="absolute w-2 h-2 bg-white rounded-full map-point" style="top: 40%; left: 55%; animation-delay: 0.2s;"></div>
+                             <div class="absolute w-2 h-2 bg-white rounded-full map-point" style="top: 35%; left: 10%; animation-delay: 0.8s;"></div>
                          </div>
                     </div>
                 </div>
             </section>
 
-            <section class="py-16 sm:py-20 md:py-24">
+            <section class="py-24 border-t border-white/5 bg-[#0a0a0a]">
                 <div class="container mx-auto px-4 sm:px-6">
-                    <div class="relative rounded-2xl p-8 sm:p-12 text-center overflow-hidden fade-in-up glass-card">
-                        <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-4">Ready to Deploy?</h2>
-                        <p class="text-base sm:text-lg text-slate-400 max-w-2xl mx-auto mb-8 px-2">Join thousands of developers who trust Zeeploy to host their applications. Create an account and deploy your first project in minutes.</p>
-                        <div id="final-cta-container" class="flex flex-col items-center justify-center gap-4">
-                            <h3 class="text-slate-400 font-semibold mb-2 uppercase tracking-wider text-xs sm:text-sm">Start Free Trial</h3>
+                    <div class="relative rounded-2xl p-10 sm:p-20 text-center overflow-hidden fade-in-up border border-white/10 glass-card">
+                        <div class="absolute inset-0 bg-gradient-to-tr from-white/5 to-transparent opacity-20"></div>
+                        <h2 class="text-3xl sm:text-5xl font-bold text-white mb-6 relative z-10 tracking-tight">Ready to ship?</h2>
+                        <p class="text-slate-400 text-lg max-w-2xl mx-auto mb-10 px-2 relative z-10 font-light">Join the new standard of cloud deployment. Create an account and deploy your first project in minutes.</p>
+                        
+                        <div id="final-cta-container" class="flex flex-col items-center justify-center gap-4 relative z-10">
                             <div class="cta-buttons login-buttons">
-                                <a href="/auth/google" class="btn-base btn-secondary btn-lg">
-                                    <i class="fab fa-google"></i>
-                                    <span>Start with Google</span>
-                                </a>
                                 <a href="/auth/github" class="btn-base btn-primary btn-lg">
-                                    <i class="fab fa-github"></i>
-                                    <span>Start with GitHub</span>
+                                    <i class="fab fa-github text-xl"></i>
+                                    <span>Deploy Now</span>
                                 </a>
                             </div>
                             <a href="/dashboard" class="btn-base btn-primary btn-lg hidden mt-4" id="dashboard-btn-final">
@@ -813,42 +882,49 @@
                     </div>
                 </div>
             </section>
-
         </main>
 
-        <footer class="bg-transparent border-t border-slate-800 mt-12">
-            <div class="container mx-auto px-4 sm:px-6 py-8 sm:py-12">
-                <div class="grid sm:grid-cols-2 md:grid-cols-4 gap-8">
-                    <div class="col-span-full sm:col-span-1 mb-6 sm:mb-0">
-                         <a href="#" class="flex items-center space-x-2 mb-4 hover:opacity-80 transition">
-                             <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto">
-                             <span class="text-xl sm:text-2xl font-bold text-white">Zeeploy</span>
+        <footer class="bg-black border-t border-white/10 pt-16 pb-8">
+            <div class="container mx-auto px-4 sm:px-6">
+                <div class="grid sm:grid-cols-2 md:grid-cols-4 gap-12 mb-16">
+                    <div class="col-span-full sm:col-span-1">
+                         <a href="#" class="flex items-center space-x-2 mb-6 hover:opacity-80 transition group">
+                             <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-6 w-auto filter grayscale group-hover:grayscale-0">
+                             <span class="text-xl font-bold text-white tracking-tighter">Zeeploy</span>
                          </a>
-                         <p class="text-slate-400 text-sm sm:text-base">The easiest way to go from code to cloud.</p>
+                         <p class="text-slate-500 text-sm leading-relaxed">The easiest way to go from code to cloud. Built for developers, by developers.</p>
                     </div>
                     <div>
-                        <h3 class="font-semibold text-white mb-4 text-sm sm:text-base">Product</h3>
-                        <ul class="space-y-3">
-                            <li><a href="#features" class="text-slate-400 hover:text-white transition text-sm sm:text-base">Features</a></li>
-                            <li><a href="#pricing" class="text-slate-400 hover:text-white transition text-sm sm:text-base">Pricing</a></li>
+                        <h3 class="font-bold text-white mb-6 text-sm uppercase tracking-wider">Product</h3>
+                        <ul class="space-y-4">
+                            <li><a href="#features" class="text-slate-500 hover:text-white transition text-sm">Features</a></li>
+                            <li><a href="#pricing" class="text-slate-500 hover:text-white transition text-sm">Pricing</a></li>
+                            <li><a href="#" class="text-slate-500 hover:text-white transition text-sm">Changelog</a></li>
                         </ul>
                     </div>
                     <div>
-                        <h3 class="font-semibold text-white mb-4 text-sm sm:text-base">Resources</h3>
-                        <ul class="space-y-3">
-                            <li><a href="/dashboard" class="text-slate-400 hover:text-white transition text-sm sm:text-base">Support</a></li>
+                        <h3 class="font-bold text-white mb-6 text-sm uppercase tracking-wider">Support</h3>
+                        <ul class="space-y-4">
+                            <li><a href="/dashboard" class="text-slate-500 hover:text-white transition text-sm">Documentation</a></li>
+                            <li><a href="/dashboard" class="text-slate-500 hover:text-white transition text-sm">Status</a></li>
                         </ul>
                     </div>
                     <div>
-                        <h3 class="font-semibold text-white mb-4 text-sm sm:text-base">Company</h3>
-                        <ul class="space-y-3">
-                            <li><a href="about.html" class="text-slate-400 hover:text-white transition text-sm sm:text-base">About Us</a></li>
-                            <li><a href="https://t.me/aminulzisan" class="text-slate-400 hover:text-white transition text-sm sm:text-base">Contact</a></li>
+                        <h3 class="font-bold text-white mb-6 text-sm uppercase tracking-wider">Legal</h3>
+                        <ul class="space-y-4">
+                            <li><a href="#" class="text-slate-500 hover:text-white transition text-sm">Privacy</a></li>
+                            <li><a href="#" class="text-slate-500 hover:text-white transition text-sm">Terms</a></li>
+                            <li><a href="https://t.me/aminulzisan" class="text-slate-500 hover:text-white transition text-sm">Contact</a></li>
                         </ul>
                     </div>
                 </div>
-                <div class="mt-8 sm:mt-12 border-t border-slate-800 pt-6 sm:pt-8 text-center text-slate-500 text-xs sm:text-sm">
-                    <p>© 2025 Zeeploy. All rights reserved.</p>
+                <div class="border-t border-white/5 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4">
+                    <p class="text-slate-600 text-xs">© 2025 Zeeploy Inc. All rights reserved.</p>
+                    <div class="flex space-x-6">
+                        <a href="#" class="text-slate-600 hover:text-white transition"><i class="fab fa-twitter"></i></a>
+                        <a href="#" class="text-slate-600 hover:text-white transition"><i class="fab fa-github"></i></a>
+                        <a href="#" class="text-slate-600 hover:text-white transition"><i class="fab fa-discord"></i></a>
+                    </div>
                 </div>
             </div>
         </footer>
@@ -897,9 +973,11 @@
             const header = document.getElementById('header');
             window.addEventListener('scroll', () => {
                 if (window.scrollY > 10) {
-                    header.classList.add('border-b', 'border-slate-800');
+                    header.classList.add('bg-black/80', 'border-white/10');
+                    header.classList.remove('bg-transparent', 'border-transparent');
                 } else {
-                    header.classList.remove('border-b', 'border-slate-800');
+                    header.classList.remove('bg-black/80', 'border-white/10');
+                    header.classList.add('bg-transparent', 'border-transparent');
                 }
             });
 
@@ -930,16 +1008,19 @@
                 let terminalAnimated = false;
 
                 const linesToType = [
-                    { text: '$ git clone https://github.com/user/my-awesome-app.git', speed: 50, prompt: true },
-                    { text: 'Cloning into \'my-awesome-app\'...', speed: 20, delay: 500 },
-                    { text: '✓ Repository cloned successfully.', speed: 20, className: 'terminal-success' },
-                    { text: '$ cd my-awesome-app', speed: 50, delay: 1000, prompt: true },
-                    { text: '$ zeeploy deploy', speed: 50, delay: 500, prompt: true },
-                    { text: '🔎 Auto-detecting framework... Node.js detected!', speed: 20, delay: 500 },
-                    { text: '📦 Installing dependencies...', speed: 20 },
-                    { text: '🚀 Building project...', speed: 20 },
-                    { text: '🔗 Assigning domain: my-awesome-app.zeeploy.xyz', speed: 20 },
-                    { text: '✅ Deployment successful! Your app is live.', speed: 20, delay: 1000, className: 'terminal-success' },
+                    { text: '$ git clone https://github.com/user/project-x.git', speed: 40, prompt: true },
+                    { text: 'Cloning into \'project-x\'...', speed: 10, delay: 300 },
+                    { text: '✓ Repository cloned successfully.', speed: 10, className: 'terminal-success' },
+                    { text: '$ cd project-x', speed: 40, delay: 600, prompt: true },
+                    { text: '$ zeeploy deploy', speed: 40, delay: 400, prompt: true },
+                    { text: '⚡ Analyzing project structure...', speed: 15, delay: 400 },
+                    { text: 'Detected: Next.js (SSG)', speed: 15 },
+                    { text: '📦 Installing dependencies (npm install)...', speed: 15 },
+                    { text: '🏗️  Building production bundle...', speed: 15 },
+                    { text: '✨ Optimizing static assets...', speed: 15 },
+                    { text: '🚀 Deploying to Edge Network...', speed: 15 },
+                    { text: '✅ Deployment complete! (1.2s)', speed: 15, delay: 800, className: 'terminal-success' },
+                    { text: '🔗 https://project-x.zeeploy.app', speed: 20, className: 'text-blue-400 underline cursor-pointer' },
                 ];
 
                 function typeLine(lineIndex) {
@@ -949,13 +1030,15 @@
                     
                     let lineWrapper = document.createElement('div');
                     if(line.className) {
-                        lineWrapper.classList.add(line.className);
+                        lineWrapper.className = line.className; // Use className directly
+                    } else {
+                        lineWrapper.className = 'mb-1';
                     }
 
                     if (line.prompt) {
                         let prompt = document.createElement('span');
-                        prompt.className = 'terminal-prompt';
-                        prompt.textContent = line.text.split(' ')[0] + ' ';
+                        prompt.className = 'terminal-prompt mr-2';
+                        prompt.textContent = '>';
                         lineWrapper.appendChild(prompt);
                     }
                     
@@ -963,7 +1046,10 @@
                     lineWrapper.appendChild(textNode);
                     terminalOutput.appendChild(lineWrapper);
                     
-                    let charIndex = line.prompt ? line.text.indexOf(' ') + 1 : 0;
+                    // Auto scroll to bottom
+                    terminalOutput.parentElement.scrollTop = terminalOutput.parentElement.scrollHeight;
+                    
+                    let charIndex = 0;
 
                     const typingInterval = setInterval(() => {
                         if (charIndex < line.text.length) {
@@ -983,19 +1069,18 @@
                             setTimeout(() => typeLine(0), 500);
                         }
                     });
-                }, { threshold: 0.5 });
+                }, { threshold: 0.3 });
 
                 if (codeTerminal) {
                     terminalObserver.observe(codeTerminal);
                 }
-            }, 2500);
+            }, 1000);
 
-            // --- UPDATED: Trustpilot Widget Logic ---
+            // --- Trustpilot Widget Logic (Preserved) ---
             
-            // Helper function to create the star SVG element
             function createStarIcon() {
                 const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-                svg.setAttribute("class", "w-8 h-8");
+                svg.setAttribute("class", "w-6 h-6");
                 svg.setAttribute("fill", "white");
                 svg.setAttribute("viewBox", "102.5 0 46.37 46.33");
                 const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -1003,60 +1088,39 @@
                     "d",
                     "M142.066994 19.711433L115.763298 38.80065l3.838215-11.797827-10.047304-7.291391h12.418975l3.837418-11.798624 3.837417 11.798624h12.418975zM125.81156 31.510075l7.183595-1.509576 2.862113 8.800152-10.045708-7.290576z"
                 );
-                path.setAttribute("fill", "white");
+                path.setAttribute("fill", "currentColor"); // Use currentColor to inherit grayscale
                 svg.appendChild(path);
                 return svg;
             }
     
-            // Helper function to create a full green star
             function createFullStar() {
                 const div = document.createElement("div");
-                div.setAttribute(
-                    "class",
-                    "w-10 h-10 bg-tp-green flex items-center justify-center rounded-sm" // Using bg-tp-green
-                );
+                div.setAttribute("class", "w-8 h-8 bg-tp-green flex items-center justify-center rounded-sm");
                 div.appendChild(createStarIcon());
                 return div;
             }
     
-            // Helper function to create an empty grey star
             function createEmptyStar() {
                 const div = document.createElement("div");
-                div.setAttribute(
-                    "class",
-                    "w-10 h-10 bg-tp-grey flex items-center justify-center rounded-sm" // Using bg-tp-grey
-                );
+                div.setAttribute("class", "w-8 h-8 bg-tp-grey flex items-center justify-center rounded-sm");
                 div.appendChild(createStarIcon());
                 return div;
             }
     
-            // Helper function to create a partial star
             function createPartialStar(percentage) {
                 const container = document.createElement("div");
-                container.setAttribute(
-                    "class",
-                    "w-10 h-10 flex items-center justify-center relative overflow-hidden rounded-sm" // Using relative
-                );
+                container.setAttribute("class", "w-8 h-8 flex items-center justify-center relative overflow-hidden rounded-sm");
     
-                // Green part
                 const greenPart = document.createElement("div");
-                greenPart.setAttribute(
-                    "class",
-                    "absolute top-0 left-0 h-full bg-tp-green"
-                );
+                greenPart.setAttribute("class", "absolute top-0 left-0 h-full bg-tp-green");
                 greenPart.style.width = `${percentage}%`;
     
-                // Grey part
                 const greyPart = document.createElement("div");
-                greyPart.setAttribute(
-                    "class",
-                    "absolute top-0 right-0 h-full bg-tp-grey"
-                );
+                greyPart.setAttribute("class", "absolute top-0 right-0 h-full bg-tp-grey");
                 greyPart.style.width = `${100 - percentage}%`;
     
-                // Star icon on top
                 const starIcon = createStarIcon();
-                starIcon.setAttribute("class", "w-8 h-8 relative z-10");
+                starIcon.setAttribute("class", "w-6 h-6 relative z-10");
     
                 container.appendChild(greenPart);
                 container.appendChild(greyPart);
@@ -1064,32 +1128,29 @@
                 return container;
             }
     
-            // Main function to update the widget
             function updateWidget(data) {
                 const { company, rating, totalReviews, url } = data;
     
-                // Update company name, score, and review count
                 const companyEl = document.getElementById("company-name");
                 if (companyEl) {
-                    companyEl.textContent = "Zeeploy on Trustpilot"; // Hardcoded as requested
-                    companyEl.classList.remove("h-7", "bg-slate-700", "animate-pulse", "w-3/4");
-                    companyEl.classList.add("whitespace-nowrap"); // Ensure it fits on one line
+                    companyEl.textContent = "Zeeploy Trustpilot";
+                    companyEl.classList.remove("h-6", "bg-white/10", "animate-pulse", "w-32");
+                    companyEl.classList.add("whitespace-nowrap");
                 }
                 
                 const trustScoreEl = document.getElementById("trust-score");
-                if (trustScoreEl) trustScoreEl.textContent = `TrustScore ${rating}`;
+                if (trustScoreEl) trustScoreEl.textContent = `Score ${rating}`;
                 
                 const totalReviewsEl = document.getElementById("total-reviews");
                 if (totalReviewsEl) {
                     totalReviewsEl.textContent = `${totalReviews} reviews`;
-                    totalReviewsEl.href = url; // Link to the review page
+                    totalReviewsEl.href = url;
                 }
     
-                // --- Dynamically generate stars ---
                 const starsContainer = document.getElementById("stars-container");
                 if (!starsContainer) return;
                 
-                starsContainer.innerHTML = ""; // Clear loading state
+                starsContainer.innerHTML = "";
     
                 const ratingNum = parseFloat(rating);
                 if (isNaN(ratingNum)) {
@@ -1102,42 +1163,35 @@
                 const fullStars = Math.floor(ratingNum);
                 const partialStarPercentage = Math.round((ratingNum - fullStars) * 100);
     
-                // 1. Add full stars
                 for (let i = 0; i < fullStars; i++) {
                     starsContainer.appendChild(createFullStar());
                 }
     
-                // 2. Add partial star (if needed)
-                if (fullStars < 5 && partialStarPercentage > 0) { // Show partial star
+                if (fullStars < 5 && partialStarPercentage > 0) {
                     starsContainer.appendChild(createPartialStar(partialStarPercentage));
                 }
     
-                // 3. Add empty stars to fill up to 5
                 const totalStarsDrawn = starsContainer.children.length;
                 for (let i = totalStarsDrawn; i < 5; i++) {
                     starsContainer.appendChild(createEmptyStar());
                 }
             }
     
-            // Function to show an error state
             function showFetchError(message) {
                 const widget = document.getElementById("widget-container");
                 if (widget) {
                     widget.innerHTML = `
-                        <div class="text-center p-4">
-                            <p class="font-semibold text-white">Could not load reviews</p>
-                            <p class="text-sm text-slate-400">${message}</p>
+                        <div class="text-center p-2 border border-white/10 rounded bg-white/5">
+                            <p class="font-mono text-xs text-white">Review Load Failed</p>
                         </div>`;
                 }
             }
     
-            // --- Fetch data when the page loads ---
             async function fetchTrustpilotData() {
                 try {
-                    // Use the /api/review endpoint
                     const response = await fetch("/api/review"); 
                     if (!response.ok) {
-                        throw new Error(`Server responded with status ${response.status}`);
+                        throw new Error(`Status ${response.status}`);
                     }
                     const data = await response.json();
                     if (data.error) {
@@ -1151,7 +1205,6 @@
             }
     
             fetchTrustpilotData();
-            // --- END: Trustpilot Widget Logic ---
         });
     </script>
 </body>
