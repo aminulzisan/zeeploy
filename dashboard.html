@@ -158,7 +158,10 @@
 
         /* --- Status Badges --- */
         .status-badge { border: 1px solid; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.25rem; font-family: 'Fira Code', monospace; }
-        .status-running { background: rgba(255, 255, 255, 0.1); color: #fff; border-color: rgba(255, 255, 255, 0.5); }
+        
+        /* UPDATED: Green Running Status */
+        .status-running { background: rgba(74, 222, 128, 0.1); color: #4ade80; border-color: rgba(74, 222, 128, 0.2); }
+        
         .status-paused { background: rgba(250, 204, 21, 0.1); color: #facc15; border-color: rgba(250, 204, 21, 0.3); }
         .status-failed { background: rgba(248, 113, 113, 0.1); color: #f87171; border-color: rgba(248, 113, 113, 0.3); }
         .status-deploying { background: rgba(255, 255, 255, 0.05); color: #94a3b8; border-color: rgba(255, 255, 255, 0.2); animation: pulse-border 2s infinite; }
@@ -185,7 +188,7 @@
             transform: translateY(100px); opacity: 0; transition: all 0.3s ease;
         }
         .notification.show { transform: translateY(0); opacity: 1; }
-        .notification.success { border-left: 3px solid #fff; }
+        .notification.success { border-left: 3px solid #4ade80; }
         .notification.error { border-left: 3px solid #f87171; }
         .notification.warning { border-left: 3px solid #facc15; }
 
@@ -204,7 +207,7 @@
         /* --- Log Lines --- */
         .log-line { padding: 0.2rem 0.5rem; border-left: 2px solid transparent; transition: background-color 0.2s ease; display: flex; }
         .log-line.info { border-left-color: rgba(255, 255, 255, 0.2); }
-        .log-line.success { border-left-color: #fff; color: #fff; background: rgba(255,255,255,0.05); }
+        .log-line.success { border-left-color: #4ade80; color: #4ade80; background: rgba(74, 222, 128, 0.05); }
         .log-line.warning { border-left-color: #facc15; color: #facc15; }
         .log-line.error { border-left-color: #f87171; color: #f87171; background-color: rgba(248, 113, 113, 0.05);}
         .log-line.deployment { border-left-color: #fff; background-color: rgba(255, 255, 255, 0.1); color: #fff; font-weight: bold; letter-spacing: 0.05em; }
@@ -221,10 +224,25 @@
         .dns-record-table td { color: #ccc; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
         .dns-record-table .copy-btn:hover { color: white; }
 
-        /* --- FAB & Misc --- */
+        /* --- FAB Styles (Restored) --- */
         #fab-main-btn {
             background: #fff; color: #000;
         }
+        #fab-menu-container .fab-options {
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            opacity: 0;
+            transform: translateY(10px);
+            pointer-events: none;
+        }
+        #fab-menu-container.open .fab-options {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+        #fab-menu-container.open #fab-main-btn svg {
+            transform: rotate(135deg); /* Rotates to X */
+        }
+
         .plan-card {
             border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02);
         }
@@ -383,7 +401,7 @@
                     <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 fade-in-up" style="animation-delay: 0.1s">
                         <div class="relative w-full md:w-2/3 lg:w-1/3"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i><input type="text" id="project-search-input" placeholder="Search projects..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg"></div>
                         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-                            <div class="relative"><button class="btn-secondary flex items-center justify-center space-x-2 text-slate-300 px-4 py-3 rounded-lg transition-colors w-full"><i class="fas fa-sort-amount-up text-sm opacity-70"></i><span>Created Time</span><i class="fas fa-chevron-down text-xs opacity-50"></i></button></div>
+                            <div class="relative"><button id="sort-btn" class="btn-secondary flex items-center justify-center space-x-2 text-slate-300 px-4 py-3 rounded-lg transition-colors w-full"><i class="fas fa-sort-amount-up text-sm opacity-70"></i><span>Created Time</span><i class="fas fa-chevron-down text-xs opacity-50"></i></button></div>
                             <button id="new-deployment-btn" class="btn-primary px-6 py-3 rounded-lg font-semibold flex items-center justify-center space-x-2 group w-full"><i class="fas fa-plus group-hover:rotate-90 transition-transform"></i><span>New Project</span></button>
                         </div>
                     </div>
@@ -1905,6 +1923,9 @@
                 { id: 'repos-list', event: 'click', handler: (e) => { const btn = e.target.closest('.deploy-repo-btn'); if (btn) showDeployConfigView(btn.dataset.url, btn.dataset.name, btn.dataset.language); } },
                 { id: 'repo-search-input', event: 'input', handler: (e) => displayFilteredRepos(e.target.value) },
                 
+                // ADDED: Sort Button Handler
+                { id: 'sort-btn', event: 'click', handler: () => showNotification('Sorting options coming soon', 'info') },
+
                 { id: 'deploy-redeploy-btn', event: 'click', handler: handleMainSaveAndRedeploy},
                 { id: 'save-build-settings-btn', event: 'click', handler: handleMainSaveAndRedeploy},
                 { id: 'save-domain-btn', event: 'click', handler: handleSaveDomainOnly},
