@@ -18,273 +18,256 @@
 
     <!-- Custom Styles -->
     <style>
+        :root {
+            --background-start-rgb: 0, 0, 0;
+            --background-end-rgb: 10, 10, 10;
+        }
+
         body {
             font-family: 'Montserrat', sans-serif;
-            background-color: #0A0A0A;
+            background-color: #000;
+            background-image: radial-gradient(circle at center, #111 0%, #000 100%);
             color: #E2E8F0;
         }
 
         h1, h2, h3, h4, h5, h6 {
             font-family: 'Prompt', sans-serif;
+            letter-spacing: -0.02em;
         }
 
-        .glow-effect {
+        /* --- Scrollbar --- */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.1); }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+        * { scrollbar-width: thin; scrollbar-color: #333 #000; }
+
+        /* --- Background Effects --- */
+        .aurora-background {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            overflow: hidden;
+            z-index: -2;
+            pointer-events: none;
+            background: radial-gradient(circle at 50% 50%, rgba(20, 20, 20, 0.5) 0%, rgba(0, 0, 0, 1) 100%);
+        }
+
+        .aurora-shape {
             position: absolute;
-            width: 500px;
-            height: 500px;
-            background: radial-gradient(circle, rgba(167, 139, 250, 0.15) 0%, rgba(167, 139, 250, 0) 70%);
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.15;
+            width: 800px;
+            height: 800px;
+            background: white;
+            top: -30%;
+            left: 20%;
+            animation: pulse-glow 10s infinite alternate;
+        }
+
+        @keyframes pulse-glow {
+            0% { opacity: 0.05; transform: scale(1); }
+            100% { opacity: 0.15; transform: scale(1.1); }
+        }
+
+        .animated-grid {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image:
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
             z-index: -1;
+            mask-image: radial-gradient(circle at center, black 40%, transparent 100%);
             pointer-events: none;
         }
 
+        /* --- Cards (Glassmorphism) --- */
         .theme-card {
-            background: rgba(255, 255, 255, 0.03);
+            background: rgba(10, 10, 10, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
             border: 1px solid rgba(255, 255, 255, 0.1);
-            transition: all 0.3s ease;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
         }
         .theme-card:hover {
-            background: rgba(255, 255, 255, 0.05);
-            border-color: rgba(167, 139, 250, 0.5);
-            transform: translateY(-5px);
+            background: rgba(20, 20, 20, 0.8);
+            border-color: rgba(255, 255, 255, 0.4);
+            transform: translateY(-2px);
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.05);
         }
 
+        /* --- Buttons --- */
         .btn-primary {
-            background: linear-gradient(90deg, #8B5CF6, #EC4899);
-            transition: all 0.3s ease;
+            background: #FFFFFF;
+            color: #000000;
+            border: 1px solid #FFFFFF;
+            transition: all 0.2s ease;
         }
         .btn-primary:hover {
-            box-shadow: 0 0 20px rgba(139, 92, 246, 0.5);
-            transform: translateY(-2px);
+            background: #CCCCCC;
+            border-color: #CCCCCC;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
         }
+        .btn-primary:active { transform: scale(0.98); }
+        .btn-primary:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+
         .btn-secondary {
-            background-color: rgba(255, 255, 255, 0.1);
+            background-color: transparent;
             border: 1px solid rgba(255, 255, 255, 0.2);
-            transition: background-color 0.3s ease;
+            color: white;
+            transition: all 0.2s ease;
         }
         .btn-secondary:hover {
-             background-color: rgba(255, 255, 255, 0.15);
+            background-color: rgba(255, 255, 255, 0.1);
+            border-color: #FFFFFF;
+            color: #FFFFFF;
         }
+        
         .btn-danger {
-            background-color: rgba(239, 68, 68, 0.1);
-            border: 1px solid rgba(239, 68, 68, 0.2);
-            color: #f87171;
-            transition: all 0.3s ease;
+            background-color: rgba(255, 50, 50, 0.1);
+            border: 1px solid rgba(255, 50, 50, 0.3);
+            color: #ff8888;
+            transition: all 0.2s ease;
         }
         .btn-danger:hover {
-            background-color: rgba(239, 68, 68, 0.2);
-            border-color: rgba(239, 68, 68, 0.4);
-            color: #ef4444;
+            background-color: rgba(255, 50, 50, 0.2);
+            border-color: #ff5555;
+            color: #ffffff;
         }
 
-
-        .gradient-text {
-            background: linear-gradient(90deg, #A78BFA, #F472B6);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
+        /* --- Inputs --- */
         .input-field {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: white;
             transition: all 0.3s ease;
         }
         .input-field:focus {
-            border-color: #a78bfa;
-            box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.3);
-            background: rgba(255, 255, 255, 0.07);
+            outline: none;
+            border-color: #FFFFFF;
+            background: rgba(255, 255, 255, 0.08);
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
         }
+        .input-field::placeholder { color: #555; }
 
+        /* --- Animations --- */
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        .fade-in-up {
-            opacity: 0;
-            transform: translateY(20px);
-            animation: fadeIn 0.6s ease-out forwards;
-        }
+        .fade-in-up { opacity: 0; transform: translateY(20px); animation: fadeIn 0.6s ease-out forwards; }
 
-        .status-badge { border: 1px solid; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.25rem;}
-        .status-running { background: rgba(74, 222, 128, 0.1); color: #4ade80; border-color: rgba(74, 222, 128, 0.2); }
-        .status-paused { background: rgba(250, 204, 21, 0.1); color: #facc15; border-color: rgba(250, 204, 21, 0.2); }
-        .status-failed { background: rgba(248, 113, 113, 0.1); color: #f87171; border-color: rgba(248, 113, 113, 0.2); }
-        .status-deploying { background: rgba(56, 189, 248, 0.1); color: #38bdf8; border-color: rgba(56, 189, 248, 0.2); }
+        /* --- Status Badges --- */
+        .status-badge { border: 1px solid; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.25rem; font-family: 'Fira Code', monospace; }
+        .status-running { background: rgba(255, 255, 255, 0.1); color: #fff; border-color: rgba(255, 255, 255, 0.5); }
+        .status-paused { background: rgba(250, 204, 21, 0.1); color: #facc15; border-color: rgba(250, 204, 21, 0.3); }
+        .status-failed { background: rgba(248, 113, 113, 0.1); color: #f87171; border-color: rgba(248, 113, 113, 0.3); }
+        .status-deploying { background: rgba(255, 255, 255, 0.05); color: #94a3b8; border-color: rgba(255, 255, 255, 0.2); animation: pulse-border 2s infinite; }
+        
+        @keyframes pulse-border { 0% { border-color: rgba(255,255,255,0.2); } 50% { border-color: rgba(255,255,255,0.6); } 100% { border-color: rgba(255,255,255,0.2); } }
 
+        /* --- Terminal / Logs --- */
         .terminal-effect {
-            background: #01050f;
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: #050505;
+            border: 1px solid rgba(255, 255, 255, 0.15);
             font-family: 'Fira Code', monospace;
+            box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.5);
         }
-        .terminal-header { background: rgba(255, 255, 255, 0.05); }
-        .terminal-dot { width: 12px; height: 12px; border-radius: 50%; }
+        .terminal-header { background: #111; border-bottom: 1px solid #222; }
+        .terminal-dot { width: 10px; height: 10px; border-radius: 50%; opacity: 0.7; }
+        .terminal-dot:hover { opacity: 1; }
 
+        /* --- Notifications --- */
         .notification {
-            position: fixed;
-            bottom: 1.5rem;
-            right: 1.5rem;
-            padding: 1rem 1.5rem;
-            border-radius: 0.75rem;
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            z-index: 100;
-            background: rgba(30, 41, 59, 0.9);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(10px);
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
-            transform: translateY(100px);
-            opacity: 0;
-            transition: all 0.3s ease;
+            position: fixed; bottom: 1.5rem; right: 1.5rem; padding: 1rem 1.5rem;
+            border-radius: 6px; display: flex; align-items: center; gap: 0.75rem;
+            z-index: 100; background: #111; border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transform: translateY(100px); opacity: 0; transition: all 0.3s ease;
         }
         .notification.show { transform: translateY(0); opacity: 1; }
-        .notification.success { color: #4ade80; }
-        .notification.error { color: #f87171; }
-        .notification.warning { color: #facc15; }
-        .notification.info { color: #38bdf8; }
+        .notification.success { border-left: 3px solid #fff; }
+        .notification.error { border-left: 3px solid #f87171; }
+        .notification.warning { border-left: 3px solid #facc15; }
 
+        /* --- Tabs --- */
+        .tabs button {
+            border-bottom: 2px solid transparent;
+            color: #666;
+            transition: all 0.2s;
+        }
         .tabs button.active {
             color: white;
-            border-bottom: 2px solid #A78BFA;
+            border-bottom: 2px solid white;
         }
+        .tabs button:hover:not(.active) { color: #999; }
 
-        .log-line { padding: 0.2rem 0.5rem; border-left: 3px solid transparent; transition: background-color 0.2s ease; display: flex; }
-        .log-line.info { border-left-color: rgba(56, 189, 248, 0.5); }
-        .log-line.success { border-left-color: rgba(74, 222, 128, 0.5); color: #4ade80; }
-        .log-line.warning { border-left-color: rgba(250, 204, 21, 0.5); color: #facc15; }
-        .log-line.error { border-left-color: rgba(248, 113, 113, 0.5); color: #f87171; background-color: rgba(248, 113, 113, 0.05);}
-        .log-line.deployment { border-left-color: #a78bfa; background-color: rgba(167, 139, 250, 0.1); color: #a78bfa; font-weight: bold; }
-        .log-line.redeploy {
-            border-left-color: #A78BFA; /* Violet */
-            background-color: rgba(167, 139, 250, 0.1);
-            color: #c4b5fd; /* Lighter violet */
-            font-weight: 500;
-        }
+        /* --- Log Lines --- */
+        .log-line { padding: 0.2rem 0.5rem; border-left: 2px solid transparent; transition: background-color 0.2s ease; display: flex; }
+        .log-line.info { border-left-color: rgba(255, 255, 255, 0.2); }
+        .log-line.success { border-left-color: #fff; color: #fff; background: rgba(255,255,255,0.05); }
+        .log-line.warning { border-left-color: #facc15; color: #facc15; }
+        .log-line.error { border-left-color: #f87171; color: #f87171; background-color: rgba(248, 113, 113, 0.05);}
+        .log-line.deployment { border-left-color: #fff; background-color: rgba(255, 255, 255, 0.1); color: #fff; font-weight: bold; letter-spacing: 0.05em; }
+        .log-line.redeploy { border-left-color: #ccc; background-color: rgba(255, 255, 255, 0.05); color: #ccc; }
         .log-line:hover { background: rgba(255, 255, 255, 0.03); }
 
-        #logs-body {
-            overscroll-behavior: contain;
-        }
-
-        .fab-option {
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 0.75rem; /* 12px */
-            color: #cbd5e1; /* slate-300 */
-            text-decoration: none;
-            transition: color 0.2s ease;
-        }
-        .fab-option:hover {
-            color: white;
-        }
-        .fab-option .icon-bg {
-             width: 48px;
-            height: 48px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-         .fab-option:hover .icon-bg {
-            transform: scale(1.1);
-            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
-        }
-
-        #fab-menu-container.open .fab-options {
-            opacity: 1;
-            transform: translateY(0);
-            pointer-events: auto;
-        }
-        #fab-menu-container.open #fab-main-btn svg {
-            transform: rotate(-180deg);
-        }
-
-        .plan-card {
-            border: 2px solid rgba(255, 255, 255, 0.1);
-            transition: all 0.3s ease;
-        }
-        .plan-card:hover {
-            border-color: #A78BFA;
-            transform: translateY(-5px);
-        }
-        .plan-card.recommended {
-             border-color: #EC4899;
-        }
-
-        /* NEW: DNS Record table styles */
+        /* --- DNS Table --- */
         .dns-record-table {
-            background: rgba(0, 0, 0, 0.2);
+            background: rgba(0, 0, 0, 0.4);
             border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 0.5rem;
-            overflow: hidden;
-            font-family: 'Fira Code', monospace;
+            border-radius: 6px;
         }
-        .dns-record-table th, .dns-record-table td {
-            padding: 0.75rem 1rem;
-            text-align: left;
-            font-size: 0.875rem;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        .dns-record-table th { background: rgba(255, 255, 255, 0.05); color: #fff; font-weight: 600; text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.05em; }
+        .dns-record-table td { color: #ccc; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        .dns-record-table .copy-btn:hover { color: white; }
+
+        /* --- FAB & Misc --- */
+        #fab-main-btn {
+            background: #fff; color: #000;
         }
-        .dns-record-table th {
-            background: rgba(255, 255, 255, 0.05);
-            color: #cbd5e1; /* slate-300 */
+        .plan-card {
+            border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02);
         }
-        .dns-record-table td {
-            color: #e2e8f0; /* slate-200 */
-            word-break: break-all;
-        }
-        .dns-record-table tr:last-child td {
-            border-bottom: none;
-        }
-        .dns-record-table .copy-btn {
-            background: none;
-            border: none;
-            color: #94a3b8; /* slate-400 */
-            cursor: pointer;
-            transition: color 0.2s ease;
-            padding: 0.25rem;
-        }
-        .dns-record-table .copy-btn:hover {
-            color: #e2e8f0; /* slate-200 */
-        }
-        .dns-record-table .copy-btn:active {
-            transform: scale(0.9);
-        }
+        .plan-card:hover { border-color: rgba(255,255,255,0.4); }
+        .plan-card.recommended { border-color: #fff; background: rgba(255,255,255,0.05); }
+
     </style>
 </head>
 
 <body class="min-h-screen">
+    <!-- Aurora Background & Grid -->
+    <div class="aurora-background">
+        <div class="aurora-shape shape1"></div>
+    </div>
+    <div class="animated-grid"></div>
+
     <div class="relative w-full overflow-x-hidden">
-        <!-- Background Glow Effects -->
-        <div class="glow-effect top-[-10%] left-[-15%]"></div>
-        <div class="glow-effect top-[30%] right-[-20%] hidden md:block"></div>
-        <div class="glow-effect top-[70%] left-[10%]"></div>
 
         <!-- MODALS -->
         <div id="confirmation-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+            <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
             <div class="theme-card rounded-2xl p-6 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="modal-content">
                 <h2 id="modal-title" class="text-2xl font-bold mb-3 text-white">Confirm Action</h2>
                 <p id="modal-message" class="text-slate-300 mb-6"></p>
                 <div class="flex justify-end space-x-3">
                     <button id="modal-cancel-btn" class="btn-secondary text-white px-4 py-2 rounded-lg font-semibold">Cancel</button>
-                    <button id="modal-confirm-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Confirm</button>
+                    <button id="modal-confirm-btn" class="btn-primary px-4 py-2 rounded-lg font-semibold">Confirm</button>
                 </div>
             </div>
         </div>
 
         <div id="email-prompt-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+            <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
             <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="email-prompt-modal-content">
                 <h2 class="text-3xl font-bold mb-3 text-center text-white">One Last Step!</h2>
-                <p class="text-slate-300 mb-6 text-center">Please provide your email address to continue. We'll send you important notifications about your deployments.</p>
+                <p class="text-slate-300 mb-6 text-center">Please provide your email address to continue.</p>
                 <form id="email-prompt-form">
                     <div class="mb-4">
                         <label for="email-input" class="sr-only">Email Address</label>
                         <input type="email" id="email-input" placeholder="you@example.com" required class="input-field w-full px-4 py-3 rounded-lg text-lg text-center">
                     </div>
                     <p id="email-error-message" class="text-red-400 text-sm text-center mb-4 h-5"></p>
-                    <button type="submit" id="email-submit-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">
+                    <button type="submit" id="email-submit-btn" class="btn-primary w-full py-3 rounded-lg font-semibold text-lg">
                         Continue
                     </button>
                 </form>
@@ -292,7 +275,7 @@
         </div>
 
        <div id="subscription-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+            <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
             <div class="theme-card rounded-2xl p-8 max-w-5xl w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="subscription-modal-content">
                 <h2 class="text-3xl font-bold mb-4 text-center text-white">Choose Your Plan</h2>
                 <p class="text-slate-300 mb-8 text-center">Select a plan that fits your needs.</p>
@@ -306,22 +289,22 @@
         </div>
 
         <div id="plan-details-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" id="plan-details-overlay"></div>
+            <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" id="plan-details-overlay"></div>
             <div class="theme-card rounded-2xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="plan-details-modal-content">
                 <h2 id="plan-modal-title" class="text-3xl font-bold mb-4 text-center text-white"></h2>
-                <p class="text-slate-300 mb-8 text-center">Here are the features included in your current plan.</p>
+                <p class="text-slate-300 mb-8 text-center">Features included in your plan.</p>
                 <ul id="plan-modal-features" class="space-y-4 mb-8 text-slate-300"></ul>
                 <div class="flex flex-col items-center space-y-4"><button id="plan-details-close-btn" class="text-slate-400 hover:text-white transition-colors">Close</button></div>
             </div>
         </div>
 
         <div id="create-project-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+            <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
             <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="create-project-modal-content">
                 <h2 class="text-3xl font-bold mb-3 text-center text-white">Create New Project</h2>
                 <p class="text-slate-300 mb-6 text-center">Choose how you want to create your new project.</p>
                 <div class="space-y-4">
-                    <button id="connect-github-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg flex items-center justify-center space-x-2">
+                    <button id="connect-github-btn" class="btn-primary w-full py-3 rounded-lg font-semibold text-lg flex items-center justify-center space-x-2">
                         <i class="fab fa-github"></i>
                         <span>Connect GitHub</span>
                     </button>
@@ -337,10 +320,10 @@
         </div>
 
         <div id="manual-upload-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+            <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
             <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="manual-upload-modal-content">
                 <h2 class="text-3xl font-bold mb-3 text-center text-white">Upload Project</h2>
-                <p class="text-slate-300 mb-6 text-center">Enter a project name and upload a .zip file of your project's source code.</p>
+                <p class="text-slate-300 mb-6 text-center">Enter project name and upload a .zip file.</p>
                 <form id="manual-upload-form">
                     <div class="mb-4">
                         <label for="project-name-input" class="block text-sm font-medium text-slate-300 mb-2">Project Name</label>
@@ -348,12 +331,12 @@
                     </div>
                     <div class="mb-6">
                         <label for="zip-file-input" class="block text-sm font-medium text-slate-300 mb-2">Project .zip File</label>
-                        <input type="file" id="zip-file-input" accept=".zip" required class="input-field w-full file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100">
+                        <input type="file" id="zip-file-input" accept=".zip" required class="input-field w-full file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-white/10 file:text-white hover:file:bg-white/20">
                     </div>
                     <p id="upload-error-message" class="text-red-400 text-sm text-center mb-4 h-5"></p>
                     <div class="flex items-center space-x-4">
                         <button type="button" id="manual-upload-cancel-btn" class="btn-secondary text-white w-full py-3 rounded-lg font-semibold">Cancel</button>
-                        <button type="submit" id="manual-upload-submit-btn" class="btn-primary text-white w-full py-3 rounded-lg font-semibold text-lg">
+                        <button type="submit" id="manual-upload-submit-btn" class="btn-primary w-full py-3 rounded-lg font-semibold text-lg">
                             Upload &amp; Continue
                         </button>
                     </div>
@@ -361,10 +344,10 @@
             </div>
         </div>
 
-        <div id="loading-indicator" class="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0A0A]">
+        <div id="loading-indicator" class="fixed inset-0 z-50 flex items-center justify-center bg-black">
             <div class="flex flex-col items-center">
-                <div class="animate-spin rounded-full h-16 w-16 border-4 border-violet-500 border-t-transparent mb-4"></div>
-                <p class="text-slate-300">Loading your deployment dashboard</p>
+                <div class="animate-spin rounded-full h-16 w-16 border-4 border-white border-t-transparent mb-4"></div>
+                <p class="text-slate-300 font-mono text-sm">INITIALIZING SYSTEM...</p>
             </div>
         </div>
 
@@ -372,20 +355,21 @@
 
         <div id="app-shell" class="hidden min-h-screen flex flex-col">
             <!-- Navigation -->
-            <nav class="bg-black/50 backdrop-blur-sm border-b border-slate-800 px-4 sm:px-6 py-3 flex justify-between items-center sticky top-0 z-40">
+            <nav class="bg-black/50 backdrop-blur-md border-b border-white/10 px-4 sm:px-6 py-4 flex justify-between items-center sticky top-0 z-40">
                 <div class="flex items-center space-x-2 sm:space-x-6">
-                    <a href="/dashboard" id="nav-brand" class="text-2xl font-bold text-white flex items-center">
-                        <span>Zeeploy</span>
+                    <a href="/dashboard" id="nav-brand" class="flex items-center space-x-2 group">
+                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-6 w-auto filter grayscale group-hover:grayscale-0 transition duration-300">
+                        <span class="text-xl font-bold text-white tracking-tight">Zeeploy</span>
                     </a>
                 </div>
                 <div class="flex items-center space-x-2 sm:space-x-4">
-                    <button id="upgrade-btn" class="hidden btn-primary text-white px-3 py-2 text-sm sm:px-4 rounded-lg font-semibold items-center space-x-2"><i class="fas fa-rocket"></i><span class="hidden sm:inline">Upgrade Plan</span></button>
-                    <div id="user-plan-badge" class="text-xs font-bold uppercase px-3 py-1 rounded-full border cursor-pointer transition-all hover:scale-105"></div>
+                    <button id="upgrade-btn" class="hidden btn-primary px-3 py-2 text-sm sm:px-4 rounded-lg font-semibold items-center space-x-2"><i class="fas fa-rocket"></i><span class="hidden sm:inline">Upgrade Plan</span></button>
+                    <div id="user-plan-badge" class="text-xs font-bold uppercase px-3 py-1 rounded-full border border-white/20 cursor-pointer transition-all hover:bg-white/10"></div>
                     <div id="user-info" class="flex items-center space-x-2 text-slate-300 hover:text-white cursor-pointer transition-colors">
-                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-pink-500 flex items-center justify-center text-white font-semibold text-sm"></div>
+                        <div class="w-8 h-8 rounded-full bg-white/10 border border-white/10 flex items-center justify-center text-white font-semibold text-sm"></div>
                         <span class="hidden md:inline font-medium"></span>
                     </div>
-                    <a href="/api/logout" class="text-slate-400 hover:text-white transition-colors p-2 rounded-full hover:bg-slate-800/50"><i class="fas fa-sign-out-alt text-lg"></i></a>
+                    <a href="/api/logout" class="text-slate-400 hover:text-white transition-colors p-2 rounded-full hover:bg-white/10"><i class="fas fa-sign-out-alt text-lg"></i></a>
                 </div>
             </nav>
 
@@ -393,14 +377,14 @@
                 <!-- DASHBOARD VIEW -->
                 <div id="dashboard-view" class="max-w-7xl mx-auto hidden">
                     <div class="mb-8 fade-in-up">
-                        <h1 class="text-3xl md:text-4xl font-bold text-white mb-2">Your Deployments</h1>
+                        <h1 class="text-3xl md:text-4xl font-bold text-white mb-2 tracking-tight">Your Deployments</h1>
                         <p class="text-slate-400">Manage and monitor all your deployed applications</p>
                     </div>
                     <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 fade-in-up" style="animation-delay: 0.1s">
-                        <div class="relative w-full md:w-2/3 lg:w-1/3"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="project-search-input" placeholder="Search projects..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg"></div>
+                        <div class="relative w-full md:w-2/3 lg:w-1/3"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i><input type="text" id="project-search-input" placeholder="Search projects..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg"></div>
                         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
                             <div class="relative"><button class="btn-secondary flex items-center justify-center space-x-2 text-slate-300 px-4 py-3 rounded-lg transition-colors w-full"><i class="fas fa-sort-amount-up text-sm opacity-70"></i><span>Created Time</span><i class="fas fa-chevron-down text-xs opacity-50"></i></button></div>
-                            <button id="new-deployment-btn" class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center justify-center space-x-2 group w-full"><i class="fas fa-plus group-hover:rotate-90 transition-transform"></i><span>New Project</span></button>
+                            <button id="new-deployment-btn" class="btn-primary px-6 py-3 rounded-lg font-semibold flex items-center justify-center space-x-2 group w-full"><i class="fas fa-plus group-hover:rotate-90 transition-transform"></i><span>New Project</span></button>
                         </div>
                     </div>
                     <div id="deployments-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"></div>
@@ -412,8 +396,8 @@
                     <div class="theme-card rounded-2xl p-6 mb-6">
                         <h2 class="text-2xl md:text-3xl font-bold mb-2 text-white">Select a Repository</h2>
                         <p class="text-slate-400 mb-6">Choose a GitHub repository to deploy</p>
-                        <div class="relative mb-6"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="repo-search-input" placeholder="Search repositories..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg"></div>
-                        <div class="theme-card rounded-lg overflow-hidden"><ul id="repos-list" class="divide-y divide-slate-800/50 max-h-[60vh] overflow-y-auto"></ul></div>
+                        <div class="relative mb-6"><i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i><input type="text" id="repo-search-input" placeholder="Search repositories..." class="input-field w-full pl-10 pr-4 py-3 rounded-lg"></div>
+                        <div class="theme-card rounded-lg overflow-hidden border-0"><ul id="repos-list" class="divide-y divide-white/5 max-h-[60vh] overflow-y-auto"></ul></div>
                     </div>
                 </div>
 
@@ -424,64 +408,61 @@
                         <div class="lg:col-span-4 space-y-6">
                             <div id="service-card-container" class="theme-card rounded-2xl p-5 service-card"></div>
                             <div id="live-url-container" class="theme-card rounded-2xl p-5 hidden space-y-4"></div>
-                            <!-- ================================== -->
-                            <!-- === MODIFIED QUICK ACTIONS === -->
-                            <!-- ================================== -->
+                            
+                            <!-- QUICK ACTIONS -->
                             <div class="theme-card rounded-2xl p-5">
                                 <h3 class="font-semibold text-lg mb-3 flex items-center space-x-2">
-                                    <i class="fas fa-tachometer-alt text-sm text-cyan-400"></i><span>Quick Actions</span>
+                                    <i class="fas fa-tachometer-alt text-sm text-slate-400"></i><span>Quick Actions</span>
                                 </h3>
                                 <div class="space-y-2">
-                                    <button id="redeploy-quick-btn" class="hidden w-full text-left px-3 py-2 rounded-lg bg-slate-800/50 hover:bg-slate-800/70 transition-colors text-slate-300 hover:text-white flex items-center space-x-2 group">
+                                    <button id="redeploy-quick-btn" class="hidden w-full text-left px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors text-slate-300 hover:text-white flex items-center space-x-2 group">
                                         <i class="fas fa-code-branch text-xs opacity-70 group-hover:rotate-180 transition-transform"></i><span>Redeploy</span>
                                     </button>
                                     <!-- NEW PAUSE/RESUME BUTTONS -->
-                                    <button id="pause-quick-btn" class="hidden w-full text-left px-3 py-2 rounded-lg bg-yellow-800/30 hover:bg-yellow-800/50 transition-colors text-yellow-300 hover:text-yellow-200 flex items-center space-x-2 group">
+                                    <button id="pause-quick-btn" class="hidden w-full text-left px-3 py-2 rounded-lg bg-yellow-500/10 hover:bg-yellow-500/20 transition-colors text-yellow-200 hover:text-yellow-100 flex items-center space-x-2 group border border-yellow-500/20">
                                         <i class="fas fa-pause text-xs opacity-70"></i><span>Pause Application</span>
                                     </button>
-                                    <button id="resume-quick-btn" class="hidden w-full text-left px-3 py-2 rounded-lg bg-green-800/30 hover:bg-green-800/50 transition-colors text-green-300 hover:text-green-200 flex items-center space-x-2 group">
+                                    <button id="resume-quick-btn" class="hidden w-full text-left px-3 py-2 rounded-lg bg-green-500/10 hover:bg-green-500/20 transition-colors text-green-200 hover:text-green-100 flex items-center space-x-2 group border border-green-500/20">
                                         <i class="fas fa-play text-xs opacity-70"></i><span>Resume Application</span>
                                     </button>
                                     <!-- END NEW BUTTONS -->
                                 </div>
                             </div>
-                            <!-- ================================== -->
-                            <!-- === END QUICK ACTIONS === -->
-                            <!-- ================================== -->
+                            <!-- END QUICK ACTIONS -->
                         </div>
                         <div class="lg:col-span-8 space-y-6">
                             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                                <div><h2 id="details-repo-name" class="text-2xl md:text-3xl font-bold text-white"></h2><div id="deploy-status-indicator" class="flex items-center text-sm mt-1"></div></div>
-                                <button id="deploy-redeploy-btn" class="btn-primary text-white px-6 py-3 rounded-lg font-semibold flex items-center space-x-2 group"></button>
+                                <div><h2 id="details-repo-name" class="text-2xl md:text-3xl font-bold text-white tracking-tight"></h2><div id="deploy-status-indicator" class="flex items-center text-sm mt-1"></div></div>
+                                <button id="deploy-redeploy-btn" class="btn-primary px-6 py-3 rounded-lg font-semibold flex items-center space-x-2 group"></button>
                             </div>
-                            <div class="theme-card rounded-xl p-1"><div class="tabs flex overflow-x-auto"><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="domain-tab"><i class="fas fa-globe mr-2"></i>Domain</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-4 py-3 text-sm font-medium text-slate-300 hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
+                            <div class="theme-card rounded-xl p-1"><div class="tabs flex overflow-x-auto"><button class="tab-button px-4 py-3 text-sm font-medium hover:text-white active" data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy Logs</button><button class="tab-button px-4 py-3 text-sm font-medium hover:text-white" data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build Settings</button><button class="tab-button px-4 py-3 text-sm font-medium hover:text-white" data-tab="domain-tab"><i class="fas fa-globe mr-2"></i>Domain</button><button class="tab-button px-4 py-3 text-sm font-medium hover:text-white" data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button class="tab-button px-4 py-3 text-sm font-medium hover:text-white" data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div></div>
                             <div id="deploy-logs-tab" class="tab-content">
                                 <div class="terminal-effect rounded-lg overflow-hidden">
                                     <div class="terminal-header flex justify-between items-center p-3">
                                         <div class="flex items-center gap-2">
                                             <div class="flex gap-1.5">
-                                                <div class="terminal-dot bg-red-500"></div>
-                                                <div class="terminal-dot bg-yellow-500"></div>
-                                                <div class="terminal-dot bg-green-500"></div>
+                                                <div class="terminal-dot bg-[#333]"></div>
+                                                <div class="terminal-dot bg-[#333]"></div>
+                                                <div class="terminal-dot bg-[#333]"></div>
                                             </div>
-                                            <span class="text-sm text-slate-300">Deployment Logs</span>
+                                            <span class="text-xs font-mono text-slate-500 ml-2">system@zeeploy:~/logs</span>
                                         </div>
-                                        <button id="clear-logs-btn" class="text-slate-400 hover:text-white p-1" title="Clear logs">
+                                        <button id="clear-logs-btn" class="text-slate-500 hover:text-white p-1" title="Clear logs">
                                             <i class="fas fa-trash-alt text-xs"></i>
                                         </button>
                                     </div>
                                     <div class="relative h-[60vh]">
-                                        <div id="logs-body" class="absolute inset-0 overflow-y-auto font-mono text-sm p-4 pb-10"></div>
+                                        <div id="logs-body" class="absolute inset-0 overflow-y-auto font-mono text-sm p-4 pb-10 text-slate-300"></div>
                                     </div>
                                 </div>
                             </div>
                             <div id="build-settings-tab" class="tab-content hidden">
-                                <a id="github-install-btn" href="https://github.com/apps/zeeploy-xyz/installations/new" target="_blank" class="flex items-center justify-center w-full space-x-3 bg-slate-800/50 hover:bg-slate-800/70 text-white py-3 px-6 rounded-xl text-md font-semibold transition-all border border-slate-700 hover:border-violet-500/30 hover:shadow-lg hover:shadow-violet-500/20 mb-6">
+                                <a id="github-install-btn" href="https://github.com/apps/zeeploy-xyz/installations/new" target="_blank" class="flex items-center justify-center w-full space-x-3 bg-white/5 hover:bg-white/10 text-white py-3 px-6 rounded-xl text-md font-semibold transition-all border border-white/10 hover:border-white/30 mb-6">
                                     <i class="fab fa-github text-xl"></i>
                                     <span>Install the app for auto deploy on commits</span>
                                 </a>
                                 <div class="theme-card rounded-2xl p-6">
-                                    <h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-cogs text-cyan-400"></i><span>Build &amp; Run Settings</span></h3>
+                                    <h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-cogs text-slate-400"></i><span>Build &amp; Run Settings</span></h3>
                                     <div class="space-y-6">
                                         <div class="form-group">
                                             <label for="build-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-terminal text-xs opacity-70"></i><span>Build Command</span></label>
@@ -492,75 +473,54 @@
                                             <label for="start-command-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-play text-xs opacity-70"></i><span>Start Command</span></label>
                                             <input type="text" id="start-command-input" placeholder="e.g., npm start or node dist/index.js" class="input-field w-full px-4 py-3 rounded-lg">
                                             <p class="mt-1 text-xs text-slate-500">Required to start your application</p>
-                                            <p class="mt-2 text-xs text-amber-400/80 bg-amber-500/10 p-2 rounded-md"><i class="fas fa-info-circle mr-1"></i><strong>Important:</strong> Your application must listen on the port provided by the <code>PORT</code> environment variable (e.g., <code>process.env.PORT</code> in Node.js).</p>
+                                            <p class="mt-2 text-xs text-amber-200/80 bg-amber-500/10 p-2 rounded-md border border-amber-500/20"><i class="fas fa-info-circle mr-1"></i><strong>Important:</strong> Your application must listen on the port provided by the <code>PORT</code> environment variable.</p>
                                         </div>
                                     </div>
                                     <div class="mt-6 flex justify-end">
-                                        <button id="save-build-settings-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save &amp; Redeploy</button>
+                                        <button id="save-build-settings-btn" class="btn-primary px-4 py-2 rounded-lg font-semibold">Save &amp; Redeploy</button>
                                     </div>
                                 </div>
                             </div>
                             
-                            <!-- ================================== -->
-                            <!-- === NEW DOMAIN TAB MARKUP === -->
-                            <!-- ================================== -->
                             <div id="domain-tab" class="tab-content hidden">
                                 <div class="theme-card rounded-2xl p-6">
-                                    <h3 class="text-xl font-semibold mb-4 flex items-center space-x-2"><i class="fas fa-globe text-cyan-400"></i><span>Custom Domain</span></h3>
+                                    <h3 class="text-xl font-semibold mb-4 flex items-center space-x-2"><i class="fas fa-globe text-slate-400"></i><span>Custom Domain</span></h3>
                                     
-                                    <!-- This view shows when a domain is already saved -->
                                     <div id="saved-domain-view" class="hidden">
-                                        <div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50 mb-6">
+                                        <div class="p-4 rounded-lg bg-white/5 border border-white/10 mb-6">
                                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                                 <div>
-                                                    <h4 id="saved-domain-name" class="font-semibold text-lg text-slate-300 break-all">app.yourdomain.com</h4>
-                                                    <div id="domain-status-indicator" class="mt-1">
-                                                        <!-- Status indicator will be populated by JS -->
-                                                    </div>
+                                                    <h4 id="saved-domain-name" class="font-semibold text-lg text-white break-all">app.yourdomain.com</h4>
+                                                    <div id="domain-status-indicator" class="mt-1"></div>
                                                 </div>
                                                 <button id="delete-domain-btn" class="btn-danger text-white px-4 py-2 rounded-lg font-semibold whitespace-nowrap"><i class="fas fa-trash-alt mr-1"></i> Remove Domain</button>
                                             </div>
                                         </div>
-                                        
-                                        <!-- This container shows instructions ONLY if the domain is pending -->
-                                        <div id="pending-verification-instructions" class="hidden">
-                                            <!-- Instructions will be rendered here by JS -->
-                                        </div>
+                                        <div id="pending-verification-instructions" class="hidden"></div>
                                     </div>
 
-                                    <!-- This view shows when NO domain is saved -->
                                     <div id="add-domain-view">
                                         <div class="space-y-6">
                                             <div class="form-group">
                                                 <label for="custom-domain-input" class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i class="fas fa-globe text-xs opacity-70"></i><span>Domain Name</span></label>
                                                 <div class="flex items-center space-x-2">
                                                     <input type="text" id="custom-domain-input" placeholder="e.g., app.yourdomain.com" class="input-field w-full px-4 py-3 rounded-lg">
-                                                    <div id="domain-status-indicator-input" class="flex-shrink-0">
-                                                        <!-- Status indicator for input view -->
-                                                    </div>
+                                                    <div id="domain-status-indicator-input" class="flex-shrink-0"></div>
                                                 </div>
                                                 <p class="mt-1 text-xs text-slate-500">Enter your domain to get verification instructions.</p>
                                             </div>
-
-                                            <!-- This container will show instructions AFTER saving -->
-                                            <div id="dns-instructions-container" class="hidden">
-                                                 <!-- Instructions will be rendered here by JS -->
-                                            </div>
-
+                                            <div id="dns-instructions-container" class="hidden"></div>
                                         </div>
                                         <div class="mt-6 flex justify-end">
-                                            <button id="save-domain-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Save Domain</button>
+                                            <button id="save-domain-btn" class="btn-primary px-4 py-2 rounded-lg font-semibold">Save Domain</button>
                                         </div>
                                     </div>
 
                                 </div>
                             </div>
-                            <!-- ================================== -->
-                            <!-- === END NEW DOMAIN TAB MARKUP === -->
-                            <!-- ================================== -->
 
-                            <div id="vars-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-cyan-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div><form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3"><div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-2"><button type="submit" class="btn-secondary text-white w-full px-4 py-3 rounded-lg font-semibold"><i class="fas fa-plus mr-1"></i> Add</button></div></form></div></div>
-                            <div id="settings-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2 text-red-400"><i class="fas fa-exclamation-triangle"></i><span>Danger Zone</span></h3><div class="space-y-6"><div class="p-4 rounded-lg bg-slate-900/50 border border-slate-800/50"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><h4 class="font-semibold text-slate-300">Delete Project</h4><p class="text-sm text-slate-500 mt-1">This will permanently delete the project and all data. This action cannot be undone.</p></div><button id="delete-btn" class="bg-gradient-to-r from-red-600 to-pink-600 text-white px-4 py-2 rounded-lg font-semibold whitespace-nowrap hover:opacity-90 transition-opacity"><i class="fas fa-trash-alt mr-1"></i> Delete Project</button></div></div></div></div></div>
+                            <div id="vars-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i class="fas fa-key text-slate-400"></i><span>Environment Variables</span></h3><div id="env-vars-list" class="mb-6 space-y-2"></div><form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3"><div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE" required class="input-field w-full px-4 py-3 rounded-lg"></div><div class="sm:col-span-2"><button type="submit" class="btn-secondary w-full px-4 py-3 rounded-lg font-semibold"><i class="fas fa-plus mr-1"></i> Add</button></div></form></div></div>
+                            <div id="settings-tab" class="tab-content hidden"><div class="theme-card rounded-2xl p-6"><h3 class="text-xl font-semibold mb-6 flex items-center space-x-2 text-red-400"><i class="fas fa-exclamation-triangle"></i><span>Danger Zone</span></h3><div class="space-y-6"><div class="p-4 rounded-lg bg-red-500/5 border border-red-500/20"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><h4 class="font-semibold text-white">Delete Project</h4><p class="text-sm text-slate-400 mt-1">This will permanently delete the project and all data. This action cannot be undone.</p></div><button id="delete-btn" class="btn-danger px-4 py-2 rounded-lg font-semibold whitespace-nowrap"><i class="fas fa-trash-alt mr-1"></i> Delete Project</button></div></div></div></div></div>
                         </div>
                     </div>
                 </div>
@@ -571,29 +531,28 @@
     <!-- Floating Action Button Menu -->
     <div id="fab-menu-container" class="hidden fixed bottom-6 right-8 z-40">
         <div class="fab-options absolute bottom-full right-0 mb-4 flex flex-col items-end space-y-4 opacity-0 transform translate-y-2 transition-all duration-300 pointer-events-none">
-            <a href="docs" class="fab-option" title="Docs">
-                <span class="font-semibold mr-3">Docs</span>
-                <div class="icon-bg bg-gradient-to-r from-purple-500 to-indigo-500">
+            <a href="docs" class="fab-option flex items-center justify-end gap-3 text-slate-300 hover:text-white no-underline" title="Docs">
+                <span class="font-semibold">Docs</span>
+                <div class="w-12 h-12 rounded-full bg-black border border-white/20 flex items-center justify-center text-white shadow-lg">
                     <i class="fas fa-file-alt"></i>
                 </div>
             </a>
-            <a href="support" class="fab-option" title="Support">
-                 <span class="font-semibold mr-3">Support</span>
-                <div class="icon-bg bg-gradient-to-r from-cyan-500 to-blue-500">
+            <a href="support" class="fab-option flex items-center justify-end gap-3 text-slate-300 hover:text-white no-underline" title="Support">
+                 <span class="font-semibold">Support</span>
+                <div class="w-12 h-12 rounded-full bg-black border border-white/20 flex items-center justify-center text-white shadow-lg">
                     <i class="fas fa-headset"></i>
                 </div>
             </a>
         </div>
-        <button id="fab-main-btn" class="bg-gradient-to-r from-pink-500 to-orange-500 text-white w-14 h-14 rounded-full flex items-center justify-center shadow-lg transform hover:scale-110 transition-transform focus:outline-none">
+        <button id="fab-main-btn" class="w-14 h-14 rounded-full flex items-center justify-center shadow-lg transform hover:scale-110 transition-transform focus:outline-none border border-white/20">
             <svg class="w-6 h-6 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
             </svg>
         </button>
     </div>
 
     <!-- Core libraries -->
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
-    <!-- FIX 1: Changed ansi-to-html from /lib/ansi_to_html.js to /bundle.js -->
     <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/bundle.js"></script>
 
     <script>
@@ -602,7 +561,7 @@
             // --- MAIN APPLICATION LOGIC ---
             const ansiConverter = typeof AnsiToHtml !== 'undefined' ? new AnsiToHtml({
                 fg: '#E2E8F0',
-                bg: '#01050f'
+                bg: '#000000'
             }) : null;
             const BASE_DOMAIN = 'zeeploy.xyz';
             const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
@@ -632,15 +591,11 @@
                 allUserRepos = [],
                 allDeployments = [];
             
-            // --- MODIFICATION: Global socket variable from user fix ---
-            // let socket = null; // This is now part of the user's fix block
-
             let currentView = 'dashboard';
 
-            // --- NEW: Copy to clipboard helper ---
+            // --- Copy to clipboard helper ---
             const copyToClipboard = (text, buttonEl) => {
                 if (!navigator.clipboard) {
-                    // Fallback for insecure contexts
                     const textArea = document.createElement("textarea");
                     textArea.value = text;
                     textArea.style.position = "fixed";
@@ -763,9 +718,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ plan })
                 }),
-                // MODIFIED: This API endpoint now just returns the saved status
                 checkDomainStatus: (domain) => apiFetch(`/api/check-domain-status/${domain}`),
-                // MODIFIED: This API endpoint now returns DNS instructions
                 updateDomain: (repoName, customDomain) => apiFetch(`/api/deployments/${repoName}/domain`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -776,7 +729,6 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(data)
                 }),
-                // --- NEW PAUSE/RESUME API FUNCTIONS ---
                 pauseDeployment: (repoName) => apiFetch(`/api/deployments/${repoName}/pause`, { method: 'POST' }),
                 resumeDeployment: (repoName) => apiFetch(`/api/deployments/${repoName}/resume`, { method: 'POST' }),
             };
@@ -797,7 +749,6 @@
                     isProcessingLogs = false;
                     return;
                 }
-                const isScrolledToBottom = logsBody.scrollHeight - logsBody.clientHeight <= logsBody.scrollTop + 10;
                 const fragment = document.createDocumentFragment();
                 const logsToProcess = logQueue.splice(0, LOG_CHUNK_SIZE);
 
@@ -828,7 +779,7 @@
                 while (logsBody.children.length > MAX_LOGS) {
                     logsBody.removeChild(logsBody.firstChild);
                 }
-                logsBody.scrollTop = logsBody.scrollHeight; // <-- FIX 3b (replaces conditional scroll)
+                logsBody.scrollTop = logsBody.scrollHeight;
                 if (logQueue.length > 0) {
                     requestAnimationFrame(processLogQueue);
                 } else {
@@ -852,8 +803,7 @@
                 addLogRow('📋 Loading previous logs...', 'info');
                 try {
                     const data = await api.getLogs(currentRepo.repoName);
-                    // logsBody.innerHTML = ''; // <-- THIS WAS THE BUG. I have removed this line.
-                    logsBody.scrollTop = logsBody.scrollHeight; // <-- FIX 3a
+                    logsBody.scrollTop = logsBody.scrollHeight;
                     if (data.logs && data.logs.trim()) {
                         data.logs.split('\n').forEach(line => {
                             if (line.trim()) {
@@ -877,18 +827,15 @@
             };
 
             // =============================
-            // REAL-TIME SOCKET.IO FIX
+            // REAL-TIME SOCKET.IO
             // =============================
-            // MODIFICATION: Replaced connectToLogStream with user's new global socket system
             let socket = null;
             let joinedRoom = null;
             let socketConnected = false;
             
-            // Create global socket once
             function initGlobalSocket() {
-                if (socket) return; // prevent duplicate
+                if (socket) return;
 
-                // FIX 2: Add transports: ['polling'] to force long-polling
                 socket = io({
                     path: "/platform-socket/",
                     reconnection: true,
@@ -902,7 +849,6 @@
                     socketConnected = true;
                     updateConnectionStatus("connected", "Live (Polling)");
 
-                    // rejoin current room
                     if (joinedRoom) {
                         socket.emit("join-room", joinedRoom);
                     }
@@ -918,23 +864,13 @@
                     updateConnectionStatus("error", "Connection Failed");
                 });
 
-                // ------- GLOBAL HANDLERS -------
                 socket.on("deployment-status", (data) => {
                     updateStatusUI(data.status);
                     updateDashboardDeploymentStatus(data.repoName, data.status);
                 });
 
                 socket.on("log", (data) => {
-                    // --- FIX: Removed the repoName check, as the server isn't sending it. ---
-                    // We will assume any log received belongs to the current room.
-                    
-                    if (!currentRepo) {
-                        return;
-                    }
-                    // REMOVED: if (data.repoName !== currentRepo.repoName) { ... }
-
-                    // --- END FIX ---
-
+                    if (!currentRepo) return;
                     const msg = data.log || data.message || "";
                     addLogRow(msg, "info", data.timestamp);
                 });
@@ -961,7 +897,7 @@
                     if (currentRepo && data.repoName === currentRepo.repoName) {
                         const errorMessage = data.error || data.log || '';
                         if (errorMessage.includes("Start command is required")) {
-                            showNotification('Unsupported project or missing start command. Supported: Node.js, Python, Go, PHP, Static. For others, provide a start command.', 'warning', 8000);
+                            showNotification('Unsupported project or missing start command.', 'warning', 8000);
                             addLogRow('⚠️ ' + errorMessage, 'warning');
                         } else {
                             addLogRow(errorMessage, "error");
@@ -970,29 +906,17 @@
                 });
             }
             
-            // join room when entering details view
             function joinLogRoom(repoName) {
-                if (!repoName) {
-                    console.warn('joinLogRoom called without repoName');
-                    return;
-                }
+                if (!repoName) return;
                 joinedRoom = repoName;
-
                 if (!socket) initGlobalSocket();
-
-                // If already connected
                 if (socketConnected) {
                     socket.emit("join-room", repoName);
                 }
             }
             
-            // AUTO INIT SOCKET
             initGlobalSocket();
-            // =============================
-            // END REAL-TIME SOCKET.IO FIX
-            // =============================
 
-            // MODIFICATION: Refactored startDeployment to use the global socket
             const startDeployment = async (repoUrl, repoName, buildCommand, startCommand, customDomain) => {
                 navigateTo('details');
                 _showTab('deploy-logs-tab');
@@ -1005,15 +929,10 @@
                 updateStatusUI('deploying');
 
                 try {
-                    // --- MODIFIED: Use global socket ---
-                    // Join the room with the global socket
                     joinLogRoom(repoName);
-                    // --- END MODIFIED ---
-
                     addLogRow('📋 Starting deployment process...', 'info');
                     await api.startDeployment({ repoUrl, repoName, buildCommand, startCommand, customDomain });
                     addLogRow('✅ Deployment request submitted successfully', 'success');
-
                 } catch (error) {
                     console.error('Deployment error:', error);
                     showNotification(`Error starting deployment: ${error.message}`, 'error');
@@ -1021,23 +940,12 @@
                     deployBtn.disabled = false;
                     deployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
                     updateStatusUI('failed');
-                    // No need to disconnect socket here, it's global
                 }
             };
             
             const _displayView = (viewName) => {
-                // MODIFICATION: We no longer disconnect the socket on view change
-                // if (socket) {
-                //     socket.disconnect();
-                //     socket = null;
-                // }
-                
-                // When leaving details view, leave the room
                 if (currentView === 'details' && viewName !== 'details' && socket && joinedRoom) {
-                    // We can optionally emit a 'leave-room' if the backend supports it
-                    // socket.emit('leave-room', joinedRoom);
                     joinedRoom = null;
-                    console.log('Left details view, cleared room context.');
                 }
 
                 Object.keys(views).forEach(key => {
@@ -1046,7 +954,7 @@
                 if (views[viewName]) {
                     views[viewName].classList.remove('hidden');
                 } else {
-                    views.dashboard.classList.remove('hidden'); // Fallback
+                    views.dashboard.classList.remove('hidden');
                 }
                 const fabMenu = document.getElementById('fab-menu-container');
                 if (fabMenu) {
@@ -1078,11 +986,11 @@
                 liveUrlContainer.innerHTML = '';
                 if (currentRepo.subdomain) {
                     const previewUrl = `https://${currentRepo.subdomain}.${BASE_DOMAIN}`;
-                    liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Preview URL</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${previewUrl}" readonly class="input-field w-full px-3 py-2 rounded-lg text-sm text-slate-300"><a href="${previewUrl}" target="_blank" class="flex-shrink-0 btn-secondary text-white px-3 py-2 rounded-lg text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
+                    liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Preview URL</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${previewUrl}" readonly class="input-field w-full px-3 py-2 rounded-lg text-sm text-slate-300"><a href="${previewUrl}" target="_blank" class="flex-shrink-0 btn-secondary px-3 py-2 rounded-lg text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
                     
                     if (currentRepo.customDomain && currentRepo.customDomainStatus === 'active') {
                         const customUrl = `https://${currentRepo.customDomain}`;
-                        liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Custom Domain</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${customUrl}" readonly class="input-field w-full px-3 py-2 rounded-lg text-sm text-slate-300"><a href="${customUrl}" target="_blank" class="flex-shrink-0 btn-secondary text-white px-3 py-2 rounded-lg text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
+                        liveUrlContainer.innerHTML += `<div><label class="text-sm font-medium text-slate-300">Custom Domain</label><div class="flex items-center space-x-2 mt-1"><input type="text" value="${customUrl}" readonly class="input-field w-full px-3 py-2 rounded-lg text-sm text-slate-300"><a href="${customUrl}" target="_blank" class="flex-shrink-0 btn-secondary px-3 py-2 rounded-lg text-sm"><i class="fas fa-external-link-alt"></i></a></div></div>`;
                     }
                     liveUrlContainer.classList.remove('hidden');
                 } else {
@@ -1090,11 +998,10 @@
                 }
             };
 
-            // --- NEW: DNS Instruction Renderer ---
             const renderDnsInstructions = (dnsInstructions, containerId) => {
                 const container = document.getElementById(containerId);
                 if (!container || !dnsInstructions || !dnsInstructions.aRecord || !dnsInstructions.txtRecord) {
-                    if(container) container.innerHTML = ''; // Clear if no instructions
+                    if(container) container.innerHTML = '';
                     return;
                 }
 
@@ -1109,55 +1016,25 @@
                     </p>
                     <div class="dns-record-table w-full text-left">
                         <table class="w-full">
-                            <thead>
-                                <tr>
-                                    <th>Type</th>
-                                    <th>Name</th>
-                                    <th>Value</th>
-                                    <th></th>
-                                </tr>
-                            </thead>
+                            <thead><tr><th>Type</th><th>Name</th><th>Value</th><th></th></tr></thead>
                             <tbody>
-                                <tr>
-                                    <td>A</td>
-                                    <td>@</td>
-                                    <td id="a-record-value">${aValue}</td>
-                                    <td>
-                                        <button class="copy-btn" data-copy-value="${aValue}" title="Copy Value">
-                                            <i class="far fa-copy"></i>
-                                        </button>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td>TXT</td>
-                                    <td>${txtName}</td>
-                                    <td id="txt-record-value">${txtValue}</td>
-                                    <td>
-                                        <button class="copy-btn" data-copy-value="${txtValue}" title="Copy Value">
-                                            <i class="far fa-copy"></i>
-                                        </button>
-                                    </td>
-                                </tr>
+                                <tr><td>A</td><td>@</td><td id="a-record-value">${aValue}</td><td><button class="copy-btn" data-copy-value="${aValue}" title="Copy Value"><i class="far fa-copy"></i></button></td></tr>
+                                <tr><td>TXT</td><td>${txtName}</td><td id="txt-record-value">${txtValue}</td><td><button class="copy-btn" data-copy-value="${txtValue}" title="Copy Value"><i class="far fa-copy"></i></button></td></tr>
                             </tbody>
                         </table>
                     </div>
-                    <p class="text-xs text-slate-500 mt-4">
-                        We will check for these records automatically. DNS changes can take some time to propagate.
-                    </p>
+                    <p class="text-xs text-slate-500 mt-4">DNS changes can take some time to propagate.</p>
                 `;
                 container.classList.remove('hidden');
 
-                // Add event listeners to new copy buttons
                 container.querySelectorAll('.copy-btn').forEach(btn => {
                     btn.addEventListener('click', (e) => {
                         const button = e.currentTarget;
-                        const valueToCopy = button.dataset.copyValue;
-                        copyToClipboard(valueToCopy, button);
+                        copyToClipboard(button.dataset.copyValue, button);
                     });
                 });
             };
 
-            // --- MODIFIED: Renders domain UI and triggers status check ---
             const renderDomainUI = () => {
                 const addView = document.getElementById('add-domain-view');
                 const savedView = document.getElementById('saved-domain-view');
@@ -1168,7 +1045,6 @@
                 
                 if (!addView || !savedView || !domainNameEl || !domainInput) return;
 
-                // Clear both instruction containers
                 if (instructionsContainerAdd) instructionsContainerAdd.classList.add('hidden');
                 if (instructionsContainerSaved) instructionsContainerSaved.classList.add('hidden');
 
@@ -1176,7 +1052,6 @@
                     addView.classList.add('hidden');
                     savedView.classList.remove('hidden');
                     domainNameEl.textContent = currentRepo.customDomain;
-                    // Trigger a status check to show the correct status and instructions
                     checkDomainStatus(currentRepo.customDomain);
                 } else {
                     addView.classList.remove('hidden');
@@ -1187,46 +1062,27 @@
                 }
             };
 
-
             const showDetailsView = async (deployment) => {
                 currentRepo = deployment;
-                
-                // <<< FIX 1 (Re-applied): JOIN ROOM IMMEDIATELY >>>
-                // This ensures we start listening for logs instantly.
                 joinLogRoom(currentRepo.repoName);
-
                 sessionStorage.setItem('currentRepoName', deployment.repoName);
                 navigateTo('details');
 
                 document.getElementById('details-repo-name').textContent = currentRepo.repoName;
                 document.getElementById('build-command-input').value = currentRepo.buildCommand || '';
                 document.getElementById('start-command-input').value = currentRepo.startCommand || '';
-                
-                // Set domain input value, but it will be hidden by renderDomainUI if domain is saved
                 document.getElementById('custom-domain-input').value = currentRepo.customDomain || ''; 
                 
                 document.getElementById('deploy-redeploy-btn').innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                updateStatusUI(deployment.status); // This will now also update buttons
-                document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold text-lg">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
+                updateStatusUI(deployment.status);
+                document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold text-lg text-white">${currentRepo.repoName}</h3><p class="text-sm text-slate-400 capitalize">${currentRepo.status}</p>`;
 
                 renderLiveUrls();
-                renderDomainUI(); // This will show the correct view and trigger checkDomainStatus if needed
+                renderDomainUI(); 
 
                 _showTab('deploy-logs-tab');
                 await renderEnvVars();
                 await renderLogs();
-                
-                // <<< FIX 5 (Undone): Removed from here, as it's now at the top.
-                // joinLogRoom(currentRepo.repoName);
-
-                // MODIFICATION: Replaced if/else block with user's new join logic
-                // Connect Logs on Details Page
-                
-                /* <<< FIX 1 (Removal): This was moved to the top of showDetailsView to connect instantly
-                setTimeout(() => {
-                    joinLogRoom(currentRepo.repoName);
-                }, 500);
-                */
             };
 
             const _showTab = (tabId) => {
@@ -1241,18 +1097,10 @@
             const showTab = (tabId) => {
                 _showTab(tabId);
                 if (tabId === 'deploy-logs-tab') {
-                    createConnectionStatusIndicator(); // <-- FIX 4 (setTimeout removed)
-                    // MODIFICATION: Call new joinLogRoom function
+                    createConnectionStatusIndicator();
                      if (currentRepo) {
-                         // <<< FIX 2: Join room immediately on tab switch, not after a delay
                          joinLogRoom(currentRepo.repoName);
                      }
-                } else {
-                    // We no longer disconnect the global socket
-                    // if (socket) {
-                    //     socket.disconnect();
-                    //     socket = null;
-                    // }
                 }
             };
 
@@ -1261,7 +1109,7 @@
                 if (logsContainer && !document.getElementById('connection-status')) {
                     const statusDiv = document.createElement('div');
                     statusDiv.id = 'connection-status';
-                    statusDiv.className = 'text-xs text-center py-2 border-t border-slate-700 absolute bottom-0 left-0 right-0 bg-black/50 backdrop-blur-sm';
+                    statusDiv.className = 'text-xs text-center py-2 border-t border-white/10 absolute bottom-0 left-0 right-0 bg-black/80 backdrop-blur-sm';
                     statusDiv.innerHTML = '<span class="text-slate-500">Awaiting connection...</span>';
                     logsContainer.appendChild(statusDiv);
                 }
@@ -1285,20 +1133,15 @@
                 statusDiv.innerHTML = `<span class="${colorClass}"><i class="${iconClass} mr-1"></i>${message}</span>`;
             };
 
-            // MODIFICATION: Added user's 3rd fix (new helper function)
             function updateDashboardDeploymentStatus(repoName, status) {
                 const card = document.querySelector(`[data-repo="${repoName}"]`);
-
                 if (!card) return;
-
                 const badge = card.querySelector(".status-badge");
                 if (!badge) return;
 
                 const statusText = status.charAt(0).toUpperCase() + status.slice(1);
-                badge.textContent = statusText;
                 badge.className = `status-badge status-${status}`;
                 
-                // Also update the icon
                 const icon = badge.querySelector("i");
                 if(icon) {
                     let statusIcon = 'fa-circle-question';
@@ -1309,11 +1152,9 @@
                         case 'deploying': statusIcon = 'fa-circle-notch fa-spin'; break;
                     }
                     icon.className = `fas ${statusIcon} mr-1`;
-                    // Prepend icon text content
                     badge.innerHTML = `<i class="fas ${statusIcon} mr-1"></i>${statusText}`;
                 }
                 
-                // Also update the card's service-card-container if in details view
                 if (currentRepo && currentRepo.repoName === repoName) {
                     const serviceCard = document.getElementById('service-card-container');
                     if(serviceCard) {
@@ -1347,7 +1188,7 @@
 
                 const confirmBtn = document.getElementById('modal-confirm-btn');
                 const cancelBtn = document.getElementById('modal-cancel-btn');
-                const overlay = confirmationModal.querySelector('.bg-black\\/70');
+                const overlay = confirmationModal.querySelector('.bg-black\\/80');
 
                 const newConfirmBtn = confirmBtn.cloneNode(true);
                 confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
@@ -1356,15 +1197,10 @@
                 cancelBtn.parentNode.replaceChild(newCancelBtn, cancelBtn);
 
                 const handleConfirm = () => {
-                    if (onConfirm) {
-                        onConfirm();
-                    }
+                    if (onConfirm) onConfirm();
                     hideModal(confirmationModal);
                 };
-
-                const handleCancel = () => {
-                    hideModal(confirmationModal);
-                };
+                const handleCancel = () => hideModal(confirmationModal);
 
                 newConfirmBtn.addEventListener('click', handleConfirm, { once: true });
                 newCancelBtn.addEventListener('click', handleCancel, { once: true });
@@ -1391,44 +1227,24 @@
                     const isCurrentPlan = currentUser && currentUser.plan === planDetails.id;
                     const card = document.createElement('div');
                     card.className = `relative plan-card rounded-2xl p-6 flex flex-col ${planDetails.isRecommended ? 'recommended' : ''}`;
-
+                    // Replaced "recommended" style with white/black index theme
+                    
                     let features = [];
                     if (planDetails.id === 'free') {
-                        features = [
-                            `<strong>1</strong> Project`,
-                            `<strong>256MB</strong> RAM / <strong>0.1 vCPU</strong>`,
-                            `<strong>500MB</strong> Storage`,
-                            `Community Support`
-                        ];
+                        features = [`<strong>1</strong> Project`, `<strong>256MB</strong> RAM`, `<strong>500MB</strong> Storage`];
                     } else if (planDetails.id === 'hobby') {
-                        features = [
-                            `Up to <strong>${planDetails.apps}</strong> Projects`,
-                            `<strong>${planDetails.ram}</strong> RAM / <strong>${planDetails.cpu}</strong>`,
-                            `<strong>${planDetails.storage}</strong> Storage`,
-                            `Limited Usage`,
-                            `99.99% Uptime`,
-                            `Email Support`
-                        ];
-                    } else if (planDetails.id === 'production') {
-                        features = [
-                            `Up to <strong>${planDetails.apps}</strong> Projects`,
-                            `<strong>${planDetails.ram}</strong> RAM / <strong>${planDetails.cpu}</strong> <span class="text-pink-400 font-semibold ml-1">(2.5x Performance)</span>`,
-                            `<strong>${planDetails.storage}</strong> Storage <span class="text-pink-400 font-semibold ml-1">(3x More)</span>`,
-                            `Unlimited Usage`,
-                            `99.99% Uptime`,
-                            `<strong>Priority</strong> Support`
-                        ];
+                        features = [`Up to <strong>${planDetails.apps}</strong> Projects`, `<strong>${planDetails.ram}</strong> RAM`, `<strong>${planDetails.storage}</strong> Storage`];
+                    } else {
+                        features = [`Up to <strong>${planDetails.apps}</strong> Projects`, `<strong>${planDetails.ram}</strong> RAM`, `Priority Support`];
                     }
-                    const featuresHtml = features.map(feature => `<li class="flex items-center space-x-3"><i class="fas fa-check text-slate-400"></i><span>${feature}</span></li>`).join('');
+                    const featuresHtml = features.map(feature => `<li class="flex items-center space-x-3"><i class="fas fa-check text-slate-500"></i><span>${feature}</span></li>`).join('');
 
                     card.innerHTML = `
-                        ${planDetails.isRecommended ? '<div class="absolute top-0 left-1/2 -translate-x-1/2 -mt-4 bg-pink-500 text-white text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider">Most Popular</div>' : ''}
+                        ${planDetails.isRecommended ? '<div class="absolute top-0 left-1/2 -translate-x-1/2 -mt-4 bg-white text-black text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider border border-white">Most Popular</div>' : ''}
                         <h3 class="text-2xl font-bold text-white mb-2 text-center">${planDetails.name}</h3>
                         <p class="text-slate-400 mb-6 text-center h-10">${planDetails.description}</p>
                         <div class="text-4xl font-bold mb-6 text-center">${planDetails.priceText}</div>
-                        <ul class="space-y-4 mb-8 text-slate-300 flex-grow">
-                            ${featuresHtml}
-                        </ul>
+                        <ul class="space-y-4 mb-8 text-slate-300 flex-grow text-sm">${featuresHtml}</ul>
                         <button class="upgrade-plan-btn ${planDetails.buttonClass} w-full py-3 rounded-lg font-semibold ${isCurrentPlan ? 'opacity-50 cursor-not-allowed' : ''}" data-plan="${planDetails.id}" ${isCurrentPlan ? 'disabled' : ''}>${isCurrentPlan ? 'Your Current Plan' : planDetails.buttonText}</button>
                     `;
                     plansContainer.appendChild(card);
@@ -1449,25 +1265,12 @@
                 const plan = PLANS[planId];
                 if (!plan) return;
                 title.textContent = `${plan.name} Plan Details`;
-                let balanceDisplay = '';
-                const bandwidthUsedInBytes = currentUser ? currentUser.bandwidthUsed : 0;
-                if (planId === 'free') {
-                    const bandwidthLimitGB = plan.bandwidthGB;
-                    balanceDisplay = `<strong>${formatBytes(bandwidthUsedInBytes)} / ${bandwidthLimitGB}GB</strong>`;
-                } else if (plan.bandwidthGB === Infinity) {
-                    balanceDisplay = `<strong>${formatBytes(bandwidthUsedInBytes)} used / Unlimited</strong>`;
-                } else {
-                    const bandwidthLimitBytes = plan.bandwidthGB * 1024 * 1024 * 1024;
-                    const usedCost = bandwidthLimitBytes > 0 ? (bandwidthUsedInBytes / bandwidthLimitBytes) * plan.price : 0;
-                    balanceDisplay = `<strong>$${usedCost.toFixed(2)} / $${plan.price.toFixed(2)} used</strong>`;
-                }
                 const featuresHtml = [
                     `Deploy up to <strong>${plan.apps} application(s)</strong>`,
                     `Compute: <strong>${plan.ram} RAM</strong>, <strong>${plan.cpu}</strong>`,
                     `Storage: <strong>${plan.storage}</strong>`,
-                    `Bandwidth: ${balanceDisplay}`,
                     `Support: <strong>${plan.support}</strong>`
-                ].map(feature => `<li class="flex items-start"><i class="fas fa-check-circle text-emerald-400 mr-3 mt-1"></i><span>${feature}</span></li>`).join('');
+                ].map(feature => `<li class="flex items-start"><i class="fas fa-check-circle text-white mr-3 mt-1"></i><span>${feature}</span></li>`).join('');
                 featuresList.innerHTML = featuresHtml;
                 animateModalIn(modalContent);
             };
@@ -1499,14 +1302,13 @@
                 if (!grid) return;
                 grid.innerHTML = '';
                 if (deploymentsToRender.length === 0) {
-                    grid.innerHTML = `<div class="theme-card rounded-2xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-4"><i class="fas fa-cloud-upload-alt text-2xl text-slate-400"></i></div><h3 class="text-lg font-semibold text-white mb-2">No Projects Found</h3><p class="text-slate-400 mb-4">You have no projects deployed yet.</p><button id="new-deployment-empty-btn" class="btn-primary text-white px-6 py-2 rounded-lg font-semibold">New Project</button></div>`;
+                    grid.innerHTML = `<div class="theme-card rounded-2xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-4"><i class="fas fa-cloud-upload-alt text-2xl text-slate-400"></i></div><h3 class="text-lg font-semibold text-white mb-2">No Projects Found</h3><p class="text-slate-400 mb-4">You have no projects deployed yet.</p><button id="new-deployment-empty-btn" class="btn-primary px-6 py-2 rounded-lg font-semibold">New Project</button></div>`;
                     document.getElementById('new-deployment-empty-btn').addEventListener('click', handleNewDeploymentClick);
                     return;
                 }
                 deploymentsToRender.forEach((dep, index) => {
                     const card = document.createElement('div');
                     card.className = `theme-card rounded-2xl p-6 cursor-pointer`;
-                    // MODIFICATION: Added data-repo attribute for the new helper function
                     card.setAttribute('data-repo', dep.repoName); 
                     card.style.animation = `fadeIn 0.6s ease-out ${index * 0.1}s forwards`;
                     card.style.opacity = 0;
@@ -1522,7 +1324,7 @@
                     const previewUrl = dep.subdomain ? `https://${dep.subdomain}.${BASE_DOMAIN}` : '#';
                     const liveUrl = (dep.customDomain && dep.customDomainStatus === 'active') ? `https://${dep.customDomain}` : previewUrl;
                     const displayUrl = (dep.customDomain && dep.customDomainStatus === 'active') ? dep.customDomain : `${dep.subdomain}.${BASE_DOMAIN}`;
-                    card.innerHTML = `<div class="h-full flex flex-col"><div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-semibold text-white">${dep.repoName}</h3><a href="${liveUrl}" target="_blank" class="text-xs text-cyan-400 hover:underline break-all">${displayUrl}</a></div><div class="status-badge ${statusClass} flex-shrink-0"><i class="fas ${statusIcon} mr-1"></i>${status.charAt(0).toUpperCase() + status.slice(1)}</div></div><div class="mt-auto flex justify-between items-center text-xs text-slate-400"><span>${getLanguageIcon(dep.language)} ${dep.language || 'unknown'}</span><span>${formatDate(dep.createdAt)}</span></div></div>`;
+                    card.innerHTML = `<div class="h-full flex flex-col"><div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-semibold text-white">${dep.repoName}</h3><a href="${liveUrl}" target="_blank" class="text-xs text-slate-400 hover:text-white hover:underline break-all transition-colors">${displayUrl}</a></div><div class="status-badge ${statusClass} flex-shrink-0"><i class="fas ${statusIcon} mr-1"></i>${status.charAt(0).toUpperCase() + status.slice(1)}</div></div><div class="mt-auto flex justify-between items-center text-xs text-slate-500"><span>${getLanguageIcon(dep.language)} ${dep.language || 'unknown'}</span><span>${formatDate(dep.createdAt)}</span></div></div>`;
                     card.addEventListener('click', () => showDetailsView(dep));
                     grid.appendChild(card);
                 });
@@ -1532,7 +1334,7 @@
                 navigateTo('dashboard');
                 const grid = document.getElementById('deployments-grid');
                 if (!grid) return;
-                grid.innerHTML = `<div class="col-span-full flex justify-center items-center h-64"><div class="animate-spin rounded-full h-12 w-12 border-4 border-violet-500 border-t-transparent"></div></div>`;
+                grid.innerHTML = `<div class="col-span-full flex justify-center items-center h-64"><div class="animate-spin rounded-full h-12 w-12 border-4 border-white border-t-transparent"></div></div>`;
                 try {
                     allDeployments = await api.getDeployments();
                     renderDeployments(allDeployments);
@@ -1544,7 +1346,7 @@
             const handleNewDeploymentClick = () => {
                 const planLimits = PLANS[currentUser.plan];
                 if (allDeployments.length >= planLimits.apps) {
-                    showNotification(`You've reached the ${planLimits.apps} app limit for the ${currentUser.plan} plan.`, 'warning');
+                    showNotification(`Limit reached (${planLimits.apps} apps) for ${currentUser.plan} plan.`, 'warning');
                     if(currentUser.plan === 'free') {
                         showPricingModal();
                     }
@@ -1565,10 +1367,8 @@
             const renderRepoSelection = async () => {
                 const planLimits = PLANS[currentUser.plan];
                 if (allDeployments.length >= planLimits.apps) {
-                    showNotification(`You've reached the ${planLimits.apps} app limit for the ${currentUser.plan} plan.`, 'warning');
-                    if(currentUser.plan === 'free') {
-                        showPricingModal();
-                    }
+                    showNotification(`Limit reached (${planLimits.apps} apps) for ${currentUser.plan} plan.`, 'warning');
+                    if(currentUser.plan === 'free') showPricingModal();
                     return;
                 }
                 navigateTo('repoSelection');
@@ -1592,9 +1392,9 @@
                 }
                 filtered.forEach(repo => {
                     const li = document.createElement('li');
-                    li.className = 'px-4 py-4 hover:bg-slate-800/30 transition-colors';
+                    li.className = 'px-4 py-4 hover:bg-white/5 transition-colors';
                     const language = repo.language || 'Unknown';
-                    li.innerHTML = `<div class="flex items-center justify-between"><span class="font-medium">${repo.name}</span><button class="deploy-repo-btn btn-secondary flex items-center space-x-2 text-slate-300 px-3 py-2 rounded-md text-sm" data-url="${repo.clone_url}" data-name="${repo.name}" data-language="${language}"><span>Deploy</span></button></div>`;
+                    li.innerHTML = `<div class="flex items-center justify-between"><span class="font-medium text-slate-200">${repo.name}</span><button class="deploy-repo-btn btn-secondary flex items-center space-x-2 px-3 py-2 rounded-md text-sm" data-url="${repo.clone_url}" data-name="${repo.name}" data-language="${language}"><span>Deploy</span></button></div>`;
                     list.appendChild(li);
                 });
             };
@@ -1603,7 +1403,7 @@
                 currentRepo = {
                     repoUrl,
                     repoName,
-                    status: 'new', // Use 'new' to signify undeployed
+                    status: 'new',
                     customDomain: null,
                     customDomainStatus: 'pending',
                     subdomain: null,
@@ -1611,12 +1411,11 @@
                     startCommand: null
                 };
                 
-                // <<< FIX 1 (for new deployments): JOIN ROOM IMMEDIATELY >>>
                 joinLogRoom(currentRepo.repoName);
 
                 navigateTo('details');
                 document.getElementById('details-repo-name').textContent = repoName;
-                document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold">${repoName}</h3><p class="text-sm text-slate-400">New Deployment</p>`;
+                document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold text-white">${repoName}</h3><p class="text-sm text-slate-400">New Deployment</p>`;
 
                 const buildInput = document.getElementById('build-command-input');
                 const startInput = document.getElementById('start-command-input');
@@ -1640,26 +1439,18 @@
                         startInput.value = 'python main.py';
                         break;
                     case 'go':
-                        buildInput.placeholder = 'e.g., go build ./...';
-                        startInput.placeholder = 'e.g., ./your-executable-name';
                         buildInput.value = 'go build -o main .';
                         startInput.value = './main';
                         break;
                     case 'php':
-                         buildInput.placeholder = 'e.g., composer install';
-                         startInput.placeholder = 'Auto-detected by Zeeploy';
                          buildInput.value = 'composer install';
                          startInput.value = '';
                         break;
                     case 'html':
-                         buildInput.placeholder = 'No build command needed';
-                         startInput.placeholder = 'Auto-detected by Zeeploy';
                          buildInput.value = '';
                          startInput.value = '';
                         break;
                     default:
-                         buildInput.placeholder = 'e.g., npm install && npm run build';
-                         startInput.placeholder = 'e.g., npm start or node index.js';
                          buildInput.value = '';
                          startInput.value = '';
                         break;
@@ -1670,17 +1461,15 @@
                 deployBtn.disabled = false;
                 document.getElementById('live-url-container').classList.add('hidden');
                 
-                renderDomainUI(); // This will show the 'add' view
+                renderDomainUI(); 
 
                 _showTab('build-settings-tab');
                 document.getElementById('env-vars-list').innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
                 document.getElementById('logs-body').innerHTML = '<div class="text-sm font-mono text-slate-400 p-2">Ready to deploy. Configure settings and click Deploy Now.</div>';
                 
-                // NEW: Call updateStatusUI to show correct buttons
                 updateStatusUI('new');
             };
 
-            // --- MODIFIED: Renders status and (if pending) instructions ---
             const renderDomainStatusIndicatorAndInstructions = (status, dnsInstructions) => {
                 const statusIndicator = document.getElementById('domain-status-indicator');
                 const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
@@ -1691,14 +1480,13 @@
                     if (statusIndicatorInput) statusIndicatorInput.innerHTML = html;
                 };
 
-                // Clear pending instructions first
                 if (instructionsContainerSaved) {
                     instructionsContainerSaved.innerHTML = '';
                     instructionsContainerSaved.classList.add('hidden');
                 }
                 
                 let statusText = '', statusColor = '', statusIcon = '';
-                let buttonHtml = ''; // New variable for the button
+                let buttonHtml = ''; 
 
                 switch (status) {
                     case 'active': 
@@ -1710,13 +1498,7 @@
                         break;
                     case 'pending': 
                         statusText = 'Pending Verification'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle';
-                        // NEW: Add a re-check button
-                        buttonHtml = `
-                            <button id="recheck-domain-status-btn" class="btn-secondary text-white px-3 py-1 rounded-lg font-semibold text-xs ml-2 hover:bg-slate-700">
-                                <i class="fas fa-sync-alt mr-1"></i> Re-check
-                            </button>
-                        `;
-                        // Render instructions in the "saved domain" view
+                        buttonHtml = `<button id="recheck-domain-status-btn" class="btn-secondary px-3 py-1 rounded-lg font-semibold text-xs ml-2 hover:bg-white/10"><i class="fas fa-sync-alt mr-1"></i> Re-check</button>`;
                         if (instructionsContainerSaved && dnsInstructions) {
                             renderDnsInstructions(dnsInstructions, 'pending-verification-instructions');
                         }
@@ -1726,28 +1508,18 @@
                     default: 
                         statusText = 'Error'; statusColor = 'text-red-400'; statusIcon = 'fa-times-circle';
                 }
-                // MODIFIED: Add buttonHtml to the indicator string
-                updateIndicators(`
-                    <span class="text-xs ${statusColor} font-semibold flex items-center">
-                        <i class="fas ${statusIcon} mr-2"></i>${statusText}
-                    </span>
-                    ${buttonHtml}
-                `);
+                updateIndicators(`<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>${buttonHtml}`);
 
-                // NEW: Add event listener for the button if it exists
                 const recheckBtn = document.getElementById('recheck-domain-status-btn');
                 if (recheckBtn) {
                     recheckBtn.addEventListener('click', () => {
                         if (currentRepo && currentRepo.customDomain) {
-                            // The checkDomainStatus function will immediately update the UI to "Checking..."
                             checkDomainStatus(currentRepo.customDomain);
                         }
                     });
                 }
             };
 
-
-            // --- MODIFIED: Fetches status AND instructions ---
             const checkDomainStatus = async (domain) => {
                 const statusIndicator = document.getElementById('domain-status-indicator');
                 const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
@@ -1760,17 +1532,12 @@
                 updateIndicators(`<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`);
                 
                 try {
-                    // This API call now returns { status, dnsInstructions }
                     const result = await api.checkDomainStatus(domain); 
-                    
                     if (currentRepo) {
                         currentRepo.customDomainStatus = result.status;
-                        currentRepo.dnsInstructions = result.dnsInstructions; // Store instructions
+                        currentRepo.dnsInstructions = result.dnsInstructions; 
                     }
-                    
-                    // Update UI with status and instructions
                     renderDomainStatusIndicatorAndInstructions(result.status, result.dnsInstructions);
-
                 } catch (e) {
                     renderDomainStatusIndicatorAndInstructions('error', null);
                 }
@@ -1780,8 +1547,6 @@
             const customDomainInput = document.getElementById('custom-domain-input');
             let debounceTimeout;
             if (customDomainInput) {
-                // MODIFIED: This listener is now only for the input in the "add domain" view
-                // It just shows a simple status, not instructions
                 customDomainInput.addEventListener('input', () => {
                     clearTimeout(debounceTimeout);
                     const domain = customDomainInput.value.trim();
@@ -1792,12 +1557,12 @@
                             try {
                                 const { status } = await api.checkDomainStatus(domain);
                                 if (status === 'active' || status === 'pending') {
-                                    if(statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center" title="This domain seems to be in use or pending."><i class="fas fa-times-circle mr-2"></i></span>`;
+                                    if(statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center" title="Unavailable"><i class="fas fa-times-circle mr-2"></i></span>`;
                                 } else {
-                                     if(statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-green-400 font-semibold flex items-center" title="This domain looks available."><i class="fas fa-check-circle mr-2"></i></span>`;
+                                     if(statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-green-400 font-semibold flex items-center" title="Available"><i class="fas fa-check-circle mr-2"></i></span>`;
                                 }
                             } catch (e) {
-                                 if(statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center" title="Error checking domain."><i class="fas fa-times-circle mr-2"></i></span>`;
+                                 if(statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas fa-times-circle mr-2"></i></span>`;
                             }
                         }, 500);
                     } else {
@@ -1806,7 +1571,6 @@
                 });
             }
 
-            // --- MODIFIED: updateStatusUI (Merged updateActionButtons) ---
             const updateStatusUI = (status) => {
                 const statusIndicator = document.getElementById('deploy-status-indicator');
                 if (!statusIndicator) return;
@@ -1814,18 +1578,16 @@
                 let statusColorClass = '', statusMessage = '', statusIcon = '';
                 const s = (status || 'unknown').toLowerCase();
 
-                // 1. Update Status Indicator Text/Icon
                 switch (s) {
                     case 'running': statusColorClass = 'text-green-400'; statusMessage = 'Running'; statusIcon = 'fa-circle-check'; break;
                     case 'paused': statusColorClass = 'text-yellow-400'; statusMessage = 'Paused'; statusIcon = 'fa-circle-pause'; break;
                     case 'failed': statusColorClass = 'text-red-400'; statusMessage = 'Failed'; statusIcon = 'fa-circle-exclamation'; break;
-                    case 'deploying': statusColorClass = 'text-cyan-400'; statusMessage = 'Deploying'; statusIcon = 'fa-circle-notch fa-spin'; break;
-                    case 'new': statusColorClass = 'text-gray-400'; statusMessage = 'New'; statusIcon = 'fa-circle-question'; break;
-                    default: statusColorClass = 'text-gray-400'; statusMessage = 'Unknown'; statusIcon = 'fa-circle-question';
+                    case 'deploying': statusColorClass = 'text-slate-200'; statusMessage = 'Deploying'; statusIcon = 'fa-circle-notch fa-spin'; break;
+                    case 'new': statusColorClass = 'text-slate-500'; statusMessage = 'New'; statusIcon = 'fa-circle-question'; break;
+                    default: statusColorClass = 'text-slate-500'; statusMessage = 'Unknown'; statusIcon = 'fa-circle-question';
                 }
                 statusIndicator.innerHTML = `<span class="${statusColorClass} mr-2"><i class="fas ${statusIcon}"></i></span><span class="text-slate-300">${statusMessage}</span>`;
 
-                // 2. Update Action Buttons
                 const pauseBtn = document.getElementById('pause-quick-btn');
                 const resumeBtn = document.getElementById('resume-quick-btn');
                 const redeployBtn = document.getElementById('redeploy-quick-btn');
@@ -1833,11 +1595,10 @@
 
                 if (!pauseBtn || !resumeBtn || !redeployBtn || !mainDeployBtn) return;
 
-                // Hide all action buttons first
                 pauseBtn.classList.add('hidden');
                 resumeBtn.classList.add('hidden');
                 redeployBtn.classList.add('hidden');
-                mainDeployBtn.classList.add('hidden'); // Hide main button by default
+                mainDeployBtn.classList.add('hidden');
 
                 switch (s) {
                     case 'running':
@@ -1849,8 +1610,6 @@
                         break;
                     case 'paused':
                         resumeBtn.classList.remove('hidden');
-                        // Keep redeployBtn hidden
-                        // Keep mainDeployBtn hidden
                         break;
                     case 'failed':
                         redeployBtn.classList.remove('hidden');
@@ -1865,10 +1624,9 @@
                         break;
                     case 'new':
                         mainDeployBtn.classList.remove('hidden');
-                        // Text ("Deploy Now") is set by showDeployConfigView
                         mainDeployBtn.disabled = false;
                         break;
-                    default: // 'unknown' etc.
+                    default: 
                         redeployBtn.classList.remove('hidden');
                         mainDeployBtn.classList.remove('hidden');
                         mainDeployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
@@ -1890,10 +1648,10 @@
                     }
                     vars.forEach(v => {
                         const div = document.createElement('div');
-                        div.className = 'grid grid-cols-12 gap-4 items-center p-3 rounded-lg bg-slate-900/50';
+                        div.className = 'grid grid-cols-12 gap-4 items-center p-3 rounded-lg bg-white/5';
                         div.innerHTML = `
-                            <div class="col-span-5 font-mono text-sm break-all">${v.key}</div>
-                            <div class="col-span-5 font-mono text-sm">••••••••</div>
+                            <div class="col-span-5 font-mono text-sm break-all text-slate-200">${v.key}</div>
+                            <div class="col-span-5 font-mono text-sm text-slate-500">••••••••</div>
                             <div class="col-span-2 flex justify-end">
                                 <button class="delete-var-btn text-slate-400 hover:text-red-400 p-1" data-key="${v.key}" title="Delete variable ${v.key}">
                                     <i class="fas fa-trash-alt text-xs"></i>
@@ -1908,14 +1666,13 @@
 
             const handleDeleteVar = async (key) => {
                  if (!currentRepo || !key) return;
-                 showConfirmationModal(`Delete Variable "${key}"?`, `Are you sure you want to delete the environment variable "${key}"? This action cannot be undone.`, async () => {
+                 showConfirmationModal(`Delete Variable "${key}"?`, `Are you sure?`, async () => {
                      try {
                          await api.deleteVar(currentRepo.repoName, key);
-                         showNotification(`Variable "${key}" deleted successfully.`, 'success');
+                         showNotification(`Variable "${key}" deleted.`, 'success');
                          await renderEnvVars();
                      } catch (error) {
-                         showNotification(`Failed to delete variable: ${error.message}`, 'error');
-                         console.error('Error deleting env var:', error);
+                         showNotification(`Failed: ${error.message}`, 'error');
                      }
                  });
             };
@@ -1927,70 +1684,49 @@
                     renderDeployments(allDeployments);
                     navigateTo('dashboard');
                     api.deleteDeployment(repoNameToDelete)
-                        .then(() => {
-                            showNotification(`Deletion of '${repoNameToDelete}' has started.`, 'info');
-                        })
+                        .then(() => showNotification(`Deletion started.`, 'info'))
                         .catch(e => {
-                            showNotification(`Failed to start deletion: ${e.message}`, 'error');
+                            showNotification(`Failed: ${e.message}`, 'error');
                             fetchAndRenderDashboard();
                         });
                 });
             };
 
-            // --- NEW: PAUSE/RESUME HANDLERS ---
             const handlePause = async () => {
                 if (!currentRepo) return;
-                
-                showConfirmationModal('Pause Application?', `Are you sure you want to pause ${currentRepo.repoName}? The application will be stopped.`, async () => {
+                showConfirmationModal('Pause Application?', `Application will be stopped.`, async () => {
                     try {
                         addLogRow('ℹ️ Pausing application...', 'info');
-                        updateStatusUI('deploying'); // Use 'deploying' as a neutral "in-progress" state
-
+                        updateStatusUI('deploying'); 
                         const result = await api.pauseDeployment(currentRepo.repoName);
-                        
                         showNotification(result.message || 'Application pausing.', 'success');
                         addLogRow('✅ Application successfully paused.', 'success');
-                        
                         currentRepo.status = 'paused';
                         updateStatusUI('paused');
-                        
-                        // MODIFICATION: No need to disconnect global socket
-                        // if (socket) {
-                        //     socket.disconnect();
-                        //     socket = null;
-                        // }
                         updateConnectionStatus('disconnected', 'Not Live (Paused)');
-
                     } catch (error) {
                         showNotification(`Failed to pause: ${error.message}`, 'error');
                         addLogRow(`❌ Pause failed: ${error.message}`, 'error');
-                        updateStatusUI(currentRepo.status); // Revert to original status
+                        updateStatusUI(currentRepo.status); 
                     }
                 });
             };
 
             const handleResume = async () => {
                 if (!currentRepo) return;
-
                 try {
                     addLogRow('ℹ️ Resuming application...', 'info');
                     updateStatusUI('deploying');
-
-                    // MODIFICATION: Re-connect socket for new logs
                     joinLogRoom(currentRepo.repoName);
-                    
                     const result = await api.resumeDeployment(currentRepo.repoName);
-                    
                     showNotification(result.message || 'Application resuming.', 'info');
-                    addLogRow('🚀 Resume request accepted. Starting new deployment...', 'redeploy');
-                    // Socket events will handle the final state update
+                    addLogRow('🚀 Resume request accepted.', 'redeploy');
                 } catch (error) {
                     showNotification(`Failed to resume: ${error.message}`, 'error');
                     addLogRow(`❌ Resume failed: ${error.message}`, 'error');
                     updateStatusUI('failed');
                 }
             };
-            // --- END OF NEW HANDLERS ---
 
             const init = async () => {
                 try {
@@ -2017,17 +1753,14 @@
                     userPlanBadge.textContent = planName;
 
                     if(currentUser.plan === 'free'){
-                        userPlanBadge.classList.add('text-cyan-400', 'border-slate-700');
                         upgradeBtn.classList.remove('hidden');
                     } else {
-                        userPlanBadge.classList.add('text-yellow-400', 'border-yellow-700');
                         upgradeBtn.classList.add('hidden');
                     }
                     if (currentUser.subscriptionStatus === 'inactive' && currentUser.plan !== 'free') {
                         userPlanBadge.textContent = 'Payment Failed';
-                        userPlanBadge.classList.remove('text-yellow-400', 'border-yellow-700');
-                        userPlanBadge.classList.add('text-red-400', 'border-red-700');
-                        showNotification('Your last payment failed. Please update your subscription.', 'error');
+                        userPlanBadge.classList.add('text-red-400', 'border-red-400');
+                        showNotification('Payment failed. Update subscription.', 'error');
                     }
 
                     const githubInstallBtn = document.getElementById('github-install-btn');
@@ -2045,7 +1778,6 @@
                             try {
                                 allDeployments = await api.getDeployments();
                             } catch (e) {
-                                console.error("Failed to fetch deployments on init", e);
                                 navigateTo('dashboard', true);
                                 await fetchAndRenderDashboard();
                                 return;
@@ -2068,22 +1800,21 @@
                         }
                     }
                 } catch (e) {
-                    console.error("Initialization failed:", e);
+                    console.error("Init failed:", e);
                     if (!currentUser && !window.location.pathname.startsWith('/auth')) {
                          window.location.href = '/';
                     } else {
-                         loadingIndicator.innerHTML = '<p class="text-red-400">Failed to load dashboard. Please try again later.</p>';
+                         loadingIndicator.innerHTML = '<p class="text-red-400">Failed to load dashboard.</p>';
                     }
                 }
             };
 
-            // --- MODIFIED: handles new API response ---
             const handleSaveDomainOnly = async () => {
                 if (!currentRepo) return;
                 const customDomainFromInput = document.getElementById('custom-domain-input').value.trim() || null;
 
                 if (currentUser.plan === 'free' && customDomainFromInput) {
-                    showNotification('Custom domains require a paid plan. Please upgrade.', 'warning');
+                    showNotification('Upgrade to add domains.', 'warning');
                     showPricingModal();
                     return;
                 }
@@ -2093,24 +1824,14 @@
                 saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
 
                 try {
-                    // API now returns { deployment, dnsInstructions }
                     const result = await api.updateDomain(currentRepo.repoName, customDomainFromInput);
-                    
                     currentRepo = { ...currentRepo, ...result.deployment };
-                    currentRepo.dnsInstructions = result.dnsInstructions; // Store instructions
-                    
-                    showNotification('Custom domain saved! Please add the DNS records below to verify.', 'success');
-                    
-                    // Update the UI
-                    renderDomainUI(); // This will now show the "saved" view
-                    
-                    // renderDomainUI calls checkDomainStatus, which will see status is 'pending'
-                    // and use the just-saved 'currentRepo.dnsInstructions' to render the info.
-                    // We'll call it again just to be sure.
+                    currentRepo.dnsInstructions = result.dnsInstructions; 
+                    showNotification('Domain saved. Add DNS records.', 'success');
+                    renderDomainUI(); 
                     checkDomainStatus(currentRepo.customDomain);
-
                 } catch (err) {
-                    showNotification(`Error updating domain: ${err.message}`, 'error');
+                    showNotification(`Error: ${err.message}`, 'error');
                 } finally {
                     saveBtn.disabled = false;
                     saveBtn.innerHTML = 'Save Domain';
@@ -2119,17 +1840,16 @@
 
             const handleDeleteDomain = () => {
                 if (!currentRepo) return;
-                showConfirmationModal('Remove Domain?', `Are you sure you want to remove the domain ${currentRepo.customDomain}?`, async () => {
+                showConfirmationModal('Remove Domain?', `Remove ${currentRepo.customDomain}?`, async () => {
                     try {
                         const result = await api.updateDomain(currentRepo.repoName, null);
                         showNotification('Domain removed.', 'success');
                         currentRepo.customDomain = null;
                         if (result.deployment) currentRepo = { ...currentRepo, ...result.deployment };
-                        
                         renderDomainUI();
                         renderLiveUrls();
                     } catch (err) {
-                        showNotification(`Error removing domain: ${err.message}`, 'error');
+                        showNotification(`Error: ${err.message}`, 'error');
                     }
                 });
             };
@@ -2147,7 +1867,7 @@
                     startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain);
                 } else {
                     if (currentUser.plan === 'free' && savedCustomDomain) {
-                        showNotification('Custom domains require a paid plan. Please upgrade.', 'warning');
+                        showNotification('Upgrade to add domains.', 'warning');
                         showPricingModal();
                         return;
                     }
@@ -2155,7 +1875,6 @@
                 }
             };
 
-            // --- MODIFIED: Added pause/resume listeners ---
             const eventListeners = [
                 { id: 'subscription-cancel-btn', event: 'click', handler: () => hideModal(subscriptionModal) },
                 { id: 'plan-details-close-btn', event: 'click', handler: () => hideModal(planDetailsModal) },
@@ -2193,10 +1912,8 @@
 
                 { id: 'redeploy-quick-btn', event: 'click', handler: () => { if (currentRepo) startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand, currentRepo.startCommand, currentRepo.customDomain); } },
                 
-                // --- NEW EVENT LISTENERS ---
                 { id: 'pause-quick-btn', event: 'click', handler: handlePause },
                 { id: 'resume-quick-btn', event: 'click', handler: handleResume },
-                // --- END NEW EVENT LISTENERS ---
 
                 { id: 'add-env-var-form', event: 'submit', handler: async (e) => {
                     e.preventDefault();
@@ -2205,14 +1922,13 @@
                     if (!currentRepo || !keyInput.value || !valueInput.value) return;
                     await api.addVar(currentRepo.repoName, keyInput.value, valueInput.value, currentRepo.repoUrl);
                     keyInput.value = ''; valueInput.value = '';
-                    showNotification('Environment variable added', 'success');
+                    showNotification('Variable added', 'success');
                     await renderEnvVars();
                 }},
                 { id: 'env-vars-list', event: 'click', handler: (e) => {
                     const deleteButton = e.target.closest('.delete-var-btn');
                     if (deleteButton) {
-                        const keyToDelete = deleteButton.dataset.key;
-                        handleDeleteVar(keyToDelete);
+                        handleDeleteVar(deleteButton.dataset.key);
                     }
                 }},
                 { id: 'delete-btn', event: 'click', handler: handleDelete },
@@ -2220,7 +1936,6 @@
                     const logsBody = document.getElementById('logs-body');
                     if(logsBody) logsBody.innerHTML = '';
                     addLogRow('🗑️ Logs cleared manually', 'info');
-                    // MODIFICATION: Removed 500ms timeout bug
                     if(currentRepo) joinLogRoom(currentRepo.repoName);
                 }},
                 { id: 'email-prompt-form', event: 'submit', handler: async (e) => {
@@ -2235,7 +1950,7 @@
                     try {
                         const result = await api.saveEmail(email);
                         currentUser = result.user;
-                        showNotification('Welcome! Your email has been saved.', 'success');
+                        showNotification('Email saved.', 'success');
                         hideModal(emailPromptModal);
                         setTimeout(async () => {
                             loadingIndicator.classList.remove('hidden');
@@ -2251,10 +1966,8 @@
                 { id: 'upload-manual-btn', event: 'click', handler: () => {
                     const planLimits = PLANS[currentUser.plan];
                     if (allDeployments.length >= planLimits.apps) {
-                       showNotification(`You've reached the ${planLimits.apps} app limit for the ${currentUser.plan} plan.`, 'warning');
-                       if(currentUser.plan === 'free') {
-                           showPricingModal();
-                       }
+                       showNotification(`Limit reached (${planLimits.apps} apps) for ${currentUser.plan} plan.`, 'warning');
+                       if(currentUser.plan === 'free') showPricingModal();
                        return;
                     }
                     hideModal(createProjectModal);
@@ -2286,23 +1999,15 @@
                             method: 'POST',
                             body: formData
                         });
-
                         if (!response.ok) {
                             let errorResult;
-                            try {
-                                errorResult = await response.json();
-                            } catch (jsonError) {
-                                throw new Error(`Upload failed with status: ${response.status}`);
-                            }
-                            throw new Error(errorResult.error || 'Upload failed');
+                            try { errorResult = await response.json(); } catch (e) {}
+                            throw new Error(errorResult?.error || 'Upload failed');
                         }
-
                         const result = await response.json();
-
-                        showNotification('Project uploaded successfully!', 'success');
+                        showNotification('Project uploaded!', 'success');
                         hideModal(manualUploadModal);
                         showDeployConfigView(result.repoUrl, result.repoName);
-
                     } catch (error) {
                         errorMsg.textContent = error.message;
                     } finally {
