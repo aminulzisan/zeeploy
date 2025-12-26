@@ -2234,11 +2234,11 @@ function generateDockerfileContent(language, buildCommand, startCommand, envVars
 
     switch (language) {
         case 'nodejs':
-            // Switched from alpine to slim to support 'canvas' and other native C++ modules better
+            // Using node:20-slim for a balance between size and compatibility with native modules
             return `
 FROM node:20-slim
 
-# Install common build dependencies for native modules (canvas, sharp, etc.)
+# Install common build dependencies for native modules (like canvas, sharp, bcrypt, etc.)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     python3 \
@@ -2252,11 +2252,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+
+# 1. Copy package files and install dependencies first for better Docker caching
 COPY package*.json ./
-RUN ${buildCommand}
+RUN npm install
+
+# 2. Copy the rest of the application source code
 COPY . .
+
+# 3. Run the custom build command if provided (e.g., "npm run build" for Next.js/React)
+${buildCommand ? `RUN ${buildCommand}` : ''}
+
 ENV PORT=8080
 ${envLines}
+
+# 4. Start the application using the user-defined start command
 CMD ["/bin/sh", "-c", "${startCommand}"]
 `;
         case 'python':
@@ -2591,7 +2601,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         let isStatic = false;
 
         if (detectedLanguage === 'nodejs') {
-            finalBuildCommand = buildCommand || 'npm install';
+            finalBuildCommand = buildCommand || '';
             finalStartCommand = startCommand || 'npm start';
         } else if (detectedLanguage === 'python') {
             finalBuildCommand = buildCommand || 'pip install -r requirements.txt';
@@ -4329,6 +4339,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
