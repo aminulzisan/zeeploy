@@ -185,7 +185,7 @@ const MAIN_APP_DOMAIN = process.env.MAIN_APP_DOMAIN || `www.${BASE_DOMAIN}`;
 
 // --- NEW: Server IP for A Records ---
 // !! IMPORTANT: Set this environment variable to your server's static public IP address.
-const SERVER_IP = process.env.SERVER_IP || '213.199.58.224'; // Using your example, but MUST be set in .env
+const SERVER_IP = process.env.SERVER_IP || 'REDACTED'; // Using your example, but MUST be set in .env
 
 const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET;
 
@@ -4329,6 +4329,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
