@@ -3107,49 +3107,48 @@ app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailP
     param('domain', 'Invalid domain format.').isFQDN(),
     handleValidationErrors
 ], async (req, res) => {
-    const {
-        domain
-    } = req.params;
+    const { domain } = req.params;
     try {
         const deployment = await Deployment.findOne({
             customDomain: domain,
             userId: req.user._id
         });
         
-        if (deployment) {
-            // Return the saved status from the database
-            // and include the instructions in case it's still pending.
-            const dnsInstructions = {
-                aRecord: {
-                    type: 'A',
-                    name: '@',
-                    value: SERVER_IP
-                },
-                txtRecord: {
-                    type: 'TXT',
-                    name: `_zeeploy-verify`,
-                    value: deployment.verificationToken
-                }
-            };
+        if (!deployment) return res.json({ status: 'not_configured' });
 
-            res.json({
-                status: deployment.customDomainStatus,
-                verificationToken: deployment.verificationToken,
-                serverIp: SERVER_IP,
-                dnsInstructions
-            });
-        } else {
-            // This domain isn't configured for this user
-            res.json({
-                status: 'not_configured'
-            });
+        // NEW: If pending, try a live DNS check right now
+        if (deployment.customDomainStatus === 'pending') {
+            try {
+                const txtRecords = await dnsPromises.resolveTxt(`_zeeploy-verify.${domain}`);
+                const flatRecords = txtRecords.flat().map(r => r.trim()); // Clean whitespace
+                
+                if (flatRecords.includes(deployment.verificationToken)) {
+                    deployment.customDomainStatus = 'active';
+                    await deployment.save();
+                    
+                    // Notify user via email if they haven't been notified
+                    if (req.user.email) {
+                        const { subject, html } = EmailTemplates.domainConnected(req.user.username, deployment.repoName, domain);
+                        sendEmail({ to: req.user.email, subject, html }).catch(logger.error);
+                    }
+                }
+            } catch (dnsErr) {
+                logger.debug(`Manual DNS check failed for ${domain}: ${dnsErr.code}`);
+            }
         }
 
+        res.json({
+            status: deployment.customDomainStatus,
+            verificationToken: deployment.verificationToken,
+            serverIp: SERVER_IP,
+            dnsInstructions: {
+                aRecord: { type: 'A', name: '@', value: SERVER_IP },
+                txtRecord: { type: 'TXT', name: `_zeeploy-verify`, value: deployment.verificationToken }
+            }
+        });
     } catch (error) {
         logger.error(`Error checking domain status for ${domain}:`, error);
-        res.status(500).json({
-            status: 'error'
-        });
+        res.status(500).json({ status: 'error' });
     }
 });
 
@@ -4330,5 +4329,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
