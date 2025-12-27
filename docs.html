@@ -9,69 +9,86 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Prompt:wght@600;700&family=Fira+Code:wght@400&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet">
 
     <style>
         body {
             font-family: 'Montserrat', sans-serif;
-            background-color: #0A0A0A;
+            background-color: #000;
+            background-image: radial-gradient(circle at center, #111 0%, #000 100%);
             color: #E2E8F0;
         }
         h1, h2, h3, h4 {
             font-family: 'Prompt', sans-serif;
+            letter-spacing: -0.02em;
         }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.1); }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+
         /* Tailwind Prose Overrides for Dark Mode */
         .prose {
-            color: #CBD5E1;
+            color: #94a3b8;
+            max-width: 65ch;
         }
-        .prose h1, .prose h2, .prose h3, .prose h4 {
+        .prose h1 {
             color: #FFFFFF;
-            scroll-margin-top: 80px; /* Offset for sticky nav */
+            font-weight: 700;
+            letter-spacing: -0.03em;
         }
         .prose h2 {
-            font-size: 2.25rem; /* Larger section headers */
+            color: #FFFFFF;
+            font-size: 1.875rem; 
             padding-bottom: 0.75rem;
             margin-bottom: 1.5rem;
             border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            scroll-margin-top: 100px;
         }
         .prose h3 {
-            font-size: 1.5rem; /* Larger sub-headers */
+            color: #f1f5f9;
+            font-size: 1.25rem;
             margin-top: 2.5rem;
-            margin-bottom: 1rem;
-            padding-bottom: 0.5rem;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            scroll-margin-top: 100px;
         }
         .prose p, .prose ol, .prose ul {
-            font-size: 1.125rem;
-            line-height: 1.75;
+            font-size: 1rem;
+            line-height: 1.8;
         }
         .prose a {
-            color: #A78BFA;
-            text-decoration: none;
-            transition: color 0.2s ease;
+            color: #FFFFFF;
+            text-decoration: underline;
+            text-decoration-color: rgba(255, 255, 255, 0.3);
+            text-underline-offset: 4px;
+            transition: all 0.2s ease;
         }
         .prose a:hover {
-            color: #C4B5FD;
+            color: #FFFFFF;
+            text-decoration-color: #FFFFFF;
         }
         .prose strong {
             color: #F1F5F9;
         }
         .prose code {
-            background-color: rgba(255, 255, 255, 0.07);
-            color: #F472B6;
+            background-color: rgba(255, 255, 255, 0.1);
+            color: #e2e8f0;
             padding: 0.2em 0.4em;
-            margin: 0;
-            font-size: 85%;
-            border-radius: 6px;
+            font-size: 0.85em;
+            border-radius: 4px;
             font-family: 'Fira Code', monospace;
+            font-weight: 500;
         }
         .prose pre {
-            background-color: #01050f;
+            background-color: #050505;
             border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
             color: #E2E8F0;
-            padding: 1rem;
+            padding: 1.25rem;
             border-radius: 0.5rem;
             overflow-x: auto;
         }
@@ -82,68 +99,93 @@
             font-size: inherit;
         }
         .prose blockquote {
-            border-left: 4px solid #8B5CF6;
-            padding-left: 1rem;
-            color: #A5B4FC;
+            border-left: 2px solid #fff;
+            padding-left: 1.25rem;
+            color: #cbd5e1;
             font-style: italic;
         }
         .prose ul > li::marker, .prose ol > li::marker {
-            color: #8B5CF6;
+            color: #555;
         }
+
+        /* Sidebar Links */
         .sidebar-link {
             display: block;
-            padding: 0.5rem 1rem;
-            border-radius: 0.5rem;
-            color: #94A3B8;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.375rem;
+            color: #64748b;
             transition: all 0.2s ease;
-            border-left: 3px solid transparent;
+            font-size: 0.95rem;
+            border-left: 1px solid transparent;
         }
         .sidebar-link:hover {
-            background-color: rgba(255, 255, 255, 0.05);
-            color: #FFFFFF;
+            color: #cbd5e1;
+            background-color: rgba(255, 255, 255, 0.03);
         }
         .sidebar-link.active {
-            color: #A78BFA;
+            color: #FFFFFF;
             font-weight: 600;
-            background-color: rgba(167, 139, 250, 0.1);
-            border-left-color: #A78BFA;
+            border-left-color: #FFFFFF;
+            background-color: rgba(255, 255, 255, 0.05);
         }
-        .glow-effect {
+        
+        /* Subtle Aurora Glow */
+        .aurora-background {
             position: fixed;
-            width: 500px;
-            height: 500px;
-            background: radial-gradient(circle, rgba(167, 139, 250, 0.1) 0%, rgba(167, 139, 250, 0) 70%);
-            z-index: -1;
+            top: 0; left: 0; right: 0; bottom: 0;
+            overflow: hidden; z-index: -1;
             pointer-events: none;
         }
+        .aurora-shape {
+            position: absolute;
+            width: 800px; height: 800px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 50%;
+            filter: blur(100px);
+            top: -20%; right: -10%;
+        }
+
         .section-divider {
-            margin-top: 3rem;
-            margin-bottom: 3rem;
+            margin: 3rem 0;
             border-color: rgba(255, 255, 255, 0.1);
         }
+
+        /* Header Style */
+        header {
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .btn-primary {
+            background: #FFFFFF; color: #000; border: 1px solid #fff; font-weight: 600;
+            transition: all 0.2s;
+        }
+        .btn-primary:hover { background: #ccc; border-color: #ccc; }
     </style>
 </head>
 <body class="min-h-screen">
-    <!-- Background Glows -->
-    <div class="glow-effect top-[-10%] left-[-15%]"></div>
-    <div class="glow-effect bottom-[-10%] right-[-15%]"></div>
+    <div class="aurora-background">
+        <div class="aurora-shape"></div>
+    </div>
 
     <!-- Header -->
-    <header class="bg-black/50 backdrop-blur-sm border-b border-slate-800 px-4 sm:px-6 py-4 flex justify-between items-center sticky top-0 z-40">
-        <a href="/dashboard" class="text-2xl font-bold text-white flex items-center">
-            <span>Zeeploy Docs</span>
+    <header class="px-4 sm:px-6 py-4 flex justify-between items-center sticky top-0 z-40">
+        <a href="/dashboard" class="flex items-center space-x-2 group">
+            <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy" class="h-6 w-auto filter grayscale group-hover:grayscale-0 transition duration-300">
+            <span class="text-xl font-bold text-white tracking-tight">Zeeploy Docs</span>
         </a>
-        <a href="/dashboard" class="text-sm font-semibold bg-violet-600 hover:bg-violet-700 text-white px-4 py-2 rounded-lg transition-colors">
-            Go to Dashboard
+        <a href="/dashboard" class="text-xs font-bold uppercase tracking-wide bg-white text-black px-4 py-2 rounded hover:bg-gray-200 transition-colors">
+            Dashboard <i class="fas fa-arrow-right ml-1"></i>
         </a>
     </header>
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex flex-col md:flex-row gap-8 lg:gap-12 py-8">
+        <div class="flex flex-col md:flex-row gap-8 lg:gap-16 py-12">
             <!-- Sidebar -->
-            <aside class="md:w-64 lg:w-72 flex-shrink-0 md:sticky md:top-24 h-full">
-                <nav id="sidebar-nav" class="space-y-2">
-                    <h4 class="px-4 text-sm font-bold uppercase text-slate-500">Documentation</h4>
+            <aside class="md:w-64 flex-shrink-0 md:sticky md:top-28 h-fit">
+                <nav id="sidebar-nav" class="space-y-1">
+                    <h4 class="px-3 text-xs font-bold uppercase text-slate-500 mb-4 tracking-widest">Documentation</h4>
                     <a href="#getting-started" class="sidebar-link">Getting Started</a>
                     <a href="#deploying" class="sidebar-link">Deploying a Project</a>
                     <a href="#configuration" class="sidebar-link">Project Configuration</a>
@@ -159,67 +201,62 @@
             <!-- Main Content -->
             <main class="flex-1 min-w-0">
                 <article class="prose prose-invert max-w-none">
-                    <header class="mb-12 text-center">
-                        <h1 class="text-4xl md:text-5xl font-bold text-white mb-4 !border-b-0">Zeeploy Documentation</h1>
-                        <p class="text-slate-400 text-lg">Your guide to effortless application deployment.</p>
+                    <header class="mb-12 border-b border-white/10 pb-8">
+                        <h1 class="text-4xl md:text-5xl font-bold text-white mb-4">Documentation</h1>
+                        <p class="text-slate-400 text-lg font-light">Everything you need to ship your code to the cloud.</p>
                     </header>
 
                     <section id="getting-started">
-                        <h2><i class="fas fa-rocket mr-4 text-violet-400"></i>Getting Started</h2>
-                        <p>Welcome to Zeeploy! This guide will walk you through setting up your account. All new users begin on our generous <strong>Free Plan</strong>, which is a great way to explore the core features of the platform without any time limit.</p>
+                        <h2>Getting Started</h2>
+                        <p>Welcome to Zeeploy! All new users begin on our generous <strong>Free Plan</strong>, which is a great way to explore the core features of the platform without any time limit.</p>
                         <ol>
-                            <li><strong>Sign Up with GitHub or Google:</strong> Your first step is to create an account. Navigate to our homepage and choose to sign in with either your GitHub or Google account. This process is secure and instantly creates your Zeeploy account, landing you on your new dashboard.</li>
-                            <li><strong>Provide a Contact Email:</strong> After your first login, we'll ask for an email address. This is a crucial step for account security and for receiving important notifications about your deployments, such as success or failure alerts.</li>
+                            <li><strong>Sign Up with GitHub or Google:</strong> Your first step is to create an account. Navigate to our homepage and choose to sign in with either your GitHub or Google account.</li>
+                            <li><strong>Provide a Contact Email:</strong> After your first login, we'll ask for an email address for account security and deployment notifications.</li>
                         </ol>
                     </section>
                     
                     <hr class="section-divider">
 
                     <section id="deploying">
-                        <h2><i class="fas fa-cloud-upload-alt mr-4 text-violet-400"></i>Deploying a Project</h2>
-                        <p>Once your account is ready, you can deploy a project. Zeeploy provides two flexible methods to get your code onto our platform. Before you begin, be aware of your current plan's application limit.</p>
+                        <h2>Deploying a Project</h2>
+                        <p>Zeeploy provides two flexible methods to get your code onto our platform.</p>
                         
-                        <h3>Method 1: From a GitHub Repository (Recommended)</h3>
-                        <p>This is the most seamless way to deploy and manage your projects, enabling powerful features like automatic deployments.</p>
+                        <h3>Method 1: From GitHub (Recommended)</h3>
+                        <p>This enables powerful features like automatic deployments on push.</p>
                         <ol>
-                            <li>From your dashboard, click the <strong>"New Project"</strong> button.</li>
-                            <li>If you signed up with Google, you'll be prompted to connect and authorize your GitHub account.</li>
-                            <li>You will see a list of your available GitHub repositories. Simply find the project you want to deploy and click on it.</li>
-                            <li>You'll then be redirected to the project's configuration page to set up the build and run commands.</li>
+                            <li>From your dashboard, click <strong>"New Project"</strong>.</li>
+                            <li>Authorize your GitHub account if prompted.</li>
+                            <li>Select your repository from the list.</li>
+                            <li>Configure your build settings.</li>
                         </ol>
 
-                        <h3>Method 2: Manual Upload via Zip File</h3>
+                        <h3>Method 2: Manual Upload</h3>
                         <p>If your code isn't hosted on GitHub, you can upload it directly.</p>
                          <ol>
-                            <li>Click <strong>"New Project"</strong> on your dashboard and select the <strong>"Upload Manually"</strong> option.</li>
+                            <li>Click <strong>"New Project"</strong> and select <strong>"Upload Manually"</strong>.</li>
                             <li>Assign a unique name to your project.</li>
-                            <li>Select the <code>.zip</code> file containing your project's source code.</li>
-                            <li><strong>Important:</strong> For the build process to work correctly, your project's root files (like <code>package.json</code> or <code>index.html</code>) must be at the top level of the zip archive, not nested inside a parent folder.</li>
-                            <li>Click <strong>"Upload & Continue"</strong> to proceed to the configuration page.</li>
+                            <li>Select the <code>.zip</code> file containing your source code.</li>
+                            <li><strong>Important:</strong> Ensure <code>package.json</code> or your entry point is at the root of the zip file.</li>
                         </ol>
                     </section>
 
                     <hr class="section-divider">
 
                     <section id="configuration">
-                        <h2><i class="fas fa-cogs mr-4 text-violet-400"></i>Project Configuration</h2>
-                        <p>This is where you tell Zeeploy how to build and launch your application.</p>
+                        <h2>Project Configuration</h2>
+                        <p>Tell Zeeploy how to build and launch your application.</p>
 
                         <h3>Build & Run Commands</h3>
                         <ul>
-                            <li><strong>Build Command:</strong> Any command needed to compile or prepare your application. If no build step is needed, you can leave this blank.
-                                <br><em>Examples:</em> <code>npm install && npm run build</code>, <code>pip install -r requirements.txt</code>
-                            </li>
-                            <li><strong>Start Command:</strong> The command that starts your application server. This is required for all non-static applications.
-                                <br><em>Examples:</em> <code>npm start</code>, <code>gunicorn app:app</code>
-                            </li>
+                            <li><strong>Build Command:</strong> e.g., <code>npm install && npm run build</code></li>
+                            <li><strong>Start Command:</strong> e.g., <code>npm start</code> or <code>gunicorn app:app</code></li>
                         </ul>
-                        <p>We automatically detect your project's language and suggest default commands. For Python projects, we use an up-to-date <strong>Python 3.11</strong> environment.</p>
+                        <p>We automatically detect your project's language and suggest default commands.</p>
 
                         <h3>Environment Variables</h3>
-                        <p>Use the "Variables" tab to manage secrets like API keys. These are stored securely and made available to your application at runtime.</p>
+                        <p>Manage secrets like API keys in the "Variables" tab.</p>
                         <blockquote>
-                            <strong>Crucial Point:</strong> Your application <strong>must</strong> listen on the port provided by the <code>PORT</code> environment variable. Hardcoding a port like <code>3000</code> will cause the deployment to fail.
+                            <strong>Note:</strong> Your application must listen on the port provided by the <code>PORT</code> environment variable.
                         </blockquote>
                         <pre><code>// Example for Node.js
 const PORT = process.env.PORT || 3000;
@@ -229,84 +266,70 @@ app.listen(PORT, () => console.log(`Server running on port ${PORT}`));</code></p
                     <hr class="section-divider">
 
                     <section id="managing">
-                        <h2><i class="fas fa-tasks mr-4 text-violet-400"></i>Managing Deployments</h2>
-                        <p>Your project's detail page is the control center for your live application.</p>
+                        <h2>Managing Deployments</h2>
                         <ul>
-                            <li><strong>Redeploy:</strong> Manually trigger a new build and deployment at any time.</li>
-                            <li><strong>View Logs:</strong> The "Deploy Logs" tab provides a real-time stream of logs from both the build process and your running application. This is your primary tool for debugging.</li>
-                            <li><strong>Delete Project:</strong> In the "Settings" tab, you can permanently delete your project. This action cannot be undone.</li>
+                            <li><strong>Redeploy:</strong> Manually trigger a new build.</li>
+                            <li><strong>View Logs:</strong> Real-time streaming logs for build and runtime debugging.</li>
+                            <li><strong>Delete Project:</strong> Permanently remove your project and its data.</li>
                         </ul>
                     </section>
 
                     <hr class="section-divider">
 
                     <section id="domains">
-                         <h2><i class="fas fa-globe mr-4 text-violet-400"></i>Domains & URLs</h2>
-                         <p>Every successful deployment is assigned a unique preview URL (e.g., <code>your-project.zeeploy.xyz</code>). You can also connect a custom domain on any paid plan.</p>
+                         <h2>Domains & URLs</h2>
+                         <p>Every deployment gets a <code>.zeeploy.xyz</code> preview URL. You can also connect a custom domain.</p>
                          
-                         <h3>Connecting a Custom Domain (Paid Plans Only)</h3>
+                         <h3>Connecting a Custom Domain</h3>
                          <ol>
-                             <li>Navigate to the <strong>"Domain"</strong> tab in your project's settings.</li>
-                             <li>Enter your full custom domain (e.g., <code>app.yourdomain.com</code>).</li>
-                             <li>In your domain provider's DNS settings, create a new <strong>CNAME</strong> record.</li>
-                             <li>Point the CNAME record to the preview URL provided on the page (e.g., <code>your-project.zeeploy.xyz</code>).</li>
+                             <li>Navigate to the <strong>"Domain"</strong> tab.</li>
+                             <li>Enter your domain (e.g., <code>app.yourdomain.com</code>).</li>
+                             <li>Create a <strong>CNAME</strong> record in your DNS provider pointing to the provided Zeeploy URL.</li>
                          </ol>
                     </section>
 
                     <hr class="section-divider">
 
                     <section id="auto-deployment">
-                        <h2><i class="fas fa-sync-alt mr-4 text-violet-400"></i>Auto-Deployment (CI/CD)</h2>
-                        <p>When you connect a project from GitHub, Zeeploy can automatically start a new deployment every time you push code to your default branch (e.g., <code>main</code>).</p>
+                        <h2>Auto-Deployment (CI/CD)</h2>
+                        <p>When connected to GitHub, push to your default branch to trigger a redeployment automatically.</p>
                         <ol>
                             <li>Install the <a href="https://github.com/apps/zeeploy-xyz/installations/new" target="_blank">Zeeploy GitHub App</a>.</li>
-                            <li>Grant it access to the repositories you want to automate.</li>
-                            <li>That's it! Now, any <code>git push</code> to the default branch will trigger a redeployment.</li>
+                            <li>Grant access to your repository.</li>
+                            <li>Push code to deploy.</li>
                         </ol>
                     </section>
                     
                     <hr class="section-divider">
 
                     <section id="billing">
-                        <h2><i class="fas fa-credit-card mr-4 text-violet-400"></i>Plans & Billing</h2>
-                        <p>Zeeploy offers a simple, transparent pricing structure with three tiers. You can upgrade at any time from your dashboard.</p>
+                        <h2>Plans & Billing</h2>
+                        <p>Simple, transparent pricing. Upgrade anytime.</p>
                         
                         <h3>Our Plans</h3>
                         <ul>
-                            <li><strong>Free Plan:</strong> Ideal for personal projects and testing. Includes 1 app, limited resources, and 5GB of monthly bandwidth.</li>
-                            <li><strong>Hobby Plan ($3/month):</strong> Perfect for indie developers and small projects. Includes up to 4 apps, more resources, and 70GB of monthly bandwidth.</li>
-                            <li><strong>Production Plan ($10/month):</strong> For businesses and high-traffic applications. Includes up to 10 apps, significant resources, and unlimited bandwidth.</li>
+                            <li><strong>Free Plan:</strong> 1 App, 5GB Bandwidth. Great for testing.</li>
+                            <li><strong>Hobby Plan ($3/mo):</strong> 4 Apps, 70GB Bandwidth. For indie developers.</li>
+                            <li><strong>Production Plan ($10/mo):</strong> 10 Apps, Unlimited Bandwidth. For businesses.</li>
                         </ul>
-                        
-                        <h3>Bandwidth and Balance Usage</h3>
-                        <p>We track your application's total network traffic (both incoming and outgoing) on a 30-day cycle. Your usage is displayed in your plan details modal in one of two ways:</p>
-                        <ul>
-                            <li><strong>Data Usage (Free & Production Plans):</strong> Shows your data consumption in a familiar format (e.g., <code>5.4 GB / 10 GB</code>).</li>
-                            <li><strong>Balance Usage (Hobby Plan):</strong> To make it more intuitive, we translate your data usage into a monetary value based on your plan's cost. For example, if you've used half of your 70GB bandwidth on the $3 Hobby plan, your dashboard will show <code>$1.50 / $3.00 used</code>.</li>
-                        </ul>
-                        
-                        <h3>Subscription Lifecycle</h3>
-                        <p>Paid plans last for 30 days from the date of payment. If a subscription is not renewed, your account will be automatically downgraded to the Free plan at the end of the 30-day period. At this time, any applications exceeding the Free plan's limit of one app will be automatically paused.</p>
                     </section>
 
                     <hr class="section-divider">
 
                     <section id="troubleshooting">
-                        <h2><i class="fas fa-exclamation-triangle mr-4 text-violet-400"></i>Troubleshooting</h2>
-                        <h3>Common Deployment Failures</h3>
+                        <h2>Troubleshooting</h2>
                         <ul>
-                            <li><strong>Check the Logs:</strong> This is always the first step. The logs provide detailed error messages.</li>
-                            <li><strong>Missing Start Command:</strong> A common oversight for non-static sites.</li>
-                            <li><strong>Incorrect PORT Variable Usage:</strong> Your app must listen on <code>process.env.PORT</code>. Hardcoding a port will fail.</li>
-                            <li><strong>Exceeding Plan Limits:</strong> If you are over your plan's app or bandwidth limit, deployments will fail or apps will be paused. Check your plan details on the dashboard.</li>
+                            <li><strong>Check Logs:</strong> The #1 way to find errors.</li>
+                            <li><strong>Missing Start Command:</strong> Ensure you define how to start your server.</li>
+                            <li><strong>Incorrect Port:</strong> Don't hardcode port 3000. Use <code>process.env.PORT</code>.</li>
                         </ul>
                     </section>
                     
                     <hr class="section-divider">
 
                     <section id="support">
-                        <h2><i class="fas fa-life-ring mr-4 text-violet-400"></i>Support</h2>
-                        <p>If you're stuck or have any questions, you can open a ticket from your dashboard or send an email directly to <a href="mailto:REDACTED">REDACTED</a>.</p>
+                        <h2>Support</h2>
+                        <p>Need help? Open a ticket on your dashboard or email <a href="mailto:REDACTED">REDACTED</a>.</p>
                     </section>
                 </article>
             </main>
@@ -329,7 +352,7 @@ app.listen(PORT, () => console.log(`Server running on port ${PORT}`));</code></p
                         });
                     }
                 });
-            }, { rootMargin: "-50% 0px -50% 0px" });
+            }, { rootMargin: "-20% 0px -60% 0px" });
 
             sections.forEach(section => {
                 observer.observe(section);
