@@ -1,532 +1,578 @@
 <!DOCTYPE html> 
- <html lang="en"> 
- <head> 
- 	<meta charset="UTF-8"> 
- 	<meta name="viewport" content="width=device-width, initial-scale=1.0"> 
- 	<title>Zeeploy | Support</title> 
- 	<meta name="description" content="Get support for your Zeeploy cloud deployments."> 
- 	<meta name="robots" content="noindex, nofollow"> 
- 	<!-- Fixed 404 error by using a placeholder favicon --> 
- 	<link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png"> 
- 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"> 
- 	<script src="https://cdn.tailwindcss.com"></script> 
- 	<link rel="preconnect" href="https://fonts.googleapis.com"> 
- 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin> 
- 	<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet"> 
- 	<style> 
- 		body { 
- 			font-family: 'Montserrat', sans-serif; 
- 			background-color: #0A0A0A; 
- 			color: #E2E8F0; 
- 		} 
- 		h1, h2, h3, h4, h5, h6 { font-family: 'Prompt', sans-serif; } 
- 		.glow-effect { position: absolute; width: 500px; height: 500px; background: radial-gradient(circle, rgba(167, 139, 250, 0.15) 0%, rgba(167, 139, 250, 0) 70%); z-index: -1; pointer-events: none; } 
- 		.theme-card { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1); } 
- 		.btn-primary { background: linear-gradient(90deg, #8B5CF6, #EC4899); transition: all 0.3s ease; } 
- 		.btn-primary:hover { box-shadow: 0 0 20px rgba(139, 92, 246, 0.5); transform: translateY(-2px); } 
- 		.btn-secondary { background-color: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); transition: background-color 0.3s ease; } 
- 		.btn-secondary:hover { background-color: rgba(255, 255, 255, 0.15); } 
- 		.input-field { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); transition: all 0.3s ease; } 
- 		.input-field:focus { border-color: #a78bfa; box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.3); background: rgba(255, 255, 255, 0.07); } 
- 		@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } } 
- 		.fade-in-up { opacity: 0; transform: translateY(20px); animation: fadeIn 0.6s ease-out forwards; } 
- 		.notification { position: fixed; bottom: 1.5rem; right: 1.5rem; padding: 1rem 1.5rem; border-radius: 0.75rem; display: flex; align-items: center; gap: 0.75rem; z-index: 100; background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2); transform: translateY(100px); opacity: 0; transition: all 0.3s ease; } 
- 		.notification.show { transform: translateY(0); opacity: 1; } 
- 		.notification.success { color: #4ade80; } 
- 		.notification.error { color: #f87171; } 
- 		.status-badge { padding: 4px 10px; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; text-transform: capitalize; } 
- 		.status-open { background-color: rgba(56, 189, 248, 0.1); color: #38bdf8; } 
- 		.status-in-progress { background-color: rgba(250, 204, 21, 0.1); color: #facc15; } 
- 		.status-closed { background-color: rgba(107, 114, 128, 0.1); color: #9ca3af; } 
- 		.message-card { border-radius: 1rem; padding: 1rem; } 
- 		.user-message { background-color: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.2); } 
- 		.admin-message { background-color: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.2); } 
- 		.message-sending {
- 			opacity: 0.7;
- 			position: relative;
- 			animation: pulse-bg 2s infinite;
- 		}
- 		@keyframes pulse-bg {
- 			0% { background-color: rgba(139, 92, 246, 0.1); }
- 			50% { background-color: rgba(139, 92, 246, 0.15); }
- 			100% { background-color: rgba(139, 92, 246, 0.1); }
- 		}
- 		.admin-message.message-sending {
- 			animation-name: pulse-bg-admin;
- 		}
- 		@keyframes pulse-bg-admin {
- 			0% { background-color: rgba(34, 197, 94, 0.1); }
- 			50% { background-color: rgba(34, 197, 94, 0.15); }
- 			100% { background-color: rgba(34, 197, 94, 0.1); }
- 		}
- 		.message-sending::after {
- 			content: 'Sending...';
- 			font-size: 0.7rem;
- 			font-style: italic;
- 			color: #9ca3af;
- 			position: absolute;
- 			right: 1rem;
- 			bottom: 0.5rem;
- 		}
- 		.message-error {
- 			border: 1px solid rgba(248, 113, 113, 0.4) !important;
- 			background-color: rgba(248, 113, 113, 0.05) !important;
- 			animation: none;
- 			opacity: 1;
- 		}
- 		.message-error-text {
- 			color: #f87171;
- 			font-size: 0.8rem;
- 			margin-top: 0.5rem;
- 		}
- 	</style> 
- </head> 
- <body class="min-h-screen"> 
- 	<div class="relative w-full overflow-x-hidden"> 
- 		<div class="glow-effect top-[-10%] left-[-15%]"></div> 
- 		<div class="glow-effect top-[70%] right-[-20%]"></div> 
+<html lang="en"> 
+<head> 
+    <meta charset="UTF-8"> 
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
+    <title>Zeeploy | Support</title> 
+    <meta name="description" content="Get support for your Zeeploy cloud deployments."> 
+    <meta name="robots" content="noindex, nofollow"> 
+    <link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png"> 
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"> 
+    <script src="https://cdn.tailwindcss.com"></script> 
 
- 		<div id="new-ticket-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden"> 
- 			<div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div> 
- 			<div class="theme-card rounded-2xl p-6 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="modal-content"> 
- 				<h2 class="text-2xl font-bold mb-4 text-white">Create a New Support Ticket</h2> 
- 				<form id="new-ticket-form"> 
- 					<div class="mb-4"> 
- 						<label for="ticket-subject" class="block text-sm font-medium text-slate-300 mb-2">Subject</label> 
- 						<input type="text" id="ticket-subject" required class="input-field w-full px-4 py-2 rounded-lg" placeholder="e.g., Deployment failed for my-app"> 
- 					</div> 
- 					<div class="mb-6"> 
- 						<label for="ticket-message" class="block text-sm font-medium text-slate-300 mb-2">Describe your issue</label> 
- 						<textarea id="ticket-message" required rows="6" class="input-field w-full px-4 py-2 rounded-lg" placeholder="Please provide as much detail as possible, including steps to reproduce the issue."></textarea> 
- 					</div> 
- 					<div class="flex justify-end space-x-3"> 
- 						<button type="button" id="modal-cancel-btn" class="btn-secondary text-white px-4 py-2 rounded-lg font-semibold">Cancel</button> 
- 						<button type="submit" id="modal-submit-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold">Submit Ticket</button> 
- 					</div> 
- 				</form> 
- 			</div> 
- 		</div> 
+    <style> 
+        :root {
+            --background-start-rgb: 0, 0, 0;
+            --background-end-rgb: 10, 10, 10;
+        }
 
- 		<div id="loading-indicator" class="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0A0A]"> 
- 			<div class="flex flex-col items-center"> 
- 				<div class="animate-spin rounded-full h-16 w-16 border-4 border-violet-500 border-t-transparent mb-4"></div> 
- 				<p class="text-slate-300">Loading Support Center</p> 
- 			</div> 
- 		</div> 
+        body { 
+            font-family: 'Montserrat', sans-serif; 
+            background-color: #000;
+            background-image: radial-gradient(circle at center, #111 0%, #000 100%);
+            color: #E2E8F0; 
+        } 
+        
+        h1, h2, h3, h4, h5, h6 { 
+            font-family: 'Prompt', sans-serif; 
+            letter-spacing: -0.02em;
+        } 
 
- 		<div id="notification-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div> 
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.1); }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
 
- 		<div id="app-shell" class="hidden min-h-screen flex flex-col"> 
- 			<nav class="bg-black/50 backdrop-blur-sm border-b border-slate-800 px-4 sm:px-6 py-3 flex justify-between items-center sticky top-0 z-40"> 
- 				<a href="/dashboard" class="text-2xl font-bold text-white flex items-center"><span>Zeeploy</span></a> 
- 				<div class="flex items-center space-x-2 sm:space-x-4"> 
- 					<div id="user-info" class="flex items-center space-x-2 text-slate-300"> 
- 						<div class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-pink-500 flex items-center justify-center text-white font-semibold text-sm"></div> 
- 						<span class="hidden md:inline font-medium"></span> 
- 					</div> 
- 					<a href="/api/logout" class="text-slate-400 hover:text-white transition-colors p-2 rounded-full hover:bg-slate-800/50" title="Logout"><i class="fas fa-sign-out-alt text-lg"></i></a> 
- 				</div> 
- 			</nav> 
+        /* Glassmorphism */
+        .glass-card {
+            background: rgba(10, 10, 10, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
 
- 			<main class="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl mx-auto w-full"> 
- 				<div id="support-container" class="grid grid-cols-1 lg:grid-cols-12 gap-8 h-[calc(100vh-120px)]"> 
- 					
- 					<div id="ticket-list-view" class="lg:col-span-4 theme-card rounded-2xl flex flex-col"> 
- 						<div class="p-4 border-b border-slate-800/50 flex justify-between items-center"> 
- 							<h2 class="text-xl font-bold text-white">Tickets</h2> 
- 							<button id="new-ticket-btn" class="btn-primary text-sm font-semibold px-3 py-2 rounded-lg flex items-center space-x-2"><i class="fas fa-plus"></i><span>New Ticket</span></button> 
- 						</div> 
- 						<div id="ticket-list" class="flex-1 overflow-y-auto p-2 space-y-2"> 
- 							<!-- Ticket items will be rendered here --> 
- 						</div> 
- 					</div> 
+        /* Buttons */
+        .btn-primary {
+            background: #FFFFFF;
+            color: #000000;
+            border: 1px solid #FFFFFF;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+        .btn-primary:hover {
+            background: #CCCCCC;
+            border-color: #CCCCCC;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
+        }
+        
+        .btn-secondary {
+            background-color: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+        .btn-secondary:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+            border-color: #FFFFFF;
+        }
 
- 					<div id="ticket-details-view" class="lg:col-span-8 theme-card rounded-2xl flex flex-col overflow-hidden"> 
- 						<!-- Ticket details will be rendered here --> 
- 					</div> 
- 				</div> 
- 			</main> 
- 		</div> 
- 	</div> 
+        /* Inputs */
+        .input-field { 
+            background: rgba(0, 0, 0, 0.4); 
+            border: 1px solid rgba(255, 255, 255, 0.15); 
+            color: white;
+            transition: all 0.3s ease; 
+        } 
+        .input-field:focus { 
+            border-color: #fff; 
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.1); 
+            outline: none;
+            background: rgba(255, 255, 255, 0.05);
+        } 
 
- 	<script> 
- 		document.addEventListener('DOMContentLoaded', () => { 
- 			const loadingIndicator = document.getElementById('loading-indicator'); 
- 			const appShell = document.getElementById('app-shell'); 
- 			const ticketListView = document.getElementById('ticket-list-view'); 
- 			const ticketDetailsView = document.getElementById('ticket-details-view'); 
- 			const newTicketModal = document.getElementById('new-ticket-modal'); 
+        /* Notifications */
+        .notification { 
+            position: fixed; bottom: 1.5rem; right: 1.5rem; padding: 1rem 1.5rem; 
+            border-radius: 0.5rem; display: flex; align-items: center; gap: 0.75rem; 
+            z-index: 100; background: #111; border: 1px solid rgba(255, 255, 255, 0.2); 
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5); transform: translateY(100px); 
+            opacity: 0; transition: all 0.3s ease; 
+        } 
+        .notification.show { transform: translateY(0); opacity: 1; } 
+        .notification.success i { color: #4ade80; } 
+        .notification.error i { color: #f87171; } 
+        
+        /* Status Badges */
+        .status-badge { padding: 4px 10px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; } 
+        .status-open { background-color: rgba(56, 189, 248, 0.1); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.2); } 
+        .status-in-progress { background-color: rgba(250, 204, 21, 0.1); color: #facc15; border: 1px solid rgba(250, 204, 21, 0.2); } 
+        .status-closed { background-color: rgba(107, 114, 128, 0.1); color: #9ca3af; border: 1px solid rgba(107, 114, 128, 0.2); } 
 
- 			let currentUser = null; 
- 			let currentTicket = null; 
- 			let tickets = []; 
- 			let ticketListPoller = null;
- 			let ticketDetailPoller = null;
- 			
- 			// Increased poll interval
- 			const POLL_INTERVAL = 5000; // 5 seconds
+        /* Messages */
+        .message-card { border-radius: 0.5rem; padding: 1rem; border: 1px solid transparent; } 
+        .user-message { 
+            background-color: rgba(255, 255, 255, 0.05); 
+            border-color: rgba(255, 255, 255, 0.1); 
+            margin-left: 2rem;
+        } 
+        .admin-message { 
+            background-color: rgba(255, 255, 255, 0.1); 
+            border-color: rgba(255, 255, 255, 0.2); 
+            margin-right: 2rem;
+        } 
+        .message-sending { opacity: 0.7; position: relative; }
+        
+        /* Animations */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } } 
+        .fade-in-up { opacity: 0; transform: translateY(20px); animation: fadeIn 0.6s ease-out forwards; } 
+        
+        .glow-bg {
+            position: absolute;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.05) 0%, rgba(0,0,0,0) 70%);
+            top: -20%;
+            left: -10%;
+            z-index: -1;
+            pointer-events: none;
+        }
+    </style> 
+</head> 
+<body class="min-h-screen"> 
+    <div class="glow-bg"></div>
 
- 			const apiFetch = async (url, options = {}) => { 
- 				try { 
- 					const res = await fetch(url, options); 
- 					if (res.status === 401) { 
- 						window.location.href = '/'; 
- 						throw new Error('Unauthorized'); 
- 					} 
- 					if (res.ok) { 
- 						return res.json(); 
- 					} else { 
- 						const errorData = await res.json(); 
- 						throw new Error(errorData.error || `HTTP error! Status: ${res.status}`); 
- 					} 
- 				} catch (error) { 
- 					showNotification(error.message, 'error'); 
- 					throw error; 
- 				} 
- 			}; 
+    <div id="new-ticket-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden"> 
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div> 
+        <div class="glass-card rounded-xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0" id="modal-content"> 
+            <h2 class="text-2xl font-bold mb-6 text-white border-b border-white/10 pb-4">Create Support Ticket</h2> 
+            <form id="new-ticket-form"> 
+                <div class="mb-4"> 
+                    <label for="ticket-subject" class="block text-sm font-medium text-slate-400 mb-2 uppercase tracking-wide">Subject</label> 
+                    <input type="text" id="ticket-subject" required class="input-field w-full px-4 py-3 rounded-lg" placeholder="e.g., Deployment failed for my-app"> 
+                </div> 
+                <div class="mb-8"> 
+                    <label for="ticket-message" class="block text-sm font-medium text-slate-400 mb-2 uppercase tracking-wide">Issue Description</label> 
+                    <textarea id="ticket-message" required rows="6" class="input-field w-full px-4 py-3 rounded-lg" placeholder="Please provide details and steps to reproduce..."></textarea> 
+                </div> 
+                <div class="flex justify-end space-x-3"> 
+                    <button type="button" id="modal-cancel-btn" class="btn-secondary px-6 py-2 rounded-lg">Cancel</button> 
+                    <button type="submit" id="modal-submit-btn" class="btn-primary px-6 py-2 rounded-lg">Submit Ticket</button> 
+                </div> 
+            </form> 
+        </div> 
+    </div> 
 
- 			const api = { 
- 				getUser: () => apiFetch('/api/user'), 
- 				getTickets: () => apiFetch('/api/tickets'), 
- 				getTicket: (id) => apiFetch(`/api/tickets/${id}`), 
- 				createTicket: (data) => apiFetch('/api/tickets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }), 
- 				addReply: (id, data) => apiFetch(`/api/tickets/${id}/reply`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }), 
- 				updateStatus: (id, status) => apiFetch(`/api/tickets/${id}/status`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) }) 
- 			}; 
+    <div id="loading-indicator" class="fixed inset-0 z-50 flex items-center justify-center bg-black"> 
+        <div class="flex flex-col items-center"> 
+            <div class="animate-spin rounded-full h-12 w-12 border-2 border-white border-t-transparent mb-4"></div> 
+            <p class="text-slate-400 font-mono text-sm tracking-widest uppercase">Loading Support Center</p> 
+        </div> 
+    </div> 
 
- 			const showNotification = (message, type = 'info', duration = 4000) => { 
- 				const container = document.getElementById('notification-container'); 
- 				const notification = document.createElement('div'); 
- 				notification.className = `notification ${type}`; 
- 				const icons = { success: 'fa-check-circle', error: 'fa-exclamation-triangle', info: 'fa-info-circle' }; 
- 				notification.innerHTML = `<i class="fas ${icons[type]}"></i><span>${message}</span>`; 
- 				container.appendChild(notification); 
- 				requestAnimationFrame(() => notification.classList.add('show')); 
- 				setTimeout(() => { 
- 					notification.classList.remove('show'); 
- 					notification.addEventListener('transitionend', () => notification.remove(), { once: true }); 
- 				}, duration); 
- 			}; 
+    <div id="notification-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div> 
 
- 			const formatDate = (dateString) => { 
- 				const date = new Date(dateString); 
- 				return `${date.toLocaleDateString()} ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; 
- 			}; 
+    <div id="app-shell" class="hidden min-h-screen flex flex-col"> 
+        <!-- Header -->
+        <nav class="bg-black/50 backdrop-blur-md border-b border-white/10 px-4 sm:px-6 py-4 flex justify-between items-center sticky top-0 z-40"> 
+            <a href="/dashboard" class="flex items-center space-x-2 group">
+                <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy" class="h-6 w-auto filter grayscale group-hover:grayscale-0 transition duration-300">
+                <span class="text-xl font-bold text-white tracking-tight">Zeeploy Support</span>
+            </a> 
+            <div class="flex items-center space-x-4"> 
+                <div id="user-info" class="flex items-center space-x-3 text-slate-300 bg-white/5 px-3 py-1.5 rounded-full border border-white/10"> 
+                    <div class="w-6 h-6 rounded-full bg-white text-black flex items-center justify-center font-bold text-xs"></div> 
+                    <span class="hidden md:inline font-medium text-sm"></span> 
+                </div> 
+                <a href="/api/logout" class="text-slate-400 hover:text-white transition-colors p-2 rounded-full hover:bg-white/10" title="Logout"><i class="fas fa-sign-out-alt"></i></a> 
+            </div> 
+        </nav> 
 
- 			const renderTicketList = (ticketsToRender) => { 
- 				const listContainer = document.getElementById('ticket-list'); 
- 				listContainer.innerHTML = ''; 
- 				if (ticketsToRender.length === 0) { 
- 					listContainer.innerHTML = `<div class="text-center p-8 text-slate-400"> 
- 						<i class="fas fa-ticket-alt fa-2x mb-2"></i> 
- 						<p>No tickets found.</p> 
- 					</div>`; 
- 					return; 
- 				} 
- 				ticketsToRender.forEach(ticket => { 
- 					const ticketEl = document.createElement('div'); 
- 					ticketEl.className = 'p-3 rounded-lg hover:bg-slate-800/50 cursor-pointer transition-colors'; 
- 					if (currentTicket && currentTicket._id === ticket._id) { 
- 						ticketEl.classList.add('bg-slate-800/50'); 
- 					} 
- 					ticketEl.dataset.id = ticket._id; 
- 					ticketEl.innerHTML = ` 
- 						<div class="flex justify-between items-start"> 
- 							<h3 class="font-semibold text-white truncate pr-2">${ticket.subject}</h3> 
- 							<span class="status-badge status-${ticket.status.replace(/-/g, '')}">${ticket.status}</span> 
- 						</div> 
- 						<p class="text-sm text-slate-400 mt-1"> 
- 							${currentUser.role === 'admin' ? `User: ${ticket.userId.username} | ` : ''} 
- 							Last updated: ${formatDate(ticket.updatedAt)} 
- 						</p> 
- 					`; 
- 					ticketEl.addEventListener('click', () => loadTicketDetails(ticket._id)); 
- 					listContainer.appendChild(ticketEl); 
- 				}); 
- 			}; 
+        <main class="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl mx-auto w-full"> 
+            <div id="support-container" class="grid grid-cols-1 lg:grid-cols-12 gap-6 h-[calc(100vh-120px)]"> 
+                
+                <!-- Ticket List Sidebar -->
+                <div id="ticket-list-view" class="lg:col-span-4 glass-card rounded-xl flex flex-col overflow-hidden"> 
+                    <div class="p-4 border-b border-white/10 flex justify-between items-center bg-black/20"> 
+                        <h2 class="text-lg font-bold text-white tracking-wide">My Tickets</h2> 
+                        <button id="new-ticket-btn" class="btn-primary text-xs px-3 py-1.5 rounded flex items-center space-x-2"><i class="fas fa-plus"></i><span>New</span></button> 
+                    </div> 
+                    <div id="ticket-list" class="flex-1 overflow-y-auto p-2 space-y-1"> 
+                        <!-- Ticket items will be rendered here --> 
+                    </div> 
+                </div> 
 
- 			const renderTicketDetails = (ticket) => { 
- 				currentTicket = ticket; 
- 				renderTicketList(tickets); // Re-render list to highlight active ticket 
- 				ticketDetailsView.innerHTML = ` 
- 					<div class="p-4 border-b border-slate-800/50 flex flex-col sm:flex-row justify-between items-start gap-2"> 
- 						<div> 
- 							<button id="back-to-list" class="lg:hidden text-slate-300 mb-2"><i class="fas fa-arrow-left"></i> Back to list</button> 
- 							<h2 class="text-xl font-bold text-white">${ticket.subject}</h2> 
- 							<p class="text-sm text-slate-400"> 
- 								Ticket #${ticket._id.slice(-6)} | Created by ${ticket.userId.username} on ${formatDate(ticket.createdAt)} 
- 							</p> 
- 						</div> 
- 						<div class="flex items-center gap-2"> 
- 							${currentUser.role === 'admin' ? ` 
- 								<select id="status-updater" data-id="${ticket._id}" class="input-field rounded-lg text-sm px-2 py-1 bg-transparent"> 
- 									<option value="open" ${ticket.status === 'open' ? 'selected' : ''}>Open</option> 
- 									<option value="in-progress" ${ticket.status === 'in-progress' ? 'selected' : ''}>In Progress</option> 
- 									<option value="closed" ${ticket.status === 'closed' ? 'selected' : ''}>Closed</option> 
- 								</select> 
- 							` : `<span class="status-badge status-${ticket.status.replace(/-/g, '')}">${ticket.status}</span>`} 
- 						</div> 
- 					</div> 
- 					<div id="message-container" class="flex-1 overflow-y-auto p-4 space-y-4 min-h-0"> 
- 						<div class="message-card user-message"> 
- 							<div class="flex justify-between items-center text-sm mb-2"> 
- 								<span class="font-bold text-white">${ticket.userId.username}</span> 
- 								<span class="text-slate-400">${formatDate(ticket.createdAt)}</span> 
- 							</div> 
- 							<p class="whitespace-pre-wrap">${ticket.message}</p> 
- 						</div> 
- 						${ticket.replies.map(reply => ` 
- 							<div class="message-card ${reply.isAdmin ? 'admin-message' : 'user-message'}"> 
- 								<div class="flex justify-between items-center text-sm mb-2"> 
- 									<span class="font-bold text-white">${reply.userId.username} ${reply.isAdmin ? '<span class="text-xs font-normal text-green-400">(Admin)</span>' : ''}</span> 
- 									<span class="text-slate-400">${formatDate(reply.createdAt)}</span> 
- 								</div> 
- 								<p class="whitespace-pre-wrap">${reply.message}</p> 
- 							</div> 
- 						`).join('')} 
- 					</div> 
- 					${ticket.status !== 'closed' ? ` 
- 					<div class="p-4 border-t border-slate-800/50"> 
- 						<form id="reply-form" data-id="${ticket._id}"> 
- 							<textarea id="reply-message" required class="input-field w-full p-2 rounded-lg mb-2" placeholder="Type your reply..."></textarea> 
- 							<div class="flex justify-end"> 
- 								<button type="submit" class="btn-primary font-semibold px-4 py-2 rounded-lg">Send Reply</button> 
- 							</div> 
- 						</form> 
- 					</div>` : ` 
- 					<div class="p-4 text-center text-slate-400 border-t border-slate-800/50"> 
- 						This ticket is closed. 
- 					</div>`} 
- 				`; 
+                <!-- Ticket Details / Chat -->
+                <div id="ticket-details-view" class="lg:col-span-8 glass-card rounded-xl flex flex-col overflow-hidden"> 
+                    <!-- Ticket details will be rendered here --> 
+                </div> 
+            </div> 
+        </main> 
+    </div> 
 
- 				const messageContainer = document.getElementById('message-container');
- 				if (messageContainer) {
- 					messageContainer.scrollTop = messageContainer.scrollHeight;
- 				}
+    <script> 
+        document.addEventListener('DOMContentLoaded', () => { 
+            const loadingIndicator = document.getElementById('loading-indicator'); 
+            const appShell = document.getElementById('app-shell'); 
+            const ticketListView = document.getElementById('ticket-list-view'); 
+            const ticketDetailsView = document.getElementById('ticket-details-view'); 
+            const newTicketModal = document.getElementById('new-ticket-modal'); 
 
- 				if (document.getElementById('back-to-list')) { 
- 					document.getElementById('back-to-list').addEventListener('click', showTicketListOnly); 
- 				} 
+            let currentUser = null; 
+            let currentTicket = null; 
+            let tickets = []; 
+            let ticketListPoller = null;
+            let ticketDetailPoller = null;
+            
+            const POLL_INTERVAL = 5000; 
 
- 				if (document.getElementById('reply-form')) { 
- 					document.getElementById('reply-form').addEventListener('submit', handleReplySubmit); 
- 				} 
- 				if (document.getElementById('status-updater')) { 
- 					document.getElementById('status-updater').addEventListener('change', handleStatusChange); 
- 				} 
- 			}; 
+            const apiFetch = async (url, options = {}) => { 
+                try { 
+                    const res = await fetch(url, options); 
+                    if (res.status === 401) { 
+                        window.location.href = '/'; 
+                        throw new Error('Unauthorized'); 
+                    } 
+                    if (res.ok) { 
+                        return res.json(); 
+                    } else { 
+                        const errorData = await res.json(); 
+                        throw new Error(errorData.error || `HTTP error! Status: ${res.status}`); 
+                    } 
+                } catch (error) { 
+                    showNotification(error.message, 'error'); 
+                    throw error; 
+                } 
+            }; 
 
- 			const renderInitialView = () => { 
- 				ticketDetailsView.innerHTML = ` 
- 					<div class="flex flex-col items-center justify-center h-full text-slate-500 text-center p-8"> 
- 						<i class="fas fa-inbox fa-3x mb-4"></i> 
- 						<h2 class="text-xl font-semibold text-slate-300">Support Center</h2> 
- 						<p>Select a ticket from the list to view it, or create a new one.</p> 
- 					</div> 
- 				`; 
- 			}; 
+            const api = { 
+                getUser: () => apiFetch('/api/user'), 
+                getTickets: () => apiFetch('/api/tickets'), 
+                getTicket: (id) => apiFetch(`/api/tickets/${id}`), 
+                createTicket: (data) => apiFetch('/api/tickets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }), 
+                addReply: (id, data) => apiFetch(`/api/tickets/${id}/reply`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }), 
+                updateStatus: (id, status) => apiFetch(`/api/tickets/${id}/status`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) }) 
+            }; 
 
- 			const refreshTicketList = async (forceRender = false) => {
- 				try {
- 					const newTickets = await api.getTickets();
- 					const hasChanged = JSON.stringify(tickets) !== JSON.stringify(newTickets);
- 					if (hasChanged || forceRender) {
- 						tickets = newTickets;
- 						renderTicketList(tickets);
- 					}
- 				} catch (e) {
- 					console.error("Failed to refresh tickets", e);
- 				}
- 			};
- 			
- 			const loadTicketDetails = async (id) => { 
- 				// Stop polling the list when viewing details
- 				if(ticketListPoller) {
- 					clearInterval(ticketListPoller);
- 					ticketListPoller = null;
- 				}
- 				if(ticketDetailPoller) clearInterval(ticketDetailPoller);
+            const showNotification = (message, type = 'info', duration = 4000) => { 
+                const container = document.getElementById('notification-container'); 
+                const notification = document.createElement('div'); 
+                notification.className = `notification ${type}`; 
+                const icons = { success: 'fa-check-circle', error: 'fa-exclamation-triangle', info: 'fa-info-circle' }; 
+                notification.innerHTML = `<i class="fas ${icons[type]}"></i><span class="text-sm font-medium text-white">${message}</span>`; 
+                container.appendChild(notification); 
+                requestAnimationFrame(() => notification.classList.add('show')); 
+                setTimeout(() => { 
+                    notification.classList.remove('show'); 
+                    notification.addEventListener('transitionend', () => notification.remove(), { once: true }); 
+                }, duration); 
+            }; 
 
- 				try { 
- 					const ticket = await api.getTicket(id); 
- 					renderTicketDetails(ticket); 
- 					if (window.innerWidth < 1024) { 
- 						showTicketDetailsOnly(); 
- 					} 
+            const formatDate = (dateString) => { 
+                const date = new Date(dateString); 
+                return `${date.toLocaleDateString()} ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; 
+            }; 
 
- 					// Start polling for updates to this specific ticket
- 					ticketDetailPoller = setInterval(async () => {
- 						if (!currentTicket || currentTicket._id !== id) {
- 							clearInterval(ticketDetailPoller);
- 							return;
- 						}
- 						try {
- 							const freshTicket = await api.getTicket(id);
- 							const hasChanged = JSON.stringify(freshTicket.replies) !== JSON.stringify(currentTicket.replies) || freshTicket.status !== currentTicket.status;
- 							if (hasChanged) {
- 								renderTicketDetails(freshTicket);
- 							}
- 						} catch (e) {
- 							console.error(`Polling for ticket ${id} failed. Stopping poll.`, e);
- 							clearInterval(ticketDetailPoller);
- 						}
- 					}, POLL_INTERVAL); // Use new 5-second interval
- 				} catch (e) { 
- 					console.error("Failed to load ticket details", e); 
- 				} 
- 			}; 
+            const renderTicketList = (ticketsToRender) => { 
+                const listContainer = document.getElementById('ticket-list'); 
+                listContainer.innerHTML = ''; 
+                if (ticketsToRender.length === 0) { 
+                    listContainer.innerHTML = `<div class="text-center p-8 text-slate-500"> 
+                        <i class="fas fa-inbox fa-2x mb-4 opacity-50"></i> 
+                        <p class="text-sm">No tickets found.</p> 
+                    </div>`; 
+                    return; 
+                } 
+                ticketsToRender.forEach(ticket => { 
+                    const ticketEl = document.createElement('div'); 
+                    ticketEl.className = 'p-4 rounded-lg hover:bg-white/5 cursor-pointer transition-colors border border-transparent'; 
+                    if (currentTicket && currentTicket._id === ticket._id) { 
+                        ticketEl.classList.add('bg-white/10', 'border-white/10'); 
+                    } 
+                    ticketEl.dataset.id = ticket._id; 
+                    ticketEl.innerHTML = ` 
+                        <div class="flex justify-between items-start mb-1"> 
+                            <h3 class="font-semibold text-white truncate pr-2 text-sm">${ticket.subject}</h3> 
+                            <span class="status-badge status-${ticket.status.replace(/-/g, '')}">${ticket.status}</span> 
+                        </div> 
+                        <p class="text-xs text-slate-500 mt-1 font-mono"> 
+                            Last updated: ${formatDate(ticket.updatedAt)} 
+                        </p> 
+                    `; 
+                    ticketEl.addEventListener('click', () => loadTicketDetails(ticket._id)); 
+                    listContainer.appendChild(ticketEl); 
+                }); 
+            }; 
 
- 			const showTicketListOnly = () => { 
- 				ticketListView.classList.remove('hidden'); 
- 				ticketDetailsView.classList.add('lg:flex', 'hidden'); 
- 				
- 				// Stop polling details when going back to list
- 				if(ticketDetailPoller) {
- 					clearInterval(ticketDetailPoller);
- 					ticketDetailPoller = null;
- 				}
- 				currentTicket = null; 
- 				renderInitialView(); 
- 				refreshTicketList();
- 				// Restart list poller if it's not already running
- 				if (!ticketListPoller) {
- 					ticketListPoller = setInterval(refreshTicketList, POLL_INTERVAL);
- 				}
- 			}; 
+            const renderTicketDetails = (ticket) => { 
+                currentTicket = ticket; 
+                renderTicketList(tickets); 
+                ticketDetailsView.innerHTML = ` 
+                    <div class="p-4 border-b border-white/10 flex flex-col sm:flex-row justify-between items-center gap-4 bg-black/20"> 
+                        <div class="w-full sm:w-auto"> 
+                            <button id="back-to-list" class="lg:hidden text-slate-400 mb-2 hover:text-white"><i class="fas fa-arrow-left"></i> Back</button> 
+                            <h2 class="text-lg font-bold text-white leading-tight">${ticket.subject}</h2> 
+                            <p class="text-xs text-slate-500 font-mono mt-1"> 
+                                ID: ${ticket._id.slice(-6).toUpperCase()} | ${formatDate(ticket.createdAt)} 
+                            </p> 
+                        </div> 
+                        <div class="flex items-center gap-3"> 
+                            ${currentUser.role === 'admin' ? ` 
+                                <select id="status-updater" data-id="${ticket._id}" class="input-field rounded text-xs px-3 py-1.5 bg-black/50 border-white/20"> 
+                                    <option value="open" ${ticket.status === 'open' ? 'selected' : ''}>OPEN</option> 
+                                    <option value="in-progress" ${ticket.status === 'in-progress' ? 'selected' : ''}>IN PROGRESS</option> 
+                                    <option value="closed" ${ticket.status === 'closed' ? 'selected' : ''}>CLOSED</option> 
+                                </select> 
+                            ` : `<span class="status-badge status-${ticket.status.replace(/-/g, '')}">${ticket.status}</span>`} 
+                        </div> 
+                    </div> 
+                    <div id="message-container" class="flex-1 overflow-y-auto p-4 space-y-4 min-h-0 bg-black/10"> 
+                        <div class="message-card user-message"> 
+                            <div class="flex justify-between items-center text-xs mb-2 pb-2 border-b border-white/5"> 
+                                <span class="font-bold text-white">${ticket.userId.username}</span> 
+                                <span class="text-slate-500 font-mono">${formatDate(ticket.createdAt)}</span> 
+                            </div> 
+                            <p class="whitespace-pre-wrap text-sm text-slate-200">${ticket.message}</p> 
+                        </div> 
+                        ${ticket.replies.map(reply => ` 
+                            <div class="message-card ${reply.isAdmin ? 'admin-message' : 'user-message'}"> 
+                                <div class="flex justify-between items-center text-xs mb-2 pb-2 border-b border-white/5"> 
+                                    <span class="font-bold ${reply.isAdmin ? 'text-white' : 'text-slate-200'}">${reply.userId.username} ${reply.isAdmin ? '<span class="ml-2 text-[10px] bg-white text-black px-1.5 rounded font-bold">STAFF</span>' : ''}</span> 
+                                    <span class="text-slate-500 font-mono">${formatDate(reply.createdAt)}</span> 
+                                </div> 
+                                <p class="whitespace-pre-wrap text-sm text-slate-200">${reply.message}</p> 
+                            </div> 
+                        `).join('')} 
+                    </div> 
+                    ${ticket.status !== 'closed' ? ` 
+                    <div class="p-4 border-t border-white/10 bg-black/20"> 
+                        <form id="reply-form" data-id="${ticket._id}"> 
+                            <textarea id="reply-message" required class="input-field w-full p-3 rounded-lg mb-3 text-sm" placeholder="Type your reply..."></textarea> 
+                            <div class="flex justify-end"> 
+                                <button type="submit" class="btn-primary px-4 py-2 rounded text-sm"><i class="fas fa-paper-plane mr-2"></i>Send</button> 
+                            </div> 
+                        </form> 
+                    </div>` : ` 
+                    <div class="p-4 text-center text-slate-500 border-t border-white/10 bg-black/20 text-sm font-mono uppercase tracking-wider"> 
+                        <i class="fas fa-lock mr-2"></i> This ticket is closed 
+                    </div>`} 
+                `; 
 
- 			const showTicketDetailsOnly = () => { 
- 				ticketListView.classList.add('hidden'); 
- 				ticketDetailsView.classList.remove('hidden'); 
- 			}; 
+                const messageContainer = document.getElementById('message-container');
+                if (messageContainer) {
+                    messageContainer.scrollTop = messageContainer.scrollHeight;
+                }
 
- 			const animateModalIn = (modalContent) => { 
- 				modalContent.parentElement.classList.remove('hidden'); 
- 				requestAnimationFrame(() => modalContent.classList.remove('scale-95', 'opacity-0')); 
- 			}; 
+                if (document.getElementById('back-to-list')) { 
+                    document.getElementById('back-to-list').addEventListener('click', showTicketListOnly); 
+                } 
 
- 			const animateModalOut = (modalContent) => { 
- 				modalContent.classList.add('scale-95', 'opacity-0'); 
- 				modalContent.addEventListener('transitionend', () => modalContent.parentElement.classList.add('hidden'), { once: true }); 
- 			}; 
+                if (document.getElementById('reply-form')) { 
+                    document.getElementById('reply-form').addEventListener('submit', handleReplySubmit); 
+                } 
+                if (document.getElementById('status-updater')) { 
+                    document.getElementById('status-updater').addEventListener('change', handleStatusChange); 
+                } 
+            }; 
 
- 			const handleNewTicketSubmit = async (e) => { 
- 				e.preventDefault(); 
- 				const subject = document.getElementById('ticket-subject').value; 
- 				const message = document.getElementById('ticket-message').value; 
- 				try { 
- 					const newTicket = await api.createTicket({ subject, message }); 
- 					showNotification('Ticket created successfully!', 'success'); 
- 					animateModalOut(document.getElementById('modal-content')); 
- 					await refreshTicketList(true);
- 					loadTicketDetails(newTicket._id);
- 				} catch(e) { 
- 					console.error(e); 
- 				} 
- 			}; 
- 			
- 			const handleReplySubmit = async (e) => { 
- 				e.preventDefault(); 
- 				const form = e.target;
- 				const id = form.dataset.id; 
- 				const replyTextarea = document.getElementById('reply-message');
- 				const message = replyTextarea.value; 
- 				if (!message.trim()) return;
+            const renderInitialView = () => { 
+                ticketDetailsView.innerHTML = ` 
+                    <div class="flex flex-col items-center justify-center h-full text-slate-500 text-center p-8"> 
+                        <div class="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-6">
+                            <i class="fas fa-ticket-alt text-2xl text-slate-400"></i> 
+                        </div>
+                        <h2 class="text-xl font-bold text-white mb-2">Support Center</h2> 
+                        <p class="max-w-xs text-sm">Select a ticket from the sidebar to view details, or create a new request.</p> 
+                    </div> 
+                `; 
+            }; 
 
- 				const tempId = `temp_${Date.now()}`;
- 				const messageContainer = document.getElementById('message-container');
+            const refreshTicketList = async (forceRender = false) => {
+                try {
+                    const newTickets = await api.getTickets();
+                    const hasChanged = JSON.stringify(tickets) !== JSON.stringify(newTickets);
+                    if (hasChanged || forceRender) {
+                        tickets = newTickets;
+                        renderTicketList(tickets);
+                    }
+                } catch (e) {
+                    console.error("Failed to refresh tickets", e);
+                }
+            };
+            
+            const loadTicketDetails = async (id) => { 
+                if(ticketListPoller) {
+                    clearInterval(ticketListPoller);
+                    ticketListPoller = null;
+                }
+                if(ticketDetailPoller) clearInterval(ticketDetailPoller);
 
- 				// 1. Create a temporary message element and add it to the UI immediately
- 				const tempMessageEl = document.createElement('div');
- 				tempMessageEl.id = tempId;
- 				tempMessageEl.className = `message-card ${currentUser.role === 'admin' ? 'admin-message' : 'user-message'} message-sending`;
- 				tempMessageEl.innerHTML = `
- 					<div class="flex justify-between items-center text-sm mb-2">
- 						<span class="font-bold text-white">${currentUser.username} ${currentUser.role === 'admin' ? '<span class="text-xs font-normal text-green-400">(Admin)</span>' : ''}</span>
- 						<span class="text-slate-400">Just now</span>
- 					</div>
- 					<p class="whitespace-pre-wrap">${message}</p>
- 				`;
- 				messageContainer.appendChild(tempMessageEl);
- 				messageContainer.scrollTop = messageContainer.scrollHeight;
- 				replyTextarea.value = '';
- 				form.querySelector('button[type="submit"]').disabled = true;
+                try { 
+                    const ticket = await api.getTicket(id); 
+                    renderTicketDetails(ticket); 
+                    if (window.innerWidth < 1024) { 
+                        showTicketDetailsOnly(); 
+                    } 
 
- 				try { 
- 					// 2. Send the message to the server in the background
- 					const updatedTicket = await api.addReply(id, { message }); 
+                    ticketDetailPoller = setInterval(async () => {
+                        if (!currentTicket || currentTicket._id !== id) {
+                            clearInterval(ticketDetailPoller);
+                            return;
+                        }
+                        try {
+                            const freshTicket = await api.getTicket(id);
+                            const hasChanged = JSON.stringify(freshTicket.replies) !== JSON.stringify(currentTicket.replies) || freshTicket.status !== currentTicket.status;
+                            if (hasChanged) {
+                                renderTicketDetails(freshTicket);
+                            }
+                        } catch (e) {
+                            clearInterval(ticketDetailPoller);
+                        }
+                    }, POLL_INTERVAL); 
+                } catch (e) { 
+                    console.error("Failed to load ticket details", e); 
+                } 
+            }; 
 
- 					// 3. On success, replace the temporary message with the real one
- 					renderTicketDetails(updatedTicket); 
- 					refreshTicketList();
- 				} catch(e) { 
- 					// 4. On failure, update the temporary message to show an error
- 					console.error(e); 
- 					const failedMessageEl = document.getElementById(tempId);
- 					if (failedMessageEl) {
- 						failedMessageEl.classList.remove('message-sending');
- 						failedMessageEl.classList.add('message-error');
- 						failedMessageEl.innerHTML += `
- 							<div class="message-error-text">
- 								<i class="fas fa-exclamation-triangle"></i> Failed to send. Please try again.
- 							</div>
- 						`;
- 					}
- 					replyTextarea.value = message; // Restore the message so user can retry
- 				} finally {
- 					form.querySelector('button[type="submit"]').disabled = false;
- 				}
- 			}; 
+            const showTicketListOnly = () => { 
+                ticketListView.classList.remove('hidden'); 
+                ticketDetailsView.classList.add('lg:flex', 'hidden'); 
+                
+                if(ticketDetailPoller) {
+                    clearInterval(ticketDetailPoller);
+                    ticketDetailPoller = null;
+                }
+                currentTicket = null; 
+                renderInitialView(); 
+                refreshTicketList();
+                if (!ticketListPoller) {
+                    ticketListPoller = setInterval(refreshTicketList, POLL_INTERVAL);
+                }
+            }; 
 
- 			const handleStatusChange = async (e) => { 
- 				const id = e.target.dataset.id; 
- 				const status = e.target.value; 
- 				 	try { 
- 					await api.updateStatus(id, status); 
- 					showNotification('Ticket status updated!', 'info'); 
- 					refreshTicketList();
- 					if (currentTicket && currentTicket._id === id) {
- 						loadTicketDetails(id);
- 					}
- 				} catch(e) { 
- 					console.error(e); 
- 				} 
- 			}; 
+            const showTicketDetailsOnly = () => { 
+                ticketListView.classList.add('hidden'); 
+                ticketDetailsView.classList.remove('hidden'); 
+            }; 
 
- 			const init = async () => { 
- 				try { 
- 					currentUser = await api.getUser(); 
- 					const userInfo = document.getElementById('user-info'); 
- 					if (userInfo) { 
- 						userInfo.querySelector('div').textContent = currentUser.username.substring(0, 2).toUpperCase(); 
- 						userInfo.querySelector('span').textContent = currentUser.username; 
- 					} 
- 					appShell.classList.remove('hidden'); 
- 					loadingIndicator.classList.add('hidden'); 
- 					
- 					if (window.innerWidth < 1024) { 
- 						showTicketListOnly(); 
- 					} else { 
- 						renderInitialView(); 
- 					} 
- 					await refreshTicketList(true); // Initial load
+            const animateModalIn = (modalContent) => { 
+                modalContent.parentElement.classList.remove('hidden'); 
+                requestAnimationFrame(() => modalContent.classList.remove('scale-95', 'opacity-0')); 
+            }; 
 
- 					// Start polling for ticket list updates
- 					ticketListPoller = setInterval(refreshTicketList, POLL_INTERVAL); // Use new 5-second interval
+            const animateModalOut = (modalContent) => { 
+                modalContent.classList.add('scale-95', 'opacity-0'); 
+                modalContent.addEventListener('transitionend', () => modalContent.parentElement.classList.add('hidden'), { once: true }); 
+            }; 
 
- 				} catch (e) { 
- 					window.location.href = '/'; 
- 				} 
- 			}; 
+            const handleNewTicketSubmit = async (e) => { 
+                e.preventDefault(); 
+                const subject = document.getElementById('ticket-subject').value; 
+                const message = document.getElementById('ticket-message').value; 
+                try { 
+                    const newTicket = await api.createTicket({ subject, message }); 
+                    showNotification('Ticket created successfully!', 'success'); 
+                    animateModalOut(document.getElementById('modal-content')); 
+                    await refreshTicketList(true);
+                    loadTicketDetails(newTicket._id);
+                } catch(e) { 
+                    console.error(e); 
+                } 
+            }; 
+            
+            const handleReplySubmit = async (e) => { 
+                e.preventDefault(); 
+                const form = e.target;
+                const id = form.dataset.id; 
+                const replyTextarea = document.getElementById('reply-message');
+                const message = replyTextarea.value; 
+                if (!message.trim()) return;
 
- 			document.getElementById('new-ticket-btn').addEventListener('click', () => { 
- 				document.getElementById('new-ticket-form').reset(); 
- 				animateModalIn(document.getElementById('modal-content')); 
- 			}); 
- 			document.getElementById('modal-cancel-btn').addEventListener('click', () => animateModalOut(document.getElementById('modal-content'))); 
- 			document.getElementById('new-ticket-form').addEventListener('submit', handleNewTicketSubmit); 
+                const tempId = `temp_${Date.now()}`;
+                const messageContainer = document.getElementById('message-container');
 
- 			init(); 
- 		}); 
- 	</script> 
- </body> 
- </html>
+                const tempMessageEl = document.createElement('div');
+                tempMessageEl.id = tempId;
+                tempMessageEl.className = `message-card ${currentUser.role === 'admin' ? 'admin-message' : 'user-message'} message-sending`;
+                tempMessageEl.innerHTML = `
+                    <div class="flex justify-between items-center text-xs mb-2 pb-2 border-b border-white/5">
+                        <span class="font-bold text-white">${currentUser.username} ${currentUser.role === 'admin' ? '<span class="ml-2 text-[10px] bg-white text-black px-1.5 rounded font-bold">STAFF</span>' : ''}</span>
+                        <span class="text-slate-500 font-mono">Sending...</span>
+                    </div>
+                    <p class="whitespace-pre-wrap text-sm text-slate-200">${message}</p>
+                `;
+                messageContainer.appendChild(tempMessageEl);
+                messageContainer.scrollTop = messageContainer.scrollHeight;
+                replyTextarea.value = '';
+                form.querySelector('button[type="submit"]').disabled = true;
+
+                try { 
+                    const updatedTicket = await api.addReply(id, { message }); 
+                    renderTicketDetails(updatedTicket); 
+                    refreshTicketList();
+                } catch(e) { 
+                    console.error(e); 
+                    const failedMessageEl = document.getElementById(tempId);
+                    if (failedMessageEl) {
+                        failedMessageEl.style.borderColor = 'rgba(248, 113, 113, 0.4)';
+                        failedMessageEl.style.backgroundColor = 'rgba(248, 113, 113, 0.1)';
+                        failedMessageEl.innerHTML += `
+                            <div class="text-red-400 text-xs mt-2">
+                                <i class="fas fa-exclamation-triangle"></i> Failed to send.
+                            </div>
+                        `;
+                    }
+                    replyTextarea.value = message; 
+                } finally {
+                    form.querySelector('button[type="submit"]').disabled = false;
+                }
+            }; 
+
+            const handleStatusChange = async (e) => { 
+                const id = e.target.dataset.id; 
+                const status = e.target.value; 
+                    try { 
+                    await api.updateStatus(id, status); 
+                    showNotification('Ticket status updated!', 'info'); 
+                    refreshTicketList();
+                    if (currentTicket && currentTicket._id === id) {
+                        loadTicketDetails(id);
+                    }
+                } catch(e) { 
+                    console.error(e); 
+                } 
+            }; 
+
+            const init = async () => { 
+                try { 
+                    currentUser = await api.getUser(); 
+                    const userInfo = document.getElementById('user-info'); 
+                    if (userInfo) { 
+                        userInfo.querySelector('div').textContent = currentUser.username.substring(0, 2).toUpperCase(); 
+                        userInfo.querySelector('span').textContent = currentUser.username; 
+                    } 
+                    appShell.classList.remove('hidden'); 
+                    loadingIndicator.classList.add('hidden'); 
+                    
+                    if (window.innerWidth < 1024) { 
+                        showTicketListOnly(); 
+                    } else { 
+                        renderInitialView(); 
+                    } 
+                    await refreshTicketList(true); 
+                    ticketListPoller = setInterval(refreshTicketList, POLL_INTERVAL); 
+                } catch (e) { 
+                    window.location.href = '/'; 
+                } 
+            }; 
+
+            document.getElementById('new-ticket-btn').addEventListener('click', () => { 
+                document.getElementById('new-ticket-form').reset(); 
+                animateModalIn(document.getElementById('modal-content')); 
+            }); 
+            document.getElementById('modal-cancel-btn').addEventListener('click', () => animateModalOut(document.getElementById('modal-content'))); 
+            document.getElementById('new-ticket-form').addEventListener('submit', handleNewTicketSubmit); 
+
+            init(); 
+        }); 
+    </script> 
+</body> 
+</html>
