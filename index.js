@@ -51,8 +51,6 @@ const app = express();
 const server = http.createServer(app);
 // --- Telegram Webhook MUST bypass all middlewares ---
 // PLACE THIS ABOVE helmet, rateLimit, session, passport, express.json, etc.
-// --- Telegram Webhook MUST bypass all middlewares ---
-// PLACE THIS ABOVE helmet, rateLimit, session, passport, express.json, etc.
 app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
     try {
         const hostname = req.hostname;
@@ -96,8 +94,6 @@ app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
         // The req.path is '/' here because the middleware is mounted on '/webhook'.
         // We must rewrite this path to '/webhook' for the target bot.
         logger.info(`[Webhook] Proxying ${req.method} request (from /webhook) to localhost:${deployment.port}/webhook`);
-
-        // --- DELETED: Unreliable req.path modification ---
 
         // CRITICAL: Don't use middleware style, directly proxy the request
         const proxy = createProxyMiddleware({
@@ -152,9 +148,6 @@ const logger = winston.createLogger({
                 winston.format.simple()
             )
         }),
-        // Optionally, add a file transport
-        // new winston.transports.File({ filename: 'zeeploy-error.log', level: 'error' }),
-        // new winston.transports.File({ filename: 'zeeploy-combined.log' }),
     ],
 });
 
@@ -3881,6 +3874,115 @@ async function checkPendingDomains() {
     }
 }
 
+// --- NEW: Automated Cleanup System ---
+async function cleanupOldDeployments() {
+    logger.info('[Cleanup] Running background job to remove old/inactive deployments...');
+    // Define cleanup criteria: deployments not updated in the last 7 days
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+    try {
+        const oldDeployments = await Deployment.find({
+            updatedAt: { $lt: sevenDaysAgo }
+        }).populate('userId');
+
+        let deletedCount = 0;
+
+        for (const deployment of oldDeployments) {
+            let shouldDelete = false;
+            let reason = '';
+
+            // 1. Orphaned deployment (user deleted)
+            if (!deployment.userId) {
+                shouldDelete = true;
+                reason = 'Orphaned (no user)';
+            } 
+            // 2. Failed deployment older than 7 days
+            else if (deployment.status === 'failed') {
+                shouldDelete = true;
+                reason = 'Status: failed > 7 days';
+            } 
+            // 3. Paused (inactive) deployment older than 7 days
+            else if (deployment.status === 'paused') {
+                shouldDelete = true;
+                reason = 'Status: paused (inactive) > 7 days';
+            } 
+            // 4. User subscription is inactive (trial ended/expired) and deployment is old
+            else if (deployment.userId.subscriptionStatus === 'inactive') {
+                shouldDelete = true;
+                reason = 'User subscription inactive';
+            }
+
+            if (shouldDelete) {
+                logger.info(`[Cleanup] Deleting deployment ${deployment.repoName} (ID: ${deployment._id}). Reason: ${reason}`);
+                
+                // --- Deletion Logic ---
+                
+                // 1. Cleanup Active Processes (Docker & Ports)
+                const active = activeDeployments[deployment.repoUrl];
+                if (active) {
+                    if (active.logStreamProcess) {
+                        try {
+                            active.logStreamProcess.kill('SIGTERM');
+                        } catch (e) { /* ignore */ }
+                    }
+                    if (active.containerName) {
+                        try {
+                            await execPromise(`docker stop ${active.containerName}`);
+                        } catch (err) {
+                            // Container might already be stopped
+                        }
+                        try {
+                            await execPromise(`docker rm ${active.containerName}`);
+                        } catch (err) {
+                             // Ignore if already gone
+                        }
+                    }
+                    if (active.containerId) {
+                        cleanupContainerBandwidthHistory(active.containerId);
+                    }
+                    if (active.port) releasePort(active.port);
+                    delete activeDeployments[deployment.repoUrl];
+                }
+
+                // 2. Filesystem Cleanup
+                // Use safe logic: if user exists, use their ID. If orphaned, we might not find path easily safely.
+                if (deployment.userId) {
+                    try {
+                        const cloneDir = getSafePath(deployment.userId._id, deployment.repoName); 
+                        await fs.promises.rm(cloneDir, { recursive: true, force: true });
+                        logger.debug(`[Cleanup] Removed directory: ${cloneDir}`);
+                    } catch (err) {
+                        logger.warn(`[Cleanup] Failed to remove clone directory for ${deployment.repoName}: ${err.message}`);
+                    }
+                    
+                    const logFilePath = path.join(LOGS_DIR, deployment.userId._id.toString(), `${deployment.repoName}.log`);
+                    try {
+                        if (fs.existsSync(logFilePath)) {
+                            await fs.promises.unlink(logFilePath);
+                            logger.debug(`[Cleanup] Removed log file: ${logFilePath}`);
+                        }
+                    } catch (err) {
+                         logger.warn(`[Cleanup] Failed to remove log file for ${deployment.repoName}: ${err.message}`);
+                    }
+                }
+
+                // 3. Database Cleanup
+                await EnvironmentVariable.deleteMany({ deploymentId: deployment._id });
+                await Deployment.findByIdAndDelete(deployment._id);
+                
+                deletedCount++;
+            }
+        }
+        
+        if (deletedCount > 0) {
+            logger.info(`[Cleanup] Successfully removed ${deletedCount} old/inactive deployments.`);
+        }
+
+    } catch (error) {
+        logger.error('[Cleanup] Error during old deployment cleanup:', error);
+    }
+}
+
 
 async function redeployOnStartup() {
     logger.info('Checking for deployments to restart...');
@@ -4310,7 +4412,8 @@ async function startServer() {
         setInterval(trackAllContainerBandwidth, 30 * 1000); // 30 seconds
         setInterval(checkBandwidthUsage, 1000 * 60 * 60); // 1 hour
         setInterval(checkExpiredSubscriptions, 1000 * 60 * 60); // 1 hour
-        setInterval(checkPendingDomains, 1000 * 60 * 5); // NEW: 5 minutes
+        setInterval(checkPendingDomains, 1000 * 60 * 5); // 5 minutes
+        setInterval(cleanupOldDeployments, 1000 * 60 * 60 * 24); // NEW: 24 hours
         
 
         setTimeout(() => {
@@ -4318,7 +4421,8 @@ async function startServer() {
             trackAllContainerBandwidth();
             checkBandwidthUsage();
             checkExpiredSubscriptions();
-            checkPendingDomains(); // Run on startup
+            checkPendingDomains();
+            cleanupOldDeployments(); // Run on startup
         }, 5000);
 
         server.listen(PORT, () => {
@@ -4339,8 +4443,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
-
-
-
