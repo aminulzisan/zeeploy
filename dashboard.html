@@ -949,7 +949,12 @@
                 try {
                     joinLogRoom(repoName);
                     addLogRow('📋 Starting deployment process...', 'info');
-                    await api.startDeployment({ repoUrl, repoName, buildCommand, startCommand, customDomain });
+                    
+                    // FIXED: Ensure commands are strings even if empty
+                    const safeBuildCommand = buildCommand || "";
+                    const safeStartCommand = startCommand || "";
+                    
+                    await api.startDeployment({ repoUrl, repoName, buildCommand: safeBuildCommand, startCommand: safeStartCommand, customDomain });
                     addLogRow('✅ Deployment request submitted successfully', 'success');
                 } catch (error) {
                     console.error('Deployment error:', error);
@@ -1875,8 +1880,9 @@
             const handleMainSaveAndRedeploy = async () => {
                 if (!currentRepo) return;
 
-                const buildCommand = document.getElementById('build-command-input').value.trim() || null;
-                const startCommand = document.getElementById('start-command-input').value.trim() || null;
+                // FIXED: Changed logic to default to empty strings instead of null
+                const buildCommand = document.getElementById('build-command-input').value.trim() || "";
+                const startCommand = document.getElementById('start-command-input').value.trim() || "";
                 const savedCustomDomain = currentRepo.customDomain || null;
 
                 const isExistingDeployment = currentRepo._id;
@@ -1931,7 +1937,12 @@
                 { id: 'save-domain-btn', event: 'click', handler: handleSaveDomainOnly},
                 { id: 'delete-domain-btn', event: 'click', handler: handleDeleteDomain },
 
-                { id: 'redeploy-quick-btn', event: 'click', handler: () => { if (currentRepo) startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand, currentRepo.startCommand, currentRepo.customDomain); } },
+                { id: 'redeploy-quick-btn', event: 'click', handler: () => { 
+                    if (currentRepo) {
+                        // Ensure defaults here too
+                        startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand || "", currentRepo.startCommand || "", currentRepo.customDomain); 
+                    } 
+                }},
                 
                 { id: 'pause-quick-btn', event: 'click', handler: handlePause },
                 { id: 'resume-quick-btn', event: 'click', handler: handleResume },
