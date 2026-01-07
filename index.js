@@ -1429,8 +1429,8 @@ app.get('/support', ensureAuthenticated, (req, res) => {
     res.sendFile(path.join(__dirname, 'support.html'));
 });
 
-app.get('/support', (req, res) => {
-    res.sendFile(path.join(__dirname, 'support.html'));
+app.get('/legal', (req, res) => {
+    res.sendFile(path.join(__dirname, 'legal.html'));
 });
 
 app.get('/confirmation', ensureAuthenticated, (req, res) => {
@@ -4447,4 +4447,5 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
