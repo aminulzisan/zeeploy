@@ -486,8 +486,8 @@ const UserSchema = new mongoose.Schema({
     },
     subscriptionStatus: {
         type: String,
-        default: 'active',
-        enum: ['active', 'inactive']
+        default: 'inactive',
+        enum: ['active', 'cancelled', 'inactive']
     },
     bandwidthUsed: {
         type: Number,
@@ -1864,11 +1864,8 @@ async function handlePolarWebhook(req, res) {
                             user.subscriptionStatus = 'active';
                             user.polarSubscriptionId = event.data.id;
                             user.polarCustomerId = event.data.customer_id;
-                            user.lastPolarEventId = polarEventId; // Update idempotency key
-
-                            if (event.data.current_period_end) {
-                                user.planExpiresAt = new Date(event.data.current_period_end);
-                            }
+                            user.lastPolarEventId = polarEventId;
+                            user.planExpiresAt = null; // Active subscriptions auto-renew
 
                             // Reset bandwidth on new subscription or renewal
                             user.bandwidthUsed = 0;
@@ -1886,32 +1883,31 @@ async function handlePolarWebhook(req, res) {
                 }
                 break;
 
-            case 'subscription.revoked': // Subscription cancelled and period ended
-            case 'subscription.canceled': // Subscription cancelled (might still be active till period end)
+            case 'subscription.revoked': // Subscription cancelled and period ended - IMMEDIATE downgrade
+            case 'subscription.canceled': // Subscription cancelled by user
                 const subId = event.data.id;
                 const user = await User.findOne({ polarSubscriptionId: subId });
 
                 if (user) {
-                    // Update idempotency key
                     user.lastPolarEventId = polarEventId;
 
-                    // If purely revoked, we might want to downgrade immediately
                     if (event.type === 'subscription.revoked') {
+                        // Period has ended - downgrade immediately
                         user.plan = 'free';
-                        user.subscriptionStatus = 'active'; // Free is always active
-                        user.planExpiresAt = undefined;
+                        user.subscriptionStatus = 'inactive';
+                        user.planExpiresAt = null;
+                        user.polarSubscriptionId = null;
                         await user.save();
                         logger.info(`[Polar Webhook] Subscription revoked for ${user.username}. Downgraded to free.`);
                         await enforcePlanLimits(user._id, false);
                     } else {
-                        // canceled usually means "cancel at period end"
+                        // User cancelled - mark as cancelled but keep access until period end
+                        user.subscriptionStatus = 'cancelled';
                         if (event.data.current_period_end) {
                             user.planExpiresAt = new Date(event.data.current_period_end);
-                            await user.save();
-                            logger.info(`[Polar Webhook] Subscription canceled for ${user.username}. Set to expire at ${user.planExpiresAt}`);
-                        } else {
-                            logger.info(`[Polar Webhook] Subscription canceled for ${user.username}, but no end date provided.`);
                         }
+                        await user.save();
+                        logger.info(`[Polar Webhook] Subscription cancelled for ${user.username}. Access until ${user.planExpiresAt}`);
                     }
                 }
                 break;
@@ -3768,6 +3764,122 @@ app.put('/api/tickets/:id/status', ensureApiAuthenticated, ensureAdmin, validate
     }
 });
 
+// --- Polar Subscription Management Routes ---
+app.post('/api/polar/subscribe', ensureApiAuthenticated, ensureEmailProvided, [
+    body('plan').isIn(['hobby', 'business']).withMessage('Invalid plan. Must be hobby or business.')
+], async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+    }
+
+    try {
+        const { plan } = req.body;
+        const user = await User.findById(req.user._id);
+
+        if (!user) {
+            return res.status(404).json({ error: 'User not found.' });
+        }
+
+        const planConfig = PLANS[plan];
+        if (!planConfig || !planConfig.polarProductId) {
+            return res.status(400).json({ error: 'Invalid plan configuration.' });
+        }
+
+        // Create checkout session with Polar
+        const checkoutData = {
+            product_id: planConfig.polarProductId,
+            success_url: `https://${MAIN_APP_DOMAIN}/dashboard?payment=success`,
+            customer_email: user.email,
+            metadata: {
+                userId: user._id.toString(),
+                plan: plan
+            }
+        };
+
+        logger.info(`[Polar Subscribe] Creating checkout for user ${user.username}, plan: ${plan}`);
+
+        const response = await axios.post(
+            'https://api.polar.sh/v1/checkouts/custom',
+            checkoutData,
+            {
+                headers: {
+                    'Authorization': `Bearer ${POLAR_API_KEY}`,
+                    'Content-Type': 'application/json'
+                }
+            }
+        );
+
+        logger.info(`[Polar Subscribe] Checkout created successfully for user ${user.username}`);
+
+        res.json({
+            checkoutUrl: response.data.url,
+            message: 'Checkout session created successfully.'
+        });
+
+    } catch (error) {
+        logger.error('[Polar Subscribe] Error creating checkout:', error.response?.data || error.message);
+        res.status(500).json({
+            error: 'Failed to create checkout session. Please try again later.'
+        });
+    }
+});
+
+app.post('/api/polar/cancel-subscription', ensureApiAuthenticated, async (req, res) => {
+    try {
+        const user = await User.findById(req.user._id);
+
+        if (!user) {
+            return res.status(404).json({ error: 'User not found.' });
+        }
+
+        if (!user.polarSubscriptionId) {
+            return res.status(400).json({ error: 'No active subscription found.' });
+        }
+
+        if (user.plan === 'free') {
+            return res.status(400).json({ error: 'You are already on the free plan.' });
+        }
+
+        logger.info(`[Polar Cancel] Canceling subscription for user ${user.username}, subscription ID: ${user.polarSubscriptionId}`);
+
+        // Cancel subscription via Polar API
+        const response = await axios.post(
+            `https://api.polar.sh/v1/subscriptions/${user.polarSubscriptionId}/cancel`,
+            {},
+            {
+                headers: {
+                    'Authorization': `Bearer ${POLAR_API_KEY}`,
+                    'Content-Type': 'application/json'
+                }
+            }
+        );
+
+        logger.info(`[Polar Cancel] Subscription canceled successfully for user ${user.username}`);
+
+        // Note: The actual downgrade will happen via webhook when subscription ends
+        // We don't immediately downgrade the user here
+
+        res.json({
+            message: 'Subscription cancellation requested. Your plan will remain active until the end of the current billing period.',
+            subscription: response.data
+        });
+
+    } catch (error) {
+        logger.error('[Polar Cancel] Error canceling subscription:', error.response?.data || error.message);
+
+        if (error.response?.status === 404) {
+            return res.status(404).json({
+                error: 'Subscription not found. It may have already been canceled.'
+            });
+        }
+
+        res.status(500).json({
+            error: 'Failed to cancel subscription. Please contact support.'
+        });
+    }
+});
+
 // --- Admin Analytics Route ---
 app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
     try {
@@ -4396,7 +4508,7 @@ app.get('/api/verify-domain', async (req, res) => {
                     status: 'running'
                 }).populate('userId');
 
-                if (deployment && deployment.userId.subscriptionStatus === 'active') {
+                if (deployment && ['active', 'cancelled'].includes(deployment.userId.subscriptionStatus)) {
                     logger.info(`[Domain Verify] ✓ Approved subdomain: ${domain}`);
                     return res.status(200).send('OK');
                 }
@@ -4410,7 +4522,7 @@ app.get('/api/verify-domain', async (req, res) => {
             customDomainStatus: 'active' // Only issue certs for verified domains
         }).populate('userId');
 
-        if (deployment && deployment.userId.subscriptionStatus === 'active') {
+        if (deployment && ['active', 'cancelled'].includes(deployment.userId.subscriptionStatus)) {
             logger.info(`[Domain Verify] ✓ Approved custom domain: ${domain}`);
             return res.status(200).send('OK');
         }
