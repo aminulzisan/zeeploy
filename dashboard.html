@@ -2317,7 +2317,16 @@
                     } else {
                         upgradeBtn.classList.add('hidden');
                     }
-                    if (currentUser.subscriptionStatus === 'inactive' && currentUser.plan !== 'free') {
+
+                    // Handle subscription status badges
+                    if (currentUser.subscriptionStatus === 'cancelled' && currentUser.plan !== 'free') {
+                        userPlanBadge.textContent = `${planName} (Ending)`;
+                        userPlanBadge.classList.add('text-yellow-400', 'border-yellow-400');
+                        const expiryDate = currentUser.planExpiresAt
+                            ? new Date(currentUser.planExpiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                            : 'soon';
+                        showNotification(`⚠️ Subscription cancelled. Access until ${expiryDate}.`, 'warning', 8000);
+                    } else if (currentUser.subscriptionStatus === 'inactive' && currentUser.plan !== 'free') {
                         userPlanBadge.textContent = 'Payment Failed';
                         userPlanBadge.classList.add('text-red-400', 'border-red-400');
                         showNotification('⚠️ Subscription inactive. Please update payment.', 'warning', 8000);
@@ -2687,28 +2696,65 @@
                     profilePlanBadge.classList.add('bg-white/10', 'text-white', 'border-white/30');
                     document.getElementById('subscription-details').classList.remove('hidden');
                     document.getElementById('free-plan-message').classList.add('hidden');
-                    document.getElementById('billing-actions').classList.remove('hidden');
 
-                    // Subscription status
+                    // Subscription status with 3-state system
                     const subStatus = document.getElementById('profile-sub-status');
+                    const billingActions = document.getElementById('billing-actions');
+
+                    // Remove any existing cancellation notice
+                    const existingNotice = document.getElementById('subscription-details').querySelector('.cancellation-notice');
+                    if (existingNotice) {
+                        existingNotice.remove();
+                    }
+
                     if (currentUser.subscriptionStatus === 'active') {
+                        // Active subscription - billing on, can cancel
                         subStatus.textContent = 'Active';
                         subStatus.className = 'font-semibold text-green-400';
+                        billingActions.classList.remove('hidden');
+
+                        // Show next renewal
+                        document.getElementById('profile-next-renewal').textContent = 'Auto-renews monthly';
+
+                    } else if (currentUser.subscriptionStatus === 'cancelled') {
+                        // Cancelled - renewal stopped, access until expiry
+                        subStatus.textContent = 'Cancelled';
+                        subStatus.className = 'font-semibold text-yellow-400';
+                        billingActions.classList.add('hidden'); // Hide cancel button
+
+                        // Show when access ends
+                        const expiryDate = currentUser.planExpiresAt
+                            ? new Date(currentUser.planExpiresAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+                            : 'Unknown';
+                        document.getElementById('profile-next-renewal').textContent = `Access until ${expiryDate}`;
+
+                        // Add info message
+                        const subDetails = document.getElementById('subscription-details');
+                        const existingMsg = subDetails.querySelector('.cancellation-notice');
+                        if (!existingMsg) {
+                            const notice = document.createElement('div');
+                            notice.className = 'cancellation-notice bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3 mt-3';
+                            notice.innerHTML = `
+                                <p class="text-yellow-200 text-sm">
+                                    <i class="fas fa-info-circle mr-2"></i>
+                                    Your subscription has been cancelled. You'll keep access to ${planInfo.name} features until ${expiryDate}.
+                                </p>
+                            `;
+                            subDetails.appendChild(notice);
+                        }
+
                     } else {
+                        // Inactive - no access, payment failed or expired
                         subStatus.textContent = 'Inactive';
                         subStatus.className = 'font-semibold text-red-400';
+                        billingActions.classList.add('hidden');
+                        document.getElementById('profile-next-renewal').textContent = 'Subscription expired';
                     }
 
                     // Last payment (using createdAt as placeholder since we don't track payment history)
                     document.getElementById('profile-last-payment').textContent = currentUser.createdAt
                         ? new Date(currentUser.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
                         : 'N/A';
-
-                    // Next renewal
-                    const nextRenewal = currentUser.planExpiresAt
-                        ? new Date(currentUser.planExpiresAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
-                        : 'N/A';
-                    document.getElementById('profile-next-renewal').textContent = nextRenewal;
 
                     // Monthly cost
                     document.getElementById('profile-monthly-cost').textContent = `$${planInfo.price}/mo`;
