@@ -1603,24 +1603,19 @@ const validateTicketStatus = [
 
 
 function verifyPolarSignature(req) {
-    const header =
-        req.headers['polar-signature-sha256'] ||
-        req.headers['polar-signature'];
+    // Polar uses Svix webhook standard
+    const signatureHeader = req.headers['webhook-signature'];
+    const webhookId = req.headers['webhook-id'];
+    const webhookTimestamp = req.headers['webhook-timestamp'];
 
-    if (!header) {
-        logger.warn('[Polar Sig] Missing signature header - All headers:', {
-            allHeaders: req.headers,
-            method: req.method,
-            url: req.url,
-            contentType: req.headers['content-type']
+    if (!signatureHeader || !webhookId || !webhookTimestamp) {
+        logger.warn('[Polar Sig] Missing required headers', {
+            hasSignature: !!signatureHeader,
+            hasId: !!webhookId,
+            hasTimestamp: !!webhookTimestamp
         });
         return false;
     }
-
-    // Polar sends: "v1=abcdef123..."
-    const signature = header.startsWith('v1=')
-        ? header.slice(3)
-        : header;
 
     const secret = (POLAR_WEBHOOK_SECRET || '').trim();
     if (!secret) {
@@ -1628,20 +1623,39 @@ function verifyPolarSignature(req) {
         return false;
     }
 
-    const hmac = crypto.createHmac('sha256', secret);
-    hmac.update(req.body); // MUST be raw Buffer
-    const digest = hmac.digest('hex');
+    // Parse signature header: "v1,<base64_sig>"
+    const signatures = signatureHeader.split(' ').map(s => {
+        const [version, sig] = s.split(',');
+        return { version, sig };
+    });
+
+    const v1Signature = signatures.find(s => s.version === 'v1');
+    if (!v1Signature) {
+        logger.warn('[Polar Sig] No v1 signature found');
+        return false;
+    }
+
+    // Svix signed payload format: "{webhookId}.{webhookTimestamp}.{body}"
+    const signedPayload = `${webhookId}.${webhookTimestamp}.${req.body.toString()}`;
+
+    // Secret is base64-encoded, need to decode it first
+    const secretBytes = Buffer.from(secret.replace('whsec_', ''), 'base64');
+
+    const hmac = crypto.createHmac('sha256', secretBytes);
+    hmac.update(signedPayload);
+    const expectedSignature = hmac.digest('base64');
 
     const isValid = crypto.timingSafeEqual(
-        Buffer.from(signature, 'hex'),
-        Buffer.from(digest, 'hex')
+        Buffer.from(v1Signature.sig),
+        Buffer.from(expectedSignature)
     );
 
     if (!isValid) {
         logger.warn('[Polar Sig] Signature Mismatch', {
-            received: signature,
-            calculated: digest,
-            secretPreview: secret.substring(0, 5) + '...'
+            received: v1Signature.sig,
+            calculated: expectedSignature,
+            webhookId,
+            webhookTimestamp
         });
     }
 
