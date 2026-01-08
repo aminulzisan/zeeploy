@@ -1608,7 +1608,12 @@ function verifyPolarSignature(req) {
         req.headers['polar-signature'];
 
     if (!header) {
-        logger.warn('[Polar Sig] Missing signature header');
+        logger.warn('[Polar Sig] Missing signature header - All headers:', {
+            allHeaders: req.headers,
+            method: req.method,
+            url: req.url,
+            contentType: req.headers['content-type']
+        });
         return false;
     }
 
