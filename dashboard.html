@@ -597,6 +597,168 @@
             </div>
         </div>
 
+        <div id="profile-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+            <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" id="profile-modal-overlay"></div>
+            <div class="theme-card rounded-2xl p-0 max-w-3xl w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0 max-h-[90vh] overflow-hidden flex flex-col"
+                id="profile-modal-content">
+                <!-- Header -->
+                <div class="bg-gradient-to-r from-purple-600 to-pink-600 p-6 relative">
+                    <button id="profile-modal-close-btn"
+                        class="absolute top-4 right-4 text-white/80 hover:text-white transition-colors">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                    <div class="flex items-center space-x-4">
+                        <div id="profile-avatar"
+                            class="w-20 h-20 rounded-full bg-white/20 border-2 border-white/40 flex items-center justify-center text-white font-bold text-2xl backdrop-blur-sm">
+                        </div>
+                        <div>
+                            <h2 id="profile-username" class="text-3xl font-bold text-white mb-1"></h2>
+                            <p id="profile-email" class="text-white/80 text-sm"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Content -->
+                <div class="overflow-y-auto flex-1 p-6 space-y-6">
+                    <!-- Account Details Section -->
+                    <div class="space-y-4">
+                        <h3 class="text-xl font-semibold text-white flex items-center space-x-2">
+                            <i class="fas fa-user-circle text-purple-400"></i>
+                            <span>Account Details</span>
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="bg-white/5 rounded-lg p-4 border border-white/10">
+                                <label class="text-xs text-slate-400 uppercase tracking-wide">Username</label>
+                                <p id="profile-detail-username" class="text-white font-medium mt-1"></p>
+                            </div>
+                            <div class="bg-white/5 rounded-lg p-4 border border-white/10">
+                                <label class="text-xs text-slate-400 uppercase tracking-wide">Email</label>
+                                <div class="flex items-center justify-between mt-1">
+                                    <p id="profile-detail-email" class="text-white font-medium"></p>
+                                    <button id="edit-email-btn" class="text-purple-400 hover:text-purple-300 text-xs">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="bg-white/5 rounded-lg p-4 border border-white/10">
+                                <label class="text-xs text-slate-400 uppercase tracking-wide">Member Since</label>
+                                <p id="profile-member-since" class="text-white font-medium mt-1"></p>
+                            </div>
+                            <div class="bg-white/5 rounded-lg p-4 border border-white/10">
+                                <label class="text-xs text-slate-400 uppercase tracking-wide">Account Type</label>
+                                <p id="profile-account-type" class="text-white font-medium mt-1"></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Subscription & Billing Section -->
+                    <div class="space-y-4">
+                        <h3 class="text-xl font-semibold text-white flex items-center space-x-2">
+                            <i class="fas fa-credit-card text-purple-400"></i>
+                            <span>Subscription & Billing</span>
+                        </h3>
+
+                        <!-- Current Plan -->
+                        <div
+                            class="bg-gradient-to-br from-purple-500/10 to-pink-500/10 rounded-lg p-5 border border-purple-500/20">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <p class="text-xs text-slate-400 uppercase tracking-wide mb-1">Current Plan</p>
+                                    <p id="profile-current-plan" class="text-2xl font-bold text-white"></p>
+                                </div>
+                                <div id="profile-plan-badge"
+                                    class="px-4 py-2 rounded-full text-sm font-bold uppercase border"></div>
+                            </div>
+
+                            <div id="subscription-details" class="space-y-3 hidden">
+                                <div class="flex justify-between items-center py-2 border-b border-white/10">
+                                    <span class="text-slate-300 text-sm">Subscription Status</span>
+                                    <span id="profile-sub-status" class="font-semibold"></span>
+                                </div>
+                                <div class="flex justify-between items-center py-2 border-b border-white/10">
+                                    <span class="text-slate-300 text-sm">Last Payment</span>
+                                    <span id="profile-last-payment" class="text-white font-medium">N/A</span>
+                                </div>
+                                <div class="flex justify-between items-center py-2 border-b border-white/10">
+                                    <span class="text-slate-300 text-sm">Next Renewal</span>
+                                    <span id="profile-next-renewal" class="text-white font-medium"></span>
+                                </div>
+                                <div class="flex justify-between items-center py-2">
+                                    <span class="text-slate-300 text-sm">Monthly Cost</span>
+                                    <span id="profile-monthly-cost" class="text-white font-bold text-lg"></span>
+                                </div>
+                            </div>
+
+                            <div id="free-plan-message" class="text-center py-4 hidden">
+                                <p class="text-slate-300 mb-4">You're currently on the Free plan</p>
+                                <button id="upgrade-from-profile-btn"
+                                    class="btn-primary px-6 py-2 rounded-lg font-semibold">
+                                    <i class="fas fa-rocket mr-2"></i>Upgrade Now
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Plan Features -->
+                        <div class="bg-white/5 rounded-lg p-4 border border-white/10">
+                            <p class="text-xs text-slate-400 uppercase tracking-wide mb-3">Plan Features</p>
+                            <div id="profile-plan-features" class="grid grid-cols-2 gap-3 text-sm">
+                                <!-- Features will be populated dynamically -->
+                            </div>
+                        </div>
+
+                        <!-- Billing Actions -->
+                        <div id="billing-actions" class="flex flex-col sm:flex-row gap-3 hidden">
+                            <button id="manage-subscription-btn"
+                                class="btn-secondary text-white px-4 py-2 rounded-lg font-semibold flex-1">
+                                <i class="fas fa-cog mr-2"></i>Manage Subscription
+                            </button>
+                            <button id="cancel-subscription-btn"
+                                class="btn-danger px-4 py-2 rounded-lg font-semibold flex-1">
+                                <i class="fas fa-times-circle mr-2"></i>Cancel Renewal
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Usage Statistics -->
+                    <div class="space-y-4">
+                        <h3 class="text-xl font-semibold text-white flex items-center space-x-2">
+                            <i class="fas fa-chart-bar text-purple-400"></i>
+                            <span>Usage Statistics</span>
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="bg-white/5 rounded-lg p-4 border border-white/10">
+                                <label class="text-xs text-slate-400 uppercase tracking-wide">Active Projects</label>
+                                <p id="profile-active-projects" class="text-white font-bold text-2xl mt-1">0</p>
+                            </div>
+                            <div class="bg-white/5 rounded-lg p-4 border border-white/10">
+                                <label class="text-xs text-slate-400 uppercase tracking-wide">Bandwidth Used</label>
+                                <p id="profile-bandwidth-used" class="text-white font-bold text-2xl mt-1">0 GB</p>
+                            </div>
+                            <div class="bg-white/5 rounded-lg p-4 border border-white/10">
+                                <label class="text-xs text-slate-400 uppercase tracking-wide">Plan Limit</label>
+                                <p id="profile-plan-limit" class="text-white font-bold text-2xl mt-1">1</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Danger Zone -->
+                    <div class="space-y-4 pt-4 border-t border-red-500/20">
+                        <h3 class="text-xl font-semibold text-red-400 flex items-center space-x-2">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <span>Danger Zone</span>
+                        </h3>
+                        <div class="bg-red-500/10 rounded-lg p-4 border border-red-500/20">
+                            <p class="text-slate-300 text-sm mb-3">Once you delete your account, there is no going back.
+                                Please be certain.</p>
+                            <button id="delete-account-btn" class="btn-danger px-4 py-2 rounded-lg font-semibold">
+                                <i class="fas fa-trash-alt mr-2"></i>Delete Account
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div id="loading-indicator" class="fixed inset-0 z-50 flex items-center justify-center bg-black">
             <div class="flex flex-col items-center">
                 <div class="animate-spin rounded-full h-16 w-16 border-4 border-white border-t-transparent mb-4"></div>
@@ -2480,6 +2642,194 @@
                 } else {
                     fetchAndRenderDashboard();
                 }
+            });
+
+            // =============================
+            // PROFILE MODAL FUNCTIONALITY
+            // =============================
+            const profileModal = document.getElementById('profile-modal');
+
+            const showProfileModal = () => {
+                if (!currentUser) return;
+
+                // Populate header
+                const profileAvatar = document.getElementById('profile-avatar');
+                const profileUsername = document.getElementById('profile-username');
+                const profileEmail = document.getElementById('profile-email');
+
+                const username = currentUser.username || 'User';
+                profileAvatar.textContent = username.substring(0, 2).toUpperCase();
+                profileUsername.textContent = username;
+                profileEmail.textContent = currentUser.email || 'No email provided';
+
+                // Populate account details
+                document.getElementById('profile-detail-username').textContent = username;
+                document.getElementById('profile-detail-email').textContent = currentUser.email || 'No email provided';
+                document.getElementById('profile-member-since').textContent = currentUser.createdAt
+                    ? new Date(currentUser.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+                    : 'N/A';
+                document.getElementById('profile-account-type').textContent = currentUser.githubId ? 'GitHub' : 'Google';
+
+                // Populate subscription details
+                const planInfo = PLANS[currentUser.plan] || PLANS.free;
+                const planName = planInfo.name;
+                document.getElementById('profile-current-plan').textContent = planName;
+
+                const profilePlanBadge = document.getElementById('profile-plan-badge');
+                profilePlanBadge.textContent = planName.toUpperCase();
+                profilePlanBadge.className = 'px-4 py-2 rounded-full text-sm font-bold uppercase border';
+
+                if (currentUser.plan === 'free') {
+                    profilePlanBadge.classList.add('bg-slate-500/20', 'text-slate-300', 'border-slate-500/30');
+                    document.getElementById('subscription-details').classList.add('hidden');
+                    document.getElementById('free-plan-message').classList.remove('hidden');
+                    document.getElementById('billing-actions').classList.add('hidden');
+                } else {
+                    profilePlanBadge.classList.add('bg-purple-500/20', 'text-purple-300', 'border-purple-500/30');
+                    document.getElementById('subscription-details').classList.remove('hidden');
+                    document.getElementById('free-plan-message').classList.add('hidden');
+                    document.getElementById('billing-actions').classList.remove('hidden');
+
+                    // Subscription status
+                    const subStatus = document.getElementById('profile-sub-status');
+                    if (currentUser.subscriptionStatus === 'active') {
+                        subStatus.textContent = 'Active';
+                        subStatus.className = 'font-semibold text-green-400';
+                    } else {
+                        subStatus.textContent = 'Inactive';
+                        subStatus.className = 'font-semibold text-red-400';
+                    }
+
+                    // Last payment (using createdAt as placeholder since we don't track payment history)
+                    document.getElementById('profile-last-payment').textContent = currentUser.createdAt
+                        ? new Date(currentUser.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+                        : 'N/A';
+
+                    // Next renewal
+                    const nextRenewal = currentUser.planExpiresAt
+                        ? new Date(currentUser.planExpiresAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+                        : 'N/A';
+                    document.getElementById('profile-next-renewal').textContent = nextRenewal;
+
+                    // Monthly cost
+                    document.getElementById('profile-monthly-cost').textContent = `$${planInfo.price}/mo`;
+                }
+
+                // Populate plan features
+                const featuresContainer = document.getElementById('profile-plan-features');
+                featuresContainer.innerHTML = `
+                    <div class="flex items-center space-x-2 text-slate-300">
+                        <i class="fas fa-check-circle text-green-400 text-xs"></i>
+                        <span>${planInfo.apps} App${planInfo.apps > 1 ? 's' : ''}</span>
+                    </div>
+                    <div class="flex items-center space-x-2 text-slate-300">
+                        <i class="fas fa-check-circle text-green-400 text-xs"></i>
+                        <span>${planInfo.ram} RAM</span>
+                    </div>
+                    <div class="flex items-center space-x-2 text-slate-300">
+                        <i class="fas fa-check-circle text-green-400 text-xs"></i>
+                        <span>${planInfo.cpu}</span>
+                    </div>
+                    <div class="flex items-center space-x-2 text-slate-300">
+                        <i class="fas fa-check-circle text-green-400 text-xs"></i>
+                        <span>${planInfo.storage} Storage</span>
+                    </div>
+                    <div class="flex items-center space-x-2 text-slate-300">
+                        <i class="fas fa-check-circle text-green-400 text-xs"></i>
+                        <span>${planInfo.bandwidth}</span>
+                    </div>
+                    <div class="flex items-center space-x-2 text-slate-300">
+                        <i class="fas fa-check-circle text-green-400 text-xs"></i>
+                        <span>${planInfo.support}</span>
+                    </div>
+                `;
+
+                // Populate usage statistics
+                document.getElementById('profile-active-projects').textContent = allDeployments.length;
+                const bandwidthGB = ((currentUser.bandwidthUsed || 0) / (1024 * 1024 * 1024)).toFixed(2);
+                document.getElementById('profile-bandwidth-used').textContent = `${bandwidthGB} GB`;
+                document.getElementById('profile-plan-limit').textContent = planInfo.apps;
+
+                // Show modal
+                profileModal.classList.remove('hidden');
+                requestAnimationFrame(() => {
+                    document.getElementById('profile-modal-content').style.opacity = '1';
+                    document.getElementById('profile-modal-content').style.transform = 'scale(1)';
+                });
+            };
+
+            const hideProfileModal = () => {
+                const modalContent = document.getElementById('profile-modal-content');
+                modalContent.style.opacity = '0';
+                modalContent.style.transform = 'scale(0.95)';
+                setTimeout(() => {
+                    profileModal.classList.add('hidden');
+                }, 300);
+            };
+
+            // Profile modal event listeners
+            document.getElementById('user-info')?.addEventListener('click', showProfileModal);
+            document.getElementById('user-plan-badge')?.addEventListener('click', showProfileModal);
+            document.getElementById('profile-modal-close-btn')?.addEventListener('click', hideProfileModal);
+            document.getElementById('profile-modal-overlay')?.addEventListener('click', hideProfileModal);
+
+            // Edit email
+            document.getElementById('edit-email-btn')?.addEventListener('click', () => {
+                const newEmail = prompt('Enter new email address:', currentUser.email || '');
+                if (newEmail && newEmail !== currentUser.email) {
+                    api.saveEmail(newEmail)
+                        .then(() => {
+                            currentUser.email = newEmail;
+                            showNotification('Email updated successfully!', 'success');
+                            hideProfileModal();
+                            setTimeout(() => showProfileModal(), 400);
+                        })
+                        .catch(err => {
+                            showNotification(`Failed to update email: ${err.message}`, 'error');
+                        });
+                }
+            });
+
+            // Upgrade from profile
+            document.getElementById('upgrade-from-profile-btn')?.addEventListener('click', () => {
+                hideProfileModal();
+                setTimeout(() => showPricingModal(), 300);
+            });
+
+            // Manage subscription
+            document.getElementById('manage-subscription-btn')?.addEventListener('click', () => {
+                showNotification('Redirecting to subscription management...', 'info');
+                // In a real implementation, this would redirect to Polar's customer portal
+                window.open('https://polar.sh', '_blank');
+            });
+
+            // Cancel subscription
+            document.getElementById('cancel-subscription-btn')?.addEventListener('click', () => {
+                showConfirmationModal(
+                    'Cancel Subscription?',
+                    'Your subscription will remain active until the end of the current billing period. You will not be charged again.',
+                    () => {
+                        showNotification('Cancellation request submitted. Please contact support to complete the process.', 'info');
+                        // In a real implementation, this would call an API to cancel the subscription
+                    }
+                );
+            });
+
+            // Delete account
+            document.getElementById('delete-account-btn')?.addEventListener('click', () => {
+                showConfirmationModal(
+                    'Delete Account?',
+                    'This action is PERMANENT and cannot be undone. All your projects and data will be deleted.',
+                    () => {
+                        const confirmation = prompt('Type "DELETE" to confirm account deletion:');
+                        if (confirmation === 'DELETE') {
+                            showNotification('Account deletion is not yet implemented. Please contact support.', 'warning');
+                            // In a real implementation, this would call an API to delete the account
+                        } else {
+                            showNotification('Account deletion cancelled.', 'info');
+                        }
+                    }
+                );
             });
 
             init();
