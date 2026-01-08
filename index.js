@@ -2065,55 +2065,39 @@ app.get('/api/logout', (req, res, next) => {
     });
 });
 
-app.post('/api/create-checkout-session', ensureApiAuthenticated, ensureEmailProvided, validatePlan, async (req, res) => {
-    const {
-        plan
-    } = req.body;
-
-    const selectedPlan = PLANS[plan];
-
-    if (!selectedPlan.polarProductId) {
-        return res.status(400).json({ error: "Invalid plan selected or free plan chosen." });
-    }
-
+app.post('/api/polar/subscribe', ensureApiAuthenticated, async (req, res) => {
     try {
-        const successUrl = `https://${req.get('host')}/confirmation?session_id={CHECKOUT_ID}`;
+        const { plan } = req.body;
+        const user = req.user;
 
-        // Create Polar Checkout Session
-        // Create Polar Checkout Session using Axios
+        if (!PLANS[plan] || !PLANS[plan].polarProductId) {
+            return res.status(400).json({ error: 'Invalid plan' });
+        }
+
         const response = await axios.post(
             'https://api.polar.sh/v1/checkouts',
             {
-                product_id: selectedPlan.polarProductId,
-                success_url: successUrl,
-                allow_discount_codes: true,
-                customer_email: req.user.email,
+                product_id: PLANS[plan].polarProductId,
+                success_url: `https://${MAIN_APP_DOMAIN}/dashboard`,
+                cancel_url: `https://${MAIN_APP_DOMAIN}/dashboard`,
                 metadata: {
-                    userId: req.user.id
+                    userId: user.id,
+                    plan
                 }
             },
             {
                 headers: {
-                    'Authorization': `Bearer ${POLAR_API_KEY}`,
+                    Authorization: `Bearer ${POLAR_API_KEY}`,
                     'Content-Type': 'application/json'
                 }
             }
         );
 
-        const checkout = response.data;
+        return res.json({ url: response.data.url });
 
-        if (checkout && checkout.url) {
-            res.json({
-                invoiceUrl: checkout.url // Frontend expects invoiceUrl, so we map it here
-            });
-        } else {
-            throw new Error('Invalid response from Polar API');
-        }
-    } catch (error) {
-        logger.error('Create Polar checkout error:', error);
-        res.status(500).json({
-            error: 'Failed to create payment checkout.'
-        });
+    } catch (err) {
+        logger.error('[Polar Subscribe] Failed:', err.response?.data || err.message);
+        return res.status(500).json({ error: 'Failed to initiate subscription' });
     }
 });
 
