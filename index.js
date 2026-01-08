@@ -1638,10 +1638,8 @@ function verifyPolarSignature(req) {
     // Svix signed payload format: "{webhookId}.{webhookTimestamp}.{body}"
     const signedPayload = `${webhookId}.${webhookTimestamp}.${req.body.toString()}`;
 
-    // Secret is base64-encoded, need to decode it first
-    const secretBytes = Buffer.from(secret.replace('whsec_', ''), 'base64');
-
-    const hmac = crypto.createHmac('sha256', secretBytes);
+    // Use the secret directly (Polar format)
+    const hmac = crypto.createHmac('sha256', secret);
     hmac.update(signedPayload);
     const expectedSignature = hmac.digest('base64');
 
