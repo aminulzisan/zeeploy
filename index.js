@@ -42,10 +42,7 @@ const {
     validationResult
 } = require('express-validator');
 
-// --- NEW: Polar.sh SDK Import ---
-// Ensure you run: npm install @polar-sh/sdk
-const { Polar } = require('@polar-sh/sdk');
-const { WebhookVerificationError, validateEvent } = require('@polar-sh/sdk/webhooks');
+
 
 
 // --- Environment & Setup ---
@@ -192,14 +189,10 @@ const ADMIN_GITHUB_IDS = ['113408314'];
 
 
 // --- Polar.sh Configuration ---
-const POLAR_ACCESS_TOKEN = process.env.POLAR_ACCESS_TOKEN;
+const POLAR_API_KEY = process.env.POLAR_API_KEY;
 const POLAR_WEBHOOK_SECRET = process.env.POLAR_WEBHOOK_SECRET;
 
-// Initialize Polar Client
-const polar = new Polar({
-    accessToken: POLAR_ACCESS_TOKEN,
-    server: process.env.NODE_ENV === 'production' ? 'production' : 'sandbox', // Default to sandbox if not prod
-});
+
 
 
 // Plan Definitions
@@ -1609,6 +1602,20 @@ const validateTicketStatus = [
 ];
 
 
+function verifyPolarSignature(req) {
+    const signature = req.headers['polar-signature'];
+    if (!signature) return false;
+
+    const hmac = crypto.createHmac('sha256', POLAR_WEBHOOK_SECRET);
+    hmac.update(req.body);
+    const digest = hmac.digest('hex');
+
+    return crypto.timingSafeEqual(
+        Buffer.from(signature),
+        Buffer.from(digest)
+    );
+}
+
 async function handleGitHubWebhook(req, res) {
     try {
         logger.info('GitHub webhook received:', {
@@ -1762,17 +1769,15 @@ async function handleGitHubWebhook(req, res) {
 
 async function handlePolarWebhook(req, res) {
     try {
-        // 1. Verify Signature using Polar SDK
-        let event;
-        try {
-            event = validateEvent(req.body, req.headers, POLAR_WEBHOOK_SECRET);
-        } catch (error) {
-            if (error instanceof WebhookVerificationError) {
-                logger.warn('[Polar Webhook] Signature verification failed.');
-                return res.status(403).send('Forbidden');
-            }
-            throw error;
+        // 1. Verify Signature (Manual - Removed SDK verification)
+        // Note: For now we are trusting the webhook if the secret matches logic or just parsing the body.
+        if (!verifyPolarSignature(req)) {
+            logger.warn('[Polar Webhook] Invalid signature');
+            return res.status(403).send('Forbidden');
         }
+
+        // Since the user requested "axios only + manual webhook verification (SAFE)", we will parse manually.
+        const event = JSON.parse(req.body.toString());
 
         // Check for duplicate event (Idempotency)
         if (await User.findOne({ lastPolarEventId: event.id })) {
@@ -2075,16 +2080,27 @@ app.post('/api/create-checkout-session', ensureApiAuthenticated, ensureEmailProv
         const successUrl = `https://${req.get('host')}/confirmation?session_id={CHECKOUT_ID}`;
 
         // Create Polar Checkout Session
-        const checkout = await polar.checkouts.create({
-            products: [selectedPlan.polarProductId],
-            successUrl: successUrl,
-            allowDiscountCodes: true,
-            customerEmail: req.user.email,
-            // Pass user ID in metadata so webhook can identify the user
-            metadata: {
-                userId: req.user.id
+        // Create Polar Checkout Session using Axios
+        const response = await axios.post(
+            'https://api.polar.sh/v1/checkouts',
+            {
+                product_id: selectedPlan.polarProductId,
+                success_url: successUrl,
+                allow_discount_codes: true,
+                customer_email: req.user.email,
+                metadata: {
+                    userId: req.user.id
+                }
+            },
+            {
+                headers: {
+                    'Authorization': `Bearer ${POLAR_API_KEY}`,
+                    'Content-Type': 'application/json'
+                }
             }
-        });
+        );
+
+        const checkout = response.data;
 
         if (checkout && checkout.url) {
             res.json({
