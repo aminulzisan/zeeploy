@@ -42,6 +42,11 @@ const {
     validationResult
 } = require('express-validator');
 
+// --- NEW: Polar.sh SDK Import ---
+// Ensure you run: npm install @polar-sh/sdk
+const { Polar } = require('@polar-sh/sdk');
+const { WebhookVerificationError, validateEvent } = require('@polar-sh/sdk/webhooks');
+
 
 // --- Environment & Setup ---
 const execPromise = util.promisify(exec);
@@ -186,10 +191,16 @@ const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET;
 const ADMIN_GITHUB_IDS = ['113408314'];
 
 
-// --- NOWPayments API Details ---
-const NOWPAYMENTS_API_KEY = process.env.NOWPAYMENTS_API_KEY;
-const NOWPAYMENTS_IPN_SECRET_KEY = process.env.NOWPAYMENTS_IPN_SECRET_KEY;
-const NOWPAYMENTS_API_URL = 'https://api.nowpayments.io/v1';
+// --- Polar.sh Configuration ---
+const POLAR_ACCESS_TOKEN = process.env.POLAR_ACCESS_TOKEN;
+const POLAR_WEBHOOK_SECRET = process.env.POLAR_WEBHOOK_SECRET;
+
+// Initialize Polar Client
+const polar = new Polar({
+  accessToken: POLAR_ACCESS_TOKEN,
+  server: process.env.NODE_ENV === 'production' ? 'production' : 'sandbox', // Default to sandbox if not prod
+});
+
 
 // Plan Definitions
 const PLANS = {
@@ -201,7 +212,8 @@ const PLANS = {
         cpu: '0.1',
         storage: '500MB',
         bandwidthGB: 1, // Bandwidth in GB
-        support: 'Community'
+        support: 'Community',
+        polarProductId: null
     },
     hobby: {
         name: 'Hobby',
@@ -211,17 +223,19 @@ const PLANS = {
         cpu: '1.0',
         storage: '5GB',
         bandwidthGB: 70, // Bandwidth in GB
-        support: 'Community + basic email'
+        support: 'Community + basic email',
+        polarProductId: '275f20ce-6177-47ef-a6d2-ac0eb79323a8' // Zeeploy Hobby
     },
-    production: {
-        name: 'Production',
+    production: { // Mapped to Zeeploy Business
+        name: 'Business', // Renamed for consistency with your prompt
         price: 10,
         apps: 10,
         ram: '5g',
         cpu: '2.0',
         storage: '15GB',
         bandwidthGB: Infinity, // Unlimited bandwidth
-        support: 'Priority email support'
+        support: 'Priority email support',
+        polarProductId: '5ab38e90-4ac1-4de4-ba6e-be83aafe1f50' // Zeeploy Business
     }
 };
 
@@ -493,7 +507,11 @@ const UserSchema = new mongoose.Schema({
     planExpiresAt: {
         type: Date
     },
-    nowPaymentsInvoiceId: {
+    // Updated for Polar
+    polarSubscriptionId: {
+        type: String
+    },
+    polarCustomerId: {
         type: String
     },
     role: {
@@ -739,9 +757,11 @@ app.post('/api/github-webhook', express.raw({
     type: 'application/json',
     limit: '10mb'
 }), handleGitHubWebhook);
-app.post('/api/nowpayments-webhook', express.raw({
+
+// Polar Webhook - Must use raw body for signature verification
+app.post('/api/polar/webhook', express.raw({
     type: 'application/json'
-}), handleNowPaymentsWebhook);
+}), handlePolarWebhook);
 
 // Standard body parsers
 app.use(express.json({
@@ -1736,70 +1756,89 @@ async function handleGitHubWebhook(req, res) {
     }
 }
 
-async function handleNowPaymentsWebhook(req, res) {
+async function handlePolarWebhook(req, res) {
     try {
-        const receivedSignature = req.headers['x-nowpayments-sig'];
-        if (!receivedSignature) {
-            logger.warn('[Webhook] NOWPayments webhook received with no signature.');
-            return res.status(401).send('No signature provided.');
+        // 1. Verify Signature using Polar SDK
+        let event;
+        try {
+            event = validateEvent(req.body, req.headers, POLAR_WEBHOOK_SECRET);
+        } catch (error) {
+            if (error instanceof WebhookVerificationError) {
+                logger.warn('[Polar Webhook] Signature verification failed.');
+                return res.status(403).send('Forbidden');
+            }
+            throw error;
         }
 
-        const body = JSON.parse(req.body.toString());
-        const sortObject = (obj) => {
-            if (typeof obj !== 'object' || obj === null) return obj;
-            return Object.keys(obj).sort().reduce((result, key) => {
-                result[key] = sortObject(obj[key]);
-                return result;
-            }, {});
-        };
-        const sortedBody = JSON.stringify(sortObject(body));
-        const hmac = crypto.createHmac('sha512', NOWPAYMENTS_IPN_SECRET_KEY);
-        hmac.update(sortedBody);
-        const calculatedSignature = hmac.digest('hex');
+        logger.info(`[Polar Webhook] Received event: ${event.type}`);
 
-        if (calculatedSignature !== receivedSignature) {
-            logger.warn('[Webhook] Invalid NOWPayments signature.');
-            return res.status(401).send('Invalid signature.');
+        // 2. Handle relevant events
+        switch (event.type) {
+            case 'subscription.created':
+            case 'subscription.updated':
+                // Check if user info is present in metadata
+                const userId = event.data.metadata?.userId;
+                
+                if (userId) {
+                    const polarProductId = event.data.product_id;
+                    const planKey = Object.keys(PLANS).find(key => PLANS[key].polarProductId === polarProductId);
+                    
+                    if (planKey) {
+                        const user = await User.findById(userId);
+                        if (user) {
+                            user.plan = planKey;
+                            user.subscriptionStatus = 'active';
+                            user.polarSubscriptionId = event.data.id;
+                            user.polarCustomerId = event.data.customer_id;
+                            
+                            if (event.data.current_period_end) {
+                                user.planExpiresAt = new Date(event.data.current_period_end);
+                            }
+                             
+                            // Reset bandwidth on new subscription or renewal
+                             user.bandwidthUsed = 0;
+                             user.bandwidthResetDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+                            await user.save();
+                            logger.info(`[Polar Webhook] Updated user ${user.username} to plan ${planKey}.`);
+                            await enforcePlanLimits(user._id, true);
+                        } else {
+                            logger.warn(`[Polar Webhook] User ID ${userId} not found in database.`);
+                        }
+                    } else {
+                         logger.warn(`[Polar Webhook] Unknown product ID: ${polarProductId}`);
+                    }
+                }
+                break;
+
+            case 'subscription.revoked': // Subscription cancelled and period ended
+            case 'subscription.canceled': // Subscription cancelled (might still be active till period end)
+                 const subId = event.data.id;
+                 const user = await User.findOne({ polarSubscriptionId: subId });
+                 
+                 if (user) {
+                     // If purely revoked, we might want to downgrade immediately
+                     if (event.type === 'subscription.revoked') {
+                         user.plan = 'free';
+                         user.subscriptionStatus = 'active'; // Free is always active
+                         user.planExpiresAt = undefined;
+                         await user.save();
+                         logger.info(`[Polar Webhook] Subscription revoked for ${user.username}. Downgraded to free.`);
+                         await enforcePlanLimits(user._id, false);
+                     } else {
+                         // canceled usually means "cancel at period end"
+                         logger.info(`[Polar Webhook] Subscription canceled for ${user.username}. Will expire at ${event.data.current_period_end}`);
+                     }
+                 }
+                break;
+                
+            default:
+                logger.info(`[Polar Webhook] Unhandled event type: ${event.type}`);
         }
 
-        const {
-            payment_status,
-            invoice_id,
-            order_id
-        } = body;
-        if (payment_status === 'finished') {
-            const orderParts = order_id.split('-');
-            if (orderParts.length < 4) {
-                logger.error(`[Webhook] Invalid order_id format: ${order_id}`);
-                return res.status(400).send('Invalid order format.');
-            }
-
-            const userId = orderParts[1];
-            const plan = orderParts[2];
-
-            if (!PLANS[plan]) {
-                logger.error(`[Webhook] Invalid plan in order_id: ${plan}`);
-                return res.status(400).send('Invalid plan in order.');
-            }
-
-            const user = await User.findById(userId);
-            if (user) {
-                user.subscriptionStatus = 'active';
-                user.plan = plan;
-                user.nowPaymentsInvoiceId = invoice_id;
-                user.bandwidthUsed = 0;
-                user.bandwidthResetDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-                user.planExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-                await user.save();
-                logger.info(`[Webhook] User ${user.username} successfully subscribed to ${plan} plan. Expiry set and bandwidth reset.`);
-                await enforcePlanLimits(user._id, true);
-            } else {
-                logger.error(`[Webhook] User not found for ID: ${userId}`);
-            }
-        }
-        res.status(200).send('Webhook processed successfully.');
+        res.status(202).send('Webhook processed');
     } catch (error) {
-        logger.error('NOWPayments webhook error:', error);
+        logger.error('[Polar Webhook] Error processing webhook:', error);
         res.status(500).send('Internal Server Error');
     }
 }
@@ -1978,47 +2017,43 @@ app.get('/api/logout', (req, res, next) => {
     });
 });
 
-app.post('/api/create-invoice', ensureApiAuthenticated, ensureEmailProvided, validatePlan, async (req, res) => {
+app.post('/api/create-checkout-session', ensureApiAuthenticated, ensureEmailProvided, validatePlan, async (req, res) => {
     const {
         plan
     } = req.body;
 
     const selectedPlan = PLANS[plan];
+    
+    if (!selectedPlan.polarProductId) {
+        return res.status(400).json({ error: "Invalid plan selected or free plan chosen." });
+    }
 
     try {
-        const orderId = `sub-${req.user.id}-${plan}-${Date.now()}`;
-        const ipnCallbackUrl = `https://${req.get('host')}/api/nowpayments-webhook`;
-        const successUrl = `https://${req.get('host')}/confirmation`;
-
-        const invoiceData = {
-            price_amount: selectedPlan.price,
-            price_currency: 'usd',
-            order_id: orderId,
-            ipn_callback_url: ipnCallbackUrl,
-            success_url: successUrl,
-        };
-
-        const response = await axios.post(`${NOWPAYMENTS_API_URL}/invoice`, invoiceData, {
-            headers: {
-                'x-api-key': NOWPAYMENTS_API_KEY
-            },
-            timeout: 10000
+        const successUrl = `https://${req.get('host')}/confirmation?session_id={CHECKOUT_ID}`;
+        
+        // Create Polar Checkout Session
+        const checkout = await polar.checkouts.create({
+            products: [selectedPlan.polarProductId],
+            successUrl: successUrl,
+            allowDiscountCodes: true,
+            customerEmail: req.user.email,
+            // Pass user ID in metadata so webhook can identify the user
+            metadata: {
+                userId: req.user.id
+            }
         });
 
-        if (response.data && response.data.id) {
-            await User.findByIdAndUpdate(req.user.id, {
-                nowPaymentsInvoiceId: response.data.id
-            });
+        if (checkout && checkout.url) {
             res.json({
-                invoiceUrl: response.data.invoice_url
+                invoiceUrl: checkout.url // Frontend expects invoiceUrl, so we map it here
             });
         } else {
-            throw new Error('Invalid response from NOWPayments API');
+            throw new Error('Invalid response from Polar API');
         }
     } catch (error) {
-        logger.error('Create invoice error:', error.message);
+        logger.error('Create Polar checkout error:', error);
         res.status(500).json({
-            error: 'Failed to create payment invoice.'
+            error: 'Failed to create payment checkout.'
         });
     }
 });
@@ -4447,6 +4482,3 @@ async function startServer() {
 startServer();
 
 module.exports = app;
-
-
-
