@@ -1607,21 +1607,40 @@ function verifyPolarSignature(req) {
         req.headers['polar-signature-sha256'] ||
         req.headers['polar-signature'];
 
-    if (!header) return false;
+    if (!header) {
+        logger.warn('[Polar Sig] Missing signature header');
+        return false;
+    }
 
     // Polar sends: "v1=abcdef123..."
     const signature = header.startsWith('v1=')
         ? header.slice(3)
         : header;
 
-    const hmac = crypto.createHmac('sha256', POLAR_WEBHOOK_SECRET);
+    const secret = (POLAR_WEBHOOK_SECRET || '').trim();
+    if (!secret) {
+        logger.error('[Polar Sig] POLAR_WEBHOOK_SECRET is missing or empty');
+        return false;
+    }
+
+    const hmac = crypto.createHmac('sha256', secret);
     hmac.update(req.body); // MUST be raw Buffer
     const digest = hmac.digest('hex');
 
-    return crypto.timingSafeEqual(
+    const isValid = crypto.timingSafeEqual(
         Buffer.from(signature, 'hex'),
         Buffer.from(digest, 'hex')
     );
+
+    if (!isValid) {
+        logger.warn('[Polar Sig] Signature Mismatch', {
+            received: signature,
+            calculated: digest,
+            secretPreview: secret.substring(0, 5) + '...'
+        });
+    }
+
+    return isValid;
 }
 
 async function handleGitHubWebhook(req, res) {
@@ -1777,11 +1796,6 @@ async function handleGitHubWebhook(req, res) {
 
 async function handlePolarWebhook(req, res) {
     try {
-        logger.info('[Polar Sig]', {
-            header: req.headers['polar-signature-sha256'],
-            buffer: Buffer.isBuffer(req.body),
-        });
-
         // 1. Verify Signature (Manual - Removed SDK verification)
         // Note: For now we are trusting the webhook if the secret matches logic or just parsing the body.
         if (!verifyPolarSignature(req)) {
