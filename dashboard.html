@@ -463,6 +463,11 @@
             border-color: #fff;
             background: rgba(255, 255, 255, 0.05);
         }
+
+        /* Confirmation modal should appear above profile modal */
+        .z-60 {
+            z-index: 60;
+        }
     </style>
 </head>
 
@@ -476,7 +481,7 @@
     <div class="relative w-full overflow-x-hidden">
 
         <!-- MODALS -->
-        <div id="confirmation-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+        <div id="confirmation-modal" class="fixed inset-0 z-60 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
             <div class="theme-card rounded-2xl p-6 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
                 id="modal-content">
@@ -706,13 +711,9 @@
                         </div>
 
                         <!-- Billing Actions -->
-                        <div id="billing-actions" class="flex flex-col sm:flex-row gap-3 hidden">
-                            <button id="manage-subscription-btn"
-                                class="btn-secondary text-white px-4 py-2 rounded-lg font-semibold flex-1">
-                                <i class="fas fa-cog mr-2"></i>Manage Subscription
-                            </button>
+                        <div id="billing-actions" class="hidden">
                             <button id="cancel-subscription-btn"
-                                class="btn-danger px-4 py-2 rounded-lg font-semibold flex-1">
+                                class="btn-danger w-full px-4 py-2 rounded-lg font-semibold">
                                 <i class="fas fa-times-circle mr-2"></i>Cancel Renewal
                             </button>
                         </div>
@@ -2814,7 +2815,6 @@
 
             // Profile modal event listeners
             document.getElementById('user-info')?.addEventListener('click', showProfileModal);
-            document.getElementById('user-plan-badge')?.addEventListener('click', showProfileModal);
             document.getElementById('profile-modal-close-btn')?.addEventListener('click', hideProfileModal);
             document.getElementById('profile-modal-overlay')?.addEventListener('click', hideProfileModal);
 
@@ -2839,13 +2839,6 @@
             document.getElementById('upgrade-from-profile-btn')?.addEventListener('click', () => {
                 hideProfileModal();
                 setTimeout(() => showPricingModal(), 300);
-            });
-
-            // Manage subscription
-            document.getElementById('manage-subscription-btn')?.addEventListener('click', () => {
-                showNotification('Redirecting to subscription management...', 'info');
-                // In a real implementation, this would redirect to Polar's customer portal
-                window.open('https://polar.sh', '_blank');
             });
 
             // Cancel subscription
