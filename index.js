@@ -1653,7 +1653,9 @@ function verifyPolarSignature(req) {
             received: v1Signature.sig,
             calculated: expectedSignature,
             webhookId,
-            webhookTimestamp
+            webhookTimestamp,
+            payloadPreview: signedPayload.substring(0, 100) + '...',
+            secretPrefix: secret.substring(0, 10) + '...'
         });
     }
 
