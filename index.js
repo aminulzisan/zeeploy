@@ -67,12 +67,12 @@ app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
         if (hostname.endsWith("." + BASE_DOMAIN)) {
             const subdomain = hostname.replace("." + BASE_DOMAIN, "");
             logger.info(`[Webhook] Extracted subdomain: ${subdomain}`);
-            
+
             deployment = await Deployment.findOne({
                 subdomain,
                 status: "running"
             });
-            
+
             if (deployment) {
                 logger.info(`[Webhook] Found deployment by subdomain: ${deployment.repoName}, port: ${deployment.port}`);
             }
@@ -85,7 +85,7 @@ app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
                 status: "running",
                 customDomainStatus: "active"
             });
-            
+
             if (deployment) {
                 logger.info(`[Webhook] Found deployment by custom domain: ${deployment.repoName}, port: ${deployment.port}`);
             }
@@ -95,7 +95,7 @@ app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
             logger.warn(`[Webhook] No running deployment found for hostname: ${hostname}`);
             return res.status(404).send("No deployment for webhook");
         }
-        
+
         // The req.path is '/' here because the middleware is mounted on '/webhook'.
         // We must rewrite this path to '/webhook' for the target bot.
         logger.info(`[Webhook] Proxying ${req.method} request (from /webhook) to localhost:${deployment.port}/webhook`);
@@ -115,7 +115,7 @@ app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
                 // req.body is a Buffer from express.raw()
                 if (req.body && req.body.length > 0) {
                     logger.debug(`[Webhook] Proxying ${req.method} with body length: ${req.body.length}`);
-                    
+
                     // Send the raw buffer directly
                     proxyReq.setHeader('Content-Length', req.body.length);
                     proxyReq.write(req.body);
@@ -197,8 +197,8 @@ const POLAR_WEBHOOK_SECRET = process.env.POLAR_WEBHOOK_SECRET;
 
 // Initialize Polar Client
 const polar = new Polar({
-  accessToken: POLAR_ACCESS_TOKEN,
-  server: process.env.NODE_ENV === 'production' ? 'production' : 'sandbox', // Default to sandbox if not prod
+    accessToken: POLAR_ACCESS_TOKEN,
+    server: process.env.NODE_ENV === 'production' ? 'production' : 'sandbox', // Default to sandbox if not prod
 });
 
 
@@ -226,8 +226,8 @@ const PLANS = {
         support: 'Community + basic email',
         polarProductId: '275f20ce-6177-47ef-a6d2-ac0eb79323a8' // Zeeploy Hobby
     },
-    production: { // Mapped to Zeeploy Business
-        name: 'Business', // Renamed for consistency with your prompt
+    business: { // Mapped to Zeeploy Business
+        name: 'Business',
         price: 10,
         apps: 10,
         ram: '5g',
@@ -489,7 +489,7 @@ const UserSchema = new mongoose.Schema({
     plan: {
         type: String,
         default: 'free',
-        enum: ['free', 'hobby', 'production']
+        enum: ['free', 'hobby', 'business']
     },
     subscriptionStatus: {
         type: String,
@@ -512,6 +512,10 @@ const UserSchema = new mongoose.Schema({
         type: String
     },
     polarCustomerId: {
+        type: String
+    },
+    // NEW: Idempotency key for Polar webhooks
+    lastPolarEventId: {
         type: String
     },
     role: {
@@ -1067,12 +1071,12 @@ async function trackAllContainerBandwidth() {
                 try {
                     const result = await User.findByIdAndUpdate(
                         user._id, {
-                            $inc: {
-                                bandwidthUsed: delta
-                            }
-                        }, {
-                            new: true
+                        $inc: {
+                            bandwidthUsed: delta
                         }
+                    }, {
+                        new: true
+                    }
                     );
 
                     if (result) {
@@ -1231,11 +1235,11 @@ app.use(express.static(__dirname));
 
 // --- Passport Configuration ---
 passport.use(new GitHubStrategy({
-        clientID: process.env.GITHUB_CLIENT_ID,
-        clientSecret: process.env.GITHUB_CLIENT_SECRET,
-        callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
-        scope: ['repo', 'user:email']
-    },
+    clientID: process.env.GITHUB_CLIENT_ID,
+    clientSecret: process.env.GITHUB_CLIENT_SECRET,
+    callbackURL: `https://${MAIN_APP_DOMAIN}/auth/github/callback`,
+    scope: ['repo', 'user:email']
+},
     async (accessToken, refreshToken, profile, done) => {
         try {
             const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
@@ -1302,10 +1306,10 @@ passport.use(new GitHubStrategy({
         }
     }));
 passport.use(new GoogleStrategy({
-        clientID: process.env.GOOGLE_CLIENT_ID,
-        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        callbackURL: `https://${MAIN_APP_DOMAIN}/auth/google/callback`
-    },
+    clientID: process.env.GOOGLE_CLIENT_ID,
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    callbackURL: `https://${MAIN_APP_DOMAIN}/auth/google/callback`
+},
     async (accessToken, refreshToken, profile, done) => {
         try {
             const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
@@ -1543,7 +1547,7 @@ const validateEmail = [
     handleValidationErrors
 ];
 const validatePlan = [
-    body('plan').isIn(['hobby', 'production']).withMessage('Invalid plan selected.'),
+    body('plan').isIn(['hobby', 'business']).withMessage('Invalid plan selected.'),
     handleValidationErrors
 ];
 const validateManualUpload = [
@@ -1770,7 +1774,11 @@ async function handlePolarWebhook(req, res) {
             throw error;
         }
 
-        logger.info(`[Polar Webhook] Received event: ${event.type}`);
+        // Check for duplicate event (Idempotency)
+        if (await User.findOne({ lastPolarEventId: event.id })) {
+            logger.info(`[Polar Webhook] Duplicate event ${event.id} ignored.`);
+            return res.status(200).send('OK');
+        }
 
         // 2. Handle relevant events
         switch (event.type) {
@@ -1778,11 +1786,16 @@ async function handlePolarWebhook(req, res) {
             case 'subscription.updated':
                 // Check if user info is present in metadata
                 const userId = event.data.metadata?.userId;
-                
+
+                if (!userId) {
+                    logger.error(`[Polar Webhook] Metadata missing userId for event ${event.id}`);
+                    return res.status(200).send('Metadata missing userId'); // Return 200 to acknowledge but log error
+                }
+
                 if (userId) {
                     const polarProductId = event.data.product_id;
                     const planKey = Object.keys(PLANS).find(key => PLANS[key].polarProductId === polarProductId);
-                    
+
                     if (planKey) {
                         const user = await User.findById(userId);
                         if (user) {
@@ -1790,14 +1803,15 @@ async function handlePolarWebhook(req, res) {
                             user.subscriptionStatus = 'active';
                             user.polarSubscriptionId = event.data.id;
                             user.polarCustomerId = event.data.customer_id;
-                            
+                            user.lastPolarEventId = event.id; // Update idempotency key
+
                             if (event.data.current_period_end) {
                                 user.planExpiresAt = new Date(event.data.current_period_end);
                             }
-                             
+
                             // Reset bandwidth on new subscription or renewal
-                             user.bandwidthUsed = 0;
-                             user.bandwidthResetDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+                            user.bandwidthUsed = 0;
+                            user.bandwidthResetDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
                             await user.save();
                             logger.info(`[Polar Webhook] Updated user ${user.username} to plan ${planKey}.`);
@@ -1806,37 +1820,66 @@ async function handlePolarWebhook(req, res) {
                             logger.warn(`[Polar Webhook] User ID ${userId} not found in database.`);
                         }
                     } else {
-                         logger.warn(`[Polar Webhook] Unknown product ID: ${polarProductId}`);
+                        logger.warn(`[Polar Webhook] Unknown product ID: ${polarProductId}`);
                     }
                 }
                 break;
 
             case 'subscription.revoked': // Subscription cancelled and period ended
             case 'subscription.canceled': // Subscription cancelled (might still be active till period end)
-                 const subId = event.data.id;
-                 const user = await User.findOne({ polarSubscriptionId: subId });
-                 
-                 if (user) {
-                     // If purely revoked, we might want to downgrade immediately
-                     if (event.type === 'subscription.revoked') {
-                         user.plan = 'free';
-                         user.subscriptionStatus = 'active'; // Free is always active
-                         user.planExpiresAt = undefined;
-                         await user.save();
-                         logger.info(`[Polar Webhook] Subscription revoked for ${user.username}. Downgraded to free.`);
-                         await enforcePlanLimits(user._id, false);
-                     } else {
-                         // canceled usually means "cancel at period end"
-                         logger.info(`[Polar Webhook] Subscription canceled for ${user.username}. Will expire at ${event.data.current_period_end}`);
-                     }
-                 }
+                const subId = event.data.id;
+                const user = await User.findOne({ polarSubscriptionId: subId });
+
+                if (user) {
+                    // Update idempotency key
+                    user.lastPolarEventId = event.id;
+
+                    // If purely revoked, we might want to downgrade immediately
+                    if (event.type === 'subscription.revoked') {
+                        user.plan = 'free';
+                        user.subscriptionStatus = 'active'; // Free is always active
+                        user.planExpiresAt = undefined;
+                        await user.save();
+                        logger.info(`[Polar Webhook] Subscription revoked for ${user.username}. Downgraded to free.`);
+                        await enforcePlanLimits(user._id, false);
+                    } else {
+                        // canceled usually means "cancel at period end"
+                        if (event.data.current_period_end) {
+                            user.planExpiresAt = new Date(event.data.current_period_end);
+                            await user.save();
+                            logger.info(`[Polar Webhook] Subscription canceled for ${user.username}. Set to expire at ${user.planExpiresAt}`);
+                        } else {
+                            logger.info(`[Polar Webhook] Subscription canceled for ${user.username}, but no end date provided.`);
+                        }
+                    }
+                }
                 break;
-                
+
+            case 'subscription.paused':
+            case 'invoice.payment_failed':
+                // Robust lookup using subscription_id OR customer_id
+                const inactiveUser = await User.findOne({
+                    $or: [
+                        { polarSubscriptionId: event.data.subscription_id },
+                        { polarCustomerId: event.data.customer_id }
+                    ]
+                });
+
+                if (inactiveUser) {
+                    inactiveUser.subscriptionStatus = 'inactive';
+                    inactiveUser.lastPolarEventId = event.id; // Update idempotency key
+                    await inactiveUser.save();
+                    logger.info(`[Polar Webhook] Subscription paused/payment failed for ${inactiveUser.username}. Status set to inactive.`);
+                } else {
+                    logger.warn(`[Polar Webhook] Could not find user for ${event.type}`);
+                }
+                break;
+
             default:
                 logger.info(`[Polar Webhook] Unhandled event type: ${event.type}`);
         }
 
-        res.status(202).send('Webhook processed');
+        res.status(200).send('OK');
     } catch (error) {
         logger.error('[Polar Webhook] Error processing webhook:', error);
         res.status(500).send('Internal Server Error');
@@ -2001,7 +2044,7 @@ app.post('/api/user/email', ensureApiAuthenticated, validateEmail, async (req, r
 
 app.get('/api/logout', (req, res, next) => {
     const username = req.user?.username || 'User';
-    req.logout(function(err) {
+    req.logout(function (err) {
         if (err) {
             logger.error('Logout error:', err);
             return next(err);
@@ -2023,14 +2066,14 @@ app.post('/api/create-checkout-session', ensureApiAuthenticated, ensureEmailProv
     } = req.body;
 
     const selectedPlan = PLANS[plan];
-    
+
     if (!selectedPlan.polarProductId) {
         return res.status(400).json({ error: "Invalid plan selected or free plan chosen." });
     }
 
     try {
         const successUrl = `https://${req.get('host')}/confirmation?session_id={CHECKOUT_ID}`;
-        
+
         // Create Polar Checkout Session
         const checkout = await polar.checkouts.create({
             products: [selectedPlan.polarProductId],
@@ -2145,8 +2188,8 @@ async function generateUniqueSubdomain(baseName) {
     let uniqueSubdomain = subdomain;
 
     while (await Deployment.findOne({
-            subdomain: uniqueSubdomain
-        })) {
+        subdomain: uniqueSubdomain
+    })) {
         count++;
         uniqueSubdomain = `${subdomain}-${count}`;
     }
@@ -2513,7 +2556,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             // We just create the deployment with a subdomain.
             let verificationToken;
             if (customDomain && customDomain.trim() !== '') {
-                 if (user.plan === 'free') {
+                if (user.plan === 'free') {
                     throw new Error("Custom domains require a paid plan.");
                 }
                 // Check for duplicate custom domains
@@ -2537,7 +2580,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             };
 
             // Save the domain if provided, but set its status to pending.
-             if (customDomain && customDomain.trim() !== '' && user.plan !== 'free') {
+            if (customDomain && customDomain.trim() !== '' && user.plan !== 'free') {
                 verificationToken = crypto.randomUUID();
                 newDeploymentData.customDomain = customDomain.trim();
                 newDeploymentData.customDomainStatus = 'pending';
@@ -2553,11 +2596,11 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             // Domain is updated via its own endpoint. We just read the existing value.
             // If the user *just* added a domain and hit deploy, it will be saved here.
             if (customDomain !== undefined) {
-                 if (user.plan !== 'free') {
+                if (user.plan !== 'free') {
                     const trimmedDomain = (customDomain && customDomain.trim() !== '') ? customDomain.trim() : undefined;
-                     if (trimmedDomain && trimmedDomain !== deployment.customDomain) {
-                         // Check for duplicate
-                         const existingDomainDeployment = await Deployment.findOne({
+                    if (trimmedDomain && trimmedDomain !== deployment.customDomain) {
+                        // Check for duplicate
+                        const existingDomainDeployment = await Deployment.findOne({
                             customDomain: trimmedDomain,
                             _id: { $ne: deployment._id }
                         });
@@ -2569,14 +2612,14 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                         deployment.verificationToken = verificationToken; // Generate new token
                         appendToLog(`Generated new verification token: ${verificationToken}`);
 
-                     } else if (!trimmedDomain) {
+                    } else if (!trimmedDomain) {
                         deployment.customDomain = undefined;
                         deployment.verificationToken = undefined; // Clear token
-                     }
-                 } else {
+                    }
+                } else {
                     deployment.customDomain = undefined;
                     deployment.verificationToken = undefined; // Clear token
-                 }
+                }
             }
 
 
@@ -2584,7 +2627,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             deployment.startCommand = startCommand || deployment.startCommand;
             deployment.status = 'deploying';
             deployment.port = newPort;
-            
+
             await deployment.save();
             appendToLog('Deployment record updated.');
         }
@@ -2761,7 +2804,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         io.to(`${user.id}-${repoName}`).emit('deployment-success', {
             log: successLog,
-            deployment: { ...deployment.toObject(),
+            deployment: {
+                ...deployment.toObject(),
                 subdomainUrl: finalUrl
             }
         });
@@ -2851,16 +2895,16 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaid
                     error: 'This domain is already in use by another deployment.'
                 });
             }
-            
+
             // Generate a verification token
             const verificationToken = crypto.randomUUID();
-            
+
             // Set domain, status, and token
             deployment.customDomain = trimmedDomain;
             deployment.customDomainStatus = 'pending';
             deployment.verificationToken = verificationToken;
             await deployment.save();
-            
+
             logger.info(`[Domain] User ${req.user.username} saved domain ${trimmedDomain} for ${repoName}. Token: ${verificationToken}. Status set to pending.`);
 
             // Return the DNS instructions for the frontend
@@ -2892,9 +2936,9 @@ app.post('/api/deployments/:repoName/domain', ensureApiAuthenticated, ensurePaid
             deployment.customDomainStatus = 'pending'; // Reset status
             deployment.verificationToken = null; // Clear token
             await deployment.save();
-            
+
             logger.info(`[Domain] User ${req.user.username} removed domain from ${repoName}.`);
-            
+
             res.json({
                 message: 'Custom domain removed.',
                 deployment: {
@@ -2961,9 +3005,9 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                 const logFilePath = path.join(LOGS_DIR, req.user.id.toString(), `${repoName}.log`);
 
                 fs.promises.rm(cloneDir, {
-                        recursive: true,
-                        force: true
-                    })
+                    recursive: true,
+                    force: true
+                })
                     .then(() => logger.info(`Deleted project directory: ${cloneDir}`))
                     .catch(err => logger.warn(`Failed to remove clone directory ${cloneDir}:`, err));
 
@@ -3032,7 +3076,7 @@ app.post('/api/deployments/:repoName/pause', ensureApiAuthenticated, ensureEmail
                 logger.info(`[PAUSE] User ${req.user.username} pausing app: ${repoName}`);
                 const userSpecificRoom = `${req.user.id}-${repoName}`;
                 const appendToLog = createLogAppender(path.join(LOGS_DIR, req.user.id.toString(), `${repoName}.log`), req.user.id, repoName);
-                
+
                 appendToLog(`--- APPLICATION PAUSED BY USER ---`);
                 io.to(userSpecificRoom).emit('log', { log: 'Application pause requested by user...', timestamp: Date.now() });
 
@@ -3054,12 +3098,12 @@ app.post('/api/deployments/:repoName/pause', ensureApiAuthenticated, ensureEmail
                     releasePort(active.port);
                     appendToLog(`Released port: ${active.port}`);
                 }
-                
+
                 delete activeDeployments[deployment.repoUrl];
 
                 deployment.status = 'paused';
                 await deployment.save();
-                
+
                 appendToLog(`--- APPLICATION PAUSED ---`);
                 io.to(userSpecificRoom).emit('deployment-status', { status: 'paused' });
                 logger.info(`[PAUSE] Successfully paused app: ${repoName}`);
@@ -3107,7 +3151,7 @@ app.post('/api/deployments/:repoName/resume', ensureApiAuthenticated, ensureEmai
                 error: `You have reached the active app limit of ${planLimits.apps} for the '${user.plan}' plan. Please pause another app or upgrade.`
             });
         }
-        
+
         if (user.subscriptionStatus === 'inactive') {
             return res.status(403).json({ error: 'Cannot resume app with an inactive subscription.' });
         }
@@ -3155,7 +3199,7 @@ app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailP
             customDomain: domain,
             userId: req.user._id
         });
-        
+
         if (!deployment) return res.json({ status: 'not_configured' });
 
         // NEW: If pending, try a live DNS check right now
@@ -3163,11 +3207,11 @@ app.get('/api/check-domain-status/:domain', ensureApiAuthenticated, ensureEmailP
             try {
                 const txtRecords = await dnsPromises.resolveTxt(`_zeeploy-verify.${domain}`);
                 const flatRecords = txtRecords.flat().map(r => r.trim()); // Clean whitespace
-                
+
                 if (flatRecords.includes(deployment.verificationToken)) {
                     deployment.customDomainStatus = 'active';
                     await deployment.save();
-                    
+
                     // Notify user via email if they haven't been notified
                     if (req.user.email) {
                         const { subject, html } = EmailTemplates.domainConnected(req.user.username, deployment.repoName, domain);
@@ -3872,7 +3916,7 @@ async function checkPendingDomains() {
 
         for (const deployment of pendingDeployments) {
             const expectedToken = deployment.verificationToken;
-            
+
             if (!expectedToken) {
                 logger.warn(`[Domain Check] Skipping ${deployment.customDomain} for user ${deployment.userId.username}, no verification token found.`);
                 continue;
@@ -3881,15 +3925,15 @@ async function checkPendingDomains() {
             try {
                 // We check for a TXT record on _zeeploy-verify.your-domain.com
                 const txtRecords = await dnsPromises.resolveTxt(`_zeeploy-verify.${deployment.customDomain}`);
-                
+
                 // resolveTxt returns an array of arrays (for SPF records etc.), so we flatten it.
                 const flatRecords = txtRecords.flat();
-                
+
                 if (flatRecords.includes(expectedToken)) {
                     // TXT record is valid!
                     deployment.customDomainStatus = 'active';
                     await deployment.save();
-                    
+
                     logger.info(`[Domain Check] SUCCESS: Domain ${deployment.customDomain} for user ${deployment.userId.username} is now active.`);
 
                     const user = deployment.userId;
@@ -3901,7 +3945,7 @@ async function checkPendingDomains() {
                         });
                     }
                 } else {
-                     logger.info(`[Domain Check] PENDING: ${deployment.customDomain} TXT record not yet found or doesn't match token.`);
+                    logger.info(`[Domain Check] PENDING: ${deployment.customDomain} TXT record not yet found or doesn't match token.`);
                 }
             } catch (error) {
                 // DNS lookup failed (e.g., ENOTFOUND, ENODATA)
@@ -3934,17 +3978,17 @@ async function cleanupOldDeployments() {
             if (!deployment.userId) {
                 shouldDelete = true;
                 reason = 'Orphaned (no user)';
-            } 
+            }
             // 2. Failed deployment older than 7 days
             else if (deployment.status === 'failed') {
                 shouldDelete = true;
                 reason = 'Status: failed > 7 days';
-            } 
+            }
             // 3. Paused (inactive) deployment older than 7 days
             else if (deployment.status === 'paused') {
                 shouldDelete = true;
                 reason = 'Status: paused (inactive) > 7 days';
-            } 
+            }
             // 4. User subscription is inactive (trial ended/expired) and deployment is old
             else if (deployment.userId.subscriptionStatus === 'inactive') {
                 shouldDelete = true;
@@ -3953,9 +3997,9 @@ async function cleanupOldDeployments() {
 
             if (shouldDelete) {
                 logger.info(`[Cleanup] Deleting deployment ${deployment.repoName} (ID: ${deployment._id}). Reason: ${reason}`);
-                
+
                 // --- Deletion Logic ---
-                
+
                 // 1. Cleanup Active Processes (Docker & Ports)
                 const active = activeDeployments[deployment.repoUrl];
                 if (active) {
@@ -3973,7 +4017,7 @@ async function cleanupOldDeployments() {
                         try {
                             await execPromise(`docker rm ${active.containerName}`);
                         } catch (err) {
-                             // Ignore if already gone
+                            // Ignore if already gone
                         }
                     }
                     if (active.containerId) {
@@ -3987,13 +4031,13 @@ async function cleanupOldDeployments() {
                 // Use safe logic: if user exists, use their ID. If orphaned, we might not find path easily safely.
                 if (deployment.userId) {
                     try {
-                        const cloneDir = getSafePath(deployment.userId._id, deployment.repoName); 
+                        const cloneDir = getSafePath(deployment.userId._id, deployment.repoName);
                         await fs.promises.rm(cloneDir, { recursive: true, force: true });
                         logger.debug(`[Cleanup] Removed directory: ${cloneDir}`);
                     } catch (err) {
                         logger.warn(`[Cleanup] Failed to remove clone directory for ${deployment.repoName}: ${err.message}`);
                     }
-                    
+
                     const logFilePath = path.join(LOGS_DIR, deployment.userId._id.toString(), `${deployment.repoName}.log`);
                     try {
                         if (fs.existsSync(logFilePath)) {
@@ -4001,18 +4045,18 @@ async function cleanupOldDeployments() {
                             logger.debug(`[Cleanup] Removed log file: ${logFilePath}`);
                         }
                     } catch (err) {
-                         logger.warn(`[Cleanup] Failed to remove log file for ${deployment.repoName}: ${err.message}`);
+                        logger.warn(`[Cleanup] Failed to remove log file for ${deployment.repoName}: ${err.message}`);
                     }
                 }
 
                 // 3. Database Cleanup
                 await EnvironmentVariable.deleteMany({ deploymentId: deployment._id });
                 await Deployment.findByIdAndDelete(deployment._id);
-                
+
                 deletedCount++;
             }
         }
-        
+
         if (deletedCount > 0) {
             logger.info(`[Cleanup] Successfully removed ${deletedCount} old/inactive deployments.`);
         }
@@ -4112,92 +4156,92 @@ app.get("/api/review", async (req, res) => {
     logger.info(`[Trustpilot] Fetching reviews for ${website}`);
 
     try {
-    const response = await axios.get(url, {
-        headers: { "User-Agent": "Mozilla/5.0" }, // Use a user-agent
-    });
+        const response = await axios.get(url, {
+            headers: { "User-Agent": "Mozilla/5.0" }, // Use a user-agent
+        });
 
-    const dom = new JSDOM(response.data);
-    const document = dom.window.document;
+        const dom = new JSDOM(response.data);
+        const document = dom.window.document;
 
-    // --- Extract company name ---
-    let name = "Name not found";
-    // Updated selector to be more robust
-    const nameElement = document.querySelector(
-        'h1, .typography_display-s__pKPhT, .typography_display-s__q1rZt, [data-business-unit-name-typography="true"]'
-    );
-
-    if (nameElement && nameElement.textContent.trim()) {
-        name = nameElement.textContent.trim();
-        // Clean up "Reviews" text from the company name
-        name = name.replace(/\s*Reviews?\s*\d*$/i, "").trim();
-    }
-
-    // Fallback using LD+JSON
-    if (name === "Name not found") {
-        const ldJsonScripts = document.querySelectorAll(
-        'script[type="application/ld+json"]'
+        // --- Extract company name ---
+        let name = "Name not found";
+        // Updated selector to be more robust
+        const nameElement = document.querySelector(
+            'h1, .typography_display-s__pKPhT, .typography_display-s__q1rZt, [data-business-unit-name-typography="true"]'
         );
-        for (const script of ldJsonScripts) {
-        try {
-            const json = JSON.parse(script.textContent);
-            if (json?.name) {
-            name = json.name.replace(/\s*Reviews?\s*\d*$/i, "").trim();
-            break;
-            } else if (Array.isArray(json) && json[0]?.name) {
-            name = json[0].name.replace(/\s*Reviews?\s*\d*$/i, "").trim();
-            break;
-            }
-        } catch (e) {
-            // Ignore parsing errors
-        }
-        }
-    }
-    
-    // --- Extract rating ---
-    const ratingElement = document.querySelector(
-        'p[data-rating-typography="true"]'
-    );
-    const rating = ratingElement?.textContent.trim() ?? "Rating not found";
 
-    // --- Extract total reviews ---
-    let totalReviews = "Total reviews not found";
-    // Try a more specific selector first
-    let reviewElement = document.querySelector('[data-service-review-count-typography="true"]');
-    if(reviewElement) {
+        if (nameElement && nameElement.textContent.trim()) {
+            name = nameElement.textContent.trim();
+            // Clean up "Reviews" text from the company name
+            name = name.replace(/\s*Reviews?\s*\d*$/i, "").trim();
+        }
+
+        // Fallback using LD+JSON
+        if (name === "Name not found") {
+            const ldJsonScripts = document.querySelectorAll(
+                'script[type="application/ld+json"]'
+            );
+            for (const script of ldJsonScripts) {
+                try {
+                    const json = JSON.parse(script.textContent);
+                    if (json?.name) {
+                        name = json.name.replace(/\s*Reviews?\s*\d*$/i, "").trim();
+                        break;
+                    } else if (Array.isArray(json) && json[0]?.name) {
+                        name = json[0].name.replace(/\s*Reviews?\s*\d*$/i, "").trim();
+                        break;
+                    }
+                } catch (e) {
+                    // Ignore parsing errors
+                }
+            }
+        }
+
+        // --- Extract rating ---
+        const ratingElement = document.querySelector(
+            'p[data-rating-typography="true"]'
+        );
+        const rating = ratingElement?.textContent.trim() ?? "Rating not found";
+
+        // --- Extract total reviews ---
+        let totalReviews = "Total reviews not found";
+        // Try a more specific selector first
+        let reviewElement = document.querySelector('[data-service-review-count-typography="true"]');
+        if (reviewElement) {
             const text = reviewElement.textContent.trim();
             const match = text.match(/(\d[\d,]*)/);
             if (match) {
-            totalReviews = (match[1] || "").replace(/,/g, "");
+                totalReviews = (match[1] || "").replace(/,/g, "");
             }
-    } else {
-        // Fallback to broader selectors
-        const reviewElements = document.querySelectorAll(
-            ".typography_body-l__v5JLj, .styles_reviewsAndRating__OIRXy"
-        );
-        for (const el of reviewElements) {
-            const text = el.textContent.trim();
-            const match = text.match(/(\d[\d,]*)\s*Reviews|Reviews\s*(\d[\d,]*)/i);
-            if (match) {
-            totalReviews = (match[1] || match[2] || "").replace(/,/g, "");
-            break;
+        } else {
+            // Fallback to broader selectors
+            const reviewElements = document.querySelectorAll(
+                ".typography_body-l__v5JLj, .styles_reviewsAndRating__OIRXy"
+            );
+            for (const el of reviewElements) {
+                const text = el.textContent.trim();
+                const match = text.match(/(\d[\d,]*)\s*Reviews|Reviews\s*(\d[\d,]*)/i);
+                if (match) {
+                    totalReviews = (match[1] || match[2] || "").replace(/,/g, "");
+                    break;
+                }
             }
         }
-    }
 
-    // --- Return final JSON ---
-    logger.info(`[Trustpilot] Successfully scraped data for ${website}`);
-    res.json({
-        company: name,
-        url,
-        rating,
-        totalReviews,
-    });
+        // --- Return final JSON ---
+        logger.info(`[Trustpilot] Successfully scraped data for ${website}`);
+        res.json({
+            company: name,
+            url,
+            rating,
+            totalReviews,
+        });
     } catch (error) {
-    logger.error("Error fetching Trustpilot data:", error.message);
-    res.status(500).json({
-        error: "Failed to fetch Trustpilot data",
-        details: error.message,
-    });
+        logger.error("Error fetching Trustpilot data:", error.message);
+        res.status(500).json({
+            error: "Failed to fetch Trustpilot data",
+            details: error.message,
+        });
     }
 });
 app.get('/api/bandwidth-stats', ensureApiAuthenticated, async (req, res) => {
@@ -4257,7 +4301,7 @@ app.get('/api/bandwidth-stats', ensureApiAuthenticated, async (req, res) => {
 app.get('/api/verify-domain', async (req, res) => {
     try {
         const domain = req.query.domain;
-        
+
         if (!domain) {
             logger.warn('[Domain Verify] No domain provided in query');
             return res.status(400).send('Domain parameter required');
@@ -4322,7 +4366,7 @@ app.use((err, req, res, next) => {
         logger.warn(`Multer error: ${err.message} from ${req.ip}`);
         return res.status(400).json({ error: err.message });
     }
-    
+
     // Check for our custom multer fileFilter error
     if (err.message === 'Invalid file type. Only .zip files are allowed.') {
         logger.warn(`Invalid file upload attempt from ${req.ip}`);
@@ -4439,7 +4483,7 @@ async function startServer() {
 
         await runDataMigration();
 
-        transporter.verify(function(error, success) {
+        transporter.verify(function (error, success) {
             if (error) {
                 logger.error("SMTP Connection Error:", error);
             } else {
@@ -4453,7 +4497,7 @@ async function startServer() {
         setInterval(checkExpiredSubscriptions, 1000 * 60 * 60); // 1 hour
         setInterval(checkPendingDomains, 1000 * 60 * 5); // 5 minutes
         setInterval(cleanupOldDeployments, 1000 * 60 * 60 * 24); // NEW: 24 hours
-        
+
 
         setTimeout(() => {
             logger.info('[System] Starting initial background checks...');
