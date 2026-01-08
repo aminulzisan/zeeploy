@@ -757,7 +757,7 @@ app.post('/api/github-webhook', express.raw({
 
 // Polar Webhook - Must use raw body for signature verification
 app.post('/api/polar/webhook', express.raw({
-    type: 'application/json'
+    type: '*/*'
 }), handlePolarWebhook);
 
 // Standard body parsers
