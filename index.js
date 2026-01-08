@@ -2096,8 +2096,29 @@ app.post('/api/polar/subscribe', ensureApiAuthenticated, async (req, res) => {
         return res.json({ url: response.data.url });
 
     } catch (err) {
-        logger.error('[Polar Subscribe] Failed:', err.response?.data || err.message);
-        return res.status(500).json({ error: 'Failed to initiate subscription' });
+        logger.error('[Polar Subscribe] Failed Details:', {
+            message: err.message,
+            stack: err.stack,
+            response: err.response ? {
+                status: err.response.status,
+                data: err.response.data,
+                headers: err.response.headers
+            } : 'No response received',
+            request: err.config ? {
+                url: err.config.url,
+                method: err.config.method,
+                data: err.config.data, // Be careful if this contains sensitive data, but plan/metadata is usually safe
+                headers: err.config.headers
+            } : 'No request config'
+        });
+
+        // Also log simplified error for quick check
+        logger.error('[Polar Subscribe] Simplified Error:', err.response?.data || err.message);
+
+        return res.status(500).json({
+            error: 'Failed to initiate subscription',
+            details: err.response?.data || err.message // Optional: return details to frontend for easier debugging during dev
+        });
     }
 });
 
