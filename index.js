@@ -1603,16 +1603,24 @@ const validateTicketStatus = [
 
 
 function verifyPolarSignature(req) {
-    const signature = req.headers['polar-signature'];
-    if (!signature) return false;
+    const header =
+        req.headers['polar-signature-sha256'] ||
+        req.headers['polar-signature'];
+
+    if (!header) return false;
+
+    // Polar sends: "v1=abcdef123..."
+    const signature = header.startsWith('v1=')
+        ? header.slice(3)
+        : header;
 
     const hmac = crypto.createHmac('sha256', POLAR_WEBHOOK_SECRET);
-    hmac.update(req.body);
+    hmac.update(req.body); // MUST be raw Buffer
     const digest = hmac.digest('hex');
 
     return crypto.timingSafeEqual(
-        Buffer.from(signature),
-        Buffer.from(digest)
+        Buffer.from(signature, 'hex'),
+        Buffer.from(digest, 'hex')
     );
 }
 
@@ -1769,6 +1777,11 @@ async function handleGitHubWebhook(req, res) {
 
 async function handlePolarWebhook(req, res) {
     try {
+        logger.info('[Polar Sig]', {
+            header: req.headers['polar-signature-sha256'],
+            buffer: Buffer.isBuffer(req.body),
+        });
+
         // 1. Verify Signature (Manual - Removed SDK verification)
         // Note: For now we are trusting the webhook if the secret matches logic or just parsing the body.
         if (!verifyPolarSignature(req)) {
@@ -1779,9 +1792,17 @@ async function handlePolarWebhook(req, res) {
         // Since the user requested "axios only + manual webhook verification (SAFE)", we will parse manually.
         const event = JSON.parse(req.body.toString());
 
+        const polarEventId = req.headers['polar-event-id'];
+
         // Check for duplicate event (Idempotency)
-        if (await User.findOne({ lastPolarEventId: event.id })) {
-            logger.info(`[Polar Webhook] Duplicate event ${event.id} ignored.`);
+        if (polarEventId && await User.findOne({ lastPolarEventId: polarEventId })) {
+            logger.info(`[Polar Webhook] Duplicate event ${polarEventId} ignored.`);
+            return res.status(200).send('OK');
+        }
+
+        // FIX: Ignore checkout events
+        if (event.type.startsWith('checkout.')) {
+            logger.info(`[Polar Webhook] Ignoring checkout event: ${event.type}`);
             return res.status(200).send('OK');
         }
 
@@ -1789,11 +1810,13 @@ async function handlePolarWebhook(req, res) {
         switch (event.type) {
             case 'subscription.created':
             case 'subscription.updated':
+            case 'subscription.active':
+            case 'subscription.past_due':
                 // Check if user info is present in metadata
-                const userId = event.data.metadata?.userId;
+                const userId = event.data.metadata?.userId || event.data.customer_metadata?.userId;
 
                 if (!userId) {
-                    logger.error(`[Polar Webhook] Metadata missing userId for event ${event.id}`);
+                    logger.error(`[Polar Webhook] Metadata missing userId for event ${polarEventId}`);
                     return res.status(200).send('Metadata missing userId'); // Return 200 to acknowledge but log error
                 }
 
@@ -1808,7 +1831,7 @@ async function handlePolarWebhook(req, res) {
                             user.subscriptionStatus = 'active';
                             user.polarSubscriptionId = event.data.id;
                             user.polarCustomerId = event.data.customer_id;
-                            user.lastPolarEventId = event.id; // Update idempotency key
+                            user.lastPolarEventId = polarEventId; // Update idempotency key
 
                             if (event.data.current_period_end) {
                                 user.planExpiresAt = new Date(event.data.current_period_end);
@@ -1837,7 +1860,7 @@ async function handlePolarWebhook(req, res) {
 
                 if (user) {
                     // Update idempotency key
-                    user.lastPolarEventId = event.id;
+                    user.lastPolarEventId = polarEventId;
 
                     // If purely revoked, we might want to downgrade immediately
                     if (event.type === 'subscription.revoked') {
@@ -1861,7 +1884,7 @@ async function handlePolarWebhook(req, res) {
                 break;
 
             case 'subscription.paused':
-            case 'invoice.payment_failed':
+            case 'subscription.past_due':
                 // Robust lookup using subscription_id OR customer_id
                 const inactiveUser = await User.findOne({
                     $or: [
@@ -1872,7 +1895,7 @@ async function handlePolarWebhook(req, res) {
 
                 if (inactiveUser) {
                     inactiveUser.subscriptionStatus = 'inactive';
-                    inactiveUser.lastPolarEventId = event.id; // Update idempotency key
+                    inactiveUser.lastPolarEventId = polarEventId; // Update idempotency key
                     await inactiveUser.save();
                     logger.info(`[Polar Webhook] Subscription paused/payment failed for ${inactiveUser.username}. Status set to inactive.`);
                 } else {
@@ -1884,6 +1907,7 @@ async function handlePolarWebhook(req, res) {
                 logger.info(`[Polar Webhook] Unhandled event type: ${event.type}`);
         }
 
+        logger.info(`[Polar Webhook] Processed ${event.type} successfully`);
         res.status(200).send('OK');
     } catch (error) {
         logger.error('[Polar Webhook] Error processing webhook:', error);
