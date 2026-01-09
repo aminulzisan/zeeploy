@@ -475,6 +475,9 @@ const UserSchema = new mongoose.Schema({
         unique: true,
         sparse: true
     },
+    profilePictureUrl: {
+        type: String
+    },
     // SECURITY: The accessToken is now stored encrypted in 'iv:authTag:encrypted' format
     accessToken: {
         type: String,
@@ -1236,6 +1239,7 @@ passport.use(new GitHubStrategy({
     async (accessToken, refreshToken, profile, done) => {
         try {
             const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
+            const avatarUrl = profile.photos && profile.photos[0] ? profile.photos[0].value : (profile._json && profile._json.avatar_url ? profile._json.avatar_url : null);
             logger.info(`[GitHub Auth] Attempting login for user: ${profile.username}, email: ${email}`);
 
             const role = ADMIN_GITHUB_IDS.includes(profile.id) ? 'admin' : 'user';
@@ -1250,6 +1254,7 @@ passport.use(new GitHubStrategy({
                 user.accessToken = encryptedAccessToken;
                 user.role = role;
                 if (email) user.email = email;
+                if (avatarUrl) user.profilePictureUrl = avatarUrl;
                 await user.save();
                 return done(null, user);
             }
@@ -1263,6 +1268,7 @@ passport.use(new GitHubStrategy({
                     user.githubId = profile.id;
                     user.accessToken = encryptedAccessToken;
                     user.role = role;
+                    if (avatarUrl) user.profilePictureUrl = avatarUrl;
                     await user.save();
                     return done(null, user);
                 }
@@ -1272,6 +1278,7 @@ passport.use(new GitHubStrategy({
                 githubId: profile.id,
                 username: profile.username,
                 email: email,
+                profilePictureUrl: avatarUrl,
                 accessToken: encryptedAccessToken,
                 role
             });
@@ -1306,6 +1313,7 @@ passport.use(new GoogleStrategy({
     async (accessToken, refreshToken, profile, done) => {
         try {
             const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
+            const avatarUrl = profile.photos && profile.photos[0] ? profile.photos[0].value : null;
             logger.info(`[Google Auth] Attempting login for email: ${email}`);
 
             if (!email) {
@@ -1320,6 +1328,7 @@ passport.use(new GoogleStrategy({
                 logger.info(`[Google Auth] Found existing user by Google ID: ${user.username}`);
                 user.username = profile.displayName;
                 user.email = email;
+                if (avatarUrl) user.profilePictureUrl = avatarUrl;
                 await user.save();
                 return done(null, user);
             }
@@ -1330,6 +1339,7 @@ passport.use(new GoogleStrategy({
             if (user) {
                 logger.info(`[Google Auth] Found existing user by email: ${user.username}. Linking Google account.`);
                 user.googleId = profile.id;
+                if (avatarUrl) user.profilePictureUrl = avatarUrl;
                 await user.save();
                 return done(null, user);
             }
@@ -1337,7 +1347,8 @@ passport.use(new GoogleStrategy({
             const newUser = await User.create({
                 googleId: profile.id,
                 username: profile.displayName,
-                email: email
+                email: email,
+                profilePictureUrl: avatarUrl
             });
             logger.info(`[Google Auth] New user created: ${newUser.username}`);
 
