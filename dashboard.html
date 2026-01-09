@@ -2304,7 +2304,13 @@
                     const username = currentUser.username || 'user';
                     const userInfo = document.getElementById('user-info');
                     if (userInfo) {
-                        userInfo.querySelector('div').textContent = username.substring(0, 2).toUpperCase();
+                        const avatarDiv = userInfo.querySelector('div');
+                        if (currentUser.profilePictureUrl) {
+                            avatarDiv.innerHTML = `<img src="${currentUser.profilePictureUrl}" alt="${username}" class="w-8 h-8 rounded-full object-cover" onerror="this.onerror=null; this.parentElement.innerHTML='${username.substring(0, 2).toUpperCase()}'; this.parentElement.classList.add('text-white', 'font-semibold', 'text-sm');">`;
+                            avatarDiv.classList.remove('text-white', 'font-semibold', 'text-sm');
+                        } else {
+                            avatarDiv.textContent = username.substring(0, 2).toUpperCase();
+                        }
                         userInfo.querySelector('span').textContent = username;
                     }
 
@@ -2667,7 +2673,12 @@
                 const profileEmail = document.getElementById('profile-email');
 
                 const username = currentUser.username || 'User';
-                profileAvatar.textContent = username.substring(0, 2).toUpperCase();
+                if (currentUser.profilePictureUrl) {
+                    profileAvatar.innerHTML = `<img src="${currentUser.profilePictureUrl}" alt="${username}" class="w-full h-full rounded-full object-cover" onerror="this.onerror=null; this.parentElement.innerHTML='${username.substring(0, 2).toUpperCase()}'; this.parentElement.classList.add('text-white', 'font-bold', 'text-2xl');">`;
+                    profileAvatar.classList.remove('text-white', 'font-bold', 'text-2xl');
+                } else {
+                    profileAvatar.textContent = username.substring(0, 2).toUpperCase();
+                }
                 profileUsername.textContent = username;
                 profileEmail.textContent = currentUser.email || 'No email provided';
 
