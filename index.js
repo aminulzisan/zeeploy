@@ -704,6 +704,8 @@ const cspDirectives = {
             "https://cdn-b.saashub.com", // SaaSHub badge
             "https://user-images.trustpilot.com", // Trustpilot
             "https://iili.io", // Norton logo
+            "https://lh3.googleusercontent.com", // Google profile pictures
+            "https://avatars.githubusercontent.com", // GitHub profile pictures
         ],
         fontSrc: [
             "'self'",
