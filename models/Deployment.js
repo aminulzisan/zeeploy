@@ -1,0 +1,77 @@
+const mongoose = require('mongoose');
+
+const DeploymentSchema = new mongoose.Schema({
+    userId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        required: true
+    },
+    repoUrl: {
+        type: String,
+        required: true
+    },
+    repoName: {
+        type: String,
+        required: true
+    },
+    source: {
+        type: String,
+        default: 'github',
+        enum: ['github', 'manual']
+    },
+    buildCommand: {
+        type: String
+    },
+    startCommand: {
+        type: String
+    },
+    isStatic: {
+        type: Boolean,
+        default: false
+    },
+    status: {
+        type: String,
+        default: 'paused',
+        enum: ['deploying', 'running', 'paused', 'failed']
+    },
+    language: {
+        type: String,
+        default: 'unknown'
+    },
+    port: {
+        type: Number
+    },
+    subdomain: {
+        type: String,
+        unique: true,
+        sparse: true
+    },
+    customDomain: {
+        type: String,
+        unique: true,
+        sparse: true
+    },
+    // NEW: Added field to track domain verification status
+    customDomainStatus: {
+        type: String,
+        enum: ['pending', 'active'],
+        default: 'pending'
+    },
+    // NEW: Added field to store the unique verification token
+    verificationToken: {
+        type: String,
+        unique: true,
+        sparse: true
+    },
+}, {
+    timestamps: true,
+    indexes: [{
+        fields: {
+            userId: 1,
+            repoUrl: 1
+        },
+        unique: true
+    }]
+});
+
+module.exports = mongoose.model('Deployment', DeploymentSchema);

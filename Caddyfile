@@ -1,38 +1,49 @@
-# Main application domain
-www.zeeploy.xyz {
-    reverse_proxy localhost:3000
+{
+        email REDACTED
+
+        on_demand_tls {
+                ask https://zeeploy.xyz/api/verify-domain
+        }
+
+        acme_ca https://acme-v02.api.letsencrypt.org/directory
+        auto_https disable_redirects
 }
 
-# Redirect non-www to www
-zeeploy.xyz {
-    redir https://www.zeeploy.xyz{uri}
-}
-
-# On-demand TLS for custom domains
-:443 {
-    # Enable on-demand TLS
-    tls {
-        on_demand
-        # Ask endpoint for domain validation
-        ask http://localhost:3000/api/check-domain-tls
-    }
-    
-    # Reverse proxy to your Node.js app
-    reverse_proxy localhost:3000 {
-        # Forward original host header
-        header_up Host {http.request.host}
-        header_up X-Real-IP {http.request.remote.host}
-        header_up X-Forwarded-For {http.request.remote.host}
-        header_up X-Forwarded-Proto {http.request.scheme}
-    }
-    
-    # Health check endpoint
-    handle /health {
-        reverse_proxy localhost:3000
-    }
-}
-
-# HTTP to HTTPS redirect for custom domains
+# HTTP → HTTPS
 :80 {
-    redir https://{host}{uri}
+        route {
+                @acme path /.well-known/acme-challenge/*
+                handle @acme {
+                        root * /var/www/html
+                        file_server
+                }
+
+                redir https://{host}{uri} permanent
+        }
+}
+
+# Main panel domain + www
+zeeploy.xyz, www.zeeploy.xyz {
+        encode gzip zstd
+        tls /etc/letsencrypt/live/www.zeeploy.xyz/fullchain.pem /etc/letsencrypt/live/www.zeeploy.xyz/privkey.pem
+        reverse_proxy 127.0.0.1:3000
+}
+
+# All *.zeeploy.xyz user subdomains → Proxy Service
+# Proxy Service listens on 8002
+*.zeeploy.xyz {
+        encode gzip zstd
+        tls /etc/letsencrypt/live/zeeploy.xyz/fullchain.pem /etc/letsencrypt/live/zeeploy.xyz/privkey.pem
+        reverse_proxy 127.0.0.1:8002
+}
+
+# Custom domains → Proxy Service
+:443 {
+        encode gzip zstd
+
+        tls {
+                on_demand
+        }
+
+        reverse_proxy 127.0.0.1:8002
 }

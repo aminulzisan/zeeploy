@@ -491,211 +491,11 @@ function decrypt(hash) {
 
 
 // --- Database Schemas ---
-const UserSchema = new mongoose.Schema({
-    googleId: {
-        type: String,
-        unique: true,
-        sparse: true
-    },
-    githubId: {
-        type: String,
-        unique: true,
-        sparse: true
-    },
-    username: {
-        type: String,
-        required: true
-    },
-    email: {
-        type: String,
-        unique: true,
-        sparse: true
-    },
-    profilePictureUrl: {
-        type: String
-    },
-    // SECURITY: The accessToken is now stored encrypted in 'iv:authTag:encrypted' format
-    accessToken: {
-        type: String,
-    },
-    plan: {
-        type: String,
-        default: 'free',
-        enum: ['free', 'hobby', 'business']
-    },
-    subscriptionStatus: {
-        type: String,
-        default: 'inactive',
-        enum: ['active', 'cancelled', 'inactive']
-    },
-    bandwidthUsed: {
-        type: Number,
-        default: 0 // Stored in bytes
-    },
-    bandwidthResetDate: {
-        type: Date,
-        default: () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // Default to 30 days from now
-    },
-    planExpiresAt: {
-        type: Date
-    },
-    // Updated for Polar
-    polarSubscriptionId: {
-        type: String
-    },
-    polarCustomerId: {
-        type: String
-    },
-    // NEW: Idempotency key for Polar webhooks
-    lastPolarEventId: {
-        type: String
-    },
-    role: {
-        type: String,
-        default: 'user',
-        enum: ['user', 'admin']
-    },
-    createdAt: {
-        type: Date,
-        default: Date.now
-    }
-});
-const User = mongoose.model('User', UserSchema);
-
-const DeploymentSchema = new mongoose.Schema({
-    userId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'User',
-        required: true
-    },
-    repoUrl: {
-        type: String,
-        required: true
-    },
-    repoName: {
-        type: String,
-        required: true
-    },
-    source: {
-        type: String,
-        default: 'github',
-        enum: ['github', 'manual']
-    },
-    buildCommand: {
-        type: String
-    },
-    startCommand: {
-        type: String
-    },
-    isStatic: {
-        type: Boolean,
-        default: false
-    },
-    status: {
-        type: String,
-        default: 'paused',
-        enum: ['deploying', 'running', 'paused', 'failed']
-    },
-    language: {
-        type: String,
-        default: 'unknown'
-    },
-    port: {
-        type: Number
-    },
-    subdomain: {
-        type: String,
-        unique: true,
-        sparse: true
-    },
-    customDomain: {
-        type: String,
-        unique: true,
-        sparse: true
-    },
-    // NEW: Added field to track domain verification status
-    customDomainStatus: {
-        type: String,
-        enum: ['pending', 'active'],
-        default: 'pending'
-    },
-    // NEW: Added field to store the unique verification token
-    verificationToken: {
-        type: String,
-        unique: true,
-        sparse: true
-    },
-}, {
-    timestamps: true,
-    indexes: [{
-        fields: {
-            userId: 1,
-            repoUrl: 1
-        },
-        unique: true
-    }]
-});
-const Deployment = mongoose.model('Deployment', DeploymentSchema);
-
-const EnvVariableSchema = new mongoose.Schema({
-    deploymentId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Deployment',
-        required: true
-    },
-    key: {
-        type: String,
-        required: true
-    },
-    value: {
-        type: String,
-        required: true
-    }
-});
-const EnvironmentVariable = mongoose.model('EnvironmentVariable', EnvVariableSchema);
-
-const TicketSchema = new mongoose.Schema({
-    userId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'User',
-        required: true
-    },
-    subject: {
-        type: String,
-        required: true
-    },
-    message: {
-        type: String,
-        required: true
-    },
-    status: {
-        type: String,
-        default: 'open',
-        enum: ['open', 'in-progress', 'closed']
-    },
-    replies: [{
-        userId: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: 'User',
-            required: true
-        },
-        message: {
-            type: String,
-            required: true
-        },
-        isAdmin: {
-            type: Boolean,
-            default: false
-        },
-        createdAt: {
-            type: Date,
-            default: Date.now
-        }
-    }]
-}, {
-    timestamps: true
-});
-const Ticket = mongoose.model('Ticket', TicketSchema);
+// --- Database Schemas (Imported) ---
+const User = require('./models/User');
+const Deployment = require('./models/Deployment');
+const EnvironmentVariable = require('./models/EnvironmentVariable');
+const Ticket = require('./models/Ticket');
 
 
 // --- Middleware ---
@@ -1139,128 +939,9 @@ function cleanupContainerBandwidthHistory(containerId) {
 // Bypass all Zeeploy middleware for Telegram webhooks
 
 
-// --- Proxy Middleware (Simplified) ---
-app.use(async (req, res, next) => {
-    try {
-        const hostname = req.hostname;
-
-        if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost') {
-            return next();
-        }
-
-        let runningDeployment;
-        let nonRunningDeployment;
-
-        // First, check for a running deployment
-        if (!hostname.endsWith('.' + BASE_DOMAIN)) {
-            runningDeployment = await Deployment.findOne({
-                customDomain: hostname,
-                status: 'running',
-                customDomainStatus: 'active' // Ensure domain is verified
-            }).populate('userId');
-        } else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
-            const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
-            if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
-                runningDeployment = await Deployment.findOne({
-                    subdomain: subdomain,
-                    status: 'running'
-                }).populate('userId');
-            }
-        }
-
-        // If a running deployment is found, proxy to it
-        if (runningDeployment && runningDeployment.port) {
-            const user = runningDeployment.userId;
-
-            if (user && user.subscriptionStatus === 'inactive') {
-                logger.warn(`Blocking access for inactive user ${user.username} to ${hostname}`);
-                return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused due to a subscription issue or exceeded bandwidth limits. Please check your dashboard.</p>');
-            }
-
-            const proxy = createProxyMiddleware({
-                target: `http://localhost:${runningDeployment.port}`,
-                changeOrigin: true,
-                ws: true,
-                logLevel: 'warn',
-                onError: (err, proxyReq, proxyRes) => {
-                    logger.error(`[Proxy Error] for ${hostname}:`, err.message);
-                    if (proxyRes && !proxyRes.headersSent) {
-                        proxyRes.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable.</p>');
-                    }
-                }
-            });
-
-            return proxy(req, res, next);
-        }
-
-        // If no running deployment is found, check if ANY deployment exists
-        if (!hostname.endsWith('.' + BASE_DOMAIN)) {
-            nonRunningDeployment = await Deployment.findOne({
-                customDomain: hostname
-            });
-        } else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
-            const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
-            if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
-                nonRunningDeployment = await Deployment.findOne({
-                    subdomain: subdomain
-                });
-            }
-        }
-
-        // If a non-running deployment exists, serve offline/paused page
-        if (nonRunningDeployment) {
-            // Check for pending domain
-            if (nonRunningDeployment.customDomain === hostname && nonRunningDeployment.customDomainStatus === 'pending') {
-                // MODIFIED: Show A + TXT record instructions
-                return res.status(503).send(`
-                    <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
-                        <h1>Domain Pending Verification</h1>
-                        <p>The domain <strong>${hostname}</strong> has been saved but is not yet active.</p>
-                        <p>Please add the following DNS records to your domain provider:</p>
-                        <div style="display: inline-block; text-align: left; background: #f4f4f4; padding: 20px; border-radius: 8px; margin-top: 20px;">
-                            <pre style="margin: 0; line-height: 1.6;"><strong>Type:</strong>  A<br><strong>Name:</strong>  @<br><strong>Value:</strong> ${SERVER_IP}</pre>
-                            <hr style="border: 0; border-top: 1px solid #ddd; margin: 15px 0;">
-                            <pre style="margin: 0; line-height: 1.6;"><strong>Type:</strong>  TXT<br><strong>Name:</strong>  _zeeploy-verify<br><strong>Value:</strong> ${nonRunningDeployment.verificationToken || 'Check your dashboard'}</pre>
-                        </div>
-                        <p style="margin-top: 20px;">We are checking your DNS settings in the background and will activate the domain automatically.</p>
-                    </div>
-                `);
-            }
-
-            // --- PAUSE/RESUME LOGIC ---
-            // NEW: Check for paused status
-            if (nonRunningDeployment.status === 'paused') {
-                return res.status(503).send(`
-                    <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
-                        <h1>Application Paused</h1>
-                        <p>The application <strong>${nonRunningDeployment.repoName}</strong> is currently paused.</p>
-                        <p>Please resume the application from your Zeeploy dashboard to make it available.</p>
-                    </div>
-                `);
-            }
-            // --- END PAUSE/RESUME LOGIC ---
-
-            // Fallback for other non-running statuses (e.g., failed, deploying)
-            return res.status(503).sendFile(path.join(__dirname, 'offline.html'));
-        }
-
-        // If no deployment found, serve 404
-        logger.warn(`404 Not Found for hostname: ${hostname}`);
-        res.status(404).send(`
-            <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
-                <h1>404 Not Found</h1>
-                <p>The domain <strong>${hostname}</strong> is not configured correctly or no deployment was found.</p>
-                <p>Please check your settings in the Zeeploy dashboard.</p>
-            </div>
-        `);
-
-    } catch (error) {
-        logger.error('[Proxy] Middleware error:', error);
-        if (!res.headersSent) {
-            res.status(500).send('<h1>500 Internal Server Error</h1><p>An error occurred in the proxy.</p>');
-        }
-    }
-});
+// --- Proxy Middleware REMOVED ---
+// This was moved to the separate proxy.js service to allow independent updates.
+// The main server now only handles API, Auth, and Dashboard requests.
 
 
 // This middleware will now only serve files for requests to the MAIN_APP_DOMAIN or BASE_DOMAIN
@@ -4387,7 +4068,7 @@ async function reconnectToRunningContainers() {
 
         for (const deployment of deploymentsMarkedRunning) {
             const containerName = ('zeeploy-app-' + deployment.userId + '-' + deployment.repoName).toLowerCase();
-            
+
             try {
                 const inspectResult = await execPromise('docker inspect --format=\'{{.State.Running}}\' ' + containerName);
                 const isRunning = inspectResult.stdout.trim() === 'true';
@@ -4402,7 +4083,7 @@ async function reconnectToRunningContainers() {
                         status: 'running',
                         repoName: deployment.repoName
                     };
-                    
+
                     portRegistry.add(actualPort || deployment.port);
 
                     const stats = await getContainerNetworkStats(containerName);
