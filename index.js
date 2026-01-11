@@ -4718,14 +4718,14 @@ const cleanup = async () => {
         if (dep.logStreamProcess) {
             dep.logStreamProcess.kill('SIGTERM');
         }
-        if (dep.containerName) {
-            try {
-                // Use synchronous exec on shutdown
+        // REMOVED: Container stopping - containers should keep running during server restart
+        // User deployments persist across server restarts
+        /*
                 exec(`docker stop ${dep.containerName}`);
             } catch (e) {
                 logger.error('Error stopping container during cleanup:', e);
-            }
-        }
+        */
+        // }
     });
 
     await mongoose.connection.close();
@@ -4841,6 +4841,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
