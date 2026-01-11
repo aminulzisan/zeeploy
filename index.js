@@ -4376,58 +4376,64 @@ async function cleanupOldDeployments() {
 }
 
 
-async function redeployOnStartup() {
-    logger.info('Checking for deployments to restart...');
+async function reconnectToRunningContainers() {
+    logger.info('Reconnecting to running containers...');
     try {
-        const deploymentsToRestart = await Deployment.find({
-            status: 'running'
-        });
-        logger.info(`Found ${deploymentsToRestart.length} deployments to restart sequentially.`);
+        const deploymentsMarkedRunning = await Deployment.find({ status: 'running' });
+        logger.info(`Found ${deploymentsMarkedRunning.length} deployment(s) marked as running in database`);
 
-        for (const deployment of deploymentsToRestart) {
-            logger.info(`Restarting deployment: ${deployment.repoName}`);
+        let reconnectedCount = 0;
+        let pausedCount = 0;
+
+        for (const deployment of deploymentsMarkedRunning) {
+            const containerName = ('zeeploy-app-' + deployment.userId + '-' + deployment.repoName).toLowerCase();
+            
             try {
-                const user = await User.findById(deployment.userId);
+                const inspectResult = await execPromise('docker inspect --format=\'{{.State.Running}}\' ' + containerName);
+                const isRunning = inspectResult.stdout.trim() === 'true';
 
-                if (!user) {
-                    logger.warn(`User for deployment ${deployment.repoName} not found, pausing.`);
-                    await Deployment.findByIdAndUpdate(deployment._id, {
-                        status: 'paused'
-                    });
-                    continue;
+                if (isRunning) {
+                    const portResult = await execPromise('docker inspect --format=\'{{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}\' ' + containerName);
+                    const actualPort = parseInt(portResult.stdout.trim());
+
+                    activeDeployments[deployment.repoName] = {
+                        containerName: containerName,
+                        port: actualPort || deployment.port,
+                        status: 'running',
+                        repoName: deployment.repoName
+                    };
+                    
+                    portRegistry.add(actualPort || deployment.port);
+
+                    const stats = await getContainerNetworkStats(containerName);
+                    if (stats) {
+                        containerBandwidthHistory[containerName] = {
+                            lastTotal: stats.total,
+                            repoName: deployment.repoName,
+                            userId: deployment.userId
+                        };
+                    }
+
+                    logger.info('[Startup] Reconnected to ' + containerName + ' on port ' + (actualPort || deployment.port));
+                    reconnectedCount++;
+                } else {
+                    await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
+                    logger.warn('[Startup] Container ' + containerName + ' exists but not running, marked as paused');
+                    pausedCount++;
                 }
-
-                if (user.subscriptionStatus === 'inactive') {
-                    logger.info(`User ${user.username} has an inactive subscription, pausing deployment ${deployment.repoName}.`);
-                    await Deployment.findByIdAndUpdate(deployment._id, {
-                        status: 'paused'
-                    });
-                    continue;
-                }
-
-                await triggerDirectExecutionDeployment(
-                    user,
-                    deployment.repoUrl,
-                    deployment.buildCommand,
-                    deployment.startCommand,
-                    deployment.customDomain,
-                    false
-                );
-
-                logger.info(`Finished restarting ${deployment.repoName}. Waiting before next.`);
-                await new Promise(resolve => setTimeout(resolve, 5000));
-
-            } catch (restartError) {
-                logger.error(`Error restarting deployment ${deployment.repoName}:`, restartError);
-                await Deployment.findByIdAndUpdate(deployment._id, {
-                    status: 'failed'
-                });
+            } catch (error) {
+                await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
+                logger.warn('[Startup] Container ' + containerName + ' not found, marked as paused');
+                pausedCount++;
             }
         }
-        logger.info('Finished startup redeployment process.');
+
+        logger.info('[Startup] Reconnection complete: ' + reconnectedCount + ' reconnected, ' + pausedCount + ' paused');
+        logger.info('[Startup] Active deployments: ' + Object.keys(activeDeployments).length);
+        logger.info('[Startup] Ports in use: ' + Array.from(portRegistry).length);
 
     } catch (error) {
-        logger.error('Error during startup redeployment:', error);
+        logger.error('[Startup] Error during container reconnection:', error);
     }
 }
 
@@ -4823,7 +4829,7 @@ async function startServer() {
             logger.info(`🌐 Subdomains: *.${BASE_DOMAIN}`);
             logger.info('🔄 Starting deployment recovery...');
 
-            setTimeout(redeployOnStartup, 5000);
+            setTimeout(reconnectToRunningContainers, 2000);
         });
 
     } catch (err) {
@@ -4835,4 +4841,6 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
+
 
