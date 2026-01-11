@@ -2147,6 +2147,76 @@ app.post('/api/user/email', ensureApiAuthenticated, validateEmail, async (req, r
         });
     }
 });
+// DELETE account endpoint - removes all user data
+app.delete('/api/user/account', ensureApiAuthenticated, async (req, res) => {
+    const userId = req.user.id;
+
+    try {
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({ error: 'User not found.' });
+        }
+
+        logger.info('[Account Deletion] Starting deletion for: ' + user.username);
+
+        const deployments = await Deployment.find({ userId });
+
+        for (const deployment of deployments) {
+            const containerName = ('zeeploy-app-' + userId + '-' + deployment.repoName).toLowerCase();
+
+            try {
+                await execPromise('docker stop ' + containerName).catch(() => { });
+                await execPromise('docker rm ' + containerName).catch(() => { });
+                const imageName = ('zeeploy-img-' + userId + '-' + deployment.repoName).toLowerCase();
+                await execPromise('docker rmi ' + imageName).catch(() => { });
+
+                cleanupContainerBandwidthHistory(containerName);
+
+                if (activeDeployments[deployment.repoName]) {
+                    delete activeDeployments[deployment.repoName];
+                }
+
+                if (deployment.port) {
+                    portRegistry.delete(deployment.port);
+                }
+            } catch (error) {
+                logger.warn('[Account Deletion] Container cleanup error:', error.message);
+            }
+
+            const repoPath = getSafePath(userId, deployment.repoName);
+            try {
+                if (fs.existsSync(repoPath)) {
+                    await fs.promises.rm(repoPath, { recursive: true, force: true });
+                }
+            } catch (error) {
+                logger.warn('[Account Deletion] File deletion error:', error.message);
+            }
+        }
+
+        await EnvironmentVariable.deleteMany({
+            deploymentId: { $in: deployments.map(d => d._id) }
+        });
+        await Deployment.deleteMany({ userId });
+        await Ticket.deleteMany({ userId });
+        await User.findByIdAndDelete(userId);
+
+        logger.info('[Account Deletion] Completed for: ' + user.username);
+
+        req.logout(function (err) {
+            if (err) logger.error('[Account Deletion] Logout error:', err);
+            req.session.destroy((err) => {
+                if (err) logger.error('[Account Deletion] Session error:', err);
+                res.clearCookie('connect.sid');
+                res.json({ success: true, message: 'Account successfully deleted.' });
+            });
+        });
+
+    } catch (error) {
+        logger.error('[Account Deletion] Error:', error);
+        res.status(500).json({ error: 'Failed to delete account. Please contact support.' });
+    }
+});
+
 
 
 app.get('/api/logout', (req, res, next) => {
@@ -4765,3 +4835,4 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
