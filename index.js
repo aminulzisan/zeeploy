@@ -4768,93 +4768,6 @@ async function runDataMigration() {
     }
 }
 
-/**
- * Recover running containers on startup to rebuild in-memory state
- * This makes the platform restart-safe by reconnecting to existing containers
- */
-async function recoverRunningContainers() {
-    try {
-        logger.info('[Recovery] Starting container recovery...');
-
-        // Query all running Docker containers with zeeploy prefix
-        const { stdout } = await execPromise('docker ps --filter "name=zeeploy-app-" --format "{{.Names}}\t{{.Ports}}\t{{.ID}}"');
-
-        if (!stdout.trim()) {
-            logger.info('[Recovery] No running containers found');
-            return;
-        }
-
-        const containerLines = stdout.trim().split('\n');
-        let recoveredCount = 0;
-
-        for (const line of containerLines) {
-            const [containerName, ports, containerId] = line.split('\t');
-
-            try {
-                // Parse containerName format: zeeploy-app-{userId}-{repoName}
-                const nameMatch = containerName.match(/^zeeploy-app-(.+?)-(.+)$/);
-                if (!nameMatch) {
-                    logger.warn('[Recovery] Skipping container with invalid name format: ' + containerName);
-                    continue;
-                }
-
-                const [, userId, repoName] = nameMatch;
-
-                // Find deployment in database
-                const deployment = await Deployment.findOne({ userId, repoName, status: 'running' });
-
-                if (!deployment) {
-                    logger.warn('[Recovery] Container ' + containerName + ' has no matching running deployment in DB. Skipping recovery.');
-                    continue;
-                }
-
-                // Extract port from ports string (format: "0.0.0.0:PORT->8080/tcp")
-                const portMatch = ports.match(/0\.0\.0\.0:(\d+)->/);
-                if (!portMatch) {
-                    logger.warn('[Recovery] Could not extract port from: ' + ports);
-                    continue;
-                }
-
-                const port = parseInt(portMatch[1]);
-
-                // Rebuild in-memory state
-                activeDeployments[repoName] = {
-                    containerId,
-                    port,
-                    userId,
-                    status: 'running'
-                };
-
-                portRegistry.add(port);
-
-                // Initialize bandwidth tracking
-                if (!containerBandwidthHistory[containerName]) {
-                    const stats = await getContainerNetworkStats(containerName);
-                    if (stats) {
-                        containerBandwidthHistory[containerName] = {
-                            lastTotal: stats.total,
-                            repoName: deployment.repoName,
-                            userId: deployment.userId
-                        };
-                    }
-                }
-
-                recoveredCount++;
-                logger.info('[Recovery] Recovered container: ' + repoName + ' on port ' + port);
-
-            } catch (error) {
-                logger.error('[Recovery] Error processing container ' + containerName + ':', error.message);
-            }
-        }
-
-        logger.info('[Recovery] Recovery complete. Recovered ' + recoveredCount + ' running deployment(s)');
-
-    } catch (error) {
-        logger.error('[Recovery] Container recovery failed:', error);
-        // Don't crash the server if recovery fails
-    }
-}
-
 async function startServer() {
     try {
         logger.info('Connecting to MongoDB...');
@@ -4904,19 +4817,13 @@ async function startServer() {
             cleanupOldDeployments(); // Run on startup
         }, 5000);
 
-        server.listen(PORT, async () => {
+        server.listen(PORT, () => {
             logger.info(`🚀 Server running on http://localhost:${PORT}`);
             logger.info(`📱 Main app: https://${MAIN_APP_DOMAIN}`);
             logger.info(`🌐 Subdomains: *.${BASE_DOMAIN}`);
-            logger.info('🔄 Starting container recovery...');
+            logger.info('🔄 Starting deployment recovery...');
 
-            await recoverRunningContainers();
-
-            // Signal PM2 that we're ready to accept traffic
-            if (process.send) {
-                process.send('ready');
-                logger.info('✅ PM2 ready signal sent');
-            }
+            setTimeout(redeployOnStartup, 5000);
         });
 
     } catch (err) {
@@ -4927,24 +4834,5 @@ async function startServer() {
 
 startServer();
 
-// Graceful shutdown - DO NOT stop containers
-process.on('SIGTERM', () => {
-    logger.info('[Shutdown] SIGTERM received. Gracefully shutting down...');
-    server.close(() => {
-        logger.info('[Shutdown] Server closed. Containers remain running.');
-        process.exit(0);
-    });
-});
-
-process.on('SIGINT', () => {
-    logger.info('[Shutdown] SIGINT received. Gracefully shutting down...');
-    server.close(() => {
-        logger.info('[Shutdown] Server closed. Containers remain running.');
-        process.exit(0);
-    });
-});
-
 module.exports = app;
-
-
 
