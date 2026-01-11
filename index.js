@@ -304,18 +304,24 @@ const EmailTemplates = {
     welcome: (username) => ({
         subject: '🎉 Welcome to Zeeploy!',
         html: `
-            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                <div style="background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; padding: 20px; text-align: center;">
-                    <h1 style="margin: 0; font-size: 24px;">Welcome Aboard!</h1>
+            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #1a1a1a; max-width: 600px; margin: 20px auto; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                <div style="background: linear-gradient(90deg, #1a1a1a, #2d2d2d); color: white; padding: 30px 20px; text-align: center;">
+                    <h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.5px;">Welcome Aboard!</h1>
                 </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #8B5CF6;">Hi ${username},</h2>
-                    <p>We're thrilled to have you at Zeeploy! You're now ready to deploy your projects with ease and efficiency.</p>
-                    <p>To get started, simply log in to your dashboard and connect your first repository. Our goal is to make your deployment process as smooth as possible.</p>
-                    <a href="https://${MAIN_APP_DOMAIN}/dashboard" style="display: inline-block; padding: 12px 20px; margin-top: 15px; background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Go to Dashboard</a>
-                    <p style="margin-top: 20px; font-size: 0.9em; color: #777;">If you have any questions, feel free to check out our documentation or reach out to our support team.</p>
+                <div style="padding: 30px 25px; background: #ffffff;">
+                    <h2 style="color: #1a1a1a; font-size: 20px; margin-bottom: 16px;">Hi ${username},</h2>
+                    <p style="color: #4a4a4a; line-height: 1.7; margin-bottom: 14px;">We're thrilled to have you at Zeeploy! You're now ready to deploy your projects with ease and efficiency.</p>
+                    <p style="color: #4a4a4a; line-height: 1.7; margin-bottom: 20px;">To get started, simply log in to your dashboard and connect your first repository. Our goal is to make your deployment process as smooth as possible.</p>
+                    <table cellpadding="0" cellspacing="0" border="0" style="margin: 25px 0;">
+                        <tr>
+                            <td style="border-radius: 6px; background: #ffffff; border: 2px solid #000000;">
+                                <a href="https://${MAIN_APP_DOMAIN}/dashboard" style="display: inline-block; padding: 14px 28px; background: #ffffff; color: #000000; text-decoration: none; font-weight: 600; font-size: 15px; letter-spacing: 0.3px;">Go to Dashboard</a>
+                            </td>
+                        </tr>
+                    </table>
+                    <p style="margin-top: 24px; font-size: 14px; color: #666666; line-height: 1.6;">If you have any questions, feel free to check out our documentation or reach out to our support team.</p>
                 </div>
-                <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
+                <div style="background-color: #f5f5f5; padding: 20px; text-align: center; font-size: 13px; color: #999999; border-top: 1px solid #e0e0e0;">
                     &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
                 </div>
             </div>
@@ -324,16 +330,28 @@ const EmailTemplates = {
     newTicketAdminNotification: (username, ticketSubject, ticketId) => ({
         subject: `[New Support Ticket] - ${ticketSubject}`,
         html: `
-            <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px;">
-                <div style="padding: 20px;">
-                    <h2 style="color: #8B5CF6;">New Support Ticket Created</h2>
-                    <p>A new support ticket has been submitted by user <strong>${username}</strong>.</p>
-                    <ul style="list-style-type: none; padding: 0;">
-                        <li><strong>Ticket ID:</strong> #${ticketId.slice(-6)}</li>
-                        <li><strong>Subject:</strong> ${ticketSubject}</li>
-                    </ul>
-                    <p>Please log in to the admin dashboard to review and respond to the ticket.</p>
-                    <a href="https://${MAIN_APP_DOMAIN}/support" style="display: inline-block; padding: 10px 15px; background-color: #8B5CF6; color: white; text-decoration: none; border-radius: 5px;">View Ticket</a>
+            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #1a1a1a; max-width: 600px; margin: 20px auto; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                <div style="background: linear-gradient(90deg, #1a1a1a, #2d2d2d); color: white; padding: 30px 20px; text-align: center;">
+                    <h1 style="margin: 0; font-size: 24px; font-weight: 600;">New Support Ticket</h1>
+                </div>
+                <div style="padding: 30px 25px; background: #ffffff;">
+                    <h2 style="color: #1a1a1a; font-size: 18px; margin-bottom: 16px;">New Support Ticket Created</h2>
+                    <p style="color: #4a4a4a; line-height: 1.7; margin-bottom: 14px;">A new support ticket has been submitted by user <strong>${username}</strong>.</p>
+                    <div style="background: #f8f8f8; border-left: 4px solid #333333; padding: 16px; margin: 20px 0; border-radius: 4px;">
+                        <p style="margin: 8px 0; color: #1a1a1a;"><strong>Ticket ID:</strong> <span style="font-family: monospace; background: #e8e8e8; padding: 2px 8px; border-radius: 3px;">#${ticketId.slice(-6)}</span></p>
+                        <p style="margin: 8px 0; color: #1a1a1a;"><strong>Subject:</strong> ${ticketSubject}</p>
+                    </div>
+                    <p style="color: #4a4a4a; line-height: 1.7; margin-bottom: 20px;">Please log in to the admin dashboard to review and respond to the ticket.</p>
+                    <table cellpadding="0" cellspacing="0" border="0" style="margin: 25px 0;">
+                        <tr>
+                            <td style="border-radius: 6px; background: #ffffff; border: 2px solid #000000;">
+                                <a href="https://${MAIN_APP_DOMAIN}/support" style="display: inline-block; padding: 12px 24px; background: #ffffff; color: #000000; text-decoration: none; font-weight: 600; font-size: 14px; letter-spacing: 0.3px;">View Ticket</a>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+                <div style="background-color: #f5f5f5; padding: 20px; text-align: center; font-size: 13px; color: #999999; border-top: 1px solid #e0e0e0;">
+                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
                 </div>
             </div>
         `
@@ -341,17 +359,23 @@ const EmailTemplates = {
     newReplyUserNotification: (username, ticketSubject, ticketId) => ({
         subject: `[Admin Reply] - ${ticketSubject}`,
         html: `
-            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                 <div style="background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; padding: 20px; text-align: center;">
-                    <h1 style="margin: 0; font-size: 24px;">We've Replied to Your Ticket</h1>
+            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #1a1a1a; max-width: 600px; margin: 20px auto; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                <div style="background: linear-gradient(90deg, #1a1a1a, #2d2d2d); color: white; padding: 30px 20px; text-align: center;">
+                    <h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.5px;">We've Replied to Your Ticket</h1>
                 </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #8B5CF6;">Hi ${username},</h2>
-                    <p>We've updated your support ticket (<strong>#${ticketId.slice(-6)}</strong>) regarding: "<strong>${ticketSubject}</strong>".</p>
-                    <p>Please log in to view the response from our team and continue the conversation.</p>
-                    <a href="https://${MAIN_APP_DOMAIN}/support" style="display: inline-block; padding: 12px 20px; margin-top: 10px; background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">View Reply</a>
+                <div style="padding: 30px 25px; background: #ffffff;">
+                    <h2 style="color: #1a1a1a; font-size: 20px; margin-bottom: 16px;">Hi ${username},</h2>
+                    <p style="color: #4a4a4a; line-height: 1.7; margin-bottom: 14px;">We've updated your support ticket (<strong style="font-family: monospace; background: #f0f0f0; padding: 2px 6px; border-radius: 3px;">#${ticketId.slice(-6)}</strong>) regarding: "<strong>${ticketSubject}</strong>".</p>
+                    <p style="color: #4a4a4a; line-height: 1.7; margin-bottom: 20px;">Please log in to view the response from our team and continue the conversation.</p>
+                    <table cellpadding="0" cellspacing="0" border="0" style="margin: 25px 0;">
+                        <tr>
+                            <td style="border-radius: 6px; background: #ffffff; border: 2px solid #000000;">
+                                <a href="https://${MAIN_APP_DOMAIN}/support" style="display: inline-block; padding: 14px 28px; background: #ffffff; color: #000000; text-decoration: none; font-weight: 600; font-size: 15px; letter-spacing: 0.3px;">View Reply</a>
+                            </td>
+                        </tr>
+                    </table>
                 </div>
-                <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
+                <div style="background-color: #f5f5f5; padding: 20px; text-align: center; font-size: 13px; color: #999999; border-top: 1px solid #e0e0e0;">
                     &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
                 </div>
             </div>
@@ -360,17 +384,23 @@ const EmailTemplates = {
     domainConnected: (username, repoName, domain) => ({
         subject: `✅ Your domain for ${repoName} is live!`,
         html: `
-             <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                <div style="background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; padding: 20px; text-align: center;">
-                    <h1 style="margin: 0; font-size: 24px;">Custom Domain Connected</h1>
+            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #1a1a1a; max-width: 600px; margin: 20px auto; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                <div style="background: linear-gradient(90deg, #1a1a1a, #2d2d2d); color: white; padding: 30px 20px; text-align: center;">
+                    <h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.5px;">Custom Domain Connected</h1>
                 </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #8B5CF6;">Hi ${username},</h2>
-                    <p>Great news! Your custom domain <strong>${domain}</strong> has been successfully connected to your project: <strong>${repoName}</strong>.</p>
-                    <p>It may take a few moments for the SSL certificate to be issued and for the changes to propagate globally.</p>
-                    <a href="https://${domain}" style="display: inline-block; padding: 12px 20px; margin-top: 15px; background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Visit Your Site</a>
+                <div style="padding: 30px 25px; background: #ffffff;">
+                    <h2 style="color: #1a1a1a; font-size: 20px; margin-bottom: 16px;">Hi ${username},</h2>
+                    <p style="color: #4a4a4a; line-height: 1.7; margin-bottom: 14px;">Great news! Your custom domain <strong style="color: #000000;">${domain}</strong> has been successfully connected to your project: <strong style="color: #000000;">${repoName}</strong>.</p>
+                    <p style="color: #4a4a4a; line-height: 1.7; margin-bottom: 20px;">It may take a few moments for the SSL certificate to be issued and for the changes to propagate globally.</p>
+                    <table cellpadding="0" cellspacing="0" border="0" style="margin: 25px 0;">
+                        <tr>
+                            <td style="border-radius: 6px; background: #ffffff; border: 2px solid #000000;">
+                                <a href="https://${domain}" style="display: inline-block; padding: 14px 28px; background: #ffffff; color: #000000; text-decoration: none; font-weight: 600; font-size: 15px; letter-spacing: 0.3px;">Visit Your Site</a>
+                            </td>
+                        </tr>
+                    </table>
                 </div>
-                 <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
+                <div style="background-color: #f5f5f5; padding: 20px; text-align: center; font-size: 13px; color: #999999; border-top: 1px solid #e0e0e0;">
                     &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
                 </div>
             </div>
@@ -379,17 +409,23 @@ const EmailTemplates = {
     deploymentSuccess: (username, repoName, url) => ({
         subject: `🚀 Your project "${repoName}" is live!`,
         html: `
-            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-                <div style="background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; padding: 20px; text-align: center;">
-                    <h1 style="margin: 0; font-size: 24px;">Deployment Successful!</h1>
+            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #1a1a1a; max-width: 600px; margin: 20px auto; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                <div style="background: linear-gradient(90deg, #1a1a1a, #2d2d2d); color: white; padding: 30px 20px; text-align: center;">
+                    <h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.5px;">Deployment Successful!</h1>
                 </div>
-                <div style="padding: 25px;">
-                    <h2 style="color: #8B5CF6;">Hi ${username},</h2>
-                    <p>Your project, <strong>${repoName}</strong>, has been successfully built and deployed.</p>
-                    <p>It is now live and accessible at the following URL:</p>
-                    <a href="${url}" style="display: inline-block; padding: 12px 20px; margin-top: 15px; background: linear-gradient(90deg, #8B5CF6, #EC4899); color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Visit Your Live Site</a>
+                <div style="padding: 30px 25px; background: #ffffff;">
+                    <h2 style="color: #1a1a1a; font-size: 20px; margin-bottom: 16px;">Hi ${username},</h2>
+                    <p style="color: #4a4a4a; line-height: 1.7; margin-bottom: 14px;">Your project, <strong style="color: #000000;">${repoName}</strong>, has been successfully built and deployed.</p>
+                    <p style="color: #4a4a4a; line-height: 1.7; margin-bottom: 20px;">It is now live and accessible at the following URL:</p>
+                    <table cellpadding="0" cellspacing="0" border="0" style="margin: 25px 0;">
+                        <tr>
+                            <td style="border-radius: 6px; background: #ffffff; border: 2px solid #000000;">
+                                <a href="${url}" style="display: inline-block; padding: 14px 28px; background: #ffffff; color: #000000; text-decoration: none; font-weight: 600; font-size: 15px; letter-spacing: 0.3px;">Visit Your Live Site</a>
+                            </td>
+                        </tr>
+                    </table>
                 </div>
-                 <div style="background-color: #f7f7f7; padding: 15px; text-align: center; font-size: 0.8em; color: #aaa;">
+                <div style="background-color: #f5f5f5; padding: 20px; text-align: center; font-size: 13px; color: #999999; border-top: 1px solid #e0e0e0;">
                     &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
                 </div>
             </div>
