@@ -2888,11 +2888,25 @@
                 showConfirmationModal(
                     'Delete Account?',
                     'This action is PERMANENT and cannot be undone. All your projects and data will be deleted.',
-                    () => {
+                    async () => {
                         const confirmation = prompt('Type "DELETE" to confirm account deletion:');
                         if (confirmation === 'DELETE') {
-                            showNotification('Account deletion is not yet implemented. Please contact support.', 'warning');
-                            // In a real implementation, this would call an API to delete the account
+                            try {
+                                const response = await fetch('/api/user/account', {
+                                    method: 'DELETE',
+                                    headers: { 'Content-Type': 'application/json' }
+                                });
+                                if (!response.ok) {
+                                    const error = await response.json();
+                                    throw new Error(error.error || 'Failed to delete account');
+                                }
+                                const result = await response.json();
+                                showNotification(result.message || 'Account deleted successfully!', 'success');
+                                setTimeout(() => { window.location.href = '/'; }, 1500);
+                            } catch (error) {
+                                showNotification('Failed to delete account: ' + error.message, 'error');
+                            }
+
                         } else {
                             showNotification('Account deletion cancelled.', 'info');
                         }
@@ -2906,3 +2920,4 @@
 </body>
 
 </html>
+
