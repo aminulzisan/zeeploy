@@ -180,12 +180,22 @@ const MAIN_APP_DOMAIN = process.env.MAIN_APP_DOMAIN || `www.${BASE_DOMAIN}`;
 
 // --- NEW: Server IP for A Records ---
 // !! IMPORTANT: Set this environment variable to your server's static public IP address.
-const SERVER_IP = process.env.SERVER_IP || 'REDACTED'; // Using your example, but MUST be set in .env
+const SERVER_IP = process.env.SERVER_IP;
+if (!SERVER_IP) {
+    logger.warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+    logger.warn("!! WARNING: SERVER_IP environment variable is not set.      !!");
+    logger.warn("!! Custom domain DNS instructions will not work correctly.  !!");
+    logger.warn("!! Please set SERVER_IP to your server's public IP address. !!");
+    logger.warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+}
 
 const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET;
 
 // --- Admin Configuration ---
-const ADMIN_GITHUB_IDS = ['113408314'];
+// Load admin GitHub IDs from environment variable, fallback to hardcoded for backward compatibility
+const ADMIN_GITHUB_IDS = process.env.ADMIN_GITHUB_IDS
+    ? process.env.ADMIN_GITHUB_IDS.split(',').map(id => id.trim())
+    : ['113408314'];
 
 
 // --- Polar.sh Configuration ---
@@ -617,12 +627,19 @@ app.use(mongoSanitize());
 // --- SESSION FIX: Ensure a persistent session secret ---
 const SESSION_SECRET = process.env.SESSION_SECRET;
 if (!SESSION_SECRET) {
-    logger.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-    logger.error("!! FATAL ERROR: SESSION_SECRET environment variable is not set. !!");
-    logger.warn("!! Using a temporary, insecure secret for this session.       !!");
-    logger.warn("!! All user logins will be lost on the next server restart.   !!");
-    logger.warn("!! For production, set a long, random string as SESSION_SECRET. !!");
-    logger.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+    if (process.env.NODE_ENV === 'production') {
+        logger.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+        logger.error("!! FATAL SECURITY ERROR: SESSION_SECRET is not set in production !!");
+        logger.error("!! The application cannot start without a secure session secret. !!");
+        logger.error("!! Set SESSION_SECRET environment variable to a long random string. !!");
+        logger.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+        process.exit(1);
+    } else {
+        logger.warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+        logger.warn("!! WARNING: SESSION_SECRET not set. Using temporary secret. !!");
+        logger.warn("!! This is acceptable for development only.                  !!");
+        logger.warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+    }
 }
 
 const sessionMiddleware = session({
@@ -1721,6 +1738,22 @@ app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip
         await fs.promises.mkdir(cloneDir, {
             recursive: true
         });
+
+        // SECURITY: Validate ZIP file magic bytes (not just MIME type)
+        // ZIP files start with 'PK' (0x50 0x4B)
+        const fileBuffer = await fs.promises.readFile(req.file.path);
+        const isValidZip = fileBuffer.length >= 4 &&
+            fileBuffer[0] === 0x50 &&
+            fileBuffer[1] === 0x4B &&
+            (fileBuffer[2] === 0x03 || fileBuffer[2] === 0x05 || fileBuffer[2] === 0x07);
+
+        if (!isValidZip) {
+            fs.unlinkSync(req.file.path);
+            return res.status(400).json({
+                error: 'Invalid ZIP file. The uploaded file is not a valid ZIP archive.'
+            });
+        }
+
         const zip = new AdmZip(req.file.path);
         zip.extractAllTo(cloneDir, true);
         fs.unlinkSync(req.file.path);
@@ -2370,19 +2403,32 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             throw new Error('Failed to decrypt GitHub access token for cloning.');
         }
 
-        const authenticatedUrl = repoUrl.replace('https://', `https://${decryptedToken}@`);
         appendToLog(`Cloning repository from: ${repoUrl}...`);
 
         await fs.promises.mkdir(path.dirname(projectRoot), {
             recursive: true
         });
-        // SECURITY TODO: The user's point about sandboxing build commands is valid.
-        // In a production-grade system, this `execPromise` and subsequent build/run
-        // steps should be isolated in a sandbox (e.g., Firecracker, gVisor, or a
-        // dedicated, ephemeral Docker container with limited privileges).
-        // Running `git clone` from the main server process is a security risk.
-        await execPromise(`git clone --depth 1 ${authenticatedUrl} "${projectRoot}"`);
-        appendToLog('Repository cloned successfully.');
+
+        // SECURITY: Use git credentials file to hide token from process list
+        // This works on both Windows and Unix systems
+        const credFilePath = path.join(os.tmpdir(), `git-cred-${crypto.randomBytes(8).toString('hex')}.txt`);
+        const githubHost = 'github.com';
+        const credContent = `https://${decryptedToken}@${githubHost}`;
+
+        try {
+            await fs.promises.writeFile(credFilePath, credContent, { mode: 0o600 });
+
+            await execPromise(`git -c credential.helper="store --file=${credFilePath}" clone --depth 1 "${repoUrl}" "${projectRoot}"`);
+
+            appendToLog('Repository cloned successfully.');
+        } finally {
+            // Clean up credential file immediately
+            try {
+                await fs.promises.unlink(credFilePath);
+            } catch (e) {
+                logger.warn(`Failed to delete credential file: ${e.message}`);
+            }
+        }
     };
 
     try {
@@ -2592,13 +2638,28 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         appendToLog('Generated optimized Dockerfile for a wide range of languages.');
 
         appendToLog(`Building Docker image: ${imageName}...`);
-        // SECURITY TODO: As with `git clone`, this command should be sandboxed.
-        // A user could potentially define a malicious `buildCommand` in their
-        // `package.json` that executes during `docker build`.
-        await execPromise(`docker build -t ${imageName} .`, {
-            cwd: projectRoot
-        });
-        appendToLog('Docker image built successfully.');
+        // SECURITY: Add timeout to prevent infinite builds from hanging the server
+        // Maximum 10 minutes for build - enough for most projects, prevents resource exhaustion
+        const buildTimeout = 10 * 60 * 1000; // 10 minutes
+
+        try {
+            await Promise.race([
+                execPromise(`docker build -t ${imageName} .`, {
+                    cwd: projectRoot,
+                    maxBuffer: 50 * 1024 * 1024 // 50MB max output
+                }),
+                new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error('Build timeout: exceeded 10 minutes')), buildTimeout)
+                )
+            ]);
+            appendToLog('Docker image built successfully.');
+        } catch (err) {
+            if (err.message.includes('Build timeout')) {
+                appendToLog('❌ Build failed: Build process exceeded 10 minute timeout.');
+                throw new Error('Build timeout exceeded. Please optimize your build process.');
+            }
+            throw err;
+        }
 
         appendToLog(`Starting container ${containerName}...`);
         // SECURITY TODO: This is the most critical command to sandbox.

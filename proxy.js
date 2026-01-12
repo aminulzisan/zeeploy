@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const winston = require('winston');
 const path = require('path');
+const rateLimit = require('express-rate-limit');
 
 // Models
 const User = require('./models/User');
@@ -13,7 +14,7 @@ const Deployment = require('./models/Deployment');
 const BASE_DOMAIN = process.env.BASE_DOMAIN || 'zeeploy.xyz';
 const MAIN_APP_DOMAIN = process.env.MAIN_APP_DOMAIN || `www.${BASE_DOMAIN}`;
 const MONGODB_URI = process.env.MONGODB_URI;
-const SERVER_IP = process.env.SERVER_IP || 'REDACTED';
+const SERVER_IP = process.env.SERVER_IP;
 const PORT = process.env.PROXY_PORT || 8002;
 
 // Logger
@@ -34,6 +35,20 @@ const logger = winston.createLogger({
 });
 
 const app = express();
+
+// SECURITY: Rate limiting to prevent DDoS attacks
+const proxyRateLimiter = rateLimit({
+    windowMs: 1 * 60 * 1000, // 1 minute
+    max: 100, // Limit each IP to 100 requests per minute
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req, res) => {
+        logger.warn(`Rate limit exceeded for IP ${req.ip} on ${req.hostname}`);
+        res.status(429).send('<h1>429 Too Many Requests</h1><p>Please slow down and try again later.</p>');
+    }
+});
+
+app.use(proxyRateLimiter);
 
 // Helpers
 function isSubdomainOfBase(hostname, baseDomain) {
