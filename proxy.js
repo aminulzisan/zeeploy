@@ -36,6 +36,9 @@ const logger = winston.createLogger({
 
 const app = express();
 
+// Trust Caddy reverse proxy for accurate IP detection
+app.set('trust proxy', 1);
+
 // SECURITY: Rate limiting to prevent DDoS attacks
 const proxyRateLimiter = rateLimit({
     windowMs: 1 * 60 * 1000, // 1 minute

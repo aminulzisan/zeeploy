@@ -589,10 +589,6 @@ const apiLimiter = rateLimit({
     max: 100, // Limit each user/IP to 100 requests per windowMs
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req, res) => {
-        // Use user ID if authenticated, otherwise fall back to IP
-        return req.user?.id || req.ip;
-    },
     handler: (req, res, next, options) => {
         logger.warn(`Rate limit exceeded for ${req.user?.id || req.ip} on ${req.path}`);
         res.status(options.statusCode).json({ error: options.message });
