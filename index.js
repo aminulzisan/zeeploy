@@ -506,6 +506,7 @@ const User = require('./models/User');
 const Deployment = require('./models/Deployment');
 const EnvironmentVariable = require('./models/EnvironmentVariable');
 const Ticket = require('./models/Ticket');
+const UsageHistory = require('./models/UsageHistory');
 
 
 // --- Middleware ---
@@ -1006,13 +1007,30 @@ passport.use(new GitHubStrategy({
                 }
             }
 
+            // CHECK FOR USAGE HISTORY (Prevent Bandwidth Reset Abuse)
+            let initialBandwidth = 0;
+            let initialResetDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+            const usageHistory = await UsageHistory.findOne({ githubId: profile.id });
+            if (usageHistory) {
+                if (usageHistory.bandwidthResetDate > new Date()) {
+                    logger.info(`[Auth] Restoring bandwidth usage for re-registering user (GitHub): ${profile.username}`);
+                    initialBandwidth = usageHistory.bandwidthUsed;
+                    initialResetDate = usageHistory.bandwidthResetDate;
+                }
+                // Cleanup history after consuming or if expired
+                await UsageHistory.deleteOne({ _id: usageHistory._id });
+            }
+
             const newUser = await User.create({
                 githubId: profile.id,
                 username: profile.username,
                 email: email,
                 profilePictureUrl: avatarUrl,
                 accessToken: encryptedAccessToken,
-                role
+                role,
+                bandwidthUsed: initialBandwidth,
+                bandwidthResetDate: initialResetDate
             });
             logger.info(`[GitHub Auth] New user created: ${newUser.username}`);
 
@@ -1076,11 +1094,28 @@ passport.use(new GoogleStrategy({
                 return done(null, user);
             }
 
+            // CHECK FOR USAGE HISTORY (Prevent Bandwidth Reset Abuse)
+            let initialBandwidth = 0;
+            let initialResetDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+            const usageHistory = await UsageHistory.findOne({ googleId: profile.id });
+            if (usageHistory) {
+                if (usageHistory.bandwidthResetDate > new Date()) {
+                    logger.info(`[Auth] Restoring bandwidth usage for re-registering user (Google): ${email}`);
+                    initialBandwidth = usageHistory.bandwidthUsed;
+                    initialResetDate = usageHistory.bandwidthResetDate;
+                }
+                // Cleanup history after consuming or if expired
+                await UsageHistory.deleteOne({ _id: usageHistory._id });
+            }
+
             const newUser = await User.create({
                 googleId: profile.id,
                 username: profile.displayName,
                 email: email,
-                profilePictureUrl: avatarUrl
+                profilePictureUrl: avatarUrl,
+                bandwidthUsed: initialBandwidth,
+                bandwidthResetDate: initialResetDate
             });
             logger.info(`[Google Auth] New user created: ${newUser.username}`);
 
@@ -1908,6 +1943,24 @@ app.delete('/api/user/account', ensureApiAuthenticated, async (req, res) => {
         });
         await Deployment.deleteMany({ userId });
         await Ticket.deleteMany({ userId });
+        // SAVE USAGE HISTORY (Prevent Bandwidth Reset Abuse)
+        // Only save if meaningful usage exists
+        if (user.bandwidthUsed > 0) {
+            try {
+                await UsageHistory.create({
+                    githubId: user.githubId,
+                    googleId: user.googleId,
+                    email: user.email,
+                    bandwidthUsed: user.bandwidthUsed,
+                    bandwidthResetDate: user.bandwidthResetDate
+                });
+                logger.info(`[Account Deletion] Saved usage history for ${user.username}`);
+            } catch (histError) {
+                logger.error('[Account Deletion] Failed to save usage history:', histError);
+                // Proceed with deletion anyway, don't block user
+            }
+        }
+
         await User.findByIdAndDelete(userId);
 
         logger.info('[Account Deletion] Completed for: ' + user.username);
@@ -2735,6 +2788,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         io.to(`${user.id}-${repoName}`).emit('deployment-success', {
             log: successLog,
+            repoName: repoName,
             deployment: {
                 ...deployment.toObject(),
                 subdomainUrl: finalUrl
@@ -2785,7 +2839,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         io.to(`${user.id}-${repoName}`).emit('deployment-failed', {
             log: `Deployment failed: ${error.message}`,
-            error: error.message
+            error: error.message,
+            repoName: repoName
         });
     }
 }
