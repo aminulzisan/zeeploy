@@ -14,6 +14,10 @@ const DeploymentSchema = new mongoose.Schema({
         type: String,
         required: true
     },
+    containerName: {
+        type: String,
+        sparse: true
+    },
     source: {
         type: String,
         default: 'github',

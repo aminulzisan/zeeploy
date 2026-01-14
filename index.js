@@ -679,6 +679,66 @@ io.use((socket, next) => {
 io.on('connection', (socket) => {
     logger.info(`Socket connected: ${socket.id} for user: ${socket.request.user.username}`);
 
+    // --- TERMINAL SESSION HANDLER ---
+    socket.on('start-terminal-session', async (repoName) => {
+        try {
+            const user = socket.request.user;
+            if (!user) {
+                socket.emit('terminal-output', '\r\n\x1b[31mError: Unauthorized.\x1b[0m\r\n');
+                return;
+            }
+
+            const deployment = await Deployment.findOne({
+                repoName: repoName,
+                userId: user._id
+            });
+
+            if (!deployment || !deployment.containerName) {
+                socket.emit('terminal-output', '\r\n\x1b[31mError: Deployment or container not found. Is it running?\x1b[0m\r\n');
+                return;
+            }
+
+            // Spawn docker exec
+            // Note: -it is essential for interactive mode, but simple piping might behave differently than a full PTY.
+            // For xterm.js basic integration without node-pty, we use simple piping.
+            const termProcess = spawn('docker', ['exec', '-i', deployment.containerName, '/bin/sh']);
+
+            termProcess.stdout.on('data', (data) => {
+                socket.emit('terminal-output', data.toString());
+            });
+
+            termProcess.stderr.on('data', (data) => {
+                socket.emit('terminal-output', data.toString());
+            });
+
+            termProcess.on('error', (err) => {
+                socket.emit('terminal-output', `\r\n\x1b[31mExec Error: ${err.message}\x1b[0m\r\n`);
+            });
+
+            termProcess.on('close', (code) => {
+                socket.emit('terminal-output', `\r\n\x1b[33mSession closed (code ${code}).\x1b[0m\r\n`);
+            });
+
+            socket.on('terminal-input', (input) => {
+                if (termProcess && !termProcess.killed) {
+                    try {
+                        termProcess.stdin.write(input);
+                    } catch (e) {
+                        // Ignore write errors if process is dead
+                    }
+                }
+            });
+
+            socket.on('disconnect', () => {
+                if (termProcess) termProcess.kill();
+            });
+
+        } catch (error) {
+            logger.error(`Terminal session error for ${repoName}:`, error);
+            socket.emit('terminal-output', `\r\n\x1b[31mInternal Server Error: ${error.message}\x1b[0m\r\n`);
+        }
+    });
+
     socket.on('join-room', (repoName) => {
         logger.info(`User ${socket.request.user.username} joining room for ${repoName}`);
 
@@ -2776,6 +2836,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         appendToLog('✅ Health check passed!');
 
         deployment.status = 'running';
+        deployment.containerName = containerName;
         await deployment.save();
         activeDeployments[repoUrl].status = 'running';
 
