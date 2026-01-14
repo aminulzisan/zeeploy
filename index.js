@@ -714,6 +714,7 @@ io.on('connection', (socket) => {
                 'exec',
                 '-i',
                 '-e', 'TERM=xterm',
+                '-e', 'PS1=\\w # ',
                 '-w', workDir,
                 deployment.containerName,
                 '/bin/sh',
