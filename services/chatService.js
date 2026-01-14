@@ -128,7 +128,7 @@ async function getChatResponse(userQuestion) {
             const fullPrompt = `${systemInstruction}\n\nUser Question: ${userQuestion}`;
 
             const response = await aiClient.models.generateContent({
-                model: 'gemini-1.5-flash',
+                model: 'gemini-2.0-flash',
                 contents: fullPrompt,
             });
 
