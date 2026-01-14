@@ -565,13 +565,14 @@ const cspDirectives = {
             "https://www.google-analytics.com",
             "https://widget.trustpilot.com", // Trustpilot
             "https://*.saashub.com", // SaaSHub
+            "https://cdn.socket.io", // Socket.io source maps
             // Allow WebSocket connections to our own domain
             `wss://${MAIN_APP_DOMAIN}`,
             `wss://${BASE_DOMAIN}`,
         ],
         frameSrc: [
             "'self'",
-            "https->//www.youtube.com", // Tutorial video
+            "https://www.youtube.com", // Tutorial video
             "https://trustpilot.com", // Trustpilot widget
         ],
         objectSrc: ["'none'"],
