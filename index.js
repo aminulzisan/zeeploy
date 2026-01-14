@@ -46,10 +46,7 @@ const {
 
 
 
-const chatService = require('./services/chatService');
 
-// --- Environment & Setup ---
-chatService.initializeChatService();
 
 const execPromise = util.promisify(exec);
 const dnsPromises = dns.promises;
@@ -626,17 +623,7 @@ app.use(express.urlencoded({
     limit: '10mb'
 }));
 
-// Chatbot Endpoint (Must be after body parsers)
-app.post('/api/chat', async (req, res) => {
-    try {
-        const { question } = req.body;
-        const response = await chatService.getChatResponse(question);
-        res.json(response);
-    } catch (error) {
-        logger.error("Chat endpoint error:", error);
-        res.status(500).json({ error: "Details unavailable at the moment." });
-    }
-});
+
 
 
 // --- NEW: Mongo Sanitize (must come after body parsers) ---
