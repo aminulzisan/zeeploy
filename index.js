@@ -45,7 +45,12 @@ const {
 
 
 
+
+const chatService = require('./services/chatService');
+
 // --- Environment & Setup ---
+chatService.initializeChatService();
+
 const execPromise = util.promisify(exec);
 const dnsPromises = dns.promises;
 
@@ -603,6 +608,19 @@ app.post('/api/github-webhook', express.raw({
     type: 'application/json',
     limit: '10mb'
 }), handleGitHubWebhook);
+
+// Chatbot Endpoint
+app.post('/api/chat', async (req, res) => {
+    try {
+        const { question } = req.body;
+        const response = await chatService.getChatResponse(question);
+        res.json(response);
+    } catch (error) {
+        logger.error("Chat endpoint error:", error);
+        res.status(500).json({ error: "Details unavailable at the moment." });
+    }
+});
+
 
 // Polar Webhook - Must use raw body for signature verification
 app.post('/api/polar/webhook', express.raw({
