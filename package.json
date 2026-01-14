@@ -21,6 +21,7 @@
     "express-validator": "^7.1.0",
     "helmet": "^8.1.0",
     "http-proxy-middleware": "^3.0.5",
+    "jsdom": "^27.4.0",
     "mongoose": "^8.4.1",
     "multer": "^2.0.2",
     "node-cache": "^5.1.2",
