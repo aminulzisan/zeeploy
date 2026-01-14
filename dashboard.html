@@ -3047,7 +3047,6 @@
                 updateTerminalStatus('disconnected');
                 term.write('\r\n\x1b[33mConnecting to terminal...\x1b[0m\r\n');
                 let currentLine = ''; // Line buffer for local editing
-                const prompt = '\r\n$ '; // Simulated prompt
 
                 if (termSocket) {
                     termSocket.disconnect();
@@ -3061,8 +3060,6 @@
                         termSocket.emit('start-terminal-session', currentRepo.repoName);
                         // Resize after connection (optional)
                         if (fitAddon) setTimeout(() => fitAddon.fit(), 200);
-                        // Show initial prompt after a short delay to let backend message arrive
-                        setTimeout(() => term.write(prompt), 1000);
                     } else {
                         term.write('\r\n\x1b[31mError: No active repository context.\x1b[0m\r\n');
                     }
@@ -3124,7 +3121,6 @@
                         // We do NOT write prompt automatically.
                         // Wait, user expects a prompt *for the next command*.
                         // I will add a setTimeout to write prompt.
-                        setTimeout(() => term.write(prompt), 500);
                     } else if (data === '\u007F') { // Backspace
                         if (currentLine.length > 0) {
                             currentLine = currentLine.slice(0, -1);

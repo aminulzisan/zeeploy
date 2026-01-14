@@ -716,7 +716,8 @@ io.on('connection', (socket) => {
                 '-e', 'TERM=xterm',
                 '-w', workDir,
                 deployment.containerName,
-                '/bin/sh'
+                '/bin/sh',
+                '-i'
             ]);
             socket.emit('terminal-output', '\r\n\x1b[32mConnected to container shell.\x1b[0m\r\n');
 
