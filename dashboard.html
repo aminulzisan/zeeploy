@@ -10,12 +10,7 @@
     <meta name="robots" content="noindex, nofollow">
 
     <link rel="icon" href="https://iili.io/fOTA5iP.md.png" type="image/png">
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap"
-        rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css" />
-    <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -908,42 +903,9 @@
                                         class="tab-button px-4 py-3 text-sm font-medium hover:text-white"
                                         data-tab="domain-tab"><i class="fas fa-globe mr-2"></i>Domain</button><button
                                         class="tab-button px-4 py-3 text-sm font-medium hover:text-white"
-                                        data-tab="terminal-tab"><i
-                                            class="fas fa-terminal mr-2"></i>Terminal</button><button
-                                        class="tab-button px-4 py-3 text-sm font-medium hover:text-white"
                                         data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button
                                         class="tab-button px-4 py-3 text-sm font-medium hover:text-white"
                                         data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button></div>
-                            </div>
-                            <div id="terminal-tab" class="tab-content hidden">
-                                <div class="theme-card rounded-2xl p-0 overflow-hidden border border-white/10">
-                                    <div
-                                        class="bg-black/40 px-4 py-3 border-b border-white/10 flex items-center justify-between">
-                                        <div class="flex items-center space-x-2">
-                                            <div class="w-3 h-3 rounded-full bg-red-500/80"></div>
-                                            <div class="w-3 h-3 rounded-full bg-yellow-500/80"></div>
-                                            <div class="w-3 h-3 rounded-full bg-green-500/80"></div>
-                                            <span class="text-xs font-mono text-slate-400 ml-2">root@container:~</span>
-                                        </div>
-                                        <div class="flex items-center space-x-2">
-                                            <span class="text-xs text-green-400 flex items-center">
-                                                <span id="terminal-status-indicator"
-                                                    class="text-xs text-slate-500 flex items-center">
-                                                    <span class="w-2 h-2 rounded-full bg-slate-500 mr-2"></span>
-                                                    Disconnected
-                                                </span>
-                                        </div>
-                                    </div>
-                                    <div id="xterm-container" class="h-[500px] bg-black"></div>
-                                </div>
-                                <div
-                                    class="mt-4 flex items-start space-x-2 bg-blue-500/10 border border-blue-500/20 rounded-lg p-3">
-                                    <i class="fas fa-info-circle text-blue-400 mt-0.5"></i>
-                                    <p class="text-sm text-blue-200">
-                                        This is a direct shell session to your running container.
-                                        Commands are executed as root. Use with caution.
-                                    </p>
-                                </div>
                             </div>
                             <div id="deploy-logs-tab" class="tab-content">
                                 <div class="terminal-effect rounded-lg overflow-hidden">
@@ -1153,11 +1115,6 @@
         document.addEventListener('DOMContentLoaded', () => {
 
             // --- MAIN APPLICATION LOGIC ---
-            // Terminal Globals
-            let term = null;
-            let termSocket = null;
-            let fitAddon = null;
-
             const ansiConverter = typeof AnsiToHtml !== 'undefined' ? new AnsiToHtml({
                 fg: '#E2E8F0',
                 bg: '#000000'
@@ -2012,21 +1969,8 @@
                     customDomainStatus: 'pending',
                     subdomain: null,
                     buildCommand: null,
-                    subdomain: null,
-                    buildCommand: null,
                     startCommand: null
                 };
-
-                // Reset Terminal
-                if (termSocket) {
-                    termSocket.disconnect();
-                    termSocket = null;
-                }
-                if (term) {
-                    term.dispose();
-                    term = null;
-                }
-                document.getElementById('xterm-container').innerHTML = '';
 
                 joinLogRoom(currentRepo.repoName);
 
@@ -2998,156 +2942,6 @@
                         }
                     }
                 );
-            });
-
-
-
-            // --- TERMINAL LOGIC ---
-            const initTerminal = () => {
-                if (term) return; // Already initialized
-
-                const container = document.getElementById('xterm-container');
-                if (!container) return;
-                container.innerHTML = ''; // Clear any previous content
-
-                term = new Terminal({
-                    cursorBlink: true,
-                    theme: {
-                        background: '#000000',
-                        foreground: '#ffffff'
-                    },
-                    fontFamily: 'Menlo, Monaco, "Courier New", monospace',
-                    fontSize: 14,
-                    convertEol: true, // Helper for line endings
-                });
-
-                if (typeof FitAddon !== 'undefined') {
-                    fitAddon = new FitAddon.FitAddon();
-                    term.loadAddon(fitAddon);
-                }
-
-                term.open(container);
-                if (fitAddon) fitAddon.fit();
-
-                if (fitAddon) fitAddon.fit();
-
-                const updateTerminalStatus = (status) => {
-                    const indicator = document.getElementById('terminal-status-indicator');
-                    if (!indicator) return;
-                    if (status === 'connected') {
-                        indicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-green-400 mr-2 animate-pulse"></span>Connected`;
-                        indicator.className = 'text-xs text-green-400 flex items-center';
-                    } else {
-                        indicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-500 mr-2"></span>Disconnected`;
-                        indicator.className = 'text-xs text-slate-500 flex items-center';
-                    }
-                };
-
-                updateTerminalStatus('disconnected');
-                updateTerminalStatus('disconnected');
-                term.write('\r\n\x1b[33mConnecting to terminal...\x1b[0m\r\n');
-                let currentLine = ''; // Line buffer for local editing
-
-                if (termSocket) {
-                    termSocket.disconnect();
-                }
-
-                termSocket = io({ path: '/platform-socket/' });
-
-                termSocket.on('connect', () => {
-                    updateTerminalStatus('connected');
-                    if (currentRepo && currentRepo.repoName) {
-                        termSocket.emit('start-terminal-session', currentRepo.repoName);
-                        // Resize after connection (optional)
-                        if (fitAddon) setTimeout(() => fitAddon.fit(), 200);
-                    } else {
-                        term.write('\r\n\x1b[31mError: No active repository context.\x1b[0m\r\n');
-                    }
-                });
-
-                termSocket.on('disconnect', () => {
-                    updateTerminalStatus('disconnected');
-                    term.write('\r\n\x1b[31mSession disconnected.\x1b[0m\r\n');
-                });
-
-                termSocket.on('terminal-output', (data) => {
-                    term.write(data);
-                });
-
-                term.onData(data => {
-                    // Line Buffering & Local Editing
-                    if (data === '\r') { // Enter
-                        term.write('\r\n');
-                        termSocket.emit('terminal-input', currentLine + '\n');
-                        currentLine = '';
-                        // Write prompt again (optimistic)?
-                        // Actually, backend might send output, so prompt might get messed up.
-                        // But without TTY, we don't get a prompt from backend.
-                        // So we MUST write it ourselves.
-                        // However, if we write it immediately, it might appear before the output.
-                        // Ideally we wait for output? No, standard shell blocks.
-                        // Let's rely on the fact that 'sh' is fast?
-                        // Or just simulate a dumb shell.
-                        // Let's write prompt immediately for better UX even if it glitches with async output.
-                        // Actually, better: backend sends output, THEN we need a prompt.
-                        // But we don't know when output ends.
-                        // So let's write prompt immediately.
-                        // term.write('$ '); // Wait, better to let the user see result then type.
-                        // Issue: we don't know when command finished.
-                        // Let's just write prompt.
-                        // Wait, 'sh' output comes after we send command.
-                        // If I write '$ ' now, output comes AFTER '$ '.
-                        // e.g.
-                        // $ ls [Enter]
-                        // $ file1 file2
-                        //
-                        // That looks weird.
-                        // Correct flow:
-                        // $ ls [Enter] -> send "ls\n"
-                        // Backend executes. Output "file1 file2".
-                        // Backend finishes.
-                        // Backend does NOT send prompt.
-                        // So we see:
-                        // $ ls
-                        // file1 file2
-                        // [Cursor here]
-                        // Use needs to know they can type.
-                        // I will add a hack: wait 500ms then show prompt? Brittle.
-                        // Or just don't show prompt after command?
-                        // User asked "there should be a dollar sign".
-                        // Let's send the prompt from the BACKEND when known? No, we don't know.
-                        // Let's stick to: we manually write '$ ' on init.
-                        // On Enter, we accept result.
-                        // We do NOT write prompt automatically.
-                        // Wait, user expects a prompt *for the next command*.
-                        // I will add a setTimeout to write prompt.
-                    } else if (data === '\u007F') { // Backspace
-                        if (currentLine.length > 0) {
-                            currentLine = currentLine.slice(0, -1);
-                            term.write('\b \b');
-                        }
-                    } else {
-                        // Printable ASCII
-                        if (data >= ' ' && data <= '~') {
-                            currentLine += data;
-                            term.write(data);
-                        }
-                    }
-                });
-
-                // Handle window resize
-                window.addEventListener('resize', () => {
-                    if (fitAddon) fitAddon.fit();
-                });
-            };
-
-            // Hook into tab clicks for Terminal
-            document.body.addEventListener('click', (e) => {
-                const btn = e.target.closest('.tab-button');
-                if (btn && btn.dataset.tab === 'terminal-tab') {
-                    // Slight delay to allow tab to become visible
-                    setTimeout(initTerminal, 50);
-                }
             });
 
             init();

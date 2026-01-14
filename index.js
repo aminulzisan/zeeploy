@@ -531,7 +531,7 @@ const cspDirectives = {
             "https://cdnjs.cloudflare.com",
             "https://cdn.socket.io",
             "https://widget.trustpilot.com",
-            "https://cdn.jsdelivr.net", // Required for xterm.js
+            "https://cdn.jsdelivr.net",
             "https://www.googletagmanager.com",
             "https://cdn-b.saashub.com", // For SaaSHub badge
         ],
@@ -540,7 +540,6 @@ const cspDirectives = {
             "'unsafe-inline'", // Allow inline styles (dashboard.html needs this)
             "https://cdnjs.cloudflare.com",
             "https://fonts.googleapis.com",
-            "https://cdn.jsdelivr.net", // Required for xterm.css
         ],
         imgSrc: [
             "'self'",
@@ -566,18 +565,13 @@ const cspDirectives = {
             "https://www.google-analytics.com",
             "https://widget.trustpilot.com", // Trustpilot
             "https://*.saashub.com", // SaaSHub
-            "https://cdn.jsdelivr.net", // For source maps
-            "https://cdn.socket.io", // For socket.io source maps
             // Allow WebSocket connections to our own domain
             `wss://${MAIN_APP_DOMAIN}`,
             `wss://${BASE_DOMAIN}`,
-            // Allow polling fallback
-            `https://${MAIN_APP_DOMAIN}`,
-            `https://${BASE_DOMAIN}`,
         ],
         frameSrc: [
             "'self'",
-            "https://www.youtube.com", // Tutorial video - corrected typo
+            "https->//www.youtube.com", // Tutorial video
             "https://trustpilot.com", // Trustpilot widget
         ],
         objectSrc: ["'none'"],
@@ -684,81 +678,6 @@ io.use((socket, next) => {
 
 io.on('connection', (socket) => {
     logger.info(`Socket connected: ${socket.id} for user: ${socket.request.user.username}`);
-
-    // --- TERMINAL SESSION HANDLER ---
-    socket.on('start-terminal-session', async (repoName) => {
-        try {
-            const user = socket.request.user;
-            if (!user) {
-                socket.emit('terminal-output', '\r\n\x1b[31mError: Unauthorized.\x1b[0m\r\n');
-                return;
-            }
-
-            const deployment = await Deployment.findOne({
-                repoName: repoName,
-                userId: user._id
-            });
-
-            if (!deployment || !deployment.containerName) {
-                socket.emit('terminal-output', '\r\n\x1b[31mError: Deployment or container not found. Is it running?\x1b[0m\r\n');
-                return;
-            }
-
-            // Determine working directory based on language
-            let workDir = '/app';
-            if (deployment.language === 'rust') workDir = '/usr/src/app';
-            if (deployment.language === 'php') workDir = '/var/www/html';
-
-            // Spawn docker exec with working directory and TERM env
-            const termProcess = spawn('docker', [
-                'exec',
-                '-i',
-                '-e', 'TERM=xterm',
-                '-e', 'PS1=\\w # ',
-                '-w', workDir,
-                deployment.containerName,
-                '/bin/sh',
-                '-i'
-            ]);
-            socket.emit('terminal-output', '\r\n\x1b[32mConnected to container shell.\x1b[0m\r\n');
-
-            termProcess.stdout.on('data', (data) => {
-                socket.emit('terminal-output', data.toString());
-            });
-
-            termProcess.stderr.on('data', (data) => {
-                socket.emit('terminal-output', data.toString());
-            });
-
-            termProcess.on('error', (err) => {
-                socket.emit('terminal-output', `\r\n\x1b[31mExec Error: ${err.message}\x1b[0m\r\n`);
-            });
-
-            termProcess.on('close', (code) => {
-                socket.emit('terminal-output', `\r\n\x1b[33mSession closed (code ${code}).\x1b[0m\r\n`);
-            });
-
-            socket.on('terminal-input', (input) => {
-                if (termProcess && !termProcess.killed) {
-                    try {
-                        // termProcess.stdin.write(input);
-                        // Convert Carriage Return to Newline for non-TTY shell
-                        termProcess.stdin.write(typeof input === 'string' ? input.replace(/\r/g, '\n') : input);
-                    } catch (e) {
-                        // Ignore write errors if process is dead
-                    }
-                }
-            });
-
-            socket.on('disconnect', () => {
-                if (termProcess) termProcess.kill();
-            });
-
-        } catch (error) {
-            logger.error(`Terminal session error for ${repoName}:`, error);
-            socket.emit('terminal-output', `\r\n\x1b[31mInternal Server Error: ${error.message}\x1b[0m\r\n`);
-        }
-    });
 
     socket.on('join-room', (repoName) => {
         logger.info(`User ${socket.request.user.username} joining room for ${repoName}`);
@@ -2857,7 +2776,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         appendToLog('✅ Health check passed!');
 
         deployment.status = 'running';
-        deployment.containerName = containerName;
         await deployment.save();
         activeDeployments[repoUrl].status = 'running';
 
