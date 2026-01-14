@@ -2801,11 +2801,41 @@
                     </div>
                 `;
 
+                // --- BANDWIDTH USAGE DISPLAY ---
+                const bandwidthUsedBytes = currentUser.bandwidthUsed || 0;
+                const bandwidthLimitGB = planInfo.bandwidthGB;
+                const bandwidthLimitBytes = bandwidthLimitGB === Infinity ? Infinity : bandwidthLimitGB * 1024 * 1024 * 1024;
+
+                // Format used bandwidth
+                const formattedUsed = formatBytes(bandwidthUsedBytes);
+
+                // Format limit
+                const formattedLimit = bandwidthLimitGB === Infinity ? 'Unlimited' : `${bandwidthLimitGB} GB`;
+
+                document.getElementById('profile-bandwidth-used').textContent = formattedUsed;
+                document.getElementById('profile-plan-limit').textContent = formattedLimit;
+
+                // Add Progress Bar Logic
+                const usedEl = document.getElementById('profile-bandwidth-used');
+                const container = usedEl.parentElement;
+
+                // Remove any existing progress bar to prevent duplicates
+                const existingBar = container.querySelector('.bandwidth-progress-container');
+                if (existingBar) existingBar.remove();
+
+                if (bandwidthLimitGB !== Infinity) {
+                    const percentage = Math.min((bandwidthUsedBytes / bandwidthLimitBytes) * 100, 100);
+                    const progressHtml = `
+                        <div class="bandwidth-progress-container mt-2 w-full bg-white/10 rounded-full h-1.5 overflow-hidden">
+                            <div class="bg-blue-500 h-full rounded-full transition-all duration-500" style="width: ${percentage}%"></div>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1 text-right">${percentage.toFixed(1)}%</p>
+                    `;
+                    container.insertAdjacentHTML('beforeend', progressHtml);
+                }
+
                 // Populate usage statistics
                 document.getElementById('profile-active-projects').textContent = allDeployments.length;
-                const bandwidthGB = ((currentUser.bandwidthUsed || 0) / (1024 * 1024 * 1024)).toFixed(2);
-                document.getElementById('profile-bandwidth-used').textContent = `${bandwidthGB} GB`;
-                document.getElementById('profile-plan-limit').textContent = planInfo.apps;
 
                 // Show modal
                 profileModal.classList.remove('hidden');
@@ -2920,4 +2950,3 @@
 </body>
 
 </html>
-
