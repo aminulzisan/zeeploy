@@ -704,10 +704,20 @@ io.on('connection', (socket) => {
                 return;
             }
 
-            // Spawn docker exec
-            // Note: -it is essential for interactive mode, but simple piping might behave differently than a full PTY.
-            // For xterm.js basic integration without node-pty, we use simple piping.
-            const termProcess = spawn('docker', ['exec', '-i', deployment.containerName, '/bin/sh']);
+            // Determine working directory based on language
+            let workDir = '/app';
+            if (deployment.language === 'rust') workDir = '/usr/src/app';
+            if (deployment.language === 'php') workDir = '/var/www/html';
+
+            // Spawn docker exec with working directory and TERM env
+            const termProcess = spawn('docker', [
+                'exec',
+                '-i',
+                '-e', 'TERM=xterm',
+                '-w', workDir,
+                deployment.containerName,
+                '/bin/sh'
+            ]);
             socket.emit('terminal-output', '\r\n\x1b[32mConnected to container shell.\x1b[0m\r\n');
 
             termProcess.stdout.on('data', (data) => {
