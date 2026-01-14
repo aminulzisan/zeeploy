@@ -9,7 +9,7 @@
   "author": "aminulzisan",
   "license": "ISC",
   "dependencies": {
-    "@google/generative-ai": "^0.24.1",
+    "@google/genai": "^1.35.0",
     "adm-zip": "^0.5.16",
     "axios": "^1.7.2",
     "connect-mongo": "^5.1.0",
