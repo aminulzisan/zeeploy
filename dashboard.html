@@ -3044,7 +3044,10 @@
                 };
 
                 updateTerminalStatus('disconnected');
+                updateTerminalStatus('disconnected');
                 term.write('\r\n\x1b[33mConnecting to terminal...\x1b[0m\r\n');
+                let currentLine = ''; // Line buffer for local editing
+                const prompt = '\r\n$ '; // Simulated prompt
 
                 if (termSocket) {
                     termSocket.disconnect();
@@ -3058,6 +3061,8 @@
                         termSocket.emit('start-terminal-session', currentRepo.repoName);
                         // Resize after connection (optional)
                         if (fitAddon) setTimeout(() => fitAddon.fit(), 200);
+                        // Show initial prompt after a short delay to let backend message arrive
+                        setTimeout(() => term.write(prompt), 1000);
                     } else {
                         term.write('\r\n\x1b[31mError: No active repository context.\x1b[0m\r\n');
                     }
@@ -3073,17 +3078,65 @@
                 });
 
                 term.onData(data => {
-                    // Local Echo
+                    // Line Buffering & Local Editing
                     if (data === '\r') { // Enter
                         term.write('\r\n');
+                        termSocket.emit('terminal-input', currentLine + '\n');
+                        currentLine = '';
+                        // Write prompt again (optimistic)?
+                        // Actually, backend might send output, so prompt might get messed up.
+                        // But without TTY, we don't get a prompt from backend.
+                        // So we MUST write it ourselves.
+                        // However, if we write it immediately, it might appear before the output.
+                        // Ideally we wait for output? No, standard shell blocks.
+                        // Let's rely on the fact that 'sh' is fast?
+                        // Or just simulate a dumb shell.
+                        // Let's write prompt immediately for better UX even if it glitches with async output.
+                        // Actually, better: backend sends output, THEN we need a prompt.
+                        // But we don't know when output ends.
+                        // So let's write prompt immediately.
+                        // term.write('$ '); // Wait, better to let the user see result then type.
+                        // Issue: we don't know when command finished.
+                        // Let's just write prompt.
+                        // Wait, 'sh' output comes after we send command.
+                        // If I write '$ ' now, output comes AFTER '$ '.
+                        // e.g.
+                        // $ ls [Enter]
+                        // $ file1 file2
+                        //
+                        // That looks weird.
+                        // Correct flow:
+                        // $ ls [Enter] -> send "ls\n"
+                        // Backend executes. Output "file1 file2".
+                        // Backend finishes.
+                        // Backend does NOT send prompt.
+                        // So we see:
+                        // $ ls
+                        // file1 file2
+                        // [Cursor here]
+                        // Use needs to know they can type.
+                        // I will add a hack: wait 500ms then show prompt? Brittle.
+                        // Or just don't show prompt after command?
+                        // User asked "there should be a dollar sign".
+                        // Let's send the prompt from the BACKEND when known? No, we don't know.
+                        // Let's stick to: we manually write '$ ' on init.
+                        // On Enter, we accept result.
+                        // We do NOT write prompt automatically.
+                        // Wait, user expects a prompt *for the next command*.
+                        // I will add a setTimeout to write prompt.
+                        setTimeout(() => term.write(prompt), 500);
                     } else if (data === '\u007F') { // Backspace
-                        term.write('\b \b');
+                        if (currentLine.length > 0) {
+                            currentLine = currentLine.slice(0, -1);
+                            term.write('\b \b');
+                        }
                     } else {
-                        // Printable ASCII (and other keys)
-                        // Simple local echo for all other input (simplified)
-                        term.write(data);
+                        // Printable ASCII
+                        if (data >= ' ' && data <= '~') {
+                            currentLine += data;
+                            term.write(data);
+                        }
                     }
-                    termSocket.emit('terminal-input', data);
                 });
 
                 // Handle window resize
