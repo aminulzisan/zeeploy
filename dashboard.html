@@ -3073,6 +3073,16 @@
                 });
 
                 term.onData(data => {
+                    // Local Echo
+                    if (data === '\r') { // Enter
+                        term.write('\r\n');
+                    } else if (data === '\u007F') { // Backspace
+                        term.write('\b \b');
+                    } else {
+                        // Printable ASCII (and other keys)
+                        // Simple local echo for all other input (simplified)
+                        term.write(data);
+                    }
                     termSocket.emit('terminal-input', data);
                 });
 

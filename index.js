@@ -729,7 +729,9 @@ io.on('connection', (socket) => {
             socket.on('terminal-input', (input) => {
                 if (termProcess && !termProcess.killed) {
                     try {
-                        termProcess.stdin.write(input);
+                        // termProcess.stdin.write(input);
+                        // Convert Carriage Return to Newline for non-TTY shell
+                        termProcess.stdin.write(typeof input === 'string' ? input.replace(/\r/g, '\n') : input);
                     } catch (e) {
                         // Ignore write errors if process is dead
                     }
