@@ -1296,9 +1296,18 @@ app.get('/auth/github', passport.authenticate('github', {
 }));
 
 app.get('/auth/github/callback', passport.authenticate('github', {
-    successRedirect: '/dashboard',
     failureRedirect: '/'
-}));
+}), (req, res) => {
+    // Successful authentication
+    const githubAppName = process.env.GITHUB_APP_NAME;
+    if (githubAppName) {
+        // Redirect to the GitHub App installation page
+        // Adding /installations/new ensures they are prompted to install it
+        res.redirect(`https://github.com/apps/${githubAppName}/installations/new`);
+    } else {
+        res.redirect('/dashboard');
+    }
+});
 
 app.get('/auth/google', passport.authenticate('google', {
     scope: ['profile', 'email']
