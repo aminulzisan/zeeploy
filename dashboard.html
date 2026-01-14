@@ -1038,6 +1038,14 @@
                                             <i class="fas fa-key text-slate-400"></i><span>Environment Variables</span>
                                         </h3>
                                         <div class="flex items-center space-x-2">
+                                            <div class="relative">
+                                                <input type="file" id="env-file-upload" class="hidden"
+                                                    accept=".env,text/plain">
+                                                <button type="button"
+                                                    onclick="document.getElementById('env-file-upload').click()"
+                                                    class="text-xs btn-secondary px-3 py-1.5 rounded-lg"><i
+                                                        class="fas fa-upload mr-1"></i> Upload .env</button>
+                                            </div>
                                             <label class="inline-flex items-center cursor-pointer">
                                                 <input type="checkbox" id="bulk-edit-toggle" class="sr-only peer">
                                                 <div
@@ -1064,16 +1072,7 @@
 
                                     <div id="env-vars-bulk-view" class="hidden space-y-4">
                                         <div class="flex items-center justify-between mb-2">
-                                            <p class="text-sm text-slate-400">Paste your .env content or upload a file.
-                                            </p>
-                                            <div class="relative">
-                                                <input type="file" id="env-file-upload" class="hidden"
-                                                    accept=".env,text/plain">
-                                                <button type="button"
-                                                    onclick="document.getElementById('env-file-upload').click()"
-                                                    class="text-xs btn-secondary px-3 py-1.5 rounded-lg"><i
-                                                        class="fas fa-upload mr-1"></i> Upload .env</button>
-                                            </div>
+                                            <p class="text-sm text-slate-400">Paste your .env content.</p>
                                         </div>
                                         <textarea id="bulk-env-input" rows="10"
                                             class="input-field w-full px-4 py-3 rounded-lg font-mono text-sm"
