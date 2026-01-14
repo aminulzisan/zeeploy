@@ -57,25 +57,42 @@ function initializeChatService() {
  */
 function localSearch(query) {
     console.log("Using Local Fallback Search for:", query);
-    if (!docsContext) return "I apologize, but I cannot access the documentation right now.";
 
-    const queryTerms = query.toLowerCase().split(' ').filter(t => t.length > 3);
-    if (queryTerms.length === 0) return "Please ask a more specific question about Zeeploy.";
-
-    // Simple sentence extraction (very naive)
-    const sentences = docsContext.split('. ');
-    const relevantSentences = sentences.filter(s => {
-        const sLower = s.toLowerCase();
-        return queryTerms.some(term => sLower.includes(term));
-    });
-
-    if (relevantSentences.length > 0) {
-        // Return top 3 sentences
-        return "I'm having trouble connecting to my brain, but here is what I found in the docs:\n\n" +
-            relevantSentences.slice(0, 3).join('. ') + ".";
+    if (!docsContext || docsContext.length < 50) {
+        console.error("Docs context is empty or too short. Length:", docsContext ? docsContext.length : 0);
+        return "I apologize, but I'm currently unable to access my knowledge base. Please try again later.";
     }
 
-    return "I am currently offline and couldn't find a specific answer in the docs. Please try again later.";
+    // Improved tokenizer: allow 3-letter words if impactful (e.g. 'app', 'how')
+    const queryTerms = query.toLowerCase().replace(/[^\w\s]/g, '').split(' ')
+        .filter(t => t.length > 2 && !['the', 'and', 'for', 'but'].includes(t));
+
+    if (queryTerms.length === 0) return "Please ask a more specific question so I can search the documentation.";
+
+    // Split by sentence but keep delimiters
+    const sentences = docsContext.match(/[^.!?]+[.!?]+/g) || [];
+
+    // Scoring system
+    const scoredSentences = sentences.map(s => {
+        const sLower = s.toLowerCase();
+        let score = 0;
+        queryTerms.forEach(term => {
+            if (sLower.includes(term)) score += 1;
+        });
+        return { text: s.trim(), score };
+    }).filter(item => item.score > 0);
+
+    // Sort by score
+    scoredSentences.sort((a, b) => b.score - a.score);
+
+    if (scoredSentences.length > 0) {
+        // Return top 2 unique sentences
+        const topResults = [...new Set(scoredSentences.slice(0, 3).map(i => i.text))];
+        return "I'm having trouble connecting to my AI brain, but here is what I found in the docs:\n\n" +
+            topResults.join('\n\n');
+    }
+
+    return "I couldn't find a specific answer in the docs for that query. Please check the 'Docs' page manually.";
 }
 
 /**
