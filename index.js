@@ -3443,6 +3443,74 @@ app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, val
     }
 });
 
+const validateEnvVarBulk = [
+    param('repoName', 'Invalid repository name.').isString().matches(/^[a-zA-Z0-9-._]+$/),
+    body('variables', 'Variables must be an object.').isObject(),
+    handleValidationErrors
+];
+
+app.post('/api/vars/:repoName/bulk', ensureApiAuthenticated, ensureEmailProvided, validateEnvVarBulk, async (req, res) => {
+    try {
+        const { variables, repoUrl } = req.body;
+        const { repoName } = req.params;
+
+        let deployment = await Deployment.findOne({
+            repoName,
+            userId: req.user._id
+        });
+
+        if (!deployment) {
+            if (!repoUrl) {
+                return res.status(400).json({
+                    error: 'repoUrl is required for new deployments.'
+                });
+            }
+            const user = await User.findById(req.user.id);
+            const planLimits = PLANS[user.plan];
+            const currentAppCount = await Deployment.countDocuments({
+                userId: user._id
+            });
+            if (currentAppCount >= planLimits.apps) {
+                return res.status(403).json({
+                    error: `You have reached the limit of ${planLimits.apps} app(s) for the '${user.plan}' plan.`
+                });
+            }
+
+            logger.info(`[EnvVar Bulk] Deployment ${repoName} not found. Creating new record...`);
+            const subdomain = await generateUniqueSubdomain(repoName);
+            deployment = await Deployment.create({
+                userId: req.user._id,
+                repoUrl: repoUrl,
+                repoName: repoName,
+                subdomain: subdomain,
+                status: 'paused',
+                source: repoUrl.startsWith('manual:') ? 'manual' : 'github'
+            });
+        }
+
+        const bulkOps = Object.entries(variables).map(([key, value]) => ({
+            updateOne: {
+                filter: { deploymentId: deployment._id, key: key },
+                update: { $set: { value: value } },
+                upsert: true
+            }
+        }));
+
+        if (bulkOps.length > 0) {
+            await EnvironmentVariable.bulkWrite(bulkOps);
+        }
+
+        res.status(201).json({
+            message: 'Variables saved successfully.'
+        });
+    } catch (error) {
+        logger.error('Failed to save bulk env vars:', error);
+        res.status(500).json({
+            error: 'Failed to save environment variables'
+        });
+    }
+});
+
 app.delete('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, validateEnvVarDelete, async (req, res) => {
     try {
         const {

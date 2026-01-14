@@ -1033,19 +1033,57 @@
 
                             <div id="vars-tab" class="tab-content hidden">
                                 <div class="theme-card rounded-2xl p-6">
-                                    <h3 class="text-xl font-semibold mb-6 flex items-center space-x-2"><i
-                                            class="fas fa-key text-slate-400"></i><span>Environment Variables</span>
-                                    </h3>
-                                    <div id="env-vars-list" class="mb-6 space-y-2"></div>
-                                    <form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3">
-                                        <div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY"
-                                                required class="input-field w-full px-4 py-3 rounded-lg"></div>
-                                        <div class="sm:col-span-5"><input type="text" id="env-value" placeholder="VALUE"
-                                                required class="input-field w-full px-4 py-3 rounded-lg"></div>
-                                        <div class="sm:col-span-2"><button type="submit"
-                                                class="btn-secondary w-full px-4 py-3 rounded-lg font-semibold"><i
-                                                    class="fas fa-plus mr-1"></i> Add</button></div>
-                                    </form>
+                                    <div class="flex justify-between items-center mb-6">
+                                        <h3 class="text-xl font-semibold flex items-center space-x-2">
+                                            <i class="fas fa-key text-slate-400"></i><span>Environment Variables</span>
+                                        </h3>
+                                        <div class="flex items-center space-x-2">
+                                            <label class="inline-flex items-center cursor-pointer">
+                                                <input type="checkbox" id="bulk-edit-toggle" class="sr-only peer">
+                                                <div
+                                                    class="relative w-11 h-6 bg-slate-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-white/20 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-white">
+                                                </div>
+                                                <span class="ms-3 text-sm font-medium text-slate-300">Bulk Edit</span>
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    <div id="env-vars-list-view">
+                                        <div id="env-vars-list" class="mb-6 space-y-2"></div>
+                                        <form id="add-env-var-form" class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-3">
+                                            <div class="sm:col-span-5"><input type="text" id="env-key" placeholder="KEY"
+                                                    required class="input-field w-full px-4 py-3 rounded-lg"></div>
+                                            <div class="sm:col-span-5"><input type="text" id="env-value"
+                                                    placeholder="VALUE" required
+                                                    class="input-field w-full px-4 py-3 rounded-lg"></div>
+                                            <div class="sm:col-span-2"><button type="submit"
+                                                    class="btn-secondary w-full px-4 py-3 rounded-lg font-semibold"><i
+                                                        class="fas fa-plus mr-1"></i> Add</button></div>
+                                        </form>
+                                    </div>
+
+                                    <div id="env-vars-bulk-view" class="hidden space-y-4">
+                                        <div class="flex items-center justify-between mb-2">
+                                            <p class="text-sm text-slate-400">Paste your .env content or upload a file.
+                                            </p>
+                                            <div class="relative">
+                                                <input type="file" id="env-file-upload" class="hidden"
+                                                    accept=".env,text/plain">
+                                                <button type="button"
+                                                    onclick="document.getElementById('env-file-upload').click()"
+                                                    class="text-xs btn-secondary px-3 py-1.5 rounded-lg"><i
+                                                        class="fas fa-upload mr-1"></i> Upload .env</button>
+                                            </div>
+                                        </div>
+                                        <textarea id="bulk-env-input" rows="10"
+                                            class="input-field w-full px-4 py-3 rounded-lg font-mono text-sm"
+                                            placeholder="KEY=VALUE&#10;ANOTHER_KEY=something"></textarea>
+                                        <div class="flex justify-end">
+                                            <button id="save-bulk-env-btn"
+                                                class="btn-primary px-6 py-2 rounded-lg font-semibold"><i
+                                                    class="fas fa-save mr-2"></i> Save Changes</button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                             <div id="settings-tab" class="tab-content hidden">
@@ -1262,6 +1300,11 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ key, value, repoUrl })
+                }),
+                saveBulkVars: (repoName, variables, repoUrl) => apiFetch(`/api/vars/${repoName}/bulk`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ variables, repoUrl })
                 }),
                 deleteVar: (repoName, key) => apiFetch(`/api/vars/${repoName}`, {
                     method: 'DELETE',
@@ -2855,6 +2898,82 @@
             };
 
             // Profile modal event listeners
+            // Bulk Env Vars Logic
+            const bulkEditToggle = document.getElementById('bulk-edit-toggle');
+            const envVarsListView = document.getElementById('env-vars-list-view');
+            const envVarsBulkView = document.getElementById('env-vars-bulk-view');
+            const bulkEnvInput = document.getElementById('bulk-env-input');
+            const envFileUpload = document.getElementById('env-file-upload');
+            const saveBulkEnvBtn = document.getElementById('save-bulk-env-btn');
+
+            if (bulkEditToggle) {
+                bulkEditToggle.addEventListener('change', (e) => {
+                    if (e.target.checked) {
+                        envVarsListView.classList.add('hidden');
+                        envVarsBulkView.classList.remove('hidden');
+                        // Do NOT populate to avoid overwriting with masked values
+                        bulkEnvInput.value = '';
+                        bulkEnvInput.placeholder = "Enter variables here (KEY=VALUE).\\nExisting variables are not shown for security.\\nOnly variables entered here will be updated/added.";
+                    } else {
+                        envVarsListView.classList.remove('hidden');
+                        envVarsBulkView.classList.add('hidden');
+                        renderEnvVars();
+                    }
+                });
+            }
+
+            if (envFileUpload) {
+                envFileUpload.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        const text = event.target.result;
+                        bulkEnvInput.value = text;
+                    };
+                    reader.readAsText(file);
+                });
+            }
+
+            if (saveBulkEnvBtn) {
+                saveBulkEnvBtn.addEventListener('click', async (e) => {
+                    e.preventDefault(); // Prevent form submission if inside one
+                    const text = bulkEnvInput.value;
+                    const lines = text.split('\\n');
+                    const variables = {};
+                    lines.forEach(line => {
+                        if (!line.trim() || line.trim().startsWith('#')) return; // Skip empty lines and comments
+                        const parts = line.split('=');
+                        if (parts.length >= 2) {
+                            const key = parts[0].trim();
+                            const value = parts.slice(1).join('=').trim();
+                            if (key) variables[key] = value;
+                        }
+                    });
+
+                    if (Object.keys(variables).length === 0) {
+                        showNotification('No valid variables found.', 'warning');
+                        return;
+                    }
+
+                    showConfirmationModal('Save Bulk Variables?', `This will update/add ${Object.keys(variables).length} variables.`, async () => {
+                        try {
+                            await api.saveBulkVars(currentRepo.repoName, variables, currentRepo.repoUrl);
+                            showNotification('Variables saved successfully.', 'success');
+
+                            // Switch back to list view
+                            if (bulkEditToggle) {
+                                bulkEditToggle.checked = false;
+                                // Trigger change event manually to update UI
+                                bulkEditToggle.dispatchEvent(new Event('change'));
+                            }
+                        } catch (error) {
+                            showNotification(`Failed to save: ${error.message}`, 'error');
+                        }
+                    });
+                });
+            }
+
             document.getElementById('user-info')?.addEventListener('click', showProfileModal);
             document.getElementById('profile-modal-close-btn')?.addEventListener('click', hideProfileModal);
             document.getElementById('profile-modal-overlay')?.addEventListener('click', hideProfileModal);
