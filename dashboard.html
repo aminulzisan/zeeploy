@@ -1041,8 +1041,7 @@
                                             <div class="relative">
                                                 <input type="file" id="env-file-upload" class="hidden"
                                                     accept=".env,text/plain">
-                                                <button type="button"
-                                                    onclick="document.getElementById('env-file-upload').click()"
+                                                <button type="button" id="trigger-upload-btn"
                                                     class="text-xs btn-secondary px-3 py-1.5 rounded-lg"><i
                                                         class="fas fa-upload mr-1"></i> Upload .env</button>
                                             </div>
@@ -2918,6 +2917,14 @@
                         envVarsBulkView.classList.add('hidden');
                         renderEnvVars();
                     }
+                });
+            }
+
+            const triggerUploadBtn = document.getElementById('trigger-upload-btn');
+
+            if (triggerUploadBtn && envFileUpload) {
+                triggerUploadBtn.addEventListener('click', () => {
+                    envFileUpload.click();
                 });
             }
 
