@@ -2929,8 +2929,13 @@
                     reader.onload = (event) => {
                         const text = event.target.result;
                         bulkEnvInput.value = text;
+                        if (bulkEditToggle && !bulkEditToggle.checked) {
+                            bulkEditToggle.checked = true;
+                            bulkEditToggle.dispatchEvent(new Event('change'));
+                        }
                     };
                     reader.readAsText(file);
+                    e.target.value = ''; // Reset to allow re-uploading same file
                 });
             }
 
