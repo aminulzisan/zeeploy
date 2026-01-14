@@ -927,10 +927,11 @@
                                         </div>
                                         <div class="flex items-center space-x-2">
                                             <span class="text-xs text-green-400 flex items-center">
-                                                <span
-                                                    class="w-2 h-2 rounded-full bg-green-400 mr-2 animate-pulse"></span>
-                                                Connected
-                                            </span>
+                                                <span id="terminal-status-indicator"
+                                                    class="text-xs text-slate-500 flex items-center">
+                                                    <span class="w-2 h-2 rounded-full bg-slate-500 mr-2"></span>
+                                                    Disconnected
+                                                </span>
                                         </div>
                                     </div>
                                     <div id="xterm-container" class="h-[500px] bg-black"></div>
@@ -3028,15 +3029,31 @@
                 term.open(container);
                 if (fitAddon) fitAddon.fit();
 
+                if (fitAddon) fitAddon.fit();
+
+                const updateTerminalStatus = (status) => {
+                    const indicator = document.getElementById('terminal-status-indicator');
+                    if (!indicator) return;
+                    if (status === 'connected') {
+                        indicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-green-400 mr-2 animate-pulse"></span>Connected`;
+                        indicator.className = 'text-xs text-green-400 flex items-center';
+                    } else {
+                        indicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-500 mr-2"></span>Disconnected`;
+                        indicator.className = 'text-xs text-slate-500 flex items-center';
+                    }
+                };
+
+                updateTerminalStatus('disconnected');
                 term.write('\r\n\x1b[33mConnecting to terminal...\x1b[0m\r\n');
 
                 if (termSocket) {
                     termSocket.disconnect();
                 }
 
-                termSocket = io();
+                termSocket = io({ path: '/platform-socket/' });
 
                 termSocket.on('connect', () => {
+                    updateTerminalStatus('connected');
                     if (currentRepo && currentRepo.repoName) {
                         termSocket.emit('start-terminal-session', currentRepo.repoName);
                         // Resize after connection (optional)
@@ -3044,6 +3061,11 @@
                     } else {
                         term.write('\r\n\x1b[31mError: No active repository context.\x1b[0m\r\n');
                     }
+                });
+
+                termSocket.on('disconnect', () => {
+                    updateTerminalStatus('disconnected');
+                    term.write('\r\n\x1b[31mSession disconnected.\x1b[0m\r\n');
                 });
 
                 termSocket.on('terminal-output', (data) => {

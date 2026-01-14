@@ -531,7 +531,7 @@ const cspDirectives = {
             "https://cdnjs.cloudflare.com",
             "https://cdn.socket.io",
             "https://widget.trustpilot.com",
-            "https://cdn.jsdelivr.net",
+            "https://cdn.jsdelivr.net", // Required for xterm.js
             "https://www.googletagmanager.com",
             "https://cdn-b.saashub.com", // For SaaSHub badge
         ],
@@ -540,6 +540,7 @@ const cspDirectives = {
             "'unsafe-inline'", // Allow inline styles (dashboard.html needs this)
             "https://cdnjs.cloudflare.com",
             "https://fonts.googleapis.com",
+            "https://cdn.jsdelivr.net", // Required for xterm.css
         ],
         imgSrc: [
             "'self'",
@@ -565,13 +566,18 @@ const cspDirectives = {
             "https://www.google-analytics.com",
             "https://widget.trustpilot.com", // Trustpilot
             "https://*.saashub.com", // SaaSHub
+            "https://cdn.jsdelivr.net", // For source maps
+            "https://cdn.socket.io", // For socket.io source maps
             // Allow WebSocket connections to our own domain
             `wss://${MAIN_APP_DOMAIN}`,
             `wss://${BASE_DOMAIN}`,
+            // Allow polling fallback
+            `https://${MAIN_APP_DOMAIN}`,
+            `https://${BASE_DOMAIN}`,
         ],
         frameSrc: [
             "'self'",
-            "https->//www.youtube.com", // Tutorial video
+            "https://www.youtube.com", // Tutorial video - corrected typo
             "https://trustpilot.com", // Trustpilot widget
         ],
         objectSrc: ["'none'"],
@@ -702,6 +708,7 @@ io.on('connection', (socket) => {
             // Note: -it is essential for interactive mode, but simple piping might behave differently than a full PTY.
             // For xterm.js basic integration without node-pty, we use simple piping.
             const termProcess = spawn('docker', ['exec', '-i', deployment.containerName, '/bin/sh']);
+            socket.emit('terminal-output', '\r\n\x1b[32mConnected to container shell.\x1b[0m\r\n');
 
             termProcess.stdout.on('data', (data) => {
                 socket.emit('terminal-output', data.toString());
