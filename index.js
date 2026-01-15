@@ -1833,6 +1833,32 @@ app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip
         zip.extractAllTo(cloneDir, true);
         fs.unlinkSync(req.file.path);
 
+        // FLATTEN: Check if the zip contained a single top-level folder
+        try {
+            const items = await fs.promises.readdir(cloneDir);
+            const effectiveItems = items.filter(item => item !== '__MACOSX' && item !== '.DS_Store');
+
+            if (effectiveItems.length === 1) {
+                const singleDir = effectiveItems[0];
+                const singleDirPath = path.join(cloneDir, singleDir);
+                const stats = await fs.promises.stat(singleDirPath);
+
+                if (stats.isDirectory()) {
+                    logger.info(`[Manual Upload] Flattening single top-level directory: ${singleDir}`);
+                    const innerItems = await fs.promises.readdir(singleDirPath);
+                    for (const item of innerItems) {
+                        const oldPath = path.join(singleDirPath, item);
+                        const newPath = path.join(cloneDir, item);
+                        await fs.promises.rename(oldPath, newPath);
+                    }
+                    await fs.promises.rmdir(singleDirPath);
+                }
+            }
+        } catch (flattenErr) {
+            logger.warn('[Manual Upload] Warn: Failed to flatten directory structure:', flattenErr);
+            // Proceed anyway, user can verify layout in editor
+        }
+
         const subdomain = await generateUniqueSubdomain(repoName);
         const deployment = await Deployment.create({
             userId: user._id,
