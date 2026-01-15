@@ -4666,7 +4666,24 @@ app.get('/api/files/:repoName/content', ensureAuthenticated, async (req, res) =>
             return res.status(400).json({ error: 'Cannot view binary files' });
         }
 
-        res.send(buffer.toString('utf8'));
+        const content = buffer.toString('utf8');
+        logger.info(`[File Read] ${repoName} - ${relativePath} (${buffer.length} bytes)`);
+
+        // Debug: Emit log to user dashboard to verify content
+        io.to(repoName).emit('log', {
+            message: `[DEBUG] Reading file: ${relativePath} (${buffer.length} bytes)`,
+            timestamp: new Date()
+        });
+
+        if (buffer.length === 0) {
+            io.to(repoName).emit('log', {
+                message: `[DEBUG] WARNING: File is empty.`,
+                timestamp: new Date()
+            });
+        }
+
+        res.set('Content-Type', 'text/plain');
+        res.send(content);
 
     } catch (error) {
         logger.error(`Error reading file ${req.params.repoName}:`, error);
