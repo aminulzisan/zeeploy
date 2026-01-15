@@ -2680,6 +2680,14 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         });
         appendToLog(`Found ${envVars.length} environment variables.`);
 
+        // DEBUG: Log file structure to help troubleshoot "MODULE_NOT_FOUND"
+        try {
+            const rootFiles = await fs.promises.readdir(projectRoot);
+            appendToLog(`[DEBUG] Files in project root (${rootFiles.length}): ${rootFiles.join(', ')}`);
+        } catch (fsErr) {
+            appendToLog(`[DEBUG] Failed to list project files: ${fsErr.message}`);
+        }
+
         if (!isManualUpload) {
             const projectExists = fs.existsSync(projectRoot);
             if (projectExists) {

@@ -1472,6 +1472,165 @@
             let joinedRoom = null;
             let socketConnected = false;
 
+            // =============================
+            // FILE MANAGER & EDITOR LOGIC
+            // =============================
+            let editorInstance = null;
+            let currentFilePath = null;
+
+            const initEditor = async () => {
+                if (!window.monaco) {
+                    // Load Monaco Editor from CDN
+                    const script = document.createElement('script');
+                    script.src = "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.38.0/min/vs/loader.min.js";
+                    script.onload = () => {
+                        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.38.0/min/vs' } });
+                        require(['vs/editor/editor.main'], function () {
+                            // Initialize empty editor
+                            editorInstance = monaco.editor.create(document.getElementById('monaco-editor-container'), {
+                                value: '// Select a file to view',
+                                language: 'javascript',
+                                theme: 'vs-dark',
+                                automaticLayout: true
+                            });
+                            // Add Save Command (Ctrl+S or Cmd+S)
+                            editorInstance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+                                saveCurrentFile();
+                            });
+                        });
+                    };
+                    document.body.appendChild(script);
+                }
+
+                await renderFileTree();
+            };
+
+            const renderFileTree = async () => {
+                const treeContainer = document.getElementById('file-tree');
+                treeContainer.innerHTML = '<div class="text-center p-4 text-slate-500"><i class="fas fa-spinner fa-spin"></i> Loading...</div>';
+
+                try {
+                    const data = await apiFetch(`/api/files/${currentRepo.repoName}`);
+                    treeContainer.innerHTML = '';
+                    if (!data.tree || data.tree.length === 0) {
+                        treeContainer.innerHTML = '<div class="text-sm text-slate-500 p-2">No files found</div>';
+                        return;
+                    }
+
+                    const buildTreeHtml = (items, prefix = '') => {
+                        let html = '<ul class="pl-2">';
+                        // Sort folders first, then files
+                        items.sort((a, b) => {
+                            if (a.type === b.type) return a.name.localeCompare(b.name);
+                            return a.type === 'directory' ? -1 : 1;
+                        });
+
+                        items.forEach(item => {
+                            const itemPath = prefix ? `${prefix}/${item.name}` : item.name;
+                            if (item.type === 'directory') {
+                                html += `
+                                    <li class="my-1">
+                                        <div class="cursor-pointer flex items-center text-slate-300 hover:text-white group" onclick="this.nextElementSibling.classList.toggle('hidden'); this.querySelector('.fa-folder').classList.toggle('fa-folder-open');">
+                                            <i class="fas fa-folder mr-2 text-yellow-500 group-hover:text-yellow-400"></i>
+                                            <span class="text-sm select-none">${item.name}</span>
+                                        </div>
+                                        <div class="hidden ml-2 border-l border-white/10">
+                                            ${buildTreeHtml(item.children, itemPath)}
+                                        </div>
+                                    </li>
+                                `;
+                            } else {
+                                html += `
+                                    <li class="my-1">
+                                        <div class="cursor-pointer flex items-center text-slate-400 hover:text-white group file-item" data-path="${itemPath}" onclick="loadFile('${itemPath}')">
+                                            <i class="fas fa-file-code mr-2 text-blue-400 group-hover:text-blue-300 text-xs"></i>
+                                            <span class="text-sm select-none">${item.name}</span>
+                                        </div>
+                                    </li>
+                                `;
+                            }
+                        });
+                        html += '</ul>';
+                        return html;
+                    };
+
+                    treeContainer.innerHTML = buildTreeHtml(data.tree);
+
+                } catch (error) {
+                    treeContainer.innerHTML = '<div class="text-red-400 text-sm p-2">Failed to load file tree.</div>';
+                    console.error(error);
+                }
+            };
+
+            // Expose loadFile globaly so HTML onclick can modify it
+            window.loadFile = async (path) => {
+                if (!editorInstance) return;
+
+                // Highlight selected
+                document.querySelectorAll('.file-item').forEach(el => el.classList.remove('text-white', 'font-bold'));
+                const selectedEl = document.querySelector(`.file-item[data-path="${path}"]`);
+                if (selectedEl) selectedEl.classList.add('text-white', 'font-bold');
+
+                currentFilePath = path;
+                document.getElementById('editor-filename').textContent = path;
+
+                // Disable editor while loading
+                editorInstance.updateOptions({ readOnly: true });
+
+                try {
+                    const content = await apiFetch(`/api/files/${currentRepo.repoName}/content?path=${encodeURIComponent(path)}`, {
+                        headers: { 'Accept': 'text/plain' } // Force text response 
+                    });
+
+                    // Detect language
+                    const ext = path.split('.').pop();
+                    const langMap = {
+                        'js': 'javascript', 'json': 'json', 'html': 'html', 'css': 'css',
+                        'py': 'python', 'java': 'java', 'go': 'go', 'md': 'markdown',
+                        'ts': 'typescript', 'yml': 'yaml', 'yaml': 'yaml'
+                    };
+                    const lang = langMap[ext] || 'plaintext';
+
+                    const val = typeof content === 'object' ? JSON.stringify(content, null, 2) : content;
+
+                    monaco.editor.setModelLanguage(editorInstance.getModel(), lang);
+                    editorInstance.setValue(val);
+                    editorInstance.updateOptions({ readOnly: false });
+
+                } catch (err) {
+                    editorInstance.setValue('// Error loading file: ' + err.message);
+                    editorInstance.updateOptions({ readOnly: true });
+                }
+            };
+
+            const saveCurrentFile = async () => {
+                if (!currentFilePath || !editorInstance) return;
+
+                const btn = document.getElementById('save-file-btn');
+                const originalHtml = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                btn.disabled = true;
+
+                try {
+                    const content = editorInstance.getValue();
+                    await apiFetch(`/api/files/${currentRepo.repoName}/save`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ path: currentFilePath, content })
+                    });
+                    showNotification('File saved successfully', 'success');
+                } catch (error) {
+                    showNotification('Failed to save file', 'error');
+                    console.error(error);
+                } finally {
+                    btn.innerHTML = originalHtml;
+                    btn.disabled = false;
+                }
+            };
+
+            document.getElementById('save-file-btn').addEventListener('click', saveCurrentFile);
+            document.getElementById('refresh-files-btn').addEventListener('click', renderFileTree);
+
             function initGlobalSocket() {
                 if (socket) return;
 
@@ -1482,172 +1641,6 @@
                     reconnectionDelay: 1000,
                     transports: ['polling']
                 });
-
-                // =============================
-                // FILE MANAGER & EDITOR LOGIC
-                // =============================
-                let editorInstance = null;
-                let currentFilePath = null;
-
-                const initEditor = async () => {
-                    if (!window.monaco) {
-                        // Load Monaco Editor from CDN
-                        const script = document.createElement('script');
-                        script.src = "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.38.0/min/vs/loader.min.js";
-                        script.onload = () => {
-                            require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.38.0/min/vs' } });
-                            require(['vs/editor/editor.main'], function () {
-                                // Initialize empty editor
-                                editorInstance = monaco.editor.create(document.getElementById('monaco-editor-container'), {
-                                    value: '// Select a file to view',
-                                    language: 'javascript',
-                                    theme: 'vs-dark',
-                                    automaticLayout: true
-                                });
-                                // Add Save Command (Ctrl+S or Cmd+S)
-                                editorInstance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-                                    saveCurrentFile();
-                                });
-                            });
-                        };
-                        document.body.appendChild(script);
-                    }
-
-                    await renderFileTree();
-                };
-
-                const renderFileTree = async () => {
-                    const treeContainer = document.getElementById('file-tree');
-                    treeContainer.innerHTML = '<div class="text-center p-4 text-slate-500"><i class="fas fa-spinner fa-spin"></i> Loading...</div>';
-
-                    try {
-                        const data = await apiFetch(`/api/files/${currentRepo.repoName}`);
-                        treeContainer.innerHTML = '';
-                        if (!data.tree || data.tree.length === 0) {
-                            treeContainer.innerHTML = '<div class="text-sm text-slate-500 p-2">No files found</div>';
-                            return;
-                        }
-
-                        const buildTreeHtml = (items, prefix = '') => {
-                            let html = '<ul class="pl-2">';
-                            // Sort folders first, then files
-                            items.sort((a, b) => {
-                                if (a.type === b.type) return a.name.localeCompare(b.name);
-                                return a.type === 'directory' ? -1 : 1;
-                            });
-
-                            items.forEach(item => {
-                                const itemPath = prefix ? `${prefix}/${item.name}` : item.name;
-                                if (item.type === 'directory') {
-                                    html += `
-                                        <li class="my-1">
-                                            <div class="cursor-pointer flex items-center text-slate-300 hover:text-white group" onclick="this.nextElementSibling.classList.toggle('hidden'); this.querySelector('.fa-folder').classList.toggle('fa-folder-open');">
-                                                <i class="fas fa-folder mr-2 text-yellow-500 group-hover:text-yellow-400"></i>
-                                                <span class="text-sm select-none">${item.name}</span>
-                                            </div>
-                                            <div class="hidden ml-2 border-l border-white/10">
-                                                ${buildTreeHtml(item.children, itemPath)}
-                                            </div>
-                                        </li>
-                                    `;
-                                } else {
-                                    html += `
-                                        <li class="my-1">
-                                            <div class="cursor-pointer flex items-center text-slate-400 hover:text-white group file-item" data-path="${itemPath}" onclick="loadFile('${itemPath}')">
-                                                <i class="fas fa-file-code mr-2 text-blue-400 group-hover:text-blue-300 text-xs"></i>
-                                                <span class="text-sm select-none">${item.name}</span>
-                                            </div>
-                                        </li>
-                                    `;
-                                }
-                            });
-                            html += '</ul>';
-                            return html;
-                        };
-
-                        treeContainer.innerHTML = buildTreeHtml(data.tree);
-
-                    } catch (error) {
-                        treeContainer.innerHTML = '<div class="text-red-400 text-sm p-2">Failed to load file tree.</div>';
-                        console.error(error);
-                    }
-                };
-
-                // Expose loadFile globaly so HTML onclick can modify it
-                window.loadFile = async (path) => {
-                    if (!editorInstance) return;
-
-                    // Highlight selected
-                    document.querySelectorAll('.file-item').forEach(el => el.classList.remove('text-white', 'font-bold'));
-                    const selectedEl = document.querySelector(`.file-item[data-path="${path}"]`);
-                    if (selectedEl) selectedEl.classList.add('text-white', 'font-bold');
-
-                    currentFilePath = path;
-                    document.getElementById('editor-filename').textContent = path;
-
-                    // Disable editor while loading
-                    editorInstance.updateOptions({ readOnly: true });
-
-                    try {
-                        const content = await apiFetch(`/api/files/${currentRepo.repoName}/content?path=${encodeURIComponent(path)}`, {
-                            headers: { 'Accept': 'text/plain' } // Force text response 
-                        });
-
-                        // Detect language
-                        const ext = path.split('.').pop();
-                        const langMap = {
-                            'js': 'javascript', 'json': 'json', 'html': 'html', 'css': 'css',
-                            'py': 'python', 'java': 'java', 'go': 'go', 'md': 'markdown',
-                            'ts': 'typescript', 'yml': 'yaml', 'yaml': 'yaml'
-                        };
-                        const lang = langMap[ext] || 'plaintext';
-
-                        // Check if content is string (it should be due to text/plain request handling in apiFetch wrapper fallback or logic)
-                        // If apiFetch json logic kicks in for error it throws, otherwise it returns text if we tweaked it?
-                        // Actually apiFetch implementation tries json then text.
-                        // Our backend returns res.send(string), express sets content-type html/text usually.
-                        // Let's ensure we handle object if JSON is returned (unlikely for file content unless it is indeed json)
-
-                        const val = typeof content === 'object' ? JSON.stringify(content, null, 2) : content;
-
-                        monaco.editor.setModelLanguage(editorInstance.getModel(), lang);
-                        editorInstance.setValue(val);
-                        editorInstance.updateOptions({ readOnly: false });
-
-                    } catch (err) {
-                        editorInstance.setValue('// Error loading file: ' + err.message);
-                        editorInstance.updateOptions({ readOnly: true });
-                    }
-                };
-
-                const saveCurrentFile = async () => {
-                    if (!currentFilePath || !editorInstance) return;
-
-                    const btn = document.getElementById('save-file-btn');
-                    const originalHtml = btn.innerHTML;
-                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-                    btn.disabled = true;
-
-                    try {
-                        const content = editorInstance.getValue();
-                        await apiFetch(`/api/files/${currentRepo.repoName}/save`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ path: currentFilePath, content })
-                        });
-                        showNotification('File saved successfully', 'success');
-                    } catch (error) {
-                        showNotification('Failed to save file', 'error');
-                        console.error(error);
-                    } finally {
-                        btn.innerHTML = originalHtml;
-                        btn.disabled = false;
-                    }
-                };
-
-                document.getElementById('save-file-btn').addEventListener('click', saveCurrentFile);
-                document.getElementById('refresh-files-btn').addEventListener('click', renderFileTree);
-
 
                 socket.on("connect", () => {
                     console.log("✓ Socket connected (polling)");
