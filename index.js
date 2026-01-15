@@ -780,6 +780,32 @@ function releasePort(port) {
     portRegistry.delete(port);
 }
 
+
+// Helper function to recursively list files
+async function getDirectoryTree(dir) {
+    const items = await fs.promises.readdir(dir, { withFileTypes: true });
+    const result = [];
+
+    for (const item of items) {
+        if (item.name.startsWith('.') || item.name === 'node_modules') continue;
+
+        const fullPath = path.join(dir, item.name);
+        if (item.isDirectory()) {
+            result.push({
+                name: item.name,
+                type: 'directory',
+                children: await getDirectoryTree(fullPath)
+            });
+        } else {
+            result.push({
+                name: item.name,
+                type: 'file'
+            });
+        }
+    }
+    return result;
+}
+
 async function detectLanguage(projectPath) {
     try {
         const files = await fs.promises.readdir(projectPath);
@@ -4541,6 +4567,94 @@ app.get('/api/verify-domain', async (req, res) => {
 });
 
 
+
+
+// --- NEW: File Management Endpoints ---
+
+// List files in a repository
+app.get('/api/files/:repoName', ensureAuthenticated, async (req, res) => {
+    try {
+        const { repoName } = req.params;
+        const deployment = await Deployment.findOne({
+            repoName,
+            userId: req.user._id
+        });
+
+        if (!deployment) {
+            return res.status(404).json({ error: 'Deployment not found' });
+        }
+
+        const projectPath = path.join(REPOS_DIR, req.user.id.toString(), repoName);
+        if (!fs.existsSync(projectPath)) {
+            return res.status(404).json({ error: 'Project files not found' });
+        }
+
+        const stats = await fs.promises.stat(projectPath);
+        if (!stats.isDirectory()) {
+            return res.status(400).json({ error: 'Project path matches a file, not a directory' });
+        }
+
+        const tree = await getDirectoryTree(projectPath);
+        res.json({ tree });
+
+    } catch (error) {
+        logger.error(`Error listing files for ${req.params.repoName}:`, error);
+        res.status(500).json({ error: 'Failed to list files' });
+    }
+});
+
+// Get file content
+app.get('/api/files/:repoName/content', ensureAuthenticated, async (req, res) => {
+    try {
+        const { repoName } = req.params;
+        const relativePath = req.query.path;
+
+        if (!relativePath) {
+            return res.status(400).json({ error: 'File path is required' });
+        }
+
+        const filePath = getSafePath(req.user.id, repoName, relativePath);
+
+        if (!fs.existsSync(filePath)) {
+            return res.status(404).json({ error: 'File not found' });
+        }
+
+        // Basic binary check
+        const buffer = await fs.promises.readFile(filePath);
+        const isBinary = buffer.some((b) => b === 0); // simplistic binary check
+
+        if (isBinary) {
+            return res.status(400).json({ error: 'Cannot view binary files' });
+        }
+
+        res.send(buffer.toString('utf8'));
+
+    } catch (error) {
+        logger.error(`Error reading file ${req.params.repoName}:`, error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Save file content
+app.post('/api/files/:repoName/save', ensureAuthenticated, async (req, res) => {
+    try {
+        const { repoName } = req.params;
+        const { path: relativePath, content } = req.body;
+
+        if (!relativePath || content === undefined) {
+            return res.status(400).json({ error: 'Path and content are required' });
+        }
+
+        const filePath = getSafePath(req.user.id, repoName, relativePath);
+
+        await fs.promises.writeFile(filePath, content, 'utf8');
+        res.json({ success: true });
+
+    } catch (error) {
+        logger.error(`Error saving file ${req.params.repoName}:`, error);
+        res.status(500).json({ error: error.message });
+    }
+});
 
 app.get('/health', (req, res) => {
     res.status(200).json({
