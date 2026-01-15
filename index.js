@@ -536,7 +536,11 @@ const cspDirectives = {
             "https://cdn.jsdelivr.net",
             "https://www.googletagmanager.com",
             "https://cdn-b.saashub.com", // For SaaSHub badge
+            "blob:", // Allow blob: for Monaco Editor workers
         ],
+        scriptSrcAttr: ["'unsafe-inline'"], // Allow inline event handlers
+        workerSrc: ["'self'", "blob:"], // Allow blob: for Monaco Editor workers
+        childSrc: ["'self'", "blob:"], // Allow blob: for compatibility
         styleSrc: [
             "'self'",
             "'unsafe-inline'", // Allow inline styles (dashboard.html needs this)
@@ -568,6 +572,7 @@ const cspDirectives = {
             "https://widget.trustpilot.com", // Trustpilot
             "https://*.saashub.com", // SaaSHub
             "https://cdn.socket.io", // Socket.io source maps
+            "https://cdnjs.cloudflare.com", // Monaco Editor source maps
             // Allow WebSocket connections to our own domain
             `wss://${MAIN_APP_DOMAIN}`,
             `wss://${BASE_DOMAIN}`,
