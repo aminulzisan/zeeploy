@@ -10,29 +10,10 @@
     <meta name="robots" content="noindex, nofollow">
 
     <link rel="icon" href="https://iili.io/fOTA5iP.md.png" type="image/png">
-
-    <!-- Resource hints for performance -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
-    <link rel="dns-prefetch" href="https://cdn.tailwindcss.com">
-    <link rel="dns-prefetch" href="https://iili.io">
-
-    <!-- Critical CSS - Tailwind (Deferred) -->
-    <script>
-        // Load Tailwind CSS asynchronously to avoid blocking
-        const tailwindScript = document.createElement('script');
-        tailwindScript.src = 'https://cdn.tailwindcss.com';
-        tailwindScript.async = true;
-        document.head.appendChild(tailwindScript);
-    </script>
-
-    <!-- Font Awesome - Deferred -->
-    <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" as="style"
-        onload="this.onload=null;this.rel='stylesheet'">
-    <noscript>
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    </noscript>
     <link
         href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap"
         rel="stylesheet">
@@ -780,8 +761,8 @@
 
         <div id="loading-indicator" class="fixed inset-0 z-50 flex items-center justify-center bg-black">
             <div class="flex flex-col items-center">
-                <div class="animate-spin rounded-full h-12 w-12 border-2 border-white border-t-transparent mb-3"></div>
-                <p class="text-slate-300 font-mono text-xs">Loading...</p>
+                <div class="animate-spin rounded-full h-16 w-16 border-4 border-white border-t-transparent mb-4"></div>
+                <p class="text-slate-300 font-mono text-sm">INITIALIZING SYSTEM...</p>
             </div>
         </div>
 
@@ -1212,21 +1193,17 @@
     </div>
 
     <!-- Core libraries -->
-    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/bundle.js" defer></script>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/bundle.js"></script>
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
 
             // --- MAIN APPLICATION LOGIC ---
-            // Check if AnsiToHtml is loaded, if not wait or handle gracefully (since it's deferred)
-            const getAnsiConverter = () => {
-                if (typeof AnsiToHtml !== 'undefined') {
-                    return new AnsiToHtml({ fg: '#E2E8F0', bg: '#000000' });
-                }
-                return null;
-            };
-
+            const ansiConverter = typeof AnsiToHtml !== 'undefined' ? new AnsiToHtml({
+                fg: '#E2E8F0',
+                bg: '#000000'
+            }) : null;
             const BASE_DOMAIN = 'zeeploy.xyz';
             const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
 
@@ -1408,11 +1385,6 @@
             const MAX_LOGS = 1000;
             const LOG_CHUNK_SIZE = 100;
 
-            const ansiConverter = typeof AnsiToHtml !== 'undefined' ? new AnsiToHtml({
-                fg: '#E2E8F0',
-                bg: '#000000'
-            }) : null;
-
             function processLogQueue() {
                 if (logQueue.length === 0) {
                     isProcessingLogs = false;
@@ -1500,126 +1472,6 @@
                 }
             };
 
-            const init = async () => {
-                // IMMEDIATE UI REVEAL
-                loadingIndicator.classList.add('hidden');
-                document.getElementById('app-shell').classList.remove('hidden');
-
-                // Initial view setup from URL
-                const initialView = window.location.hash.substring(1) || 'dashboard';
-
-                try {
-                    // FETCH PARALLEL
-                    const userPromise = api.getUser();
-
-                    // Determine if we need deployments immediately
-                    let deploymentsPromise = Promise.resolve([]);
-                    if (initialView === 'dashboard' || initialView.startsWith('details')) {
-                        deploymentsPromise = api.getDeployments().catch(e => {
-                            console.error("Failed to fetch deployments in background", e);
-                            return [];
-                        });
-                    }
-
-                    // 1. Handle User Data when it arrives
-                    try {
-                        currentUser = await userPromise;
-
-                        if (!currentUser.username) {
-                            window.location.href = '/';
-                            return;
-                        }
-                        if (!currentUser.email) {
-                            showEmailPromptModal();
-                            return;
-                        }
-
-                        const username = currentUser.username || 'user';
-                        const userInfo = document.getElementById('user-info');
-                        if (userInfo) {
-                            const avatarDiv = userInfo.querySelector('div');
-                            if (currentUser.profilePictureUrl) {
-                                avatarDiv.innerHTML = `<img src="${currentUser.profilePictureUrl}" alt="${username}" class="w-8 h-8 rounded-full object-cover" onerror="this.onerror=null; this.parentElement.innerHTML='${username.substring(0, 2).toUpperCase()}'; this.parentElement.classList.add('text-white', 'font-semibold', 'text-sm');">`;
-                                avatarDiv.classList.remove('text-white', 'font-semibold', 'text-sm');
-                            } else {
-                                avatarDiv.textContent = username.substring(0, 2).toUpperCase();
-                            }
-                            userInfo.querySelector('span').textContent = username;
-                        }
-
-                        const userPlanBadge = document.getElementById('user-plan-badge');
-                        const upgradeBtn = document.getElementById('upgrade-btn');
-                        const planName = currentUser.plan.charAt(0).toUpperCase() + currentUser.plan.slice(1);
-                        userPlanBadge.textContent = planName;
-
-                        if (currentUser.plan === 'free') {
-                            upgradeBtn.classList.remove('hidden');
-                        } else {
-                            upgradeBtn.classList.add('hidden');
-                        }
-
-                        // Handle subscription status badges
-                        if (currentUser.subscriptionStatus === 'cancelled' && currentUser.plan !== 'free') {
-                            userPlanBadge.textContent = `${planName} (Ending)`;
-                            userPlanBadge.classList.add('text-yellow-400', 'border-yellow-400');
-                        } else if (currentUser.subscriptionStatus === 'inactive' && currentUser.plan !== 'free') {
-                            userPlanBadge.textContent = 'Payment Failed';
-                            userPlanBadge.classList.add('text-red-400', 'border-red-400');
-                        }
-
-                        const githubInstallBtn = document.getElementById('github-install-btn');
-                        if (githubInstallBtn && currentUser.githubId) {
-                            githubInstallBtn.href = `https://github.com/apps/zeeploy-xyz/installations/new/permissions?target_id=${currentUser.githubId}`;
-                        }
-
-                    } catch (userErr) {
-                        // If user fetch fails, likely auth error
-                        console.error("User init failed:", userErr);
-                        if (!window.location.pathname.startsWith('/auth')) {
-                            // Only redirect if completely failed and not already handling auth
-                            // window.location.href = '/'; 
-                        }
-                    }
-
-                    // 2. Handle View Data
-                    if (initialView.startsWith('details')) {
-                        const savedRepoName = sessionStorage.getItem('currentRepoName');
-                        // Wait for deployments to be ready
-                        allDeployments = await deploymentsPromise;
-
-                        if (savedRepoName) {
-                            const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
-                            if (deploymentToLoad) {
-                                showDetailsView(deploymentToLoad);
-                            } else {
-                                navigateTo('dashboard', true);
-                                renderDeployments(allDeployments);
-                            }
-                        } else {
-                            navigateTo('dashboard', true);
-                            renderDeployments(allDeployments);
-                        }
-                    } else {
-                        // Default to dashboard
-                        navigateTo(initialView, true);
-                        if (initialView === 'dashboard') {
-                            // Use the already-started promise
-                            const loadingList = document.getElementById('deployments-list');
-                            if (loadingList) loadingList.innerHTML = '<div class="col-span-1 md:col-span-2 lg:col-span-3 text-center py-12"><div class="inline-block animate-spin rounded-full h-8 w-8 border-2 border-white border-t-transparent mb-4"></div><p class="text-slate-400">Loading deployments...</p></div>';
-
-                            try {
-                                allDeployments = await deploymentsPromise;
-                                renderDeployments(allDeployments);
-                            } catch (e) {
-                                if (loadingList) loadingList.innerHTML = '<div class="col-span-full text-center text-red-400 py-8">Failed to load deployments.</div>';
-                            }
-                        }
-                    }
-
-                } catch (e) {
-                    console.error("Init processes failed:", e);
-                }
-            };
             // =============================
             // REAL-TIME SOCKET.IO
             // =============================
@@ -2723,7 +2575,102 @@
                 }
             };
 
+            const init = async () => {
+                try {
+                    currentUser = await api.getUser();
+                    if (!currentUser.username) {
+                        window.location.href = '/';
+                        return;
+                    }
+                    if (!currentUser.email) {
+                        loadingIndicator.classList.add('hidden');
+                        showEmailPromptModal();
+                        return;
+                    }
+                    const username = currentUser.username || 'user';
+                    const userInfo = document.getElementById('user-info');
+                    if (userInfo) {
+                        const avatarDiv = userInfo.querySelector('div');
+                        if (currentUser.profilePictureUrl) {
+                            avatarDiv.innerHTML = `<img src="${currentUser.profilePictureUrl}" alt="${username}" class="w-8 h-8 rounded-full object-cover" onerror="this.onerror=null; this.parentElement.innerHTML='${username.substring(0, 2).toUpperCase()}'; this.parentElement.classList.add('text-white', 'font-semibold', 'text-sm');">`;
+                            avatarDiv.classList.remove('text-white', 'font-semibold', 'text-sm');
+                        } else {
+                            avatarDiv.textContent = username.substring(0, 2).toUpperCase();
+                        }
+                        userInfo.querySelector('span').textContent = username;
+                    }
 
+                    const userPlanBadge = document.getElementById('user-plan-badge');
+                    const upgradeBtn = document.getElementById('upgrade-btn');
+                    const planName = currentUser.plan.charAt(0).toUpperCase() + currentUser.plan.slice(1);
+                    userPlanBadge.textContent = planName;
+
+                    if (currentUser.plan === 'free') {
+                        upgradeBtn.classList.remove('hidden');
+                    } else {
+                        upgradeBtn.classList.add('hidden');
+                    }
+
+                    // Handle subscription status badges
+                    if (currentUser.subscriptionStatus === 'cancelled' && currentUser.plan !== 'free') {
+                        userPlanBadge.textContent = `${planName} (Ending)`;
+                        userPlanBadge.classList.add('text-yellow-400', 'border-yellow-400');
+                        const expiryDate = currentUser.planExpiresAt
+                            ? new Date(currentUser.planExpiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                            : 'soon';
+                        showNotification(`⚠️ Subscription cancelled. Access until ${expiryDate}.`, 'warning', 8000);
+                    } else if (currentUser.subscriptionStatus === 'inactive' && currentUser.plan !== 'free') {
+                        userPlanBadge.textContent = 'Payment Failed';
+                        userPlanBadge.classList.add('text-red-400', 'border-red-400');
+                        showNotification('⚠️ Subscription inactive. Please update payment.', 'warning', 8000);
+                    }
+
+                    const githubInstallBtn = document.getElementById('github-install-btn');
+                    if (githubInstallBtn && currentUser.githubId) {
+                        githubInstallBtn.href = `https://github.com/apps/zeeploy-xyz/installations/new/permissions?target_id=${currentUser.githubId}`;
+                    }
+
+                    document.getElementById('app-shell').classList.remove('hidden');
+
+                    const initialView = window.location.hash.substring(1) || 'dashboard';
+
+                    if (initialView.startsWith('details')) {
+                        const savedRepoName = sessionStorage.getItem('currentRepoName');
+                        if (savedRepoName) {
+                            try {
+                                allDeployments = await api.getDeployments();
+                            } catch (e) {
+                                navigateTo('dashboard', true);
+                                await fetchAndRenderDashboard();
+                                return;
+                            }
+
+                            const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
+                            if (deploymentToLoad) {
+                                showDetailsView(deploymentToLoad);
+                            } else {
+                                navigateTo('dashboard', true);
+                                await fetchAndRenderDashboard();
+                            }
+                        } else {
+                            navigateTo('dashboard', true);
+                            await fetchAndRenderDashboard();
+                        }
+                    } else {
+                        navigateTo(initialView, true);
+                        if (initialView === 'dashboard') {
+                            await fetchAndRenderDashboard();
+                        }
+                    }
+                } catch (e) {
+                    console.error("Init failed:", e);
+                    if (!currentUser && !window.location.pathname.startsWith('/auth')) {
+                        window.location.href = '/';
+                    } else {
+                        loadingIndicator.innerHTML = '<p class="text-red-400">Failed to load dashboard.</p>';
+                    }
+                }
+            };
 
             const handleSaveDomainOnly = async () => {
                 if (!currentRepo) return;
