@@ -109,11 +109,11 @@
         }
 
         .admin-table th {
-            @apply text-xs font-semibold tracking-wide text-left text-gray-400 uppercase border-b border-gray-800 bg-gray-900/30 px-6 py-4 sticky top-0 backdrop-blur-sm;
+            @apply text-xs font-bold tracking-wider text-left text-gray-400 uppercase border-b border-gray-800 bg-gray-900/30 px-8 py-5 sticky top-0 backdrop-blur-sm whitespace-nowrap;
         }
 
         .admin-table td {
-            @apply px-6 py-4 text-sm border-b border-gray-900;
+            @apply px-8 py-5 text-sm border-b border-white/5 font-medium;
         }
 
         .admin-table tr:hover {
@@ -296,8 +296,8 @@
             <div class="glass-panel p-6 rounded-xl animate-pulse h-32"></div>
         </div>
 
-        <!-- Charts Section -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+        <!-- Charts & System Health Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
             <!-- Growth Chart -->
             <div class="glass-panel p-6 rounded-xl">
                 <div class="flex items-center justify-between mb-6">
@@ -305,14 +305,9 @@
                         <h3 class="text-lg font-bold text-white">Growth Trends</h3>
                         <p class="text-sm text-gray-500">Last 30 days performance</p>
                     </div>
-                    <div class="flex space-x-2">
-                        <button
-                            class="px-3 py-1 text-xs rounded-lg bg-white/5 hover:bg-white/10 transition">30D</button>
-                        <button class="px-3 py-1 text-xs rounded-lg hover:bg-white/5 transition">90D</button>
-                        <button class="px-3 py-1 text-xs rounded-lg hover:bg-white/5 transition">1Y</button>
-                    </div>
+                    <!-- (simplified controls) -->
                 </div>
-                <div class="chart-container">
+                <div class="chart-container" style="height: 250px;">
                     <canvas id="growthChart"></canvas>
                 </div>
             </div>
@@ -329,181 +324,169 @@
                         <span id="total-users-count">0</span>
                     </div>
                 </div>
-                <div class="chart-container">
+                <div class="chart-container" style="height: 250px;">
                     <canvas id="distributionChart"></canvas>
                 </div>
             </div>
-        </div>
 
-        <!-- System Health & Data Tables -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
             <!-- System Health -->
-            <div class="glass-panel p-6 rounded-xl">
-                <h3 class="text-lg font-bold text-white mb-6">System Health</h3>
-                <div class="space-y-4">
+            <div class="glass-panel p-6 rounded-xl flex flex-col justify-center">
+                <h3 class="text-lg font-bold text-white mb-6 flex items-center">
+                    <i class="fas fa-server mr-2 text-green-500"></i> System Status
+                </h3>
+                <div class="space-y-6">
                     <div>
-                        <div class="flex justify-between text-sm mb-1">
+                        <div class="flex justify-between text-sm mb-2">
                             <span class="text-gray-400"><i class="fas fa-microchip mr-2"></i>CPU Load</span>
-                            <span id="sys-load" class="font-mono">...</span>
+                            <span id="sys-load" class="font-mono text-white">...</span>
                         </div>
-                        <div class="w-full bg-gray-900 rounded-full h-2">
+                        <div class="w-full bg-gray-900 rounded-full h-2.5 border border-white/5">
                             <div id="cpu-bar"
-                                class="bg-gradient-to-r from-blue-500 to-blue-600 h-2 rounded-full transition-all duration-500"
-                                style="width: 0%"></div>
+                                class="bg-gradient-to-r from-blue-500 to-cyan-400 h-2.5 rounded-full transition-all duration-1000 relative overflow-hidden"
+                                style="width: 0%">
+                                <div class="absolute inset-0 bg-white/20 animate-[shimmer_2s_infinite]"></div>
+                            </div>
                         </div>
                     </div>
 
                     <div>
-                        <div class="flex justify-between text-sm mb-1">
+                        <div class="flex justify-between text-sm mb-2">
                             <span class="text-gray-400"><i class="fas fa-memory mr-2"></i>Memory Usage</span>
-                            <span id="sys-memory" class="font-mono">...</span>
+                            <span id="sys-memory" class="font-mono text-white">...</span>
                         </div>
-                        <div class="w-full bg-gray-900 rounded-full h-2">
+                        <div class="w-full bg-gray-900 rounded-full h-2.5 border border-white/5">
                             <div id="memory-bar"
-                                class="bg-gradient-to-r from-green-500 to-green-600 h-2 rounded-full transition-all duration-500"
-                                style="width: 0%"></div>
+                                class="bg-gradient-to-r from-purple-500 to-pink-500 h-2.5 rounded-full transition-all duration-1000 relative overflow-hidden"
+                                style="width: 0%">
+                                <div class="absolute inset-0 bg-white/20 animate-[shimmer_2s_infinite]"></div>
+                            </div>
                         </div>
                     </div>
 
                     <div>
-                        <div class="flex justify-between text-sm mb-1">
-                            <span class="text-gray-400"><i class="fas fa-database mr-2"></i>Disk Usage</span>
-                            <span id="sys-disk" class="font-mono">...</span>
+                        <div class="flex justify-between text-sm mb-2">
+                            <span class="text-gray-400"><i class="fas fa-hdd mr-2"></i>Disk Usage</span>
+                            <span id="sys-disk" class="font-mono text-white">...</span>
                         </div>
-                        <div class="w-full bg-gray-900 rounded-full h-2">
+                        <div class="w-full bg-gray-900 rounded-full h-2.5 border border-white/5">
                             <div id="disk-bar"
-                                class="bg-gradient-to-r from-purple-500 to-purple-600 h-2 rounded-full transition-all duration-500"
-                                style="width: 0%"></div>
+                                class="bg-gradient-to-r from-orange-500 to-red-500 h-2.5 rounded-full transition-all duration-1000 relative overflow-hidden"
+                                style="width: 0%">
+                                <div class="absolute inset-0 bg-white/20 animate-[shimmer_2s_infinite]"></div>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="pt-4 border-t border-white/5">
-                        <div class="flex justify-between items-center">
+                    <div class="pt-4 border-t border-white/5 mt-auto">
+                        <div class="flex justify-between items-center text-sm">
                             <span class="text-gray-400"><i class="fas fa-clock mr-2"></i>Uptime</span>
-                            <span id="sys-uptime" class="font-mono text-sm">...</span>
+                            <span id="sys-uptime" class="font-mono text-green-400">...</span>
                         </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Recent Activity -->
-            <div class="lg:col-span-2 glass-panel rounded-xl overflow-hidden flex flex-col">
-                <!-- Tabs Navigation -->
-                <div class="flex border-b border-gray-800 overflow-x-auto">
-                    <button onclick="switchTab('users')"
-                        class="tab-btn px-6 py-4 text-sm font-medium transition border-b-2 border-red-500 text-white bg-gradient-to-r from-red-500/10 to-transparent"
-                        data-tab="users">
-                        <i class="fas fa-users mr-2"></i>Users
-                    </button>
-                    <button onclick="switchTab('deployments')"
-                        class="tab-btn px-6 py-4 text-sm font-medium text-gray-400 hover:text-white transition border-b-2 border-transparent"
-                        data-tab="deployments">
-                        <i class="fas fa-rocket mr-2"></i>Deployments
-                    </button>
-                    <button onclick="switchTab('leads')"
-                        class="tab-btn px-6 py-4 text-sm font-medium text-gray-400 hover:text-white transition border-b-2 border-transparent"
-                        data-tab="leads">
-                        <i class="fas fa-magnet mr-2"></i>Leads
-                    </button>
-                    <button onclick="switchTab('tickets')"
-                        class="tab-btn px-6 py-4 text-sm font-medium text-gray-400 hover:text-white transition border-b-2 border-transparent"
-                        data-tab="tickets">
-                        <i class="fas fa-ticket-alt mr-2"></i>Tickets
-                    </button>
-                    <button onclick="switchTab('logs')"
-                        class="tab-btn px-6 py-4 text-sm font-medium text-gray-400 hover:text-white transition border-b-2 border-transparent"
-                        data-tab="logs">
-                        <i class="fas fa-clipboard-list mr-2"></i>Logs
-                    </button>
-                </div>
-
-                <!-- Table Header -->
-                <div class="p-6 border-b border-gray-800 flex justify-between items-center bg-black/20">
-                    <div>
-                        <h2 class="text-lg font-semibold capitalize" id="current-view-title">Users</h2>
-                        <p class="text-sm text-gray-500" id="current-view-subtitle">Manage user accounts and permissions
-                        </p>
-                    </div>
-                    <div class="flex space-x-3">
-                        <button onclick="exportData()"
-                            class="p-2 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition"
-                            title="Export">
-                            <i class="fas fa-file-export"></i>
-                        </button>
-                        <button onclick="refreshData()"
-                            class="p-2 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition"
-                            title="Refresh">
-                            <i class="fas fa-sync-alt"></i>
-                        </button>
-                        <button onclick="addNewItem()"
-                            class="px-4 py-2 rounded-lg bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white text-sm font-medium transition flex items-center">
-                            <i class="fas fa-plus mr-2"></i> Add New
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Table Container -->
-                <div class="flex-grow overflow-x-auto relative">
-                    <table class="w-full admin-table" id="data-table">
-                        <thead></thead>
-                        <tbody></tbody>
-                    </table>
-
-                    <!-- Loading State -->
-                    <div id="loading-overlay"
-                        class="absolute inset-0 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center hidden">
-                        <div class="w-16 h-16 border-4 border-white/10 border-t-red-500 rounded-full animate-spin mb-4">
-                        </div>
-                        <p class="text-gray-400 font-mono text-sm">Loading data<span
-                                class="loading-dots ml-1"><span></span><span></span><span></span></span></p>
-                    </div>
-
-                    <!-- Empty State -->
-                    <div id="empty-state" class="hidden absolute inset-0 flex flex-col items-center justify-center p-8">
-                        <div
-                            class="w-24 h-24 rounded-full bg-gradient-to-br from-gray-900 to-gray-800 border border-white/5 flex items-center justify-center mb-4">
-                            <i class="fas fa-inbox text-3xl text-gray-600"></i>
-                        </div>
-                        <h3 class="text-lg font-bold text-white mb-2">No data found</h3>
-                        <p class="text-gray-500 text-center max-w-sm">There are no items to display in this view. Try
-                            adjusting your filters or add new items.</p>
-                    </div>
-                </div>
-
-                <!-- Pagination -->
-                <div
-                    class="p-6 border-t border-gray-800 flex flex-col sm:flex-row justify-between items-center gap-4 bg-black/20 text-sm">
-                    <div class="flex items-center space-x-4">
-                        <span class="text-gray-500" id="page-info">Page 1 of 1</span>
-                        <div class="hidden sm:flex items-center space-x-2">
-                            <span class="text-gray-500">Items per page:</span>
-                            <select class="bg-black/40 border border-gray-700 rounded px-2 py-1 text-xs text-white"
-                                onchange="changePageSize(this.value)">
-                                <option value="10">10</option>
-                                <option value="25" selected>25</option>
-                                <option value="50">50</option>
-                                <option value="100">100</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="flex items-center space-x-3">
-                        <button id="prev-btn"
-                            class="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 transition disabled:opacity-30 disabled:cursor-not-allowed"
-                            disabled>
-                            <i class="fas fa-chevron-left mr-2"></i> Previous
-                        </button>
-                        <div class="flex space-x-1">
-                            <!-- Page numbers will be injected here -->
-                        </div>
-                        <button id="next-btn"
-                            class="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 transition disabled:opacity-30 disabled:cursor-not-allowed"
-                            disabled>
-                            Next <i class="fas fa-chevron-right ml-2"></i>
-                        </button>
                     </div>
                 </div>
             </div>
         </div>
+
+        <!-- System Data Tables (Full Width) -->
+        <div class="glass-panel rounded-xl overflow-hidden flex flex-col mb-8">
+            <!-- Tabs Navigation -->
+            <div class="flex border-b border-gray-800 overflow-x-auto scrollbar-hide">
+                <button onclick="switchTab('users')"
+                    class="tab-btn px-8 py-5 text-sm font-semibold tracking-wide transition border-b-2 border-red-500 text-white bg-gradient-to-r from-red-500/10 to-transparent"
+                    data-tab="users">
+                    <i class="fas fa-users mr-2"></i>Users
+                </button>
+                <button onclick="switchTab('deployments')"
+                    class="tab-btn px-8 py-5 text-sm font-semibold tracking-wide text-gray-400 hover:text-white transition border-b-2 border-transparent"
+                    data-tab="deployments">
+                    <i class="fas fa-rocket mr-2"></i>Deployments
+                </button>
+                <button onclick="switchTab('leads')"
+                    class="tab-btn px-8 py-5 text-sm font-semibold tracking-wide text-gray-400 hover:text-white transition border-b-2 border-transparent"
+                    data-tab="leads">
+                    <i class="fas fa-magnet mr-2"></i>Leads
+                </button>
+                <button onclick="switchTab('tickets')"
+                    class="tab-btn px-8 py-5 text-sm font-semibold tracking-wide text-gray-400 hover:text-white transition border-b-2 border-transparent"
+                    data-tab="tickets">
+                    <i class="fas fa-ticket-alt mr-2"></i>Tickets
+                </button>
+                <button onclick="switchTab('logs')"
+                    class="tab-btn px-8 py-5 text-sm font-semibold tracking-wide text-gray-400 hover:text-white transition border-b-2 border-transparent"
+                    data-tab="logs">
+                    <i class="fas fa-clipboard-list mr-2"></i>Logs
+                </button>
+            </div>
+
+            <!-- Table Header Actions -->
+            <div
+                class="p-6 border-b border-gray-800 flex flex-col sm:flex-row justify-between items-center bg-black/20 gap-4">
+                <div>
+                    <h2 class="text-xl font-bold capitalize text-white" id="current-view-title">Users</h2>
+                    <p class="text-sm text-gray-500 mt-1" id="current-view-subtitle">Manage user accounts</p>
+                </div>
+                <div class="flex space-x-3 w-full sm:w-auto">
+                    <div class="relative flex-grow sm:flex-grow-0">
+                        <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500"></i>
+                        <input type="search" placeholder="Search..."
+                            class="w-full sm:w-64 bg-black/40 border border-gray-700 rounded-lg pl-10 pr-4 py-2 text-sm text-white focus:outline-none focus:border-red-500 transition">
+                    </div>
+                    <button onclick="refreshData()"
+                        class="p-2.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition border border-gray-800 bg-black/40"
+                        title="Refresh">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                    <button onclick="addNewItem()"
+                        class="px-5 py-2.5 rounded-lg bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white text-sm font-bold transition flex items-center shadow-lg shadow-red-900/20">
+                        <i class="fas fa-plus mr-2"></i> Add New
+                    </button>
+                </div>
+            </div>
+
+            <!-- Table Container -->
+            <div class="flex-grow overflow-x-auto relative">
+                <table class="w-full admin-table" id="data-table">
+                    <thead class="bg-gray-900/50 text-xs uppercase font-semibold text-gray-400">
+                        <!-- Headers injected via JS -->
+                    </thead>
+                    <tbody class="divide-y divide-gray-800">
+                        <!-- Body injected via JS -->
+                    </tbody>
+                </table>
+
+                <!-- Loading State -->
+                <div id="loading-overlay"
+                    class="absolute inset-0 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center hidden z-10">
+                    <div class="w-12 h-12 border-4 border-red-500/30 border-t-red-500 rounded-full animate-spin mb-4">
+                    </div>
+                    <p class="text-gray-400 font-mono text-sm tracking-widest">LOADING</p>
+                </div>
+
+                <!-- Empty State -->
+                <div id="empty-state" class="hidden flex flex-col items-center justify-center p-16">
+                    <div
+                        class="w-20 h-20 rounded-full bg-gray-900 border border-gray-800 flex items-center justify-center mb-4">
+                        <i class="fas fa-folder-open text-3xl text-gray-600"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-1">No Records Found</h3>
+                    <p class="text-gray-500 text-sm">Try adjusting your search or filters</p>
+                </div>
+            </div>
+
+            <!-- Pagination -->
+            <div
+                class="p-4 border-t border-gray-800 flex flex-col sm:flex-row justify-between items-center gap-4 bg-black/20 text-sm">
+                <!-- (Same pagination code) -->
+                <span class="text-gray-500" id="page-info">Page 1</span>
+                <div class="flex items-center space-x-2">
+                    <button id="prev-btn"
+                        class="px-3 py-1.5 rounded-md bg-white/5 hover:bg-white/10 text-gray-300 disabled:opacity-30 transition">Previous</button>
+                    <button id="next-btn"
+                        class="px-3 py-1.5 rounded-md bg-white/5 hover:bg-white/10 text-gray-300 disabled:opacity-30 transition">Next</button>
+                </div>
+            </div>
+        </div>
+    </main>
     </main>
 
     <!-- Edit Modal -->
@@ -833,46 +816,32 @@
 
             // Update uptime
             if (sys.uptime) {
-                const hours = (sys.uptime / 3600).toFixed(1);
-                document.getElementById('sys-uptime').textContent = `${hours}h`;
+                // Determine unit
+                let timeStr = '';
+                if (sys.uptime < 3600) {
+                    timeStr = Math.floor(sys.uptime / 60) + 'm';
+                } else {
+                    timeStr = (sys.uptime / 3600).toFixed(1) + 'h';
+                }
+                document.getElementById('sys-uptime').textContent = timeStr;
             }
 
             // Update CPU load
             if (sys.load && sys.load[0]) {
                 const load = sys.load[0].toFixed(2);
                 document.getElementById('sys-load').textContent = load;
-                const loadPercent = Math.min(load * 20, 100); // Convert load to percentage
+                const loadPercent = Math.min(load * 20, 100); // Rough estimation
                 document.getElementById('cpu-bar').style.width = `${loadPercent}%`;
-
-                // Change color based on load
-                const cpuBar = document.getElementById('cpu-bar');
-                if (loadPercent > 80) {
-                    cpuBar.className = 'bg-gradient-to-r from-red-500 to-red-600 h-2 rounded-full transition-all duration-500';
-                } else if (loadPercent > 60) {
-                    cpuBar.className = 'bg-gradient-to-r from-yellow-500 to-yellow-600 h-2 rounded-full transition-all duration-500';
-                } else {
-                    cpuBar.className = 'bg-gradient-to-r from-blue-500 to-blue-600 h-2 rounded-full transition-all duration-500';
-                }
             }
 
             // Update memory
             if (sys.memory) {
-                const memUsedMB = (sys.memory.heapUsed / 1024 / 1024).toFixed(0);
-                const memTotalMB = (sys.memory.heapTotal / 1024 / 1024).toFixed(0);
-                const memPercent = (sys.memory.heapUsed / sys.memory.heapTotal * 100).toFixed(0);
+                const memUsedGB = (sys.memory.used / 1024 / 1024 / 1024).toFixed(1);
+                const memTotalGB = (sys.memory.total / 1024 / 1024 / 1024).toFixed(1);
+                const memPercent = ((sys.memory.used / sys.memory.total) * 100).toFixed(0);
 
-                document.getElementById('sys-memory').textContent = `${memUsedMB}MB / ${memTotalMB}MB`;
+                document.getElementById('sys-memory').textContent = `${memUsedGB}G / ${memTotalGB}G`;
                 document.getElementById('memory-bar').style.width = `${memPercent}%`;
-
-                // Change color based on usage
-                const memoryBar = document.getElementById('memory-bar');
-                if (memPercent > 85) {
-                    memoryBar.className = 'bg-gradient-to-r from-red-500 to-red-600 h-2 rounded-full transition-all duration-500';
-                } else if (memPercent > 70) {
-                    memoryBar.className = 'bg-gradient-to-r from-yellow-500 to-yellow-600 h-2 rounded-full transition-all duration-500';
-                } else {
-                    memoryBar.className = 'bg-gradient-to-r from-green-500 to-green-600 h-2 rounded-full transition-all duration-500';
-                }
             }
 
             // Update disk (mock data since not in API)

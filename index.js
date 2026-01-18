@@ -698,9 +698,13 @@ app.get('/api/admin/stats', isAdmin, async (req, res) => {
 
         // Get generic system info
         const systemInfo = {
-            uptime: process.uptime(),
+            uptime: os.uptime(), // Use os.uptime() for system uptime, not process.uptime()
             load: os.loadavg(),
-            memory: process.memoryUsage()
+            memory: {
+                total: os.totalmem(),
+                free: os.freemem(),
+                used: os.totalmem() - os.freemem()
+            }
         };
 
         res.json({
