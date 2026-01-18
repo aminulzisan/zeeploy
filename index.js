@@ -606,6 +606,45 @@ const apiLimiter = rateLimit({
 });
 app.use('/api/', apiLimiter);
 
+// --- Session & Passport Setup (Moved) ---
+if (!SESSION_SECRET) {
+    if (process.env.NODE_ENV === 'production') {
+        logger.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+        logger.error("!! FATAL SECURITY ERROR: SESSION_SECRET is not set in production !!");
+        logger.error("!! The application cannot start without a secure session secret. !!");
+        logger.error("!! Set SESSION_SECRET environment variable to a long random string. !!");
+        logger.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+        process.exit(1);
+    } else {
+        logger.warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+        logger.warn("!! WARNING: SESSION_SECRET not set. Using temporary secret. !!");
+        logger.warn("!! This is acceptable for development only.                  !!");
+        logger.warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+    }
+}
+
+const sessionMiddleware = session({
+    secret: SESSION_SECRET || 'temporary_insecure_secret_for_dev_only_12345',
+    store: MongoStore.create({
+        mongoUrl: MONGODB_URI,
+        touchAfter: 24 * 3600, // 24 hours
+        ttl: 14 * 24 * 60 * 60, // NEW: 14 days TTL for sessions
+    }),
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+        domain: process.env.NODE_ENV === 'production' ? `.${BASE_DOMAIN}` : undefined,
+        sameSite: 'lax'
+    }
+});
+
+app.use(sessionMiddleware);
+app.use(passport.initialize());
+app.use(passport.session());
+
 // --- Admin Middleware ---
 function isAdmin(req, res, next) {
     if (req.isAuthenticated() && req.user.email === 'aminulzisan76@gmail.com') {
@@ -797,43 +836,7 @@ app.use(mongoSanitize());
 
 // --- SESSION FIX: Ensure a persistent session secret ---
 const SESSION_SECRET = process.env.SESSION_SECRET;
-if (!SESSION_SECRET) {
-    if (process.env.NODE_ENV === 'production') {
-        logger.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-        logger.error("!! FATAL SECURITY ERROR: SESSION_SECRET is not set in production !!");
-        logger.error("!! The application cannot start without a secure session secret. !!");
-        logger.error("!! Set SESSION_SECRET environment variable to a long random string. !!");
-        logger.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-        process.exit(1);
-    } else {
-        logger.warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-        logger.warn("!! WARNING: SESSION_SECRET not set. Using temporary secret. !!");
-        logger.warn("!! This is acceptable for development only.                  !!");
-        logger.warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-    }
-}
 
-const sessionMiddleware = session({
-    secret: SESSION_SECRET || 'temporary_insecure_secret_for_dev_only_12345',
-    store: MongoStore.create({
-        mongoUrl: MONGODB_URI,
-        touchAfter: 24 * 3600, // 24 hours
-        ttl: 14 * 24 * 60 * 60, // NEW: 14 days TTL for sessions
-    }),
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
-        domain: process.env.NODE_ENV === 'production' ? `.${BASE_DOMAIN}` : undefined,
-        sameSite: 'lax'
-    }
-});
-
-app.use(sessionMiddleware);
-app.use(passport.initialize());
-app.use(passport.session());
 
 // --- Socket.io Setup ---
 const wrap = middleware => (socket, next) => middleware(socket.request, {}, next);
