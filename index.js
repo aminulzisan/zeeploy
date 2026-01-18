@@ -607,7 +607,9 @@ const apiLimiter = rateLimit({
 app.use('/api/', apiLimiter);
 
 // --- Session & Passport Setup (Moved) ---
-if (!SESSION_SECRET) {
+const SESSION_SECRET_ENV = process.env.SESSION_SECRET; // Use a different name to avoid conflict/TDZ if the original var exists later
+
+if (!SESSION_SECRET_ENV) {
     if (process.env.NODE_ENV === 'production') {
         logger.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
         logger.error("!! FATAL SECURITY ERROR: SESSION_SECRET is not set in production !!");
@@ -624,7 +626,7 @@ if (!SESSION_SECRET) {
 }
 
 const sessionMiddleware = session({
-    secret: SESSION_SECRET || 'temporary_insecure_secret_for_dev_only_12345',
+    secret: SESSION_SECRET_ENV || 'temporary_insecure_secret_for_dev_only_12345',
     store: MongoStore.create({
         mongoUrl: MONGODB_URI,
         touchAfter: 24 * 3600, // 24 hours
