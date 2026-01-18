@@ -510,6 +510,7 @@ const EnvironmentVariable = require('./models/EnvironmentVariable');
 const Ticket = require('./models/Ticket');
 const UsageHistory = require('./models/UsageHistory');
 const Lead = require('./models/Lead');
+const Log = require('./models/Log');
 
 
 // --- Middleware ---
@@ -675,6 +676,26 @@ app.get('/api/admin/stats', isAdmin, async (req, res) => {
             Lead.countDocuments()
         ]);
 
+        // Calculate User Distribution by Plan
+        const userDistributionRaw = await User.aggregate([
+            { $group: { _id: '$plan', count: { $sum: 1 } } }
+        ]);
+
+        // Map to exact order expected by frontend: ['Starter', 'Pro', 'Business', 'Enterprise']
+        // Note: Plan names in DB should be lowercase to match usually
+        const planMap = {};
+        userDistributionRaw.forEach(p => {
+            if (p._id) planMap[p._id.toLowerCase()] = p.count;
+        });
+
+        // Default plans if not present
+        const userDistribution = [
+            planMap['starter'] || 0,
+            planMap['pro'] || 0,
+            planMap['business'] || 0,
+            planMap['enterprise'] || 0
+        ];
+
         // Get generic system info
         const systemInfo = {
             uptime: process.uptime(),
@@ -687,6 +708,7 @@ app.get('/api/admin/stats', isAdmin, async (req, res) => {
             deployments: deploymentCount,
             tickets: ticketCount,
             leads: leadCount,
+            userDistribution, // Added for chart
             system: systemInfo
         });
     } catch (error) {
@@ -710,6 +732,7 @@ app.get('/api/admin/data/:model', isAdmin, async (req, res) => {
             case 'deployments': Model = Deployment; populate = 'userId'; break;
             case 'tickets': Model = Ticket; populate = 'userId'; break;
             case 'leads': Model = Lead; break;
+            case 'logs': Model = Log; break; // Added Log support
             default: return res.status(400).json({ error: 'Invalid model' });
         }
 
@@ -732,9 +755,10 @@ app.delete('/api/admin/data/:model/:id', isAdmin, async (req, res) => {
 
         switch (model) {
             case 'users': Model = User; break;
-            case 'deployments': Model = Deployment; break; // Note: This doesn't stop the container, just DB delete. Should be improved but fits generic CRUD.
+            case 'deployments': Model = Deployment; break;
             case 'tickets': Model = Ticket; break;
             case 'leads': Model = Lead; break;
+            case 'logs': Model = Log; break; // Added Log support
             default: return res.status(400).json({ error: 'Invalid model' });
         }
 

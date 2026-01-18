@@ -990,10 +990,10 @@
         function renderTable(model, data, thead, tbody) {
             // Define columns for each model
             const columnConfigs = {
-                users: ['username', 'email', 'plan', 'role', 'status', 'createdAt', '_actions'],
-                deployments: ['name', 'status', 'url', 'type', 'createdAt', '_actions'],
-                leads: ['name', 'email', 'source', 'status', 'score', 'createdAt', '_actions'],
-                tickets: ['id', 'subject', 'priority', 'status', 'assignee', 'createdAt', '_actions'],
+                users: ['username', 'email', 'plan', 'role', 'createdAt', '_actions'],
+                deployments: ['repoName', 'status', 'repoUrl', 'source', 'createdAt', '_actions'],
+                leads: ['source', 'campaign', 'medium', 'ip', 'createdAt', '_actions'],
+                tickets: ['_id', 'subject', 'status', 'createdAt', '_actions'],
                 logs: ['timestamp', 'level', 'service', 'message', 'ip', '_actions']
             };
 
@@ -1033,6 +1033,10 @@
                         cellContent = new Date(item[col]).toLocaleString();
                         break;
 
+                    case '_id':
+                        cellContent = `<span class="font-mono text-xs text-gray-500">...${item[col].slice(-6)}</span>`;
+                        break;
+
                     case 'plan':
                         const planColors = {
                             'starter': 'bg-gray-900/30 text-gray-400',
@@ -1046,11 +1050,15 @@
                     case 'status':
                         const statusColors = {
                             'active': 'badge-success',
+                            'running': 'badge-success',
                             'pending': 'badge-warning',
                             'inactive': 'badge-error',
                             'failed': 'badge-error',
                             'success': 'badge-success',
-                            'processing': 'badge-info'
+                            'processing': 'badge-info',
+                            'open': 'badge-warning',
+                            'in-progress': 'badge-info',
+                            'closed': 'badge-success'
                         };
                         cellContent = `<span class="badge ${statusColors[item[col]] || 'badge-info'}">${item[col]}</span>`;
                         break;
@@ -1064,8 +1072,8 @@
                         cellContent = `<span class="badge ${priorityColors[item[col]] || 'badge-info'}">${item[col]}</span>`;
                         break;
 
-                    case 'url':
-                        cellContent = `<a href="${item[col]}" target="_blank" class="text-blue-400 hover:text-blue-300 underline">View</a>`;
+                    case 'repoUrl':
+                        cellContent = `<a href="${item[col]}" target="_blank" class="text-blue-400 hover:text-blue-300 underline truncate max-w-[150px] block">${item[col].replace('https://github.com/', '')}</a>`;
                         break;
 
                     case 'level':
