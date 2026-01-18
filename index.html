@@ -1459,6 +1459,49 @@
             fetchTrustpilotData();
         });
     </script>
+    <script>
+        // --- UTM Lead Tracking ---
+        (async function trackLead() {
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                const source = urlParams.get('utm_source');
+                const medium = urlParams.get('utm_medium');
+                const campaign = urlParams.get('utm_campaign');
+
+                if (source && medium && campaign) {
+                    // Prevent duplicate tracking in the same session
+                    const storageKey = `tracked_${source}_${campaign}`;
+                    if (sessionStorage.getItem(storageKey)) {
+                        return;
+                    }
+
+                    const payload = {
+                        source,
+                        medium,
+                        campaign,
+                        term: urlParams.get('utm_term'),
+                        content: urlParams.get('utm_content'),
+                        referrer: document.referrer
+                    };
+
+                    const response = await fetch('/api/leads', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.ok) {
+                        sessionStorage.setItem(storageKey, 'true');
+                        console.log('Lead tracked successfully');
+                    }
+                }
+            } catch (err) {
+                console.error('Error tracking lead:', err);
+            }
+        })();
+    </script>
 </body>
 
 </html>

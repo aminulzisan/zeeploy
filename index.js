@@ -509,6 +509,7 @@ const Deployment = require('./models/Deployment');
 const EnvironmentVariable = require('./models/EnvironmentVariable');
 const Ticket = require('./models/Ticket');
 const UsageHistory = require('./models/UsageHistory');
+const Lead = require('./models/Lead');
 
 
 // --- Middleware ---
@@ -630,6 +631,36 @@ app.use(express.urlencoded({
 
 
 
+
+
+// --- Lead Tracking ---
+app.post('/api/leads', async (req, res) => {
+    try {
+        const { source, medium, campaign, term, content, ...metadata } = req.body;
+
+        if (!source || !medium || !campaign) {
+            return res.status(400).json({ error: 'Missing required UTM parameters' });
+        }
+
+        const lead = new Lead({
+            source,
+            medium,
+            campaign,
+            term,
+            content,
+            ip: req.ip,
+            userAgent: req.get('User-Agent'),
+            metadata
+        });
+
+        await lead.save();
+        logger.info(`[Lead Tracked] Source: ${source}, Campaign: ${campaign}`);
+        res.status(201).json({ success: true });
+    } catch (error) {
+        logger.error('Error tracking lead:', error);
+        res.status(500).json({ error: 'Failed to track lead' });
+    }
+});
 
 // --- NEW: Mongo Sanitize (must come after body parsers) ---
 app.use(mongoSanitize());
