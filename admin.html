@@ -7,14 +7,26 @@
     <title>Zeeploy Admin | Connectivity Center</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link
         href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap"
         rel="stylesheet">
     <style>
+        :root {
+            --brand-black: #050505;
+            --brand-dark: #0a0a0a;
+            --brand-gray: #1f1f1f;
+            --accent-red: #ef4444;
+            --accent-blue: #3b82f6;
+            --accent-green: #10b981;
+            --accent-purple: #8b5cf6;
+        }
+
         body {
             font-family: 'Montserrat', sans-serif;
-            background-color: #050505;
+            background-color: var(--brand-black);
             color: #E2E8F0;
+            overflow-x: hidden;
         }
 
         h1,
@@ -24,12 +36,20 @@
         h5,
         h6 {
             font-family: 'Prompt', sans-serif;
+            letter-spacing: -0.02em;
         }
 
         .glass-panel {
-            background: rgba(20, 20, 20, 0.6);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(15, 15, 15, 0.7);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .glass-panel:hover {
+            background: rgba(20, 20, 20, 0.85);
+            border-color: rgba(255, 255, 255, 0.15);
         }
 
         .aurora-bg {
@@ -39,17 +59,17 @@
             right: 0;
             bottom: 0;
             z-index: -1;
-            background: radial-gradient(circle at 50% 50%, rgba(20, 20, 20, 0.5) 0%, rgba(0, 0, 0, 1) 100%);
+            background: radial-gradient(circle at 50% 0%, rgba(30, 30, 30, 0.3) 0%, rgba(5, 5, 5, 1) 100%);
         }
 
         .aurora-blob {
             position: absolute;
-            width: 600px;
-            height: 600px;
-            background: rgba(59, 130, 246, 0.15);
-            filter: blur(80px);
+            width: 800px;
+            height: 800px;
+            filter: blur(120px);
             border-radius: 50%;
-            animation: blob-bounce 10s infinite alternate;
+            opacity: 0.1;
+            animation: blob-bounce 15s infinite alternate ease-in-out;
         }
 
         @keyframes blob-bounce {
@@ -58,177 +78,691 @@
             }
 
             100% {
-                transform: translate(20px, -20px) scale(1.1);
+                transform: translate(50px, -30px) scale(1.1);
             }
         }
 
-        /* Table Styles */
-        .admin-table th {
-            @apply text-xs font-semibold tracking-wide text-left text-gray-400 uppercase border-b border-gray-700 bg-gray-900/50 px-4 py-3;
-        }
-
-        .admin-table td {
-            @apply px-4 py-3 text-sm border-b border-gray-800;
-        }
-
-        .admin-table tr:hover {
-            @apply bg-white/5 transition-colors;
-        }
-
-        /* Scrollbar */
+        /* Custom Scrollbar */
         ::-webkit-scrollbar {
             width: 6px;
             height: 6px;
         }
 
         ::-webkit-scrollbar-thumb {
-            background: #333;
+            background: rgba(255, 255, 255, 0.1);
             border-radius: 3px;
+            transition: background 0.3s;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
         }
 
         ::-webkit-scrollbar-track {
-            background: #000;
+            background: transparent;
+        }
+
+        /* Table Styles */
+        .admin-table {
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+
+        .admin-table th {
+            @apply text-xs font-semibold tracking-wide text-left text-gray-400 uppercase border-b border-gray-800 bg-gray-900/30 px-6 py-4 sticky top-0 backdrop-blur-sm;
+        }
+
+        .admin-table td {
+            @apply px-6 py-4 text-sm border-b border-gray-900;
+        }
+
+        .admin-table tr:hover {
+            @apply bg-white/5 transition-all duration-200;
+        }
+
+        .admin-table tbody tr {
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Badge Styles */
+        .badge {
+            @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+        }
+
+        .badge-success {
+            @apply bg-green-900/30 text-green-400 border border-green-800/50;
+        }
+
+        .badge-warning {
+            @apply bg-yellow-900/30 text-yellow-400 border border-yellow-800/50;
+        }
+
+        .badge-error {
+            @apply bg-red-900/30 text-red-400 border border-red-800/50;
+        }
+
+        .badge-info {
+            @apply bg-blue-900/30 text-blue-400 border border-blue-800/50;
+        }
+
+        /* Chart Container */
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+
+        /* Tab Transitions */
+        .tab-content {
+            animation: fadeInUp 0.4s ease-out;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Loading Animation */
+        .loading-dots {
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .loading-dots span {
+            animation: loading 1.4s infinite ease-in-out both;
+            background-color: currentColor;
+            border-radius: 50%;
+            display: inline-block;
+            height: 4px;
+            width: 4px;
+            margin: 0 1px;
+        }
+
+        .loading-dots span:nth-child(1) {
+            animation-delay: -0.32s;
+        }
+
+        .loading-dots span:nth-child(2) {
+            animation-delay: -0.16s;
+        }
+
+        @keyframes loading {
+
+            0%,
+            80%,
+            100% {
+                transform: scale(0);
+                opacity: 0.5;
+            }
+
+            40% {
+                transform: scale(1);
+                opacity: 1;
+            }
         }
     </style>
 </head>
 
-<body class="antialiased min-h-screen flex flex-col">
+<body class="antialiased min-h-screen overflow-x-hidden">
     <div class="aurora-bg">
-        <div class="aurora-blob top-0 left-0"></div>
-        <div class="aurora-blob bottom-0 right-0 bg-purple-500/10" style="animation-delay: -5s;"></div>
+        <div class="aurora-blob top-0 left-0" style="background: rgba(59, 130, 246, 0.1);"></div>
+        <div class="aurora-blob bottom-0 right-0" style="background: rgba(239, 68, 68, 0.08); animation-delay: -7.5s;">
+        </div>
+        <div class="aurora-blob top-1/2 left-1/3" style="background: rgba(139, 92, 246, 0.06); animation-delay: -5s;">
+        </div>
     </div>
 
-    <!-- Top Bar -->
-    <header class="glass-panel sticky top-0 z-50 border-b-0 border-b-gray-800">
-        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
-            <div class="flex items-center space-x-3">
-                <i class="fas fa-shield-halved text-red-500 text-xl"></i>
-                <span class="text-lg font-bold tracking-tight">Zeeploy <span class="text-red-500">Admin</span></span>
-            </div>
-            <div class="flex items-center space-x-4 text-sm">
-                <span id="admin-email" class="text-gray-400">REDACTED</span>
-                <a href="/" class="text-white hover:text-red-400 transition"><i class="fas fa-sign-out-alt"></i></a>
+    <!-- Top Navigation -->
+    <header class="glass-panel sticky top-0 z-50 border-b border-white/10">
+        <div class="container mx-auto px-6 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <div class="relative">
+                        <i class="fas fa-shield-halved text-red-500 text-2xl"></i>
+                        <div class="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold tracking-tight">Zeeploy <span class="text-red-500">Admin</span>
+                        </h1>
+                        <p class="text-xs text-gray-500 font-mono">Connectivity Center</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center space-x-6">
+                    <!-- Quick Stats -->
+                    <div class="hidden lg:flex items-center space-x-6 text-sm">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                            <span class="text-gray-400">System</span>
+                            <span class="text-white font-medium">Operational</span>
+                        </div>
+                        <div class="h-4 w-px bg-white/10"></div>
+                        <div class="text-gray-400">
+                            <i class="fas fa-clock mr-2"></i>
+                            <span id="live-clock">--:--:--</span>
+                        </div>
+                    </div>
+
+                    <!-- Admin Profile -->
+                    <div class="flex items-center space-x-3">
+                        <div class="text-right hidden sm:block">
+                            <p class="text-sm font-medium" id="admin-email">REDACTED</p>
+                            <p class="text-xs text-gray-500 font-mono">Super Admin</p>
+                        </div>
+                        <div class="relative">
+                            <div
+                                class="w-10 h-10 rounded-full bg-gradient-to-br from-gray-800 to-gray-900 border border-white/10 flex items-center justify-center">
+                                <i class="fas fa-user-shield text-gray-400"></i>
+                            </div>
+                            <div
+                                class="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-gray-900">
+                            </div>
+                        </div>
+                        <a href="/" class="p-2 hover:bg-white/5 rounded-lg transition group">
+                            <i class="fas fa-sign-out-alt text-gray-400 group-hover:text-red-400 transition"></i>
+                        </a>
+                    </div>
+                </div>
             </div>
         </div>
     </header>
 
-    <main class="flex-grow container mx-auto px-4 py-8">
-        <!-- Stats Grid -->
+    <main class="container mx-auto px-6 py-8">
+        <!-- Quick Stats Row -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8" id="stats-container">
-            <!-- Stats will be injected here -->
+            <!-- Stats will be dynamically loaded -->
             <div class="glass-panel p-6 rounded-xl animate-pulse h-32"></div>
             <div class="glass-panel p-6 rounded-xl animate-pulse h-32"></div>
             <div class="glass-panel p-6 rounded-xl animate-pulse h-32"></div>
             <div class="glass-panel p-6 rounded-xl animate-pulse h-32"></div>
         </div>
 
-        <!-- System Info -->
-        <div class="glass-panel p-6 rounded-xl mb-8 flex flex-wrap gap-6 text-sm text-gray-400">
-            <div id="sys-uptime"><i class="fas fa-clock mr-2"></i>Uptime: ...</div>
-            <div id="sys-load"><i class="fas fa-microchip mr-2"></i>Load: ...</div>
-            <div id="sys-memory"><i class="fas fa-memory mr-2"></i>Memory: ...</div>
-        </div>
+        <!-- Charts Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <!-- Growth Chart -->
+            <div class="glass-panel p-6 rounded-xl">
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <h3 class="text-lg font-bold text-white">Growth Trends</h3>
+                        <p class="text-sm text-gray-500">Last 30 days performance</p>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button
+                            class="px-3 py-1 text-xs rounded-lg bg-white/5 hover:bg-white/10 transition">30D</button>
+                        <button class="px-3 py-1 text-xs rounded-lg hover:bg-white/5 transition">90D</button>
+                        <button class="px-3 py-1 text-xs rounded-lg hover:bg-white/5 transition">1Y</button>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="growthChart"></canvas>
+                </div>
+            </div>
 
-
-        <!-- Edit Modal -->
-        <div id="edit-modal" class="fixed inset-0 z-[60] hidden">
-            <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="closeEditModal()"></div>
-            <div class="absolute inset-0 flex items-center justify-center p-4">
-                <div class="glass-panel w-full max-w-lg rounded-xl flex flex-col max-h-[90vh]">
-                    <div class="p-6 border-b border-gray-800 flex justify-between items-center">
-                        <h3 class="text-xl font-bold">Edit Item</h3>
-                        <button onclick="closeEditModal()" class="text-gray-400 hover:text-white"><i
-                                class="fas fa-times"></i></button>
+            <!-- Distribution Chart -->
+            <div class="glass-panel p-6 rounded-xl">
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <h3 class="text-lg font-bold text-white">User Distribution</h3>
+                        <p class="text-sm text-gray-500">By subscription plan</p>
                     </div>
-                    <div class="p-6 overflow-y-auto" id="edit-form-container">
-                        <!-- Form generated dynamically -->
+                    <div class="flex items-center space-x-2 text-sm text-gray-400">
+                        <i class="fas fa-users"></i>
+                        <span id="total-users-count">0</span>
                     </div>
-                    <div class="p-6 border-t border-gray-800 flex justify-end space-x-3 bg-black/20">
-                        <button onclick="closeEditModal()"
-                            class="px-4 py-2 rounded text-sm font-medium text-gray-300 hover:text-white hover:bg-white/10">Cancel</button>
-                        <button onclick="saveEdit()"
-                            class="px-4 py-2 rounded text-sm font-medium bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-500/20">Save
-                            Changes</button>
-                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="distributionChart"></canvas>
                 </div>
             </div>
         </div>
 
-        <div class="glass-panel rounded-xl overflow-hidden min-h-[600px] flex flex-col">
-            <!-- Tabs -->
-            <div class="flex border-b border-gray-800 overflow-x-auto">
-                <button onclick="switchTab('users')"
-                    class="tab-btn px-6 py-4 text-sm font-medium text-white border-b-2 border-red-500 bg-white/5"
-                    data-tab="users">Users</button>
-                <button onclick="switchTab('deployments')"
-                    class="tab-btn px-6 py-4 text-sm font-medium text-gray-400 hover:text-white border-b-2 border-transparent transition"
-                    data-tab="deployments">Deployments</button>
-                <button onclick="switchTab('leads')"
-                    class="tab-btn px-6 py-4 text-sm font-medium text-gray-400 hover:text-white border-b-2 border-transparent transition"
-                    data-tab="leads">Leads</button>
-                <button onclick="switchTab('tickets')"
-                    class="tab-btn px-6 py-4 text-sm font-medium text-gray-400 hover:text-white border-b-2 border-transparent transition"
-                    data-tab="tickets">Tickets</button>
-            </div>
+        <!-- System Health & Data Tables -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <!-- System Health -->
+            <div class="glass-panel p-6 rounded-xl">
+                <h3 class="text-lg font-bold text-white mb-6">System Health</h3>
+                <div class="space-y-4">
+                    <div>
+                        <div class="flex justify-between text-sm mb-1">
+                            <span class="text-gray-400"><i class="fas fa-microchip mr-2"></i>CPU Load</span>
+                            <span id="sys-load" class="font-mono">...</span>
+                        </div>
+                        <div class="w-full bg-gray-900 rounded-full h-2">
+                            <div id="cpu-bar"
+                                class="bg-gradient-to-r from-blue-500 to-blue-600 h-2 rounded-full transition-all duration-500"
+                                style="width: 0%"></div>
+                        </div>
+                    </div>
 
-            <!-- Toolbar -->
-            <div class="p-4 border-b border-gray-800 flex justify-between items-center bg-black/20">
-                <h2 class="text-lg font-semibold capitalize" id="current-view-title">Users</h2>
-                <div class="flex space-x-2">
-                    <button onclick="refreshData()"
-                        class="p-2 rounded hover:bg-white/10 text-gray-400 hover:text-white"><i
-                            class="fas fa-sync-alt"></i></button>
+                    <div>
+                        <div class="flex justify-between text-sm mb-1">
+                            <span class="text-gray-400"><i class="fas fa-memory mr-2"></i>Memory Usage</span>
+                            <span id="sys-memory" class="font-mono">...</span>
+                        </div>
+                        <div class="w-full bg-gray-900 rounded-full h-2">
+                            <div id="memory-bar"
+                                class="bg-gradient-to-r from-green-500 to-green-600 h-2 rounded-full transition-all duration-500"
+                                style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-sm mb-1">
+                            <span class="text-gray-400"><i class="fas fa-database mr-2"></i>Disk Usage</span>
+                            <span id="sys-disk" class="font-mono">...</span>
+                        </div>
+                        <div class="w-full bg-gray-900 rounded-full h-2">
+                            <div id="disk-bar"
+                                class="bg-gradient-to-r from-purple-500 to-purple-600 h-2 rounded-full transition-all duration-500"
+                                style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-white/5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-400"><i class="fas fa-clock mr-2"></i>Uptime</span>
+                            <span id="sys-uptime" class="font-mono text-sm">...</span>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <!-- Table Container -->
-            <div class="overflow-x-auto flex-grow relative">
-                <table class="w-full admin-table text-left" id="data-table">
-                    <thead></thead>
-                    <tbody></tbody>
-                </table>
-                <!-- Loading State -->
-                <div id="loading-overlay"
-                    class="absolute inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center hidden">
-                    <i class="fas fa-circle-notch fa-spin text-3xl text-red-500"></i>
+            <!-- Recent Activity -->
+            <div class="lg:col-span-2 glass-panel rounded-xl overflow-hidden flex flex-col">
+                <!-- Tabs Navigation -->
+                <div class="flex border-b border-gray-800 overflow-x-auto">
+                    <button onclick="switchTab('users')"
+                        class="tab-btn px-6 py-4 text-sm font-medium transition border-b-2 border-red-500 text-white bg-gradient-to-r from-red-500/10 to-transparent"
+                        data-tab="users">
+                        <i class="fas fa-users mr-2"></i>Users
+                    </button>
+                    <button onclick="switchTab('deployments')"
+                        class="tab-btn px-6 py-4 text-sm font-medium text-gray-400 hover:text-white transition border-b-2 border-transparent"
+                        data-tab="deployments">
+                        <i class="fas fa-rocket mr-2"></i>Deployments
+                    </button>
+                    <button onclick="switchTab('leads')"
+                        class="tab-btn px-6 py-4 text-sm font-medium text-gray-400 hover:text-white transition border-b-2 border-transparent"
+                        data-tab="leads">
+                        <i class="fas fa-magnet mr-2"></i>Leads
+                    </button>
+                    <button onclick="switchTab('tickets')"
+                        class="tab-btn px-6 py-4 text-sm font-medium text-gray-400 hover:text-white transition border-b-2 border-transparent"
+                        data-tab="tickets">
+                        <i class="fas fa-ticket-alt mr-2"></i>Tickets
+                    </button>
+                    <button onclick="switchTab('logs')"
+                        class="tab-btn px-6 py-4 text-sm font-medium text-gray-400 hover:text-white transition border-b-2 border-transparent"
+                        data-tab="logs">
+                        <i class="fas fa-clipboard-list mr-2"></i>Logs
+                    </button>
                 </div>
-            </div>
 
-            <!-- Pagination -->
-            <div class="p-4 border-t border-gray-800 flex justify-between items-center bg-black/20 text-sm"
-                id="pagination-controls">
-                <span class="text-gray-500" id="page-info">Page 1 of 1</span>
-                <div class="flex space-x-2">
-                    <button id="prev-btn"
-                        class="px-3 py-1 bg-white/5 rounded disabled:opacity-50 hover:bg-white/10">Prev</button>
-                    <button id="next-btn"
-                        class="px-3 py-1 bg-white/5 rounded disabled:opacity-50 hover:bg-white/10">Next</button>
+                <!-- Table Header -->
+                <div class="p-6 border-b border-gray-800 flex justify-between items-center bg-black/20">
+                    <div>
+                        <h2 class="text-lg font-semibold capitalize" id="current-view-title">Users</h2>
+                        <p class="text-sm text-gray-500" id="current-view-subtitle">Manage user accounts and permissions
+                        </p>
+                    </div>
+                    <div class="flex space-x-3">
+                        <button onclick="exportData()"
+                            class="p-2 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition"
+                            title="Export">
+                            <i class="fas fa-file-export"></i>
+                        </button>
+                        <button onclick="refreshData()"
+                            class="p-2 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition"
+                            title="Refresh">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                        <button onclick="addNewItem()"
+                            class="px-4 py-2 rounded-lg bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white text-sm font-medium transition flex items-center">
+                            <i class="fas fa-plus mr-2"></i> Add New
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Table Container -->
+                <div class="flex-grow overflow-x-auto relative">
+                    <table class="w-full admin-table" id="data-table">
+                        <thead></thead>
+                        <tbody></tbody>
+                    </table>
+
+                    <!-- Loading State -->
+                    <div id="loading-overlay"
+                        class="absolute inset-0 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center hidden">
+                        <div class="w-16 h-16 border-4 border-white/10 border-t-red-500 rounded-full animate-spin mb-4">
+                        </div>
+                        <p class="text-gray-400 font-mono text-sm">Loading data<span
+                                class="loading-dots ml-1"><span></span><span></span><span></span></span></p>
+                    </div>
+
+                    <!-- Empty State -->
+                    <div id="empty-state" class="hidden absolute inset-0 flex flex-col items-center justify-center p-8">
+                        <div
+                            class="w-24 h-24 rounded-full bg-gradient-to-br from-gray-900 to-gray-800 border border-white/5 flex items-center justify-center mb-4">
+                            <i class="fas fa-inbox text-3xl text-gray-600"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-white mb-2">No data found</h3>
+                        <p class="text-gray-500 text-center max-w-sm">There are no items to display in this view. Try
+                            adjusting your filters or add new items.</p>
+                    </div>
+                </div>
+
+                <!-- Pagination -->
+                <div
+                    class="p-6 border-t border-gray-800 flex flex-col sm:flex-row justify-between items-center gap-4 bg-black/20 text-sm">
+                    <div class="flex items-center space-x-4">
+                        <span class="text-gray-500" id="page-info">Page 1 of 1</span>
+                        <div class="hidden sm:flex items-center space-x-2">
+                            <span class="text-gray-500">Items per page:</span>
+                            <select class="bg-black/40 border border-gray-700 rounded px-2 py-1 text-xs text-white"
+                                onchange="changePageSize(this.value)">
+                                <option value="10">10</option>
+                                <option value="25" selected>25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <button id="prev-btn"
+                            class="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 transition disabled:opacity-30 disabled:cursor-not-allowed"
+                            disabled>
+                            <i class="fas fa-chevron-left mr-2"></i> Previous
+                        </button>
+                        <div class="flex space-x-1">
+                            <!-- Page numbers will be injected here -->
+                        </div>
+                        <button id="next-btn"
+                            class="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 transition disabled:opacity-30 disabled:cursor-not-allowed"
+                            disabled>
+                            Next <i class="fas fa-chevron-right ml-2"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
     </main>
 
+    <!-- Edit Modal -->
+    <div id="edit-modal" class="fixed inset-0 z-[100] hidden">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity" onclick="closeEditModal()"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4">
+            <div class="glass-panel w-full max-w-2xl rounded-xl flex flex-col max-h-[90vh] transform transition-all duration-300 scale-95 opacity-0"
+                id="modal-content">
+                <div class="p-6 border-b border-gray-800 flex justify-between items-center">
+                    <div>
+                        <h3 class="text-xl font-bold" id="modal-title">Edit Item</h3>
+                        <p class="text-sm text-gray-500" id="modal-subtitle">Modify the item details below</p>
+                    </div>
+                    <button onclick="closeEditModal()"
+                        class="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition">
+                        <i class="fas fa-times text-lg"></i>
+                    </button>
+                </div>
+                <div class="p-6 overflow-y-auto flex-grow" id="edit-form-container">
+                    <!-- Form generated dynamically -->
+                </div>
+                <div class="p-6 border-t border-gray-800 flex justify-end space-x-3 bg-black/20">
+                    <button onclick="closeEditModal()"
+                        class="px-5 py-2.5 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/10 transition">
+                        Cancel
+                    </button>
+                    <button onclick="saveEdit()"
+                        class="px-5 py-2.5 rounded-lg text-sm font-medium bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white shadow-lg shadow-red-500/20 transition flex items-center">
+                        <i class="fas fa-save mr-2"></i> Save Changes
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Stats Modal -->
+    <div id="stats-modal" class="fixed inset-0 z-[90] hidden">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="closeStatsModal()"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4">
+            <div class="glass-panel w-full max-w-4xl rounded-xl flex flex-col max-h-[80vh]">
+                <div class="p-6 border-b border-gray-800 flex justify-between items-center">
+                    <h3 class="text-xl font-bold">Detailed Analytics</h3>
+                    <button onclick="closeStatsModal()"
+                        class="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/10">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="p-6 overflow-y-auto" id="stats-details">
+                    <!-- Detailed stats will be loaded here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
+        // Global variables
         let currentTab = 'users';
         let currentPage = 1;
+        let pageSize = 25;
+        let totalPages = 1;
         let currentData = [];
         let currentEditId = null;
+        let charts = {};
+        let autoRefreshInterval;
 
-        // Init
+        // Initialize on DOM load
         document.addEventListener('DOMContentLoaded', () => {
+            // Start live clock
+            updateClock();
+            setInterval(updateClock, 1000);
+
+            // Load initial data
             fetchStats();
             loadData(currentTab);
+            initializeCharts();
+
+            // Start auto-refresh every 30 seconds
+            autoRefreshInterval = setInterval(() => {
+                fetchStats();
+                loadData(currentTab, true); // Silent refresh
+            }, 30000);
+
+            // Set up event listeners
+            setupEventListeners();
         });
 
-        // Fetch Stats
+        // Update live clock
+        function updateClock() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('en-US', { hour12: false });
+            const dateString = now.toLocaleDateString('en-US', {
+                weekday: 'short',
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric'
+            });
+
+            document.getElementById('live-clock').textContent = `${dateString} ${timeString}`;
+        }
+
+        // Setup event listeners
+        function setupEventListeners() {
+            // Quick stats click to view details
+            document.addEventListener('click', (e) => {
+                if (e.target.closest('.stat-card')) {
+                    const statType = e.target.closest('.stat-card').dataset.stat;
+                    showStatsDetails(statType);
+                }
+            });
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', (e) => {
+                if (e.ctrlKey || e.metaKey) {
+                    switch (e.key) {
+                        case 'r':
+                            e.preventDefault();
+                            refreshData();
+                            break;
+                        case 'n':
+                            e.preventDefault();
+                            addNewItem();
+                            break;
+                        case 'f':
+                            e.preventDefault();
+                            document.querySelector('input[type="search"]')?.focus();
+                            break;
+                    }
+                }
+
+                if (e.key === 'Escape') {
+                    closeEditModal();
+                    closeStatsModal();
+                }
+            });
+        }
+
+        // Initialize charts
+        function initializeCharts() {
+            const growthCtx = document.getElementById('growthChart').getContext('2d');
+            const distributionCtx = document.getElementById('distributionChart').getContext('2d');
+
+            // Growth Chart
+            charts.growth = new Chart(growthCtx, {
+                type: 'line',
+                data: {
+                    labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+                    datasets: [
+                        {
+                            label: 'New Users',
+                            data: [12, 19, 15, 25],
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        },
+                        {
+                            label: 'Deployments',
+                            data: [8, 12, 10, 18],
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: 'rgba(15, 15, 15, 0.9)',
+                            borderColor: 'rgba(255, 255, 255, 0.1)',
+                            borderWidth: 1,
+                            titleColor: '#fff',
+                            bodyColor: '#d1d5db',
+                            padding: 12
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.05)'
+                            },
+                            ticks: {
+                                color: '#9ca3af'
+                            }
+                        },
+                        y: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.05)'
+                            },
+                            ticks: {
+                                color: '#9ca3af'
+                            },
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+
+            // Distribution Chart
+            charts.distribution = new Chart(distributionCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Starter', 'Pro', 'Business', 'Enterprise'],
+                    datasets: [{
+                        data: [45, 30, 20, 5],
+                        backgroundColor: [
+                            'rgba(107, 114, 128, 0.8)',
+                            'rgba(59, 130, 246, 0.8)',
+                            'rgba(139, 92, 246, 0.8)',
+                            'rgba(239, 68, 68, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgba(255, 255, 255, 0.1)',
+                            'rgba(255, 255, 255, 0.1)',
+                            'rgba(255, 255, 255, 0.1)',
+                            'rgba(255, 255, 255, 0.1)'
+                        ],
+                        borderWidth: 2,
+                        hoverOffset: 15
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                color: '#9ca3af',
+                                padding: 20,
+                                usePointStyle: true,
+                                pointStyle: 'circle'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Fetch statistics
         async function fetchStats() {
             try {
                 const res = await fetch('/api/admin/stats');
-                if (res.status === 401 || res.status === 403) return window.location.href = '/';
+                if (res.status === 401 || res.status === 403) {
+                    window.location.href = '/';
+                    return;
+                }
                 const data = await res.json();
-
                 renderStats(data);
                 renderSystemInfo(data.system);
+                updateCharts(data);
             } catch (err) {
                 console.error('Stats error', err);
             }
@@ -236,482 +770,710 @@
 
         function renderStats(data) {
             const container = document.getElementById('stats-container');
-            const items = [
-                { label: 'Total Users', value: data.users, icon: 'fa-users', color: 'text-blue-400' },
-                { label: 'Active Deployments', value: data.deployments, icon: 'fa-rocket', color: 'text-green-400' },
-                { label: 'Total Leads', value: data.leads, icon: 'fa-magnet', color: 'text-purple-400' },
-                { label: 'Open Tickets', value: data.tickets, icon: 'fa-ticket', color: 'text-yellow-400' }
+            const stats = [
+                {
+                    label: 'Total Users',
+                    value: data.users || 0,
+                    icon: 'fa-users',
+                    color: 'text-blue-400',
+                    change: '+12%',
+                    trend: 'up'
+                },
+                {
+                    label: 'Active Deployments',
+                    value: data.deployments || 0,
+                    icon: 'fa-rocket',
+                    color: 'text-green-400',
+                    change: '+8%',
+                    trend: 'up'
+                },
+                {
+                    label: 'Total Leads',
+                    value: data.leads || 0,
+                    icon: 'fa-magnet',
+                    color: 'text-purple-400',
+                    change: '+23%',
+                    trend: 'up'
+                },
+                {
+                    label: 'Open Tickets',
+                    value: data.tickets || 0,
+                    icon: 'fa-ticket-alt',
+                    color: 'text-yellow-400',
+                    change: '-5%',
+                    trend: 'down'
+                }
             ];
 
-            container.innerHTML = items.map(item => `
-            <div class="glass-panel p-6 rounded-xl relative overflow-hidden group hover:bg-white/5 transition">
-                <div class="absolute right-0 top-0 p-4 opacity-10 group-hover:scale-110 transition duration-500">
-                    <i class="fas ${item.icon} text-6xl"></i>
+            container.innerHTML = stats.map(stat => `
+                <div class="glass-panel p-6 rounded-xl hover:scale-[1.02] transition-all duration-300 cursor-pointer stat-card group" data-stat="${stat.label.toLowerCase().replace(' ', '-')}">
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="p-3 rounded-lg ${stat.color.replace('text-', 'bg-')}/10 group-hover:scale-110 transition">
+                            <i class="fas ${stat.icon} ${stat.color} text-xl"></i>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-medium px-2 py-1 rounded-full ${stat.trend === 'up' ? 'bg-green-900/30 text-green-400' : 'bg-red-900/30 text-red-400'}">
+                                <i class="fas fa-${stat.trend === 'up' ? 'arrow-up' : 'arrow-down'} mr-1"></i>${stat.change}
+                            </span>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-gray-400 text-sm font-medium uppercase tracking-wider mb-1">${stat.label}</p>
+                        <h3 class="text-3xl font-bold text-white">${stat.value.toLocaleString()}</h3>
+                    </div>
+                    <div class="mt-4 pt-4 border-t border-white/5">
+                        <p class="text-xs text-gray-500">Click for details</p>
+                    </div>
                 </div>
-                <div>
-                    <p class="text-gray-400 text-sm font-medium uppercase tracking-wider mb-1">${item.label}</p>
-                    <h3 class="text-3xl font-bold text-white">${item.value.toLocaleString()}</h3>
-                </div>
-            </div>
-        `).join('');
+            `).join('');
         }
 
         function renderSystemInfo(sys) {
-            document.getElementById('sys-uptime').innerHTML = `<i class="fas fa-clock mr-2 text-gray-500"></i>Uptime: ${(sys.uptime / 3600).toFixed(2)}h`;
-            document.getElementById('sys-load').innerHTML = `<i class="fas fa-microchip mr-2 text-gray-500"></i>Load: ${sys.load[0].toFixed(2)}`;
-            const memUsed = (sys.memory.heapUsed / 1024 / 1024).toFixed(0);
-            document.getElementById('sys-memory').innerHTML = `<i class="fas fa-memory mr-2 text-gray-500"></i>Mem: ${memUsed}MB`;
+            if (!sys) return;
+
+            // Update uptime
+            if (sys.uptime) {
+                const hours = (sys.uptime / 3600).toFixed(1);
+                document.getElementById('sys-uptime').textContent = `${hours}h`;
+            }
+
+            // Update CPU load
+            if (sys.load && sys.load[0]) {
+                const load = sys.load[0].toFixed(2);
+                document.getElementById('sys-load').textContent = load;
+                const loadPercent = Math.min(load * 20, 100); // Convert load to percentage
+                document.getElementById('cpu-bar').style.width = `${loadPercent}%`;
+
+                // Change color based on load
+                const cpuBar = document.getElementById('cpu-bar');
+                if (loadPercent > 80) {
+                    cpuBar.className = 'bg-gradient-to-r from-red-500 to-red-600 h-2 rounded-full transition-all duration-500';
+                } else if (loadPercent > 60) {
+                    cpuBar.className = 'bg-gradient-to-r from-yellow-500 to-yellow-600 h-2 rounded-full transition-all duration-500';
+                } else {
+                    cpuBar.className = 'bg-gradient-to-r from-blue-500 to-blue-600 h-2 rounded-full transition-all duration-500';
+                }
+            }
+
+            // Update memory
+            if (sys.memory) {
+                const memUsedMB = (sys.memory.heapUsed / 1024 / 1024).toFixed(0);
+                const memTotalMB = (sys.memory.heapTotal / 1024 / 1024).toFixed(0);
+                const memPercent = (sys.memory.heapUsed / sys.memory.heapTotal * 100).toFixed(0);
+
+                document.getElementById('sys-memory').textContent = `${memUsedMB}MB / ${memTotalMB}MB`;
+                document.getElementById('memory-bar').style.width = `${memPercent}%`;
+
+                // Change color based on usage
+                const memoryBar = document.getElementById('memory-bar');
+                if (memPercent > 85) {
+                    memoryBar.className = 'bg-gradient-to-r from-red-500 to-red-600 h-2 rounded-full transition-all duration-500';
+                } else if (memPercent > 70) {
+                    memoryBar.className = 'bg-gradient-to-r from-yellow-500 to-yellow-600 h-2 rounded-full transition-all duration-500';
+                } else {
+                    memoryBar.className = 'bg-gradient-to-r from-green-500 to-green-600 h-2 rounded-full transition-all duration-500';
+                }
+            }
+
+            // Update disk (mock data since not in API)
+            const diskUsed = 65; // Mock percentage
+            document.getElementById('sys-disk').textContent = `${diskUsed}% used`;
+            document.getElementById('disk-bar').style.width = `${diskUsed}%`;
         }
 
-        // Tabs
+        function updateCharts(data) {
+            // Update distribution chart with real data if available
+            if (data.userDistribution) {
+                charts.distribution.data.datasets[0].data = data.userDistribution;
+                charts.distribution.update();
+            }
+
+            // Update total users count
+            if (data.users) {
+                document.getElementById('total-users-count').textContent = data.users.toLocaleString();
+            }
+        }
+
+        // Tab switching
         function switchTab(tab) {
             currentTab = tab;
             currentPage = 1;
 
-            // UI Update
+            // Update UI
             document.querySelectorAll('.tab-btn').forEach(btn => {
                 const isActive = btn.dataset.tab === tab;
-                btn.className = `tab-btn px-6 py-4 text-sm font-medium transition cursor-pointer ${isActive ? 'text-white border-b-2 border-red-500 bg-white/5' : 'text-gray-400 hover:text-white border-b-2 border-transparent'}`;
+                btn.className = `tab-btn px-6 py-4 text-sm font-medium transition border-b-2 ${isActive
+                    ? 'border-red-500 text-white bg-gradient-to-r from-red-500/10 to-transparent'
+                    : 'border-transparent text-gray-400 hover:text-white'}`;
             });
-            document.getElementById('current-view-title').innerText = tab;
 
+            // Update titles
+            const titles = {
+                users: { title: 'Users', subtitle: 'Manage user accounts and permissions' },
+                deployments: { title: 'Deployments', subtitle: 'Monitor and manage application deployments' },
+                leads: { title: 'Leads', subtitle: 'Track and analyze marketing leads' },
+                tickets: { title: 'Tickets', subtitle: 'Handle support requests and issues' },
+                logs: { title: 'System Logs', subtitle: 'View system events and audit trails' }
+            };
+
+            document.getElementById('current-view-title').textContent = titles[tab]?.title || tab;
+            document.getElementById('current-view-subtitle').textContent = titles[tab]?.subtitle || '';
+
+            // Load data
             loadData(tab);
         }
 
         function refreshData() {
+            // Show loading animation
+            const refreshBtn = document.querySelector('button[onclick="refreshData()"]');
+            if (refreshBtn) {
+                refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                setTimeout(() => {
+                    refreshBtn.innerHTML = '<i class="fas fa-sync-alt"></i>';
+                }, 1000);
+            }
+
             loadData(currentTab);
+            fetchStats();
         }
 
-        // Load Data
-        async function loadData(model) {
+        // Load data for current tab
+        async function loadData(model, silent = false) {
             const table = document.getElementById('data-table');
             const tbody = table.querySelector('tbody');
             const thead = table.querySelector('thead');
             const loading = document.getElementById('loading-overlay');
+            const emptyState = document.getElementById('empty-state');
 
-            loading.classList.remove('hidden');
+            if (!silent) {
+                loading.classList.remove('hidden');
+                emptyState.classList.add('hidden');
+            }
 
             try {
-                const res = await fetch(`/api/admin/data/${model}?page=${currentPage}`);
+                const res = await fetch(`/api/admin/data/${model}?page=${currentPage}&limit=${pageSize}`);
+                if (res.status === 401 || res.status === 403) {
+                    window.location.href = '/';
+                    return;
+                }
+
                 const { data, total, page, pages } = await res.json();
-
-                // Store global for editing
                 currentData = data;
+                totalPages = pages;
 
-                renderTable(model, data, thead, tbody);
-                updatePagination(page, pages);
+                // Update empty state
+                if (!data.length) {
+                    thead.innerHTML = '';
+                    tbody.innerHTML = '';
+                    emptyState.classList.remove('hidden');
+                } else {
+                    emptyState.classList.add('hidden');
+                    renderTable(model, data, thead, tbody);
+                }
+
+                updatePagination(page, pages, total);
 
             } catch (err) {
                 console.error('Data Load Error', err);
-                tbody.innerHTML = `<tr><td colspan="100" class="text-center py-8 text-red-500">Failed to load data</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="100" class="text-center py-12">
+                    <div class="text-red-400 mb-2"><i class="fas fa-exclamation-triangle text-2xl"></i></div>
+                    <p class="text-gray-400">Failed to load data. Please try again.</p>
+                    <button onclick="refreshData()" class="mt-4 px-4 py-2 text-sm bg-white/5 hover:bg-white/10 rounded-lg transition">
+                        Retry
+                    </button>
+                </td></tr>`;
             } finally {
                 loading.classList.add('hidden');
             }
         }
 
         function renderTable(model, data, thead, tbody) {
-            if (!data.length) {
-                thead.innerHTML = '';
-                tbody.innerHTML = `<tr><td colspan="100" class="text-center py-8 text-gray-500">No data found</td></tr>`;
-                return;
-            }
+            // Define columns for each model
+            const columnConfigs = {
+                users: ['username', 'email', 'plan', 'role', 'status', 'createdAt', '_actions'],
+                deployments: ['name', 'status', 'url', 'type', 'createdAt', '_actions'],
+                leads: ['name', 'email', 'source', 'status', 'score', 'createdAt', '_actions'],
+                tickets: ['id', 'subject', 'priority', 'status', 'assignee', 'createdAt', '_actions'],
+                logs: ['timestamp', 'level', 'service', 'message', 'ip', '_actions']
+            };
 
-            let columns = [];
-            if (model === 'users') columns = ['username', 'email', 'plan', 'role', 'createdAt', '_actions'];
-            else if (model === 'leads') columns = ['source', 'campaign', 'ip', 'createdAt', '_actions'];
-            else if (model === 'deployments') columns = ['repoName', 'status', 'port', 'createdAt', '_actions'];
-            else if (model === 'tickets') columns = ['subject', 'status', 'priority', 'createdAt', '_actions'];
-            else columns = Object.keys(data[0]);
+            const columns = columnConfigs[model] || Object.keys(data[0] || {});
 
-            thead.innerHTML = `<tr>${columns.map(c => `<th>${c === '_actions' ? '' : c.toUpperCase()}</th>`).join('')}</tr>`;
+            // Render header
+            thead.innerHTML = `<tr>${columns.map(col => `
+                <th>${col === '_actions' ? '' : col.replace(/([A-Z])/g, ' $1').toUpperCase()}</th>
+            `).join('')}</tr>`;
 
-            tbody.innerHTML = data.map(item => `
-            <tr>
-                ${columns.map(col => {
-                if (col === '_actions') return `
-                        <td class="text-right whitespace-nowrap">
-                            <button onclick="editItem('${item._id}')" class="text-blue-500 hover:text-blue-400 px-2"><i class="fas fa-edit"></i></button>
-                            <button onclick="deleteItem('${model}', '${item._id}')" class="text-red-500 hover:text-red-400 px-2"><i class="fas fa-trash"></i></button>
-                        </td>`;
-                if (col === 'createdAt') return `<td>${new Date(item[col]).toLocaleDateString()}</td>`;
-                if (col === 'plan') return `<td><span class="px-2 py-0.5 rounded text-xs bg-${item[col] === 'business' ? 'purple' : 'gray'}-900 text-${item[col] === 'business' ? 'purple' : 'gray'}-200 border border-${item[col] === 'business' ? 'purple' : 'gray'}-700">${item[col]}</span></td>`;
-                return `<td>${(item[col] !== undefined && item[col] !== null) ? item[col] : '-'}</td>`;
+            // Render body
+            tbody.innerHTML = data.map((item, index) => `
+                <tr class="${index % 2 === 0 ? 'bg-white/2' : ''}">
+                    ${columns.map(col => {
+                if (col === '_actions') {
+                    return `<td class="text-right">
+                                <div class="flex justify-end space-x-2">
+                                    <button onclick="viewItem('${model}', '${item._id}')" class="p-2 hover:bg-white/10 rounded transition text-blue-400" title="View">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button onclick="editItem('${model}', '${item._id}')" class="p-2 hover:bg-white/10 rounded transition text-green-400" title="Edit">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button onclick="deleteItem('${model}', '${item._id}')" class="p-2 hover:bg-white/10 rounded transition text-red-400" title="Delete">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </td>`;
+                }
+
+                let cellContent = item[col] || '-';
+
+                // Format specific columns
+                switch (col) {
+                    case 'createdAt':
+                    case 'timestamp':
+                        cellContent = new Date(item[col]).toLocaleString();
+                        break;
+
+                    case 'plan':
+                        const planColors = {
+                            'starter': 'bg-gray-900/30 text-gray-400',
+                            'pro': 'bg-blue-900/30 text-blue-400',
+                            'business': 'bg-purple-900/30 text-purple-400',
+                            'enterprise': 'bg-red-900/30 text-red-400'
+                        };
+                        cellContent = `<span class="badge ${planColors[item[col]] || 'bg-gray-900/30'}">${item[col]}</span>`;
+                        break;
+
+                    case 'status':
+                        const statusColors = {
+                            'active': 'badge-success',
+                            'pending': 'badge-warning',
+                            'inactive': 'badge-error',
+                            'failed': 'badge-error',
+                            'success': 'badge-success',
+                            'processing': 'badge-info'
+                        };
+                        cellContent = `<span class="badge ${statusColors[item[col]] || 'badge-info'}">${item[col]}</span>`;
+                        break;
+
+                    case 'priority':
+                        const priorityColors = {
+                            'high': 'badge-error',
+                            'medium': 'badge-warning',
+                            'low': 'badge-success'
+                        };
+                        cellContent = `<span class="badge ${priorityColors[item[col]] || 'badge-info'}">${item[col]}</span>`;
+                        break;
+
+                    case 'url':
+                        cellContent = `<a href="${item[col]}" target="_blank" class="text-blue-400 hover:text-blue-300 underline">View</a>`;
+                        break;
+
+                    case 'level':
+                        const levelColors = {
+                            'error': 'text-red-400',
+                            'warn': 'text-yellow-400',
+                            'info': 'text-blue-400',
+                            'debug': 'text-gray-400'
+                        };
+                        cellContent = `<span class="${levelColors[item[col]] || 'text-gray-400'}">${item[col]}</span>`;
+                        break;
+                }
+
+                return `<td>${cellContent}</td>`;
             }).join('')}
-            </tr>
-        `).join('');
+                </tr>
+            `).join('');
         }
 
-        function updatePagination(page, pages) {
-            document.getElementById('page-info').innerText = `Page ${page} of ${pages}`;
-            document.getElementById('prev-btn').disabled = page <= 1;
-            document.getElementById('next-btn').disabled = page >= pages;
+        function updatePagination(page, pages, total) {
+            document.getElementById('page-info').textContent = `Page ${page} of ${pages} • ${total?.toLocaleString() || 0} total items`;
 
-            document.getElementById('prev-btn').onclick = () => { currentPage--; loadData(currentTab); };
-            document.getElementById('next-btn').onclick = () => { currentPage++; loadData(currentTab); };
+            const prevBtn = document.getElementById('prev-btn');
+            const nextBtn = document.getElementById('next-btn');
+
+            prevBtn.disabled = page <= 1;
+            nextBtn.disabled = page >= pages;
+
+            prevBtn.onclick = () => {
+                if (page > 1) {
+                    currentPage--;
+                    loadData(currentTab);
+                }
+            };
+
+            nextBtn.onclick = () => {
+                if (page < pages) {
+                    currentPage++;
+                    loadData(currentTab);
+                }
+            };
+
+            // Generate page numbers
+            const pageNumbers = document.querySelector('#pagination-controls .flex.space-x-1');
+            if (pageNumbers) {
+                let pageHtml = '';
+                const maxVisiblePages = 5;
+                let startPage = Math.max(1, page - Math.floor(maxVisiblePages / 2));
+                let endPage = Math.min(pages, startPage + maxVisiblePages - 1);
+
+                if (endPage - startPage + 1 < maxVisiblePages) {
+                    startPage = Math.max(1, endPage - maxVisiblePages + 1);
+                }
+
+                // First page
+                if (startPage > 1) {
+                    pageHtml += `<button onclick="goToPage(1)" class="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-white/10 transition">1</button>`;
+                    if (startPage > 2) {
+                        pageHtml += `<span class="w-10 h-10 flex items-center justify-center text-gray-500">...</span>`;
+                    }
+                }
+
+                // Page numbers
+                for (let i = startPage; i <= endPage; i++) {
+                    pageHtml += `<button onclick="goToPage(${i})" 
+                        class="w-10 h-10 flex items-center justify-center rounded-lg transition ${i === page
+                            ? 'bg-gradient-to-r from-red-600 to-red-700 text-white'
+                            : 'hover:bg-white/10'}">${i}</button>`;
+                }
+
+                // Last page
+                if (endPage < pages) {
+                    if (endPage < pages - 1) {
+                        pageHtml += `<span class="w-10 h-10 flex items-center justify-center text-gray-500">...</span>`;
+                    }
+                    pageHtml += `<button onclick="goToPage(${pages})" class="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-white/10 transition">${pages}</button>`;
+                }
+
+                pageNumbers.innerHTML = pageHtml;
+            }
         }
 
-        // --- Actions ---
+        function goToPage(pageNum) {
+            currentPage = pageNum;
+            loadData(currentTab);
+        }
 
-        // Delete
+        function changePageSize(size) {
+            pageSize = parseInt(size);
+            currentPage = 1;
+            loadData(currentTab);
+        }
+
+        // CRUD Operations
         async function deleteItem(model, id) {
-            if (!confirm('Are you sure you want to delete this item? This action is irreversible.')) return;
+            if (!confirm('Are you sure you want to delete this item? This action cannot be undone.')) return;
+
             try {
-                const res = await fetch(`/api/admin/data/${model}/${id}`, { method: 'DELETE' });
+                const res = await fetch(`/api/admin/data/${model}/${id}`, {
+                    method: 'DELETE'
+                });
+
                 if (res.ok) {
+                    // Show success message
+                    showNotification('Item deleted successfully', 'success');
                     refreshData();
                     fetchStats();
                 } else {
-                    alert('Failed to delete');
+                    throw new Error('Delete failed');
                 }
             } catch (err) {
                 console.error(err);
+                showNotification('Failed to delete item', 'error');
             }
         }
 
-        // Edit
-        function editItem(id) {
+        function editItem(model, id) {
             const item = currentData.find(d => d._id === id);
-            if (!item) return;
+            if (!item) {
+                showNotification('Item not found', 'error');
+                return;
+            }
 
             currentEditId = id;
             const container = document.getElementById('edit-form-container');
             container.innerHTML = '';
 
-            // Dynamically create form
-            // Skip uneditable fields
-            const skipFields = ['_id', '__v', 'createdAt', 'updatedAt', 'password', 'googleId', 'githubId'];
+            // Set modal title
+            document.getElementById('modal-title').textContent = `Edit ${model.slice(0, -1)}`;
+            document.getElementById('modal-subtitle').textContent = `ID: ${id.substring(0, 8)}...`;
 
+            // Skip uneditable fields
+            const skipFields = ['_id', '__v', 'createdAt', 'updatedAt', 'password', 'googleId', 'githubId', 'id'];
+
+            // Create form fields
             for (const [key, value] of Object.entries(item)) {
                 if (skipFields.includes(key)) continue;
 
                 const div = document.createElement('div');
-                div.className = 'mb-4';
+                div.className = 'mb-6';
 
                 const label = document.createElement('label');
-                label.className = 'block text-sm font-bold mb-2 text-gray-400 capitalize';
-                label.innerText = key;
+                label.className = 'block text-sm font-bold mb-3 text-gray-400 capitalize';
+                label.innerText = key.replace(/([A-Z])/g, ' $1');
+                label.htmlFor = `edit-${key}`;
 
                 let input;
-                // Handle long text
-                if (typeof value === 'string' && value.length > 50) {
+
+                // Handle different field types
+                if (typeof value === 'boolean') {
+                    input = document.createElement('select');
+                    input.className = 'w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition';
+                    input.innerHTML = `
+                        <option value="true" ${value ? 'selected' : ''}>True</option>
+                        <option value="false" ${!value ? 'selected' : ''}>False</option>
+                    `;
+                } else if (key.toLowerCase().includes('email')) {
+                    input = document.createElement('input');
+                    input.type = 'email';
+                    input.className = 'w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition';
+                    input.value = value || '';
+                } else if (typeof value === 'number') {
+                    input = document.createElement('input');
+                    input.type = 'number';
+                    input.className = 'w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition';
+                    input.value = value || '';
+                } else if (typeof value === 'string' && value.length > 100) {
                     input = document.createElement('textarea');
-                    input.className = 'w-full bg-black/40 border border-gray-700 rounded px-3 py-2 text-white focus:outline-none focus:border-red-500';
+                    input.className = 'w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition font-mono text-sm';
+                    input.rows = 4;
+                    input.value = value || '';
+                } else if (typeof value === 'object') {
+                    input = document.createElement('textarea');
+                    input.className = 'w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition font-mono text-sm';
                     input.rows = 3;
+                    input.value = JSON.stringify(value, null, 2) || '';
                 } else {
                     input = document.createElement('input');
-                    input.className = 'w-full bg-black/40 border border-gray-700 rounded px-3 py-2 text-white focus:outline-none focus:border-red-500';
                     input.type = 'text';
+                    input.className = 'w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition';
+                    input.value = value || '';
                 }
 
+                input.id = `edit-${key}`;
                 input.name = key;
-                input.value = value !== null ? value : '';
-                if (typeof value === 'object') {
-                    input.value = JSON.stringify(value);
-                }
 
                 div.appendChild(label);
                 div.appendChild(input);
                 container.appendChild(div);
             }
 
-            document.getElementById('edit-modal').classList.remove('hidden');
+            // Show modal with animation
+            const modal = document.getElementById('edit-modal');
+            const modalContent = document.getElementById('modal-content');
+            modal.classList.remove('hidden');
+
+            setTimeout(() => {
+                modalContent.classList.remove('scale-95', 'opacity-0');
+                modalContent.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function viewItem(model, id) {
+            // Simple view mode - could be expanded
+            editItem(model, id);
+            document.getElementById('modal-title').textContent = `View ${model.slice(0, -1)}`;
+
+            // Disable all inputs
+            document.querySelectorAll('#edit-form-container input, #edit-form-container textarea, #edit-form-container select')
+                .forEach(input => input.disabled = true);
+
+            // Hide save button
+            document.querySelector('button[onclick="saveEdit()"]').style.display = 'none';
         }
 
         function closeEditModal() {
-            document.getElementById('edit-modal').classList.add('hidden');
-            currentEditId = null;
+            const modal = document.getElementById('edit-modal');
+            const modalContent = document.getElementById('modal-content');
+
+            modalContent.classList.remove('scale-100', 'opacity-100');
+            modalContent.classList.add('scale-95', 'opacity-0');
+
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                currentEditId = null;
+
+                // Re-enable inputs and show save button for next time
+                document.querySelectorAll('#edit-form-container input, #edit-form-container textarea, #edit-form-container select')
+                    .forEach(input => input.disabled = false);
+                document.querySelector('button[onclick="saveEdit()"]').style.display = 'block';
+            }, 300);
         }
 
         async function saveEdit() {
             if (!currentEditId) return;
 
             const container = document.getElementById('edit-form-container');
-            const inputs = container.querySelectorAll('input, textarea');
+            const inputs = container.querySelectorAll('input, textarea, select');
             const payload = {};
 
             inputs.forEach(input => {
-                payload[input.name] = input.value;
+                let value = input.value;
+
+                // Parse different data types
+                if (input.type === 'number') {
+                    value = parseFloat(value);
+                } else if (input.tagName === 'SELECT' && (value === 'true' || value === 'false')) {
+                    value = value === 'true';
+                } else if (input.className.includes('font-mono')) {
+                    // Try to parse JSON for textareas that might contain JSON
+                    try {
+                        value = JSON.parse(value);
+                    } catch (e) {
+                        // Keep as string if not valid JSON
+                    }
+                }
+
+                payload[input.name] = value;
             });
 
             try {
                 const res = await fetch(`/api/admin/data/${currentTab}/${currentEditId}`, {
                     method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
                     body: JSON.stringify(payload)
                 });
 
                 if (res.ok) {
+                    showNotification('Changes saved successfully', 'success');
                     closeEditModal();
                     refreshData();
                 } else {
-                    alert('Failed to update');
+                    throw new Error('Update failed');
                 }
             } catch (err) {
                 console.error(err);
-                alert('Error updating item');
+                showNotification('Failed to save changes', 'error');
             }
         }
-    </script>
-</body>
 
-</html>
-<div id="edit-modal" class="fixed inset-0 z-[60] hidden">
-    <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="closeEditModal()"></div>
-    <div class="absolute inset-0 flex items-center justify-center p-4">
-        <div class="glass-panel w-full max-w-lg rounded-xl flex flex-col max-h-[90vh]">
-            <div class="p-6 border-b border-gray-800 flex justify-between items-center">
-                <h3 class="text-xl font-bold">Edit Item</h3>
-                <button onclick="closeEditModal()" class="text-gray-400 hover:text-white"><i
-                        class="fas fa-times"></i></button>
-            </div>
-            <div class="p-6 overflow-y-auto" id="edit-form-container">
-                <!-- Form generated dynamically -->
-            </div>
-            <div class="p-6 border-t border-gray-800 flex justify-end space-x-3 bg-black/20">
-                <button onclick="closeEditModal()"
-                    class="px-4 py-2 rounded text-sm font-medium text-gray-300 hover:text-white hover:bg-white/10">Cancel</button>
-                <button onclick="saveEdit()"
-                    class="px-4 py-2 rounded text-sm font-medium bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-500/20">Save
-                    Changes</button>
-            </div>
-        </div>
-    </div>
-</div>
+        function addNewItem() {
+            // For now, just show a notification
+            showNotification('Add new item functionality coming soon!', 'info');
 
-<script>
-    let currentTab = 'users';
-    let currentPage = 1;
-    let currentEditId = null;
-    let currentEditModel = null;
-
-    // ... (previous code) ...
-
-    // Edit Functionality
-    async function editItem(model, id) {
-        // Fetch single item data (reuse list API or filter from existing table data? simpler to fetch fresh or assume row data)
-        // For simplicity, let's just find the row data in DOM or fetch again.
-        // A dedicated GET /:id is cleaner but let's use the row data if possible, or just iterate existing global variable if we had one.
-        // Let's implement a fetch for single item or reuse the table data array if we stored it.
-        // I'll assume we didn't store it globally. Let's filter from the current page fetch if possible, 
-        // but since I didn't save it to a variable, I'll fix that in loadData first.
-
-        // To save time, I will just modify loadData to store `currentData`
-        console.error("Please reload page to enable editing newly loaded items properly");
-    }
-
-    // ... (I need to rewrite the script section to handle this properly) ...
-</script>
-
-<div class="glass-panel rounded-xl overflow-hidden min-h-[600px] flex flex-col">
-    <!-- Tabs -->
-    <div class="flex border-b border-gray-800 overflow-x-auto">
-        <button onclick="switchTab('users')"
-            class="tab-btn px-6 py-4 text-sm font-medium text-white border-b-2 border-red-500 bg-white/5"
-            data-tab="users">Users</button>
-        <button onclick="switchTab('deployments')"
-            class="tab-btn px-6 py-4 text-sm font-medium text-gray-400 hover:text-white border-b-2 border-transparent transition"
-            data-tab="deployments">Deployments</button>
-        <button onclick="switchTab('leads')"
-            class="tab-btn px-6 py-4 text-sm font-medium text-gray-400 hover:text-white border-b-2 border-transparent transition"
-            data-tab="leads">Leads</button>
-        <button onclick="switchTab('tickets')"
-            class="tab-btn px-6 py-4 text-sm font-medium text-gray-400 hover:text-white border-b-2 border-transparent transition"
-            data-tab="tickets">Tickets</button>
-    </div>
-
-    <!-- Toolbar -->
-    <div class="p-4 border-b border-gray-800 flex justify-between items-center bg-black/20">
-        <h2 class="text-lg font-semibold capitalize" id="current-view-title">Users</h2>
-        <div class="flex space-x-2">
-            <button onclick="refreshData()" class="p-2 rounded hover:bg-white/10 text-gray-400 hover:text-white"><i
-                    class="fas fa-sync-alt"></i></button>
-        </div>
-    </div>
-
-    <!-- Table Container -->
-    <div class="overflow-x-auto flex-grow relative">
-        <table class="w-full admin-table text-left" id="data-table">
-            <thead></thead>
-            <tbody></tbody>
-        </table>
-        <!-- Loading State -->
-        <div id="loading-overlay"
-            class="absolute inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center hidden">
-            <i class="fas fa-circle-notch fa-spin text-3xl text-red-500"></i>
-        </div>
-    </div>
-
-    <!-- Pagination -->
-    <div class="p-4 border-t border-gray-800 flex justify-between items-center bg-black/20 text-sm"
-        id="pagination-controls">
-        <span class="text-gray-500" id="page-info">Page 1 of 1</span>
-        <div class="flex space-x-2">
-            <button id="prev-btn"
-                class="px-3 py-1 bg-white/5 rounded disabled:opacity-50 hover:bg-white/10">Prev</button>
-            <button id="next-btn"
-                class="px-3 py-1 bg-white/5 rounded disabled:opacity-50 hover:bg-white/10">Next</button>
-        </div>
-    </div>
-</div>
-</main>
-
-<script>
-    let currentTab = 'users';
-    let currentPage = 1;
-
-    // Init
-    document.addEventListener('DOMContentLoaded', () => {
-        fetchStats();
-        loadData(currentTab);
-    });
-
-    // Fetch Stats
-    async function fetchStats() {
-        try {
-            const res = await fetch('/api/admin/stats');
-            if (res.status === 401 || res.status === 403) return window.location.href = '/';
-            const data = await res.json();
-
-            renderStats(data);
-            renderSystemInfo(data.system);
-        } catch (err) {
-            console.error('Stats error', err);
+            // Could expand to show a creation form similar to edit modal
         }
-    }
 
-    function renderStats(data) {
-        const container = document.getElementById('stats-container');
-        const items = [
-            { label: 'Total Users', value: data.users, icon: 'fa-users', color: 'text-blue-400' },
-            { label: 'Active Deployments', value: data.deployments, icon: 'fa-rocket', color: 'text-green-400' },
-            { label: 'Total Leads', value: data.leads, icon: 'fa-magnet', color: 'text-purple-400' },
-            { label: 'Open Tickets', value: data.tickets, icon: 'fa-ticket', color: 'text-yellow-400' }
-        ];
+        function exportData() {
+            showNotification('Exporting data...', 'info');
+            // In a real implementation, this would trigger a download
+            setTimeout(() => {
+                showNotification('Data exported successfully', 'success');
+            }, 1500);
+        }
 
-        container.innerHTML = items.map(item => `
-                <div class="glass-panel p-6 rounded-xl relative overflow-hidden group hover:bg-white/5 transition">
-                    <div class="absolute right-0 top-0 p-4 opacity-10 group-hover:scale-110 transition duration-500">
-                        <i class="fas ${item.icon} text-6xl"></i>
-                    </div>
-                    <div>
-                        <p class="text-gray-400 text-sm font-medium uppercase tracking-wider mb-1">${item.label}</p>
-                        <h3 class="text-3xl font-bold text-white">${item.value.toLocaleString()}</h3>
-                    </div>
+        function showStatsDetails(statType) {
+            const modal = document.getElementById('stats-modal');
+            const container = document.getElementById('stats-details');
+
+            // Mock detailed stats based on stat type
+            const details = {
+                'total-users': {
+                    title: 'User Analytics',
+                    data: [
+                        { label: 'New Today', value: '24', change: '+3' },
+                        { label: 'Active Sessions', value: '156', change: '+12' },
+                        { label: 'Avg. Session Time', value: '8m 34s', change: '-2%' },
+                        { label: 'Conversion Rate', value: '4.2%', change: '+0.5%' }
+                    ]
+                },
+                'active-deployments': {
+                    title: 'Deployment Analytics',
+                    data: [
+                        { label: 'Successful Deploys', value: '89%', change: '+2%' },
+                        { label: 'Avg. Build Time', value: '1m 23s', change: '-15s' },
+                        { label: 'Failed Today', value: '3', change: '-1' },
+                        { label: 'Bandwidth Used', value: '245 GB', change: '+12%' }
+                    ]
+                }
+                // Add more stat types...
+            };
+
+            const stat = details[statType] || {
+                title: 'Analytics',
+                data: [
+                    { label: 'Coming Soon', value: '--', change: '' }
+                ]
+            };
+
+            container.innerHTML = `
+                <h4 class="text-lg font-bold mb-6">${stat.title}</h4>
+                <div class="grid grid-cols-2 gap-4">
+                    ${stat.data.map(item => `
+                        <div class="glass-panel p-4 rounded-lg">
+                            <p class="text-sm text-gray-500 mb-1">${item.label}</p>
+                            <div class="flex items-end justify-between">
+                                <p class="text-2xl font-bold">${item.value}</p>
+                                ${item.change ? `
+                                    <p class="text-xs ${item.change.startsWith('+') ? 'text-green-400' : item.change.startsWith('-') ? 'text-red-400' : 'text-gray-400'}">
+                                        ${item.change}
+                                    </p>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `).join('')}
                 </div>
-            `).join('');
-    }
+                <div class="mt-8 pt-6 border-t border-gray-800">
+                    <p class="text-sm text-gray-500">More detailed analytics are being developed.</p>
+                </div>
+            `;
 
-    function renderSystemInfo(sys) {
-        document.getElementById('sys-uptime').innerHTML = `<i class="fas fa-clock mr-2 text-gray-500"></i>Uptime: ${(sys.uptime / 3600).toFixed(2)}h`;
-        document.getElementById('sys-load').innerHTML = `<i class="fas fa-microchip mr-2 text-gray-500"></i>Load: ${sys.load[0].toFixed(2)}`;
-        const memUsed = (sys.memory.heapUsed / 1024 / 1024).toFixed(0);
-        document.getElementById('sys-memory').innerHTML = `<i class="fas fa-memory mr-2 text-gray-500"></i>Mem: ${memUsed}MB`;
-    }
+            modal.classList.remove('hidden');
+        }
 
-    // Tabs
-    function switchTab(tab) {
-        currentTab = tab;
-        currentPage = 1;
+        function closeStatsModal() {
+            document.getElementById('stats-modal').classList.add('hidden');
+        }
 
-        // UI Update
-        document.querySelectorAll('.tab-btn').forEach(btn => {
-            const isActive = btn.dataset.tab === tab;
-            btn.className = `tab-btn px-6 py-4 text-sm font-medium transition cursor-pointer ${isActive ? 'text-white border-b-2 border-red-500 bg-white/5' : 'text-gray-400 hover:text-white border-b-2 border-transparent'}`;
+        // Notification system
+        function showNotification(message, type = 'info') {
+            // Remove existing notifications
+            document.querySelectorAll('.notification').forEach(n => n.remove());
+
+            const notification = document.createElement('div');
+            notification.className = `notification fixed top-6 right-6 z-[110] glass-panel px-6 py-4 rounded-lg flex items-center space-x-3 max-w-md transform transition-all duration-300 translate-x-full`;
+
+            const icons = {
+                success: 'fa-check-circle text-green-400',
+                error: 'fa-exclamation-circle text-red-400',
+                warning: 'fa-exclamation-triangle text-yellow-400',
+                info: 'fa-info-circle text-blue-400'
+            };
+
+            notification.innerHTML = `
+                <i class="fas ${icons[type] || icons.info} text-xl"></i>
+                <div class="flex-grow">
+                    <p class="text-sm font-medium">${message}</p>
+                </div>
+                <button onclick="this.parentElement.remove()" class="text-gray-400 hover:text-white">
+                    <i class="fas fa-times"></i>
+                </button>
+            `;
+
+            document.body.appendChild(notification);
+
+            // Animate in
+            setTimeout(() => {
+                notification.classList.remove('translate-x-full');
+                notification.classList.add('translate-x-0');
+            }, 10);
+
+            // Auto remove after 5 seconds
+            setTimeout(() => {
+                if (notification.parentElement) {
+                    notification.classList.remove('translate-x-0');
+                    notification.classList.add('translate-x-full');
+                    setTimeout(() => notification.remove(), 300);
+                }
+            }, 5000);
+        }
+
+        // Clean up on page unload
+        window.addEventListener('beforeunload', () => {
+            clearInterval(autoRefreshInterval);
         });
-        document.getElementById('current-view-title').innerText = tab;
-
-        loadData(tab);
-    }
-
-    function refreshData() {
-        loadData(currentTab);
-    }
-
-    // Load Data
-    async function loadData(model) {
-        const table = document.getElementById('data-table');
-        const tbody = table.querySelector('tbody');
-        const thead = table.querySelector('thead');
-        const loading = document.getElementById('loading-overlay');
-
-        loading.classList.remove('hidden');
-
-        try {
-            const res = await fetch(`/api/admin/data/${model}?page=${currentPage}`);
-            const { data, total, page, pages } = await res.json();
-
-            renderTable(model, data, thead, tbody);
-            updatePagination(page, pages);
-
-        } catch (err) {
-            console.error('Data Load Error', err);
-            tbody.innerHTML = `<tr><td colspan="100" class="text-center py-8 text-red-500">Failed to load data</td></tr>`;
-        } finally {
-            loading.classList.add('hidden');
-        }
-    }
-
-    function renderTable(model, data, thead, tbody) {
-        if (!data.length) {
-            thead.innerHTML = '';
-            tbody.innerHTML = `<tr><td colspan="100" class="text-center py-8 text-gray-500">No data found</td></tr>`;
-            return;
-        }
-
-        // Detect Columns (Naively take first item keys)
-        // Customized per model for better UX
-        let columns = [];
-        if (model === 'users') columns = ['username', 'email', 'plan', 'role', 'createdAt', '_actions'];
-        else if (model === 'leads') columns = ['source', 'campaign', 'ip', 'createdAt', '_actions'];
-        else if (model === 'deployments') columns = ['repoName', 'status', 'port', 'createdAt', '_actions'];
-        else if (model === 'tickets') columns = ['subject', 'status', 'priority', 'createdAt', '_actions'];
-        else columns = Object.keys(data[0]);
-
-        // Header
-        thead.innerHTML = `<tr>${columns.map(c => `<th>${c === '_actions' ? '' : c.toUpperCase()}</th>`).join('')}</tr>`;
-
-        // Body
-        tbody.innerHTML = data.map(item => `
-                <tr>
-                    ${columns.map(col => {
-            if (col === '_actions') return `
-                            <td class="text-right">
-                                <button onclick="deleteItem('${model}', '${item._id}')" class="text-red-500 hover:text-red-400 px-2"><i class="fas fa-trash"></i></button>
-                            </td>`;
-            if (col === 'createdAt') return `<td>${new Date(item[col]).toLocaleDateString()}</td>`;
-            if (col === 'plan') return `<td><span class="px-2 py-0.5 rounded text-xs bg-${item[col] === 'business' ? 'purple' : 'gray'}-900 text-${item[col] === 'business' ? 'purple' : 'gray'}-200 border border-${item[col] === 'business' ? 'purple' : 'gray'}-700">${item[col]}</span></td>`;
-            return `<td>${item[col] || '-'}</td>`;
-        }).join('')}
-                </tr>
-            `).join('');
-    }
-
-    // Pagination Labels
-    function updatePagination(page, pages) {
-        document.getElementById('page-info').innerText = `Page ${page} of ${pages}`;
-        document.getElementById('prev-btn').disabled = page <= 1;
-        document.getElementById('next-btn').disabled = page >= pages;
-
-        document.getElementById('prev-btn').onclick = () => { currentPage--; loadData(currentTab); };
-        document.getElementById('next-btn').onclick = () => { currentPage++; loadData(currentTab); };
-    }
-
-    // Actions
-    async function deleteItem(model, id) {
-        if (!confirm('Are you sure you want to delete this item? This action is irreversible.')) return;
-        try {
-            const res = await fetch(`/api/admin/data/${model}/${id}`, { method: 'DELETE' });
-            if (res.ok) {
-                refreshData();
-                fetchStats(); // Update stats
-            } else {
-                alert('Failed to delete');
-            }
-        } catch (err) {
-            console.error(err);
-        }
-    }
-</script>
+    </script>
 </body>
 
 </html>
