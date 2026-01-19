@@ -908,9 +908,15 @@
                 <tr class="${index % 2 === 0 ? 'bg-white/2' : ''}">
                     ${columns.map(col => {
                 if (col === '_actions') {
-                    return `<td class="text-right">
-                                <div class="flex justify-end space-x-2">
-                                    <button onclick="viewItem('${model}', '${item._id}')" class="p-2 hover:bg-white/10 rounded transition text-blue-400" title="View">
+                    let actionsHtml = `<div class="flex justify-end space-x-2">`;
+
+                    if (model === 'users') {
+                        actionsHtml += `<button onclick="impersonateUser('${item._id}')" class="p-2 hover:bg-white/10 rounded transition text-yellow-400" title="Login as User">
+                                            <i class="fas fa-sign-in-alt"></i>
+                                        </button>`;
+                    }
+
+                    actionsHtml += `<button onclick="viewItem('${model}', '${item._id}')" class="p-2 hover:bg-white/10 rounded transition text-blue-400" title="View">
                                         <i class="fas fa-eye"></i>
                                     </button>
                                     <button onclick="editItem('${model}', '${item._id}')" class="p-2 hover:bg-white/10 rounded transition text-green-400" title="Edit">
@@ -919,8 +925,8 @@
                                     <button onclick="deleteItem('${model}', '${item._id}')" class="p-2 hover:bg-white/10 rounded transition text-red-400" title="Delete">
                                         <i class="fas fa-trash"></i>
                                     </button>
-                                </div>
-                            </td>`;
+                                </div>`;
+                    return `<td class="text-right">${actionsHtml}</td>`;
                 }
 
                 let cellContent = item[col] || '-';

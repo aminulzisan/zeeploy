@@ -4316,6 +4316,39 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
         });
     }
 });
+    }
+});
+
+// --- Admin Impersonation Route ---
+app.post('/api/admin/impersonate', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        const { userId } = req.body;
+        if (!userId) {
+            return res.status(400).json({ error: 'User ID is required.' });
+        }
+
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({ error: 'User not found.' });
+        }
+
+        // Log the impersonation event for security audit
+        logger.warn(`[Admin Impersonation] Admin ${req.user.email} is impersonating user ${user.username} (${user._id})`);
+
+        // Use Passport's req.login to switch the session to the target user
+        req.login(user, (err) => {
+            if (err) {
+                logger.error('[Admin Impersonation] Login error:', err);
+                return res.status(500).json({ error: 'Failed to switch user session.' });
+            }
+            return res.json({ message: 'Impersonation successful', redirectUrl: '/dashboard' });
+        });
+
+    } catch (error) {
+        logger.error('[Admin Impersonation] Error:', error);
+        res.status(500).json({ error: 'Internal server error during impersonation.' });
+    }
+});
 
 
 // Helper function to enforce plan limits by pausing/resuming apps
