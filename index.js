@@ -4314,33 +4314,75 @@ async function checkBandwidthUsage() {
             const limitInBytes = plan.bandwidthGB * 1024 * 1024 * 1024;
             if (user.bandwidthUsed > limitInBytes) {
                 logger.warn(`User ${user.username} exceeded bandwidth limit. Pausing account.`);
+
+                // 1. Mark user as inactive
                 user.subscriptionStatus = 'inactive';
                 await user.save();
 
+                // 2. Find ALL running deployments for this user
                 const userDeployments = await Deployment.find({
                     userId: user._id,
-                    status: 'running'
+                    status: { $in: ['running', 'deploying'] }
                 });
+
+                // 3. Force stop containers
                 for (const deployment of userDeployments) {
-                    const active = activeDeployMENTS[deployment.repoUrl];
+                    const active = activeDeployments[deployment.repoUrl];
+
+                    // Stop via Docker if active tracking exists
                     if (active && active.containerName) {
                         try {
                             cleanupContainerBandwidthHistory(active.containerId);
                             await execPromise(`docker stop ${active.containerName}`);
                             if (active.port) releasePort(active.port);
                             delete activeDeployments[deployment.repoUrl];
-                            deployment.status = 'paused';
-                            await deployment.save();
+                            logger.info(`[Bandwidth Enforce] Stopped container for ${deployment.repoUrl}`);
                         } catch (err) {
-                            logger.error(`Failed to stop container for bandwidth limit: ${deployment.repoName}`);
+                            logger.error(`[Bandwidth Enforce] Failed to stop container ${active.containerName}:`, err);
                         }
                     }
+
+                    // Update DB status to paused
+                    deployment.status = 'paused';
+                    deployment.lastBuildLogs = (deployment.lastBuildLogs || '') + '\n[System] Paused due to bandwidth limit exceeded.';
+                    await deployment.save();
                 }
             }
         }
-    } catch (error) {
-        logger.error('Error in bandwidth check job:', error);
+
+        // --- NEW: Sweeper for Inactive Users with Running Apps ---
+        // This catches cases where status changed but apps didn't stop (e.g., server restart)
+        const inactiveUsers = await User.find({ subscriptionStatus: 'inactive' });
+        const inactiveUserIds = inactiveUsers.map(u => u._id);
+
+        if (inactiveUserIds.length > 0) {
+            const zombieDeployments = await Deployment.find({
+                userId: { $in: inactiveUserIds },
+                status: 'running'
+            });
+
+            for (const deployment of zombieDeployments) {
+                logger.warn(`[Sweeper] Found running app for inactive user. Stopping: ${deployment.repoName}`);
+
+                const active = activeDeployments[deployment.repoUrl];
+                if (active && active.containerName) {
+                    try {
+                        await execPromise(`docker stop ${active.containerName}`);
+                        cleanupContainerBandwidthHistory(active.containerId);
+                        if (active.port) releasePort(active.port);
+                        delete activeDeployments[deployment.repoUrl];
+                    } catch (err) {
+                        logger.error(`[Sweeper] Failed to stop zombie container:`, err);
+                    }
+                }
+
+                await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
+            }
+        }
     }
+    } catch (error) {
+    logger.error('Error in bandwidth check job:', error);
+}
 }
 
 
@@ -5050,7 +5092,7 @@ async function startServer() {
 
         // Setup background jobs
         setInterval(trackAllContainerBandwidth, 30 * 1000); // 30 seconds
-        setInterval(checkBandwidthUsage, 1000 * 60 * 60); // 1 hour
+        setInterval(checkBandwidthUsage, 1000 * 60 * 5); // 5 minutes (Increased frequency for better enforcement)
         setInterval(checkExpiredSubscriptions, 1000 * 60 * 60); // 1 hour
         setInterval(checkPendingDomains, 1000 * 60 * 5); // 5 minutes
         setInterval(cleanupOldDeployments, 1000 * 60 * 60 * 24); // NEW: 24 hours
