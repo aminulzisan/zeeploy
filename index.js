@@ -801,20 +801,19 @@ app.get('/api/admin/stats', isAdmin, async (req, res) => {
             { $group: { _id: '$plan', count: { $sum: 1 } } }
         ]);
 
-        // Map to exact order expected by frontend: ['Starter', 'Pro', 'Business', 'Enterprise']
-        // Note: Plan names in DB should be lowercase to match usually
+        // Map to exact order expected by frontend: default to 0
         const planMap = {};
         userDistributionRaw.forEach(p => {
             if (p._id) planMap[p._id.toLowerCase()] = p.count;
         });
 
-        // Default plans if not present
-        const userDistribution = [
-            planMap['starter'] || 0,
-            planMap['pro'] || 0,
-            planMap['business'] || 0,
-            planMap['enterprise'] || 0
-        ];
+        // Actual Project Plans: 'free', 'hobby', 'business'
+        // We will send this object directly to frontend to map
+        const userDistribution = {
+            free: planMap['free'] || 0,
+            hobby: planMap['hobby'] || 0,
+            business: planMap['business'] || 0
+        };
 
         // Get generic system info
         const systemInfo = {

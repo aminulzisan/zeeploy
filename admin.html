@@ -297,20 +297,8 @@
         </div>
 
         <!-- Charts & System Health Section -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-            <!-- Growth Chart -->
-            <div class="glass-panel p-6 rounded-xl">
-                <div class="flex items-center justify-between mb-6">
-                    <div>
-                        <h3 class="text-lg font-bold text-white">Growth Trends</h3>
-                        <p class="text-sm text-gray-500">Last 30 days performance</p>
-                    </div>
-                    <!-- (simplified controls) -->
-                </div>
-                <div class="chart-container" style="height: 250px;">
-                    <canvas id="growthChart"></canvas>
-                </div>
-            </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <!-- Growth Chart REMOVED -->
 
             <!-- Distribution Chart -->
             <div class="glass-panel p-6 rounded-xl">
@@ -625,88 +613,24 @@
 
         // Initialize charts
         function initializeCharts() {
-            const growthCtx = document.getElementById('growthChart').getContext('2d');
+            // const growthCtx = document.getElementById('growthChart').getContext('2d'); // REMOVED
             const distributionCtx = document.getElementById('distributionChart').getContext('2d');
 
-            // Growth Chart
-            charts.growth = new Chart(growthCtx, {
-                type: 'line',
-                data: {
-                    labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
-                    datasets: [
-                        {
-                            label: 'New Users',
-                            data: [12, 19, 15, 25],
-                            borderColor: '#3b82f6',
-                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                            tension: 0.4,
-                            fill: true
-                        },
-                        {
-                            label: 'Deployments',
-                            data: [8, 12, 10, 18],
-                            borderColor: '#10b981',
-                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                            tension: 0.4,
-                            fill: true
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            display: false
-                        },
-                        tooltip: {
-                            mode: 'index',
-                            intersect: false,
-                            backgroundColor: 'rgba(15, 15, 15, 0.9)',
-                            borderColor: 'rgba(255, 255, 255, 0.1)',
-                            borderWidth: 1,
-                            titleColor: '#fff',
-                            bodyColor: '#d1d5db',
-                            padding: 12
-                        }
-                    },
-                    scales: {
-                        x: {
-                            grid: {
-                                color: 'rgba(255, 255, 255, 0.05)'
-                            },
-                            ticks: {
-                                color: '#9ca3af'
-                            }
-                        },
-                        y: {
-                            grid: {
-                                color: 'rgba(255, 255, 255, 0.05)'
-                            },
-                            ticks: {
-                                color: '#9ca3af'
-                            },
-                            beginAtZero: true
-                        }
-                    }
-                }
-            });
+            // Growth Chart REMOVED from initialization
 
             // Distribution Chart
             charts.distribution = new Chart(distributionCtx, {
                 type: 'doughnut',
                 data: {
-                    labels: ['Starter', 'Pro', 'Business', 'Enterprise'],
+                    labels: ['Free', 'Hobby', 'Business'],
                     datasets: [{
-                        data: [45, 30, 20, 5],
+                        data: [0, 0, 0], // Initial data
                         backgroundColor: [
-                            'rgba(107, 114, 128, 0.8)',
-                            'rgba(59, 130, 246, 0.8)',
-                            'rgba(139, 92, 246, 0.8)',
-                            'rgba(239, 68, 68, 0.8)'
+                            'rgba(107, 114, 128, 0.8)', // Free - Gray
+                            'rgba(59, 130, 246, 0.8)',  // Hobby - Blue
+                            'rgba(139, 92, 246, 0.8)'   // Business - Purple
                         ],
                         borderColor: [
-                            'rgba(255, 255, 255, 0.1)',
                             'rgba(255, 255, 255, 0.1)',
                             'rgba(255, 255, 255, 0.1)',
                             'rgba(255, 255, 255, 0.1)'
@@ -851,9 +775,15 @@
         }
 
         function updateCharts(data) {
-            // Update distribution chart with real data if available
+            // Update distribution chart with real data
             if (data.userDistribution) {
-                charts.distribution.data.datasets[0].data = data.userDistribution;
+                // Map the object data to the chart array order: ['Free', 'Hobby', 'Business']
+                const chartData = [
+                    data.userDistribution.free || 0,
+                    data.userDistribution.hobby || 0,
+                    data.userDistribution.business || 0
+                ];
+                charts.distribution.data.datasets[0].data = chartData;
                 charts.distribution.update();
             }
 
