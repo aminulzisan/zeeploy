@@ -404,6 +404,11 @@
                     data-tab="logs">
                     <i class="fas fa-clipboard-list mr-2"></i>Logs
                 </button>
+                <button onclick="switchTab('mailing')"
+                    class="tab-btn px-8 py-5 text-sm font-semibold tracking-wide text-gray-400 hover:text-white transition border-b-2 border-transparent"
+                    data-tab="mailing">
+                    <i class="fas fa-envelope mr-2"></i>Mailing
+                </button>
             </div>
 
             <!-- Table Header Actions -->
@@ -462,8 +467,8 @@
             </div>
 
             <!-- Pagination -->
-            <div
-                class="p-4 border-t border-gray-800 flex flex-col sm:flex-row justify-between items-center gap-4 bg-black/20 text-sm">
+            <div class="p-4 border-t border-gray-800 flex flex-col sm:flex-row justify-between items-center gap-4 bg-black/20 text-sm"
+                id="pagination-container">
                 <!-- (Same pagination code) -->
                 <span class="text-gray-500" id="page-info">Page 1</span>
                 <div class="flex items-center space-x-2">
@@ -474,6 +479,40 @@
                 </div>
             </div>
         </div>
+
+        <!-- Mailing Section (Hidden by default) -->
+        <div id="mailing-section" class="glass-panel rounded-xl p-8 mb-8 hidden">
+            <div class="max-w-4xl mx-auto">
+                <div class="mb-8 text-center">
+                    <h2 class="text-2xl font-bold text-white mb-2">Broadcast Email</h2>
+                    <p class="text-gray-400">Send an email to all registered users.</p>
+                </div>
+
+                <div class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-bold mb-2 text-gray-300">Email Subject</label>
+                        <input type="text" id="email-subject" placeholder="Important Announcement: ..."
+                            class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold mb-2 text-gray-300">HTML Content</label>
+                        <p class="text-xs text-gray-500 mb-2">You can use standard HTML tags for formatting.</p>
+                        <textarea id="email-content" rows="12"
+                            placeholder="<h1>Hello Users!</h1><p>We have some news...</p>"
+                            class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition font-mono text-sm"></textarea>
+                    </div>
+
+                    <div class="flex justify-end pt-4">
+                        <button onclick="sendBroadcastEmail()"
+                            class="px-8 py-3 rounded-lg bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold shadow-lg shadow-red-900/20 transition flex items-center">
+                            <i class="fas fa-paper-plane mr-2"></i> Send Broadcast
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
     </main>
     </main>
 
@@ -815,11 +854,79 @@
                 logs: { title: 'System Logs', subtitle: 'View system events and audit trails' }
             };
 
-            document.getElementById('current-view-title').textContent = titles[tab]?.title || tab;
-            document.getElementById('current-view-subtitle').textContent = titles[tab]?.subtitle || '';
+            // Toggle sections based on tab
+            const tableView = document.querySelector('.glass-panel.overflow-hidden.flex.flex-col.mb-8');
+            const mailingView = document.getElementById('mailing-section');
+            const pagination = document.getElementById('pagination-container');
 
-            // Load data
-            loadData(tab);
+            if (tab === 'mailing') {
+                tableView.querySelector('.overflow-x-auto').classList.add('hidden'); // Hide table
+                // Hide pagination and filters
+                pagination.classList.add('hidden');
+                document.getElementById('current-view-title').textContent = 'Broadcast Email';
+                document.getElementById('current-view-subtitle').textContent = 'Send emails to all users';
+
+                // Hide search/actions in header
+                tableView.querySelector('.flex.space-x-3').classList.add('hidden');
+
+                mailingView.classList.remove('hidden');
+            } else {
+                tableView.querySelector('.overflow-x-auto').classList.remove('hidden');
+                pagination.classList.remove('hidden');
+                tableView.querySelector('.flex.space-x-3').classList.remove('hidden');
+                mailingView.classList.add('hidden');
+
+                document.getElementById('current-view-title').textContent = titles[tab]?.title || tab;
+                document.getElementById('current-view-subtitle').textContent = titles[tab]?.subtitle || '';
+
+                // Load data
+                loadData(tab);
+            }
+        }
+
+        async function sendBroadcastEmail() {
+            const subject = document.getElementById('email-subject').value;
+            const content = document.getElementById('email-content').value;
+            const btn = document.querySelector('button[onclick="sendBroadcastEmail()"]');
+
+            if (!subject || !content) {
+                showNotification('Please fill in both subject and content', 'warning');
+                return;
+            }
+
+            if (!confirm('Are you sure you want to send this email to ALL users? This cannot be undone.')) {
+                return;
+            }
+
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Sending...';
+            btn.disabled = true;
+            btn.classList.add('opacity-75');
+
+            try {
+                const res = await fetch('/api/admin/broadcast-email', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ subject, html: content })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    showNotification(data.message || 'Broadcast initiated successfully', 'success');
+                    document.getElementById('email-subject').value = '';
+                    document.getElementById('email-content').value = '';
+                } else {
+                    throw new Error(data.error || 'Failed to send broadcast');
+                }
+            } catch (err) {
+                console.error(err);
+                showNotification(err.message, 'error');
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                btn.classList.remove('opacity-75');
+            }
         }
 
         function refreshData() {

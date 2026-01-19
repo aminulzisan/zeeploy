@@ -4374,6 +4374,54 @@ app.put('/api/admin/data/:model/:id', ensureApiAuthenticated, ensureAdmin, async
     }
 });
 
+// --- Admin Broadcast Email API ---
+app.post('/api/admin/broadcast-email', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        const { subject, html } = req.body;
+
+        if (!subject || !html) {
+            return res.status(400).json({ error: 'Subject and HTML content are required.' });
+        }
+
+        const users = await User.find({ email: { $exists: true, $ne: null } }).select('email username');
+        const totalUsers = users.length;
+
+        logger.info(`[Broadcast] Starting email broadcast to ${totalUsers} users. Subject: "${subject}"`);
+
+        // Send response immediately to avoid timeout, process in background
+        res.json({ message: `Broadcast started for ${totalUsers} users.` });
+
+        // Process in background
+        setImmediate(async () => {
+            let successCount = 0;
+            let failCount = 0;
+
+            for (const user of users) {
+                try {
+                    await sendEmail({
+                        to: user.email,
+                        subject: subject,
+                        html: html // Use raw HTML provided by admin
+                    });
+                    successCount++;
+                    // Small delay to be polite to the SMTP server
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                } catch (err) {
+                    logger.error(`[Broadcast] Failed to send to ${user.email}:`, err.message);
+                    failCount++;
+                }
+            }
+            logger.info(`[Broadcast] Completed. Success: ${successCount}, Failed: ${failCount}`);
+        });
+
+    } catch (error) {
+        logger.error('[Broadcast] Error initiating broadcast:', error);
+        if (!res.headersSent) {
+            res.status(500).json({ error: 'Failed to initiate broadcast.' });
+        }
+    }
+});
+
 app.get('/impersonate/:token', async (req, res) => {
     try {
         const { token } = req.params;
