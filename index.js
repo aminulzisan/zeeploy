@@ -4380,7 +4380,7 @@ app.put('/api/admin/data/:model/:id', ensureApiAuthenticated, ensureAdmin, async
 // --- Admin Broadcast Email API ---
 app.post('/api/admin/broadcast-email', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
     try {
-        const { subject, html, target, recipientEmail } = req.body;
+        const { subject, html, target, recipientEmail, continueFromEmail } = req.body;
 
         if (!subject || !html) {
             return res.status(400).json({ error: 'Subject and HTML content are required.' });
@@ -4399,9 +4399,21 @@ app.post('/api/admin/broadcast-email', ensureApiAuthenticated, ensureAdmin, asyn
             users = [user];
             logger.info(`[Broadcast] Sending specific email to ${user.username} (${user.email}). Subject: "${subject}"`);
         } else {
-            // Default to 'all'
-            users = await User.find({ email: { $exists: true, $ne: null } }).select('email username');
-            logger.info(`[Broadcast] Starting email broadcast to all ${users.length} users. Subject: "${subject}"`);
+            // Default to 'all' - Sort by email for deterministic order
+            users = await User.find({ email: { $exists: true, $ne: null } })
+                .select('email username')
+                .sort({ email: 1 });
+
+            if (continueFromEmail) {
+                const startIndex = users.findIndex(u => u.email === continueFromEmail);
+                if (startIndex === -1) {
+                    return res.status(404).json({ error: `Continue-from email '${continueFromEmail}' not found in user list.` });
+                }
+                users = users.slice(startIndex);
+                logger.info(`[Broadcast] Resuming broadcast from ${continueFromEmail}. Skipping ${startIndex} users.`);
+            }
+
+            logger.info(`[Broadcast] Starting email broadcast to ${users.length} users. Subject: "${subject}"`);
         }
 
         const count = users.length;

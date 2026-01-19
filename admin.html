@@ -503,6 +503,12 @@
                             <input type="email" id="recipient-email" placeholder="user@example.com"
                                 class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition">
                         </div>
+                        <div id="continue-container">
+                            <label class="block text-sm font-bold mb-2 text-gray-300">Continue From (Optional)</label>
+                            <input type="email" id="continue-email" placeholder="Resume from: user@example.com"
+                                class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition">
+                            <p class="text-xs text-gray-500 mt-1">Skips all users alphabetically before this email.</p>
+                        </div>
                     </div>
 
                     <div>
@@ -902,11 +908,15 @@
 
         function toggleRecipientInput() {
             const target = document.getElementById('email-target').value;
-            const container = document.getElementById('recipient-container');
+            const recipientContainer = document.getElementById('recipient-container');
+            const continueContainer = document.getElementById('continue-container');
+
             if (target === 'specific') {
-                container.classList.remove('hidden');
+                recipientContainer.classList.remove('hidden');
+                continueContainer.classList.add('hidden');
             } else {
-                container.classList.add('hidden');
+                recipientContainer.classList.add('hidden');
+                continueContainer.classList.remove('hidden');
             }
         }
 
@@ -948,7 +958,8 @@
                         subject,
                         html: content,
                         target,
-                        recipientEmail: target === 'specific' ? recipientEmail : undefined
+                        recipientEmail: target === 'specific' ? recipientEmail : undefined,
+                        continueFromEmail: (target === 'all' && document.getElementById('continue-email').value) ? document.getElementById('continue-email').value : undefined
                     })
                 });
 
