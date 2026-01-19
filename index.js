@@ -4353,11 +4353,50 @@ app.post('/api/admin/impersonate-token', ensureApiAuthenticated, ensureAdmin, as
         // Log the impersonation event for security audit
         logger.warn(`[Admin Impersonation] Admin ${req.user.email} generated token for user ${user.username} (${user._id})`);
 
+
         res.json({ token });
 
     } catch (error) {
         logger.error('[Admin Impersonation] Token generation error:', error);
         res.status(500).json({ error: 'Internal server error during impersonation.' });
+    }
+});
+
+// --- Admin Generic Data API ---
+// Allows editing arbitrary models (Users, Deployments) by Admin
+app.put('/api/admin/data/:model/:id', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        const { model, id } = req.params;
+        const updateData = req.body;
+
+        let Model;
+        if (model === 'users') Model = User;
+        else if (model === 'deployments') Model = Deployment;
+        else return res.status(400).json({ error: 'Invalid model type' });
+
+        // Security: Prevent updating immutable fields
+        delete updateData._id;
+        delete updateData.id;
+        delete updateData.createdAt;
+        delete updateData.updatedAt;
+        if (model === 'users') {
+            delete updateData.password; // Never allow password update via raw edit
+            delete updateData.googleId;
+            delete updateData.githubId;
+        }
+
+        const updatedDoc = await Model.findByIdAndUpdate(id, { $set: updateData }, { new: true, runValidators: true });
+
+        if (!updatedDoc) {
+            return res.status(404).json({ error: 'Document not found' });
+        }
+
+        logger.info(`[Admin Edit] Admin ${req.user.username} updated ${model} ${id}`);
+        res.json(updatedDoc);
+
+    } catch (error) {
+        logger.error('[Admin Edit] Update failed:', error);
+        res.status(500).json({ error: 'Failed to update document: ' + error.message });
     }
 });
 
