@@ -4379,10 +4379,9 @@ async function checkBandwidthUsage() {
                 await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
             }
         }
-    }
     } catch (error) {
-    logger.error('Error in bandwidth check job:', error);
-}
+        logger.error('Error in bandwidth check job:', error);
+    }
 }
 
 
