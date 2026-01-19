@@ -109,11 +109,11 @@
         }
 
         .admin-table th {
-            @apply text-xs font-bold tracking-wider text-left text-gray-400 uppercase border-b border-gray-800 bg-gray-900/30 px-8 py-5 sticky top-0 backdrop-blur-sm whitespace-nowrap;
+            @apply text-xs font-bold tracking-wider text-left text-gray-400 uppercase border-b border-gray-800 bg-gray-900/30 px-6 py-4 sticky top-0 backdrop-blur-sm whitespace-nowrap;
         }
 
         .admin-table td {
-            @apply px-8 py-5 text-sm border-b border-white/5 font-medium;
+            @apply px-6 py-4 text-sm border-b border-white/5 font-medium;
         }
 
         .admin-table tr:hover {
@@ -489,6 +489,22 @@
                 </div>
 
                 <div class="space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-bold mb-2 text-gray-300">Send To</label>
+                            <select id="email-target" onchange="toggleRecipientInput()"
+                                class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition">
+                                <option value="all">All Users</option>
+                                <option value="specific">Specific User</option>
+                            </select>
+                        </div>
+                        <div id="recipient-container" class="hidden">
+                            <label class="block text-sm font-bold mb-2 text-gray-300">Recipient Email</label>
+                            <input type="email" id="recipient-email" placeholder="user@example.com"
+                                class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition">
+                        </div>
+                    </div>
+
                     <div>
                         <label class="block text-sm font-bold mb-2 text-gray-300">Email Subject</label>
                         <input type="text" id="email-subject" placeholder="Important Announcement: ..."
@@ -884,7 +900,19 @@
             }
         }
 
+        function toggleRecipientInput() {
+            const target = document.getElementById('email-target').value;
+            const container = document.getElementById('recipient-container');
+            if (target === 'specific') {
+                container.classList.remove('hidden');
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+
         async function sendBroadcastEmail() {
+            const target = document.getElementById('email-target').value;
+            const recipientEmail = document.getElementById('recipient-email').value;
             const subject = document.getElementById('email-subject').value;
             const content = document.getElementById('email-content').value;
             const btn = document.querySelector('button[onclick="sendBroadcastEmail()"]');
@@ -894,7 +922,16 @@
                 return;
             }
 
-            if (!confirm('Are you sure you want to send this email to ALL users? This cannot be undone.')) {
+            if (target === 'specific' && !recipientEmail) {
+                showNotification('Please enter a recipient email', 'warning');
+                return;
+            }
+
+            const confirmationMsg = target === 'all'
+                ? 'Are you sure you want to send this email to ALL users? This cannot be undone.'
+                : `Are you sure you want to send this email to ${recipientEmail}?`;
+
+            if (!confirm(confirmationMsg)) {
                 return;
             }
 
@@ -907,7 +944,12 @@
                 const res = await fetch('/api/admin/broadcast-email', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ subject, html: content })
+                    body: JSON.stringify({
+                        subject,
+                        html: content,
+                        target,
+                        recipientEmail: target === 'specific' ? recipientEmail : undefined
+                    })
                 });
 
                 const data = await res.json();

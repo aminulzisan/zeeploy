@@ -4377,19 +4377,34 @@ app.put('/api/admin/data/:model/:id', ensureApiAuthenticated, ensureAdmin, async
 // --- Admin Broadcast Email API ---
 app.post('/api/admin/broadcast-email', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
     try {
-        const { subject, html } = req.body;
+        const { subject, html, target, recipientEmail } = req.body;
 
         if (!subject || !html) {
             return res.status(400).json({ error: 'Subject and HTML content are required.' });
         }
 
-        const users = await User.find({ email: { $exists: true, $ne: null } }).select('email username');
-        const totalUsers = users.length;
+        let users = [];
 
-        logger.info(`[Broadcast] Starting email broadcast to ${totalUsers} users. Subject: "${subject}"`);
+        if (target === 'specific') {
+            if (!recipientEmail) {
+                return res.status(400).json({ error: 'Recipient email is required for specific target.' });
+            }
+            const user = await User.findOne({ email: recipientEmail });
+            if (!user) {
+                return res.status(404).json({ error: 'User with that email not found.' });
+            }
+            users = [user];
+            logger.info(`[Broadcast] Sending specific email to ${user.username} (${user.email}). Subject: "${subject}"`);
+        } else {
+            // Default to 'all'
+            users = await User.find({ email: { $exists: true, $ne: null } }).select('email username');
+            logger.info(`[Broadcast] Starting email broadcast to all ${users.length} users. Subject: "${subject}"`);
+        }
+
+        const count = users.length;
 
         // Send response immediately to avoid timeout, process in background
-        res.json({ message: `Broadcast started for ${totalUsers} users.` });
+        res.json({ message: `Email sending started for ${count} user(s).` });
 
         // Process in background
         setImmediate(async () => {
@@ -4401,11 +4416,11 @@ app.post('/api/admin/broadcast-email', ensureApiAuthenticated, ensureAdmin, asyn
                     await sendEmail({
                         to: user.email,
                         subject: subject,
-                        html: html // Use raw HTML provided by admin
+                        html: html
                     });
                     successCount++;
-                    // Small delay to be polite to the SMTP server
-                    await new Promise(resolve => setTimeout(resolve, 100));
+                    // Small delay to be polite to the SMTP server if mass sending
+                    if (count > 1) await new Promise(resolve => setTimeout(resolve, 100));
                 } catch (err) {
                     logger.error(`[Broadcast] Failed to send to ${user.email}:`, err.message);
                     failCount++;
