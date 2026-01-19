@@ -1387,10 +1387,10 @@
             clearInterval(autoRefreshInterval);
         });
         async function impersonateUser(userId) {
-            if (!confirm('Are you sure you want to log in as this user? You will be redirected to their dashboard.')) return;
+            if (!confirm('Open this user\'s dashboard in a new tab?')) return;
 
             try {
-                const res = await fetch('/api/admin/impersonate', {
+                const res = await fetch('/api/admin/impersonate-token', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ userId })
@@ -1398,14 +1398,16 @@
 
                 const data = await res.json();
 
-                if (res.ok) {
-                    window.location.href = data.redirectUrl || '/dashboard';
+                if (res.ok && data.token) {
+                    // Open impersonation URL in new tab
+                    window.open('/impersonate/' + data.token, '_blank');
+                    showNotification('Opening user dashboard in new tab...', 'success');
                 } else {
-                    showToast(data.error || 'Impersonation failed', 'error');
+                    showNotification(data.error || 'Failed to generate impersonation token', 'error');
                 }
             } catch (err) {
                 console.error('Impersonation error:', err);
-                showToast('Failed to connect to server', 'error');
+                showNotification('Failed to connect to server', 'error');
             }
         }
     </script>
