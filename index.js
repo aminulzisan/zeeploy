@@ -840,88 +840,7 @@ app.get('/api/admin/stats', isAdmin, async (req, res) => {
     }
 });
 
-app.get('/api/admin/data/:model', isAdmin, async (req, res) => {
-    try {
-        const { model } = req.params;
-        const page = parseInt(req.query.page) || 1;
-        const limit = parseInt(req.query.limit) || 20;
-        const skip = (page - 1) * limit;
-
-        let Model;
-        let populate = '';
-
-        switch (model) {
-            case 'users': Model = User; break;
-            case 'deployments': Model = Deployment; populate = 'userId'; break;
-            case 'tickets': Model = Ticket; populate = 'userId'; break;
-            case 'leads': Model = Lead; break;
-            case 'logs': Model = Log; break; // Added Log support
-            default: return res.status(400).json({ error: 'Invalid model' });
-        }
-
-        const [data, total] = await Promise.all([
-            Model.find().sort({ createdAt: -1 }).skip(skip).limit(limit).populate(populate).lean(),
-            Model.countDocuments()
-        ]);
-
-        res.json({ data, total, page, pages: Math.ceil(total / limit) });
-    } catch (error) {
-        logger.error(`Admin Fetch ${req.params.model} Error:`, error);
-        res.status(500).json({ error: 'Failed to fetch data' });
-    }
-});
-
-app.delete('/api/admin/data/:model/:id', isAdmin, async (req, res) => {
-    try {
-        const { model, id } = req.params;
-        let Model;
-
-        switch (model) {
-            case 'users': Model = User; break;
-            case 'deployments': Model = Deployment; break;
-            case 'tickets': Model = Ticket; break;
-            case 'leads': Model = Lead; break;
-            case 'logs': Model = Log; break; // Added Log support
-            default: return res.status(400).json({ error: 'Invalid model' });
-        }
-
-        await Model.findByIdAndDelete(id);
-        logger.info(`Admin deleted ${model} ${id}`);
-        res.json({ success: true });
-    } catch (error) {
-        logger.error(`Admin Delete ${req.params.model} Error:`, error);
-        res.status(500).json({ error: 'Failed to delete data' });
-    }
-});
-
-
-
-app.put('/api/admin/data/:model/:id', isAdmin, async (req, res) => {
-    try {
-        const { model, id } = req.params;
-        const updateData = req.body;
-        let Model;
-
-        // Prevent updating immutable fields if necessary, or just allow everything for admin
-        delete updateData._id;
-        delete updateData.createdAt;
-
-        switch (model) {
-            case 'users': Model = User; break;
-            case 'deployments': Model = Deployment; break;
-            case 'tickets': Model = Ticket; break;
-            case 'leads': Model = Lead; break;
-            default: return res.status(400).json({ error: 'Invalid model' });
-        }
-
-        const updated = await Model.findByIdAndUpdate(id, updateData, { new: true });
-        logger.info(`Admin updated ${model} ${id}`);
-        res.json({ success: true, data: updated });
-    } catch (error) {
-        logger.error(`Admin Update ${req.params.model} Error:`, error);
-        res.status(500).json({ error: 'Failed to update data' });
-    }
-});
+// [Routes moved to after middleware]
 
 // Raw body parser for webhooks (must come before express.json)
 app.post('/api/github-webhook', express.raw({
@@ -4364,6 +4283,61 @@ app.post('/api/admin/impersonate-token', ensureApiAuthenticated, ensureAdmin, as
 
 // --- Admin Generic Data API ---
 // Allows editing arbitrary models (Users, Deployments) by Admin
+
+app.get('/api/admin/data/:model', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        const { model } = req.params;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 20;
+        const skip = (page - 1) * limit;
+
+        let Model;
+        let populate = '';
+
+        switch (model) {
+            case 'users': Model = User; break;
+            case 'deployments': Model = Deployment; populate = 'userId'; break;
+            case 'tickets': Model = Ticket; populate = 'userId'; break;
+            case 'leads': Model = Lead; break;
+            case 'logs': Model = Log; break;
+            default: return res.status(400).json({ error: 'Invalid model' });
+        }
+
+        const [data, total] = await Promise.all([
+            Model.find().sort({ createdAt: -1 }).skip(skip).limit(limit).populate(populate).lean(),
+            Model.countDocuments()
+        ]);
+
+        res.json({ data, total, page, pages: Math.ceil(total / limit) });
+    } catch (error) {
+        logger.error(`Admin Fetch ${req.params.model} Error:`, error);
+        res.status(500).json({ error: 'Failed to fetch data' });
+    }
+});
+
+app.delete('/api/admin/data/:model/:id', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        const { model, id } = req.params;
+        let Model;
+
+        switch (model) {
+            case 'users': Model = User; break;
+            case 'deployments': Model = Deployment; break;
+            case 'tickets': Model = Ticket; break;
+            case 'leads': Model = Lead; break;
+            case 'logs': Model = Log; break;
+            default: return res.status(400).json({ error: 'Invalid model' });
+        }
+
+        await Model.findByIdAndDelete(id);
+        logger.info(`Admin deleted ${model} ${id}`);
+        res.json({ success: true });
+    } catch (error) {
+        logger.error(`Admin Delete ${req.params.model} Error:`, error);
+        res.status(500).json({ error: 'Failed to delete data' });
+    }
+});
+
 app.put('/api/admin/data/:model/:id', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
     try {
         const { model, id } = req.params;
