@@ -512,6 +512,126 @@ const UsageHistory = require('./models/UsageHistory');
 const Lead = require('./models/Lead');
 const Log = require('./models/Log');
 
+// --- Polar Webhook Endpoint ---
+// MUST be placed before body parsers to verify signature using raw body
+app.post('/api/polar-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+    const signature = req.headers['polar-webhook-signature'];
+    const webhookSecret = process.env.POLAR_WEBHOOK_SECRET;
+
+    if (!webhookSecret) {
+        logger.error('[Polar Webhook] POLAR_WEBHOOK_SECRET is not configured.');
+        return res.status(500).send('Configuration Error');
+    }
+
+    if (!signature) {
+        logger.warn('[Polar Webhook] Missing signature header.');
+        return res.status(400).send('Missing Signature');
+    }
+
+    try {
+        // Verify Signature
+        const hmac = crypto.createHmac('sha256', webhookSecret);
+        const digest = 'v1=' + hmac.update(req.body).digest('hex');
+
+        if (!crypto.timingSafeEqual(Buffer.from(digest), Buffer.from(signature))) {
+            logger.warn('[Polar Webhook] Invalid signature.');
+            return res.status(403).send('Invalid Signature');
+        }
+
+        // Parse Body
+        const event = JSON.parse(req.body.toString('utf8'));
+        const type = event.type;
+        const data = event.data;
+
+        logger.info(`[Polar Webhook] Received event: ${type}`);
+
+        if (type === 'subscription.created' || type === 'subscription.active' || type === 'subscription.updated') {
+            const userId = data.metadata?.userId;
+            const planName = data.metadata?.plan;
+
+            if (!userId) {
+                logger.warn('[Polar Webhook] No userId in metadata.');
+                return res.status(200).send('OK');
+            }
+
+            const user = await User.findById(userId);
+            if (!user) {
+                logger.warn(`[Polar Webhook] User not found: ${userId}`);
+                return res.status(200).send('OK');
+            }
+
+            // Calculate Expiration
+            let expiresAt;
+            if (data.current_period_end) {
+                expiresAt = new Date(data.current_period_end);
+            } else {
+                // Default fallback: 30 days
+                expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+            }
+
+            // Update User logic
+            if (type === 'subscription.created' || type === 'subscription.active') {
+                if (planName && PLANS[planName]) {
+                    user.plan = planName;
+                }
+                user.subscriptionStatus = 'active';
+                user.planExpiresAt = expiresAt;
+                user.polarSubscriptionId = data.id;
+
+                // Align bandwidth reset with billing cycle
+                user.bandwidthResetDate = expiresAt;
+
+                if (type === 'subscription.created') {
+                    user.bandwidthUsed = 0; // Reset usage for new sub
+                }
+
+                await user.save();
+                logger.info(`[Polar Webhook] User ${user.username} subscription active/created. Plan: ${user.plan}, Expires: ${expiresAt}`);
+
+                // Enforce limits (resume apps if they were paused)
+                await enforcePlanLimits(user._id, true);
+
+            } else if (type === 'subscription.updated') {
+                // Mostly for renewal
+                user.planExpiresAt = expiresAt;
+                user.bandwidthResetDate = expiresAt;
+                user.subscriptionStatus = 'active'; // Ensure active
+                await user.save();
+                logger.info(`[Polar Webhook] User ${user.username} subscription updated (renewal). Expires: ${expiresAt}`);
+                await enforcePlanLimits(user._id, true);
+            }
+
+        } else if (type === 'subscription.revoked' || type === 'subscription.canceled') {
+            const userId = data.metadata?.userId;
+            if (userId) {
+                const user = await User.findById(userId);
+                if (user) {
+                    if (type === 'subscription.revoked') {
+                        // Immediate cancellation
+                        user.subscriptionStatus = 'inactive';
+                        user.plan = 'free';
+                        user.planExpiresAt = undefined;
+                        user.bandwidthResetDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+                        await user.save();
+                        await enforcePlanLimits(user._id, false); // Pause apps
+                        logger.info(`[Polar Webhook] User ${user.username} subscription revoked.`);
+                    } else {
+                        // Scheduled cancellation (at end of period)
+                        user.subscriptionStatus = 'cancelled';
+                        await user.save();
+                        logger.info(`[Polar Webhook] User ${user.username} subscription canceled (expires ${user.planExpiresAt}).`);
+                    }
+                }
+            }
+        }
+
+        res.status(200).send('Webhook Received');
+    } catch (err) {
+        logger.error('[Polar Webhook] Error processing event:', err);
+        res.status(500).send('Internal Error');
+    }
+});
+
 
 // --- Middleware ---
 app.set('trust proxy', 1); // Trust Caddy as a proxy
