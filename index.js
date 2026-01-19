@@ -4318,34 +4318,66 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
 });
 
 
-// --- Admin Impersonation Route ---
+// --- Admin Impersonation (Magic Link) ---
 app.post('/api/admin/impersonate', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
     try {
         const { userId } = req.body;
-        if (!userId) {
-            return res.status(400).json({ error: 'User ID is required.' });
-        }
+        if (!userId) return res.status(400).json({ error: 'User ID is required.' });
 
         const user = await User.findById(userId);
-        if (!user) {
-            return res.status(404).json({ error: 'User not found.' });
-        }
+        if (!user) return res.status(404).json({ error: 'User not found.' });
 
-        // Log the impersonation event for security audit
-        logger.warn(`[Admin Impersonation] Admin ${req.user.email} is impersonating user ${user.username} (${user._id})`);
+        // Generate signed token valid for 5 minutes
+        const expires = Date.now() + 5 * 60 * 1000;
+        const payload = Buffer.from(JSON.stringify({ userId, expires })).toString('base64');
+        const signature = crypto.createHmac('sha256', process.env.SESSION_SECRET).update(payload).digest('hex');
+        const token = `${payload}.${signature}`;
 
-        // Use Passport's req.login to switch the session to the target user
-        req.login(user, (err) => {
-            if (err) {
-                logger.error('[Admin Impersonation] Login error:', err);
-                return res.status(500).json({ error: 'Failed to switch user session.' });
-            }
-            return res.json({ message: 'Impersonation successful', redirectUrl: '/dashboard' });
-        });
+        const protocol = req.protocol; // http or https
+        const host = req.get('host'); // host:port
+        const magicLink = `${protocol}://${host}/api/auth/impersonate-login?token=${token}`;
+
+        logger.warn(`[Admin Impersonation] Generated magic link for ${user.username} by admin ${req.user.email}`);
+
+        res.json({ magicLink });
 
     } catch (error) {
         logger.error('[Admin Impersonation] Error:', error);
-        res.status(500).json({ error: 'Internal server error during impersonation.' });
+        res.status(500).json({ error: 'Internal server error.' });
+    }
+});
+
+app.get('/api/auth/impersonate-login', async (req, res) => {
+    try {
+        const { token } = req.query;
+        if (!token) return res.status(400).send('Missing token');
+
+        const [payloadBase64, signature] = token.split('.');
+        if (!payloadBase64 || !signature) return res.status(400).send('Invalid token format');
+
+        // Verify signature
+        const expectedSignature = crypto.createHmac('sha256', process.env.SESSION_SECRET).update(payloadBase64).digest('hex');
+        if (signature !== expectedSignature) return res.status(403).send('Invalid or tampered token');
+
+        // Verify expiry
+        const { userId, expires } = JSON.parse(Buffer.from(payloadBase64, 'base64').toString());
+        if (Date.now() > expires) return res.status(403).send('Link expired');
+
+        const user = await User.findById(userId);
+        if (!user) return res.status(404).send('User not found');
+
+        // Login
+        req.login(user, (err) => {
+            if (err) {
+                logger.error('[Impersonate Login] Login failed:', err);
+                return res.status(500).send('Login failed');
+            }
+            res.redirect('/dashboard');
+        });
+
+    } catch (error) {
+        logger.error('[Impersonate Login] Error:', error);
+        res.status(500).send('Server Error');
     }
 });
 
