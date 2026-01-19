@@ -1,53 +1,73 @@
 <!DOCTYPE html>
 <html lang="en" class="scroll-smooth">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Application Offline | Zeeploy</title>
-    
-    <link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png">
-    
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet">
+    <title>Application Offline | Zeeploy - Next-Gen Cloud Hosting</title>
+    <meta name="description"
+        content="This Zeeploy application is currently offline. Please check your dashboard to redeploy or start the application.">
+    <link rel="icon" href="https://iili.io/fOTA5iP.md.png" type="image/png">
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap">
     <script src="https://cdn.tailwindcss.com"></script>
-    
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'brand-black': '#050505',
+                        'brand-dark': '#0a0a0a',
+                        'brand-gray': '#1f1f1f',
+                        'accent-white': '#ffffff',
+                    }
+                }
+            }
+        }
+    </script>
 
     <style>
         :root {
-            --background-start-rgb: 10, 10, 10;
-            --background-end-rgb: 23, 21, 35;
-            --glow-color-1: rgba(167, 139, 250, 0.15);
-            --glow-color-2: rgba(244, 114, 182, 0.15);
-            --border-color: rgba(255, 255, 255, 0.1);
+            --background-start-rgb: 0, 0, 0;
+            --background-end-rgb: 10, 10, 10;
+            --glow-color-1: rgba(255, 255, 255, 0.08);
+            --glow-color-2: rgba(100, 100, 100, 0.05);
+            --border-color: rgba(255, 255, 255, 0.15);
         }
 
-        html, body {
+        html,
+        body {
             height: 100%;
         }
 
         body {
             font-family: 'Montserrat', sans-serif;
-            background-color: rgb(var(--background-start-rgb));
-            background-image: linear-gradient(180deg, rgb(var(--background-start-rgb)) 0%, rgb(var(--background-end-rgb)) 100%);
+            background-color: #000;
+            background-image: radial-gradient(circle at center, #111 0%, #000 100%);
             color: #E2E8F0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
         }
-        
-        h1, h2 {
+
+        h1,
+        h2,
+        h3,
+        h4,
+        h5,
+        h6 {
             font-family: 'Prompt', sans-serif;
+            letter-spacing: -0.02em;
         }
 
         .gradient-text {
-            background: linear-gradient(90deg, #A78BFA, #F472B6);
+            background: linear-gradient(180deg, #FFFFFF 0%, #888888 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(255, 255, 255, 0.1);
         }
 
         .aurora-background {
@@ -58,81 +78,279 @@
             bottom: 0;
             overflow: hidden;
             z-index: -1;
+            background: radial-gradient(circle at 50% 50%, rgba(20, 20, 20, 0.5) 0%, rgba(0, 0, 0, 1) 100%);
         }
 
         .aurora-shape {
             position: absolute;
             border-radius: 50%;
-            filter: blur(100px);
-            opacity: 0.3;
+            filter: blur(120px);
+            opacity: 0.15;
         }
 
         .shape1 {
-            width: 600px;
-            height: 600px;
-            background: var(--glow-color-1);
-            top: -20%;
-            left: -10%;
-            animation: move-aurora 20s infinite alternate;
+            width: 800px;
+            height: 800px;
+            background: white;
+            top: -30%;
+            left: 20%;
+            animation: pulse-glow 10s infinite alternate;
         }
 
-        .shape2 {
-            width: 500px;
-            height: 500px;
-            background: var(--glow-color-2);
-            top: 20%;
-            right: -15%;
-            animation: move-aurora 25s infinite alternate-reverse;
-        }
-        
-        @keyframes move-aurora {
-            0% { transform: translate(0, 0) rotate(0deg); }
-            100% { transform: translate(100px, 150px) rotate(30deg); }
+        @keyframes pulse-glow {
+            0% {
+                opacity: 0.05;
+                transform: scale(1);
+            }
+
+            100% {
+                opacity: 0.15;
+                transform: scale(1.1);
+            }
         }
 
         .glass-container {
-            background: rgba(255, 255, 255, 0.02);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            border: 1px solid var(--border-color);
+            background: rgba(10, 10, 10, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
             position: relative;
+        }
+
+        .glass-container:hover {
+            background: rgba(20, 20, 20, 0.8);
+            border-color: rgba(255, 255, 255, 0.3);
+            transform: translateY(-5px);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .btn-base {
+            font-weight: 600;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+            position: relative;
+            overflow: hidden;
+            border: none;
+            cursor: pointer;
+            gap: 0.5rem;
+            letter-spacing: 0.02em;
         }
 
         .btn-primary {
-            background: linear-gradient(90deg, #8B5CF6, #EC4899);
-            transition: all 0.3s ease;
-            position: relative;
-            overflow: hidden;
+            background: #FFFFFF;
+            color: #000000;
+            border: 1px solid #FFFFFF;
         }
-        
+
         .btn-primary:hover {
-            box-shadow: 0 0 25px rgba(139, 92, 246, 0.6);
-            transform: scale(1.05);
+            background: #CCCCCC;
+            border-color: #CCCCCC;
+            box-shadow: 0 0 25px rgba(255, 255, 255, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        .btn-lg {
+            padding: 1rem 2.5rem;
+            font-size: 1.1rem;
+            border-radius: 0.25rem;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7);
+            }
+
+            70% {
+                box-shadow: 0 0 0 10px rgba(220, 38, 38, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+            }
+        }
+
+        .grid-pattern {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+            z-index: 0;
+            opacity: 0.4;
+        }
+
+        .error-code {
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            padding: 2px 8px;
+            font-size: 0.875rem;
         }
     </style>
 </head>
-<body class="antialiased">
+
+<body class="antialiased min-h-screen flex items-center justify-center selection:bg-white selection:text-black">
     <div class="aurora-background">
         <div class="aurora-shape shape1"></div>
-        <div class="aurora-shape shape2"></div>
     </div>
 
-    <main class="text-center relative z-10 px-6 py-12">
-        <div class="glass-container p-8 md:p-12 rounded-2xl max-w-2xl mx-auto">
-            <a href="https://www.zeeploy.xyz" class="flex items-center justify-center space-x-2 mb-8">
-                <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-10 w-auto">
-                <span class="text-3xl font-bold text-white">Zeeploy</span>
-            </a>
-            <h1 class="text-4xl md:text-5xl font-extrabold text-white leading-tight mb-4">
-                Application <span class="gradient-text">Offline</span>
-            </h1>
-            <p class="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto mb-8">
-                This application is currently not running or has been removed. If you are the owner, please check your Zeeploy dashboard to start or redeploy the application.
-            </p>
-            <a href="https://www.zeeploy.xyz/dashboard" class="btn-primary inline-block text-white font-semibold px-8 py-3 rounded-lg">
-                Go to Dashboard
-            </a>
+    <div class="grid-pattern"></div>
+
+    <main class="relative z-10 px-6 py-12 w-full max-w-4xl">
+        <div class="glass-container p-8 md:p-12 lg:p-16 rounded-2xl max-w-3xl mx-auto">
+            <!-- Logo -->
+            <div class="flex flex-col items-center mb-10">
+                <a href="https://www.zeeploy.xyz" class="flex items-center space-x-3 mb-6 group">
+                    <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo"
+                        class="h-10 w-auto filter grayscale group-hover:grayscale-0 transition duration-500">
+                    <span class="text-3xl font-bold text-white tracking-tight">Zeeploy</span>
+                </a>
+
+                <!-- Status Badge -->
+                <div
+                    class="flex items-center px-4 py-2 border border-red-500/30 rounded-full bg-red-500/10 backdrop-blur-sm mb-8">
+                    <div class="status-indicator bg-red-500 mr-3"></div>
+                    <span class="text-sm text-red-300 uppercase tracking-widest font-mono">Application Offline</span>
+                </div>
+            </div>
+
+            <!-- Main Content -->
+            <div class="text-center mb-12">
+                <h1
+                    class="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-white leading-tight mb-6 tracking-tighter">
+                    {{TITLE}}
+                </h1>
+
+                <div class="flex items-center justify-center mb-8">
+                    <div class="h-px w-20 bg-white/20 mr-4"></div>
+                    <span class="text-slate-500 font-mono text-sm">ERROR {{ERROR_CODE}}</span>
+                    <div class="h-px w-20 bg-white/20 ml-4"></div>
+                </div>
+
+                <p class="text-xl text-slate-400 max-w-2xl mx-auto mb-8 leading-relaxed">
+                    {{MESSAGE}}
+                </p>
+
+                <div class="error-code inline-block px-4 py-2 mb-10">
+                    <span class="text-slate-400">Status:</span>
+                    <span class="text-red-400 ml-2">{{STATUS}}</span>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-6 mb-12">
+                <a href="https://www.zeeploy.xyz/dashboard" class="btn-base btn-primary btn-lg group">
+                    <i class="fas fa-rocket text-lg group-hover:rotate-12 transition-transform"></i>
+                    <span>Go to Dashboard</span>
+                </a>
+
+                <a href="https://www.zeeploy.xyz/docs"
+                    class="btn-base bg-transparent border border-white/20 text-white btn-lg hover:bg-white/10 hover:border-white/40 transition-all">
+                    <i class="fas fa-book mr-2"></i>
+                    <span>View Documentation</span>
+                </a>
+            </div>
+
+            <!-- Troubleshooting Tips -->
+            <div class="border-t border-white/10 pt-10 mt-10">
+                <h3 class="text-lg font-bold text-white mb-6 text-center">Troubleshooting Tips</h3>
+                <div class="grid md:grid-cols-3 gap-6">
+                    <div
+                        class="text-center p-4 rounded-lg bg-white/5 border border-white/5 hover:border-white/10 transition-all">
+                        <div class="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center mx-auto mb-4">
+                            <i class="fas fa-redo text-white"></i>
+                        </div>
+                        <h4 class="font-semibold text-white mb-2">Redeploy</h4>
+                        <p class="text-slate-500 text-sm">Trigger a new deployment from your dashboard</p>
+                    </div>
+
+                    <div
+                        class="text-center p-4 rounded-lg bg-white/5 border border-white/5 hover:border-white/10 transition-all">
+                        <div class="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center mx-auto mb-4">
+                            <i class="fas fa-cog text-white"></i>
+                        </div>
+                        <h4 class="font-semibold text-white mb-2">Check Configuration</h4>
+                        <p class="text-slate-500 text-sm">Verify build settings and environment variables</p>
+                    </div>
+
+                    <div
+                        class="text-center p-4 rounded-lg bg-white/5 border border-white/5 hover:border-white/10 transition-all">
+                        <div class="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center mx-auto mb-4">
+                            <i class="fas fa-headset text-white"></i>
+                        </div>
+                        <h4 class="font-semibold text-white mb-2">Get Support</h4>
+                        <p class="text-slate-500 text-sm">Contact our support team for assistance</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Note -->
+            <div class="mt-12 pt-8 border-t border-white/5">
+                <p class="text-slate-600 text-sm text-center font-mono">
+                    <i class="fas fa-cloud mr-2"></i>
+                    Powered by Zeeploy Cloud Platform •
+                    <a href="https://status.zeeploy.xyz" class="text-slate-400 hover:text-white transition ml-2">
+                        Check System Status
+                    </a>
+                </p>
+            </div>
         </div>
     </main>
+
+    <script>
+        // Add a simple typing effect for the error code
+        document.addEventListener('DOMContentLoaded', () => {
+            const errorText = document.querySelector('.error-code span:nth-child(2)');
+            if (errorText) {
+                const originalText = errorText.textContent;
+                errorText.textContent = '';
+
+                let i = 0;
+                const typeWriter = () => {
+                    if (i < originalText.length) {
+                        errorText.textContent += originalText.charAt(i);
+                        i++;
+                        setTimeout(typeWriter, 50);
+                    }
+                };
+
+                setTimeout(typeWriter, 1000);
+            }
+
+            // Add subtle hover effect to glass container
+            const glassContainer = document.querySelector('.glass-container');
+            if (glassContainer) {
+                glassContainer.addEventListener('mousemove', (e) => {
+                    const rect = glassContainer.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+
+                    glassContainer.style.setProperty('--mouse-x', `${x}px`);
+                    glassContainer.style.setProperty('--mouse-y', `${y}px`);
+                });
+            }
+        });
+    </script>
 </body>
+
 </html>

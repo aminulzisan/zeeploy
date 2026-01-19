@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const winston = require('winston');
 const path = require('path');
+const fs = require('fs').promises;
 const rateLimit = require('express-rate-limit');
 
 // Models
@@ -65,6 +66,26 @@ function getSubdomainFromHostname(hostname, baseDomain) {
 }
 
 // Proxy Middleware
+// Helper to serve dynamic offline page
+async function serveOfflinePage(res, statusCode, title, message, status, errorCode) {
+    try {
+        let html = await fs.readFile(path.join(__dirname, 'offline.html'), 'utf-8');
+        html = html.replace('{{TITLE}}', title || 'Application Offline')
+            .replace('{{MESSAGE}}', message || 'The application is currently unavailable.')
+            .replace('{{STATUS}}', status || 'Unknown Status')
+            .replace('{{ERROR_CODE}}', errorCode || statusCode.toString());
+
+        // Also handle the gradient text span separate if needed, but TITLE handles it mostly.
+        // If we want "Application <span class='gradient-text'>Unavailable</span>", we pass that as title.
+
+        res.status(statusCode).send(html);
+    } catch (err) {
+        logger.error('Failed to serve offline page:', err);
+        res.status(statusCode).send(`<h1>${title}</h1><p>${message}</p>`);
+    }
+}
+
+// Proxy Middleware
 app.use(async (req, res, next) => {
     try {
         const hostname = req.hostname;
@@ -98,7 +119,12 @@ app.use(async (req, res, next) => {
             const user = runningDeployment.userId;
             if (user && user.subscriptionStatus === 'inactive') {
                 logger.warn(`Blocking access for inactive user ${user.username} to ${hostname}`);
-                return res.status(403).send('<h1>403 Forbidden</h1><p>This application has been paused due to a subscription issue or exceeded bandwidth limits. Please check your dashboard.</p>');
+                return serveOfflinePage(res, 403,
+                    'Access <span class="gradient-text">Denied</span>',
+                    'This application has been paused due to a subscription issue or exceeded bandwidth limits. Please check your dashboard.',
+                    'Limit Exceeded',
+                    '403'
+                );
             }
 
             const proxy = createProxyMiddleware({
@@ -109,7 +135,12 @@ app.use(async (req, res, next) => {
                 onError: (err, proxyReq, proxyRes) => {
                     logger.error(`[Proxy Error] for ${hostname}:`, err.message);
                     if (proxyRes && !proxyRes.headersSent) {
-                        proxyRes.status(502).send('<h1>502 Bad Gateway</h1><p>The application is temporarily unavailable.</p>');
+                        serveOfflinePage(proxyRes, 502,
+                            'Service <span class="gradient-text">Unavailable</span>',
+                            'The application is temporarily unavailable. The container may have crashed or is restarting.',
+                            'Connection Failed',
+                            '502'
+                        );
                     }
                 }
             });
@@ -148,25 +179,41 @@ app.use(async (req, res, next) => {
                 `);
             }
             if (nonRunningDeployment.status === 'paused') {
-                return res.status(503).send(`
-                    <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
-                        <h1>Application Paused</h1>
-                        <p>The application <strong>${nonRunningDeployment.repoName}</strong> is currently paused.</p>
-                        <p>Please resume the application from your Zeeploy dashboard to make it available.</p>
-                    </div>
-                `);
+                return serveOfflinePage(res, 503,
+                    'Application <span class="gradient-text">Paused</span>',
+                    `The application <strong>${nonRunningDeployment.repoName}</strong> is currently paused. Please resume it from the dashboard.`,
+                    'Paused',
+                    '503'
+                );
             }
-            return res.status(503).sendFile(path.join(__dirname, 'offline.html'));
+
+            // Map other statuses
+            let statusText = 'Stopped';
+            let messageText = 'This application is currently not running.';
+
+            if (nonRunningDeployment.status === 'building') {
+                statusText = 'Building';
+                messageText = 'This application is currently being built. Please check back in a few minutes.';
+            } else if (nonRunningDeployment.status === 'failed') {
+                statusText = 'Build Failed';
+                messageText = 'The last build for this application failed. Please check the logs in your dashboard.';
+            }
+
+            return serveOfflinePage(res, 503,
+                'Application <span class="gradient-text">Offline</span>',
+                messageText,
+                statusText,
+                '503'
+            );
         }
 
         logger.warn(`404 Not Found for hostname: ${hostname}`);
-        res.status(404).send(`
-            <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
-                <h1>404 Not Found</h1>
-                <p>The domain <strong>${hostname}</strong> is not configured correctly or no deployment was found.</p>
-                <p>Please check your settings in the Zeeploy dashboard.</p>
-            </div>
-        `);
+        return serveOfflinePage(res, 404,
+            'Deployment <span class="gradient-text">Not Found</span>',
+            `The domain <strong>${hostname}</strong> is not configured correctly or no deployment was found.`,
+            'Not Found',
+            '404'
+        );
 
     } catch (error) {
         logger.error('[Proxy] Middleware error:', error);
