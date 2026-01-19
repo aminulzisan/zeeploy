@@ -1232,6 +1232,12 @@ async function trackAllContainerBandwidth() {
         logger.debug(`[Bandwidth Tracker] Found ${runningDeployments.length} running deployment(s) to check.`);
 
         for (const deployment of runningDeployments) {
+            // SKIP IF BUILDING: explicit check to ensure we don't count usage during re-deployment
+            // even if the DB status hasn't updated yet or if there's a race condition.
+            if (activeDeployments[deployment.repoUrl] && activeDeployments[deployment.repoUrl].status === 'deploying') {
+                continue;
+            }
+
             const user = deployment.userId;
             if (!user) {
                 logger.warn(`[Bandwidth Tracker] Skipping deployment ${deployment.repoName}, user not found.`);
