@@ -1386,6 +1386,28 @@
         window.addEventListener('beforeunload', () => {
             clearInterval(autoRefreshInterval);
         });
+        async function impersonateUser(userId) {
+            if (!confirm('Are you sure you want to log in as this user? You will be redirected to their dashboard.')) return;
+
+            try {
+                const res = await fetch('/api/admin/impersonate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    window.location.href = data.redirectUrl || '/dashboard';
+                } else {
+                    showToast(data.error || 'Impersonation failed', 'error');
+                }
+            } catch (err) {
+                console.error('Impersonation error:', err);
+                showToast('Failed to connect to server', 'error');
+            }
+        }
     </script>
 </body>
 
