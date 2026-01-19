@@ -280,6 +280,9 @@ const activeBandwidthMonitors = {};
 
 // --- Nodemailer Transport ---
 const transporter = nodemailer.createTransport({
+    pool: true, // Enable connection pooling
+    maxConnections: 5, // Limit concurrent connections (Gmail friendly)
+    maxMessages: 100, // Limit messages per connection
     host: process.env.SMTP_HOST,
     port: process.env.SMTP_PORT,
     secure: process.env.SMTP_SECURE === 'true', // Convert string to boolean
