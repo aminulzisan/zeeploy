@@ -4318,66 +4318,83 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
 });
 
 
-// --- Admin Impersonation (Magic Link) ---
-app.post('/api/admin/impersonate', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+
+// --- Admin Impersonation (Token-Based) ---
+// Store temporary impersonation tokens (in production, use Redis)
+const impersonationTokens = new Map();
+
+app.post('/api/admin/impersonate-token', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
     try {
         const { userId } = req.body;
-        if (!userId) return res.status(400).json({ error: 'User ID is required.' });
+        if (!userId) {
+            return res.status(400).json({ error: 'User ID is required.' });
+        }
 
         const user = await User.findById(userId);
-        if (!user) return res.status(404).json({ error: 'User not found.' });
+        if (!user) {
+            return res.status(404).json({ error: 'User not found.' });
+        }
 
-        // Generate signed token valid for 5 minutes
-        const expires = Date.now() + 5 * 60 * 1000;
-        const payload = Buffer.from(JSON.stringify({ userId, expires })).toString('base64');
-        const signature = crypto.createHmac('sha256', process.env.SESSION_SECRET).update(payload).digest('hex');
-        const token = `${payload}.${signature}`;
+        // Generate a secure random token
+        const token = crypto.randomBytes(32).toString('hex');
 
-        const protocol = req.protocol; // http or https
-        const host = req.get('host'); // host:port
-        const magicLink = `${protocol}://${host}/api/auth/impersonate-login?token=${token}`;
+        // Store token with user ID and expiration (5 minutes)
+        impersonationTokens.set(token, {
+            userId: user._id.toString(),
+            expiresAt: Date.now() + 5 * 60 * 1000
+        });
 
-        logger.warn(`[Admin Impersonation] Generated magic link for ${user.username} by admin ${req.user.email}`);
+        // Log the impersonation event for security audit
+        logger.warn(`[Admin Impersonation] Admin ${req.user.email} generated token for user ${user.username} (${user._id})`);
 
-        res.json({ magicLink });
+        res.json({ token });
 
     } catch (error) {
-        logger.error('[Admin Impersonation] Error:', error);
-        res.status(500).json({ error: 'Internal server error.' });
+        logger.error('[Admin Impersonation] Token generation error:', error);
+        res.status(500).json({ error: 'Internal server error during impersonation.' });
     }
 });
 
-app.get('/api/auth/impersonate-login', async (req, res) => {
+app.get('/impersonate/:token', async (req, res) => {
     try {
-        const { token } = req.query;
-        if (!token) return res.status(400).send('Missing token');
+        const { token } = req.params;
 
-        const [payloadBase64, signature] = token.split('.');
-        if (!payloadBase64 || !signature) return res.status(400).send('Invalid token format');
+        // Verify token exists and is not expired
+        const tokenData = impersonationTokens.get(token);
+        if (!tokenData) {
+            return res.status(404).send('<h1>Invalid or expired impersonation token</h1><p>Please generate a new token from the admin panel.</p>');
+        }
 
-        // Verify signature
-        const expectedSignature = crypto.createHmac('sha256', process.env.SESSION_SECRET).update(payloadBase64).digest('hex');
-        if (signature !== expectedSignature) return res.status(403).send('Invalid or tampered token');
+        if (Date.now() > tokenData.expiresAt) {
+            impersonationTokens.delete(token);
+            return res.status(410).send('<h1>Token expired</h1><p>This impersonation token has expired. Please generate a new one.</p>');
+        }
 
-        // Verify expiry
-        const { userId, expires } = JSON.parse(Buffer.from(payloadBase64, 'base64').toString());
-        if (Date.now() > expires) return res.status(403).send('Link expired');
+        // Get user
+        const user = await User.findById(tokenData.userId);
+        if (!user) {
+            impersonationTokens.delete(token);
+            return res.status(404).send('<h1>User not found</h1>');
+        }
 
-        const user = await User.findById(userId);
-        if (!user) return res.status(404).send('User not found');
+        // Delete token (one-time use)
+        impersonationTokens.delete(token);
 
-        // Login
+        // Log the actual impersonation
+        logger.warn(`[Admin Impersonation] Token consumed for user ${user.username} (${user._id})`);
+
+        // Use Passport's req.login to log in as the target user
         req.login(user, (err) => {
             if (err) {
-                logger.error('[Impersonate Login] Login failed:', err);
-                return res.status(500).send('Login failed');
+                logger.error('[Admin Impersonation] Login error:', err);
+                return res.status(500).send('<h1>Login failed</h1><p>Failed to switch user session.</p>');
             }
-            res.redirect('/dashboard');
+            return res.redirect('/dashboard');
         });
 
     } catch (error) {
-        logger.error('[Impersonate Login] Error:', error);
-        res.status(500).send('Server Error');
+        logger.error('[Admin Impersonation] Token consumption error:', error);
+        res.status(500).send('<h1>Internal server error</h1>');
     }
 });
 
