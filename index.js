@@ -4316,8 +4316,7 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
         });
     }
 });
-    }
-});
+
 
 // --- Admin Impersonation Route ---
 app.post('/api/admin/impersonate', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
