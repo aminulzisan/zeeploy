@@ -1387,8 +1387,6 @@
             clearInterval(autoRefreshInterval);
         });
         async function impersonateUser(userId) {
-            if (!confirm('Open this user\'s dashboard in a new tab?')) return;
-
             try {
                 const res = await fetch('/api/admin/impersonate-token', {
                     method: 'POST',
@@ -1399,16 +1397,54 @@
                 const data = await res.json();
 
                 if (res.ok && data.token) {
-                    // Open impersonation URL in new tab
-                    window.open('/impersonate/' + data.token, '_blank');
-                    showNotification('Opening user dashboard in new tab...', 'success');
+                    const magicLink = `${window.location.origin}/impersonate/${data.token}`;
+
+                    const modal = document.createElement('div');
+                    modal.className = 'fixed inset-0 bg-black/80 backdrop-blur-sm z-[200] flex items-center justify-center p-4';
+                    modal.innerHTML = `
+                        <div class="glass-panel max-w-2xl w-full p-8 rounded-2xl">
+                            <div class="flex items-center justify-between mb-6">
+                                <h3 class="text-2xl font-bold text-white">Magic Login Link</h3>
+                                <button onclick="this.closest('.fixed').remove()" class="text-gray-400 hover:text-white transition">
+                                    <i class="fas fa-times text-xl"></i>
+                                </button>
+                            </div>
+                            <p class="text-gray-400 mb-4">Copy this link and paste it into an <strong class="text-white">incognito/private window</strong>:</p>
+                            <div class="flex items-center gap-3 mb-4">
+                                <input type="text" readonly value="${magicLink}" 
+                                    class="flex-1 bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white font-mono text-sm"
+                                    id="magic-link-input">
+                                <button onclick="copyMagicLink()" 
+                                    class="px-6 py-3 bg-white text-black font-semibold rounded-lg hover:bg-gray-200 transition flex items-center gap-2">
+                                    <i class="fas fa-copy"></i> Copy
+                                </button>
+                            </div>
+                            <div class="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-4">
+                                <div class="flex items-start gap-3">
+                                    <i class="fas fa-exclamation-triangle text-yellow-500 mt-1"></i>
+                                    <div class="text-sm text-yellow-200">
+                                        <strong>Important:</strong> This link expires in 5 minutes and can only be used once.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    document.body.appendChild(modal);
+                    setTimeout(() => document.getElementById('magic-link-input').select(), 100);
                 } else {
-                    showNotification(data.error || 'Failed to generate impersonation token', 'error');
+                    showNotification(data.error || 'Failed to generate magic link', 'error');
                 }
             } catch (err) {
                 console.error('Impersonation error:', err);
                 showNotification('Failed to connect to server', 'error');
             }
+        }
+
+        function copyMagicLink() {
+            const input = document.getElementById('magic-link-input');
+            input.select();
+            document.execCommand('copy');
+            showNotification('Magic link copied!', 'success');
         }
     </script>
 </body>
