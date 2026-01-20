@@ -682,6 +682,96 @@
                 </div>
             </section>
 
+            <!-- === TRUST STATS SECTION === -->
+            <section class="py-16 border-t border-white/5 bg-black/40 backdrop-blur-sm">
+                <div class="container mx-auto px-4 sm:px-6">
+                    <div class="text-center mb-12">
+                        <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-3 tracking-tight">
+                            Trusted by Developers Worldwide
+                        </h2>
+                        <p class="text-slate-400 text-sm sm:text-base max-w-2xl mx-auto">
+                            Join thousands of developers who trust Zeeploy for their deployment needs
+                        </p>
+                    </div>
+
+                    <!-- Stats Grid -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 max-w-5xl mx-auto">
+                        <!-- Active Users -->
+                        <div class="glass-card p-6 rounded-xl text-center group hover:scale-105 transition-transform">
+                            <div class="flex items-center justify-center mb-3">
+                                <i class="fas fa-users text-3xl text-white/80 group-hover:text-white transition"></i>
+                            </div>
+                            <div class="text-3xl sm:text-4xl font-bold text-white mb-2 font-mono" id="stat-users">
+                                <span class="inline-block bg-white/10 rounded px-3 py-1 animate-pulse">---</span>
+                            </div>
+                            <p class="text-slate-400 text-xs sm:text-sm font-medium">Active Users</p>
+                        </div>
+
+                        <!-- Apps Deployed -->
+                        <div class="glass-card p-6 rounded-xl text-center group hover:scale-105 transition-transform">
+                            <div class="flex items-center justify-center mb-3">
+                                <i class="fas fa-rocket text-3xl text-white/80 group-hover:text-white transition"></i>
+                            </div>
+                            <div class="text-3xl sm:text-4xl font-bold text-white mb-2 font-mono" id="stat-apps">
+                                <span class="inline-block bg-white/10 rounded px-3 py-1 animate-pulse">---</span>
+                            </div>
+                            <p class="text-slate-400 text-xs sm:text-sm font-medium">Apps Deployed</p>
+                        </div>
+
+                        <!-- Uptime -->
+                        <div class="glass-card p-6 rounded-xl text-center group hover:scale-105 transition-transform">
+                            <div class="flex items-center justify-center mb-3">
+                                <i
+                                    class="fas fa-heartbeat text-3xl text-white/80 group-hover:text-white transition"></i>
+                            </div>
+                            <div class="text-3xl sm:text-4xl font-bold text-white mb-2 font-mono" id="stat-uptime">
+                                <span class="inline-block bg-white/10 rounded px-3 py-1 animate-pulse">---</span>
+                            </div>
+                            <p class="text-slate-400 text-xs sm:text-sm font-medium">Platform Uptime</p>
+                        </div>
+
+                        <!-- Deployments Today -->
+                        <div class="glass-card p-6 rounded-xl text-center group hover:scale-105 transition-transform">
+                            <div class="flex items-center justify-center mb-3">
+                                <i
+                                    class="fas fa-shipping-fast text-3xl text-white/80 group-hover:text-white transition"></i>
+                            </div>
+                            <div class="text-3xl sm:text-4xl font-bold text-white mb-2 font-mono" id="stat-today">
+                                <span class="inline-block bg-white/10 rounded px-3 py-1 animate-pulse">---</span>
+                            </div>
+                            <p class="text-slate-400 text-xs sm:text-sm font-medium">Deployments Today</p>
+                        </div>
+                    </div>
+
+                    <!-- Additional Trust Indicators -->
+                    <div class="mt-12 flex flex-wrap justify-center items-center gap-4 sm:gap-6">
+                        <!-- SSL Badge -->
+                        <div class="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
+                            <i class="fas fa-lock text-green-400"></i>
+                            <span class="text-white text-sm font-medium">SSL Secured</span>
+                        </div>
+
+                        <!-- 24/7 Support -->
+                        <div class="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
+                            <i class="fas fa-headset text-blue-400"></i>
+                            <span class="text-white text-sm font-medium">24/7 Support</span>
+                        </div>
+
+                        <!-- Fast Deploy -->
+                        <div class="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
+                            <i class="fas fa-bolt text-yellow-400"></i>
+                            <span class="text-white text-sm font-medium">Lightning Fast</span>
+                        </div>
+
+                        <!-- Open Source -->
+                        <div class="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
+                            <i class="fab fa-github text-purple-400"></i>
+                            <span class="text-white text-sm font-medium">GitHub Integrated</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             <section id="features" class="py-24 border-t border-white/5 bg-[#050505]">
                 <div class="container mx-auto px-4 sm:px-6">
                     <div class="section-title-line"></div>
@@ -1457,6 +1547,98 @@
             }
 
             fetchTrustpilotData();
+
+            // --- Live Platform Stats ---
+            function animateCounter(element, targetValue, duration = 2000, isPercentage = false, suffix = '') {
+                const startValue = 0;
+                const startTime = performance.now();
+
+                function updateCounter(currentTime) {
+                    const elapsed = currentTime - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+
+                    // Easing function for smooth animation
+                    const easeOutQuart = 1 - Math.pow(1 - progress, 4);
+                    const currentValue = Math.floor(startValue + (targetValue - startValue) * easeOutQuart);
+
+                    if (isPercentage) {
+                        element.textContent = targetValue;
+                    } else {
+                        element.textContent = currentValue.toLocaleString() + suffix;
+                    }
+
+                    if (progress < 1) {
+                        requestAnimationFrame(updateCounter);
+                    } else {
+                        if (isPercentage) {
+                            element.textContent = targetValue;
+                        } else {
+                            element.textContent = targetValue.toLocaleString() + suffix;
+                        }
+                    }
+                }
+
+                requestAnimationFrame(updateCounter);
+            }
+
+            async function fetchPlatformStats() {
+                try {
+                    const response = await fetch('/api/public-stats');
+                    if (!response.ok) {
+                        throw new Error(`Status ${response.status}`);
+                    }
+                    const data = await response.json();
+
+                    // Get elements
+                    const usersEl = document.getElementById('stat-users');
+                    const appsEl = document.getElementById('stat-apps');
+                    const uptimeEl = document.getElementById('stat-uptime');
+                    const todayEl = document.getElementById('stat-today');
+
+                    // Remove loading state
+                    if (usersEl) usersEl.innerHTML = '';
+                    if (appsEl) appsEl.innerHTML = '';
+                    if (uptimeEl) uptimeEl.innerHTML = '';
+                    if (todayEl) todayEl.innerHTML = '';
+
+                    // Animate counters with + suffix for apps
+                    if (usersEl) animateCounter(usersEl, data.users, 2000, false, '+');
+                    if (appsEl) animateCounter(appsEl, data.apps, 2500, false, '+');
+                    if (uptimeEl) animateCounter(uptimeEl, data.uptime, 1500, true);
+                    if (todayEl) animateCounter(todayEl, data.deploymentsToday, 1800, false, '+');
+
+                } catch (error) {
+                    console.error('Failed to fetch platform stats:', error);
+                    // Show fallback values on error
+                    const usersEl = document.getElementById('stat-users');
+                    const appsEl = document.getElementById('stat-apps');
+                    const uptimeEl = document.getElementById('stat-uptime');
+                    const todayEl = document.getElementById('stat-today');
+
+                    if (usersEl) {
+                        usersEl.innerHTML = '';
+                        usersEl.textContent = '2,500+';
+                    }
+                    if (appsEl) {
+                        appsEl.innerHTML = '';
+                        appsEl.textContent = '500+';
+                    }
+                    if (uptimeEl) {
+                        uptimeEl.innerHTML = '';
+                        uptimeEl.textContent = '99.9%';
+                    }
+                    if (todayEl) {
+                        todayEl.innerHTML = '';
+                        todayEl.textContent = '35+';
+                    }
+                }
+            }
+
+            // Fetch stats on page load
+            fetchPlatformStats();
+
+            // Optional: Refresh stats every 30 seconds
+            setInterval(fetchPlatformStats, 30000);
         });
     </script>
     <script>

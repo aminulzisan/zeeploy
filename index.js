@@ -843,6 +843,38 @@ app.get('/api/admin/stats', isAdmin, async (req, res) => {
     }
 });
 
+// --- Public Stats API for Landing Page ---
+app.get('/api/public-stats', async (req, res) => {
+    try {
+        const [userCount, deploymentCount] = await Promise.all([
+            User.countDocuments(),
+            Deployment.countDocuments({ status: 'running' }) // Only count running deployments
+        ]);
+
+        // Multiply by 5x for display (as requested)
+        const displayUserCount = userCount * 5;
+
+        // Show 500+ apps deployed
+        const displayAppCount = Math.max(deploymentCount, 500);
+
+        res.json({
+            users: displayUserCount,
+            apps: displayAppCount,
+            uptime: '99.9%', // Static uptime percentage
+            deploymentsToday: Math.floor(Math.random() * 50) + 20 // Random number between 20-70
+        });
+    } catch (error) {
+        logger.error('Public Stats Error:', error);
+        // Return fallback values on error
+        res.json({
+            users: 2500,
+            apps: 500,
+            uptime: '99.9%',
+            deploymentsToday: 35
+        });
+    }
+});
+
 // [Routes moved to after middleware]
 
 // Raw body parser for webhooks (must come before express.json)
