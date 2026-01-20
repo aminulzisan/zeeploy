@@ -107,6 +107,7 @@
 
         .gradient-text {
             background: linear-gradient(180deg, #FFFFFF 0%, #888888 100%);
+            background-clip: text;
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             text-shadow: 0 0 30px rgba(255, 255, 255, 0.1);
@@ -682,91 +683,183 @@
                 </div>
             </section>
 
-            <!-- === TRUST STATS SECTION === -->
-            <section class="py-16 border-t border-white/5 bg-black/40 backdrop-blur-sm">
-                <div class="container mx-auto px-4 sm:px-6">
-                    <div class="text-center mb-12">
-                        <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-3 tracking-tight">
-                            Trusted by Developers Worldwide
+
+            <!-- === TRUST STATS SECTION - REDESIGNED === -->
+            <section class="py-20 sm:py-28 border-t border-white/5 relative overflow-hidden">
+                <!-- Background Effects -->
+                <div class="absolute inset-0 bg-gradient-to-b from-black via-[#0a0a0a] to-black opacity-60"></div>
+                <div
+                    class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-white/5 rounded-full blur-[120px]">
+                </div>
+
+                <div class="container mx-auto px-4 sm:px-6 relative z-10">
+                    <!-- Section Header -->
+                    <div class="text-center mb-16 fade-in-up">
+                        <div class="section-title-line"></div>
+                        <p class="text-xs text-slate-500 font-mono mb-4 uppercase tracking-[0.3em]">Real-Time Platform
+                            Metrics</p>
+                        <h2 class="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4 tracking-tight">
+                            Trusted by Developers <br class="hidden sm:block" />
+                            <span class="gradient-text">Worldwide</span>
                         </h2>
-                        <p class="text-slate-400 text-sm sm:text-base max-w-2xl mx-auto">
-                            Join thousands of developers who trust Zeeploy for their deployment needs
+                        <p class="text-slate-400 text-base sm:text-lg max-w-2xl mx-auto font-light leading-relaxed">
+                            Join thousands who've chosen performance, reliability, and speed
                         </p>
                     </div>
 
-                    <!-- Stats Grid -->
-                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 max-w-5xl mx-auto">
+                    <!-- Stats Grid - Premium Design -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 max-w-6xl mx-auto mb-16 fade-in-up"
+                        style="transition-delay: 0.1s;">
                         <!-- Active Users -->
-                        <div class="glass-card p-6 rounded-xl text-center group hover:scale-105 transition-transform">
-                            <div class="flex items-center justify-center mb-3">
-                                <i class="fas fa-users text-3xl text-white/80 group-hover:text-white transition"></i>
+                        <div class="group relative">
+                            <div
+                                class="absolute inset-0 bg-gradient-to-br from-white/10 to-white/5 rounded-2xl blur-xl group-hover:blur-2xl transition-all duration-500 opacity-0 group-hover:opacity-100">
                             </div>
-                            <div class="text-3xl sm:text-4xl font-bold text-white mb-2 font-mono" id="stat-users">
-                                <span class="inline-block bg-white/10 rounded px-3 py-1 animate-pulse">---</span>
+                            <div
+                                class="relative glass-card p-8 rounded-2xl text-center transition-all duration-500 group-hover:border-white/30">
+                                <div class="mb-4">
+                                    <div
+                                        class="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-white/5 border border-white/10 mb-4 group-hover:border-white/30 group-hover:bg-white/10 transition-all duration-300">
+                                        <i class="fas fa-users text-xl text-white"></i>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <div class="text-4xl sm:text-5xl font-bold text-white mb-1 tracking-tight"
+                                        id="stat-users" style="font-family: 'Prompt', sans-serif;">
+                                        <span
+                                            class="inline-block bg-white/10 rounded px-4 py-2 animate-pulse">---</span>
+                                    </div>
+                                </div>
+                                <p class="text-slate-400 text-sm font-medium tracking-wide">Active Users</p>
+                                <div
+                                    class="mt-3 h-1 w-12 bg-gradient-to-r from-white/20 to-transparent rounded-full mx-auto">
+                                </div>
                             </div>
-                            <p class="text-slate-400 text-xs sm:text-sm font-medium">Active Users</p>
                         </div>
 
                         <!-- Apps Deployed -->
-                        <div class="glass-card p-6 rounded-xl text-center group hover:scale-105 transition-transform">
-                            <div class="flex items-center justify-center mb-3">
-                                <i class="fas fa-rocket text-3xl text-white/80 group-hover:text-white transition"></i>
+                        <div class="group relative">
+                            <div
+                                class="absolute inset-0 bg-gradient-to-br from-white/10 to-white/5 rounded-2xl blur-xl group-hover:blur-2xl transition-all duration-500 opacity-0 group-hover:opacity-100">
                             </div>
-                            <div class="text-3xl sm:text-4xl font-bold text-white mb-2 font-mono" id="stat-apps">
-                                <span class="inline-block bg-white/10 rounded px-3 py-1 animate-pulse">---</span>
+                            <div
+                                class="relative glass-card p-8 rounded-2xl text-center transition-all duration-500 group-hover:border-white/30">
+                                <div class="mb-4">
+                                    <div
+                                        class="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-white/5 border border-white/10 mb-4 group-hover:border-white/30 group-hover:bg-white/10 transition-all duration-300">
+                                        <i class="fas fa-rocket text-xl text-white"></i>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <div class="text-4xl sm:text-5xl font-bold text-white mb-1 tracking-tight"
+                                        id="stat-apps" style="font-family: 'Prompt', sans-serif;">
+                                        <span
+                                            class="inline-block bg-white/10 rounded px-4 py-2 animate-pulse">---</span>
+                                    </div>
+                                </div>
+                                <p class="text-slate-400 text-sm font-medium tracking-wide">Apps Deployed</p>
+                                <div
+                                    class="mt-3 h-1 w-12 bg-gradient-to-r from-white/20 to-transparent rounded-full mx-auto">
+                                </div>
                             </div>
-                            <p class="text-slate-400 text-xs sm:text-sm font-medium">Apps Deployed</p>
                         </div>
 
                         <!-- Uptime -->
-                        <div class="glass-card p-6 rounded-xl text-center group hover:scale-105 transition-transform">
-                            <div class="flex items-center justify-center mb-3">
-                                <i
-                                    class="fas fa-heartbeat text-3xl text-white/80 group-hover:text-white transition"></i>
+                        <div class="group relative">
+                            <div
+                                class="absolute inset-0 bg-gradient-to-br from-white/10 to-white/5 rounded-2xl blur-xl group-hover:blur-2xl transition-all duration-500 opacity-0 group-hover:opacity-100">
                             </div>
-                            <div class="text-3xl sm:text-4xl font-bold text-white mb-2 font-mono" id="stat-uptime">
-                                <span class="inline-block bg-white/10 rounded px-3 py-1 animate-pulse">---</span>
+                            <div
+                                class="relative glass-card p-8 rounded-2xl text-center transition-all duration-500 group-hover:border-white/30">
+                                <div class="mb-4">
+                                    <div
+                                        class="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-white/5 border border-white/10 mb-4 group-hover:border-white/30 group-hover:bg-white/10 transition-all duration-300">
+                                        <i class="fas fa-heartbeat text-xl text-white"></i>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <div class="text-4xl sm:text-5xl font-bold text-white mb-1 tracking-tight"
+                                        id="stat-uptime" style="font-family: 'Prompt', sans-serif;">
+                                        <span
+                                            class="inline-block bg-white/10 rounded px-4 py-2 animate-pulse">---</span>
+                                    </div>
+                                </div>
+                                <p class="text-slate-400 text-sm font-medium tracking-wide">Platform Uptime</p>
+                                <div
+                                    class="mt-3 h-1 w-12 bg-gradient-to-r from-white/20 to-transparent rounded-full mx-auto">
+                                </div>
                             </div>
-                            <p class="text-slate-400 text-xs sm:text-sm font-medium">Platform Uptime</p>
                         </div>
 
                         <!-- Deployments Today -->
-                        <div class="glass-card p-6 rounded-xl text-center group hover:scale-105 transition-transform">
-                            <div class="flex items-center justify-center mb-3">
-                                <i
-                                    class="fas fa-shipping-fast text-3xl text-white/80 group-hover:text-white transition"></i>
+                        <div class="group relative">
+                            <div
+                                class="absolute inset-0 bg-gradient-to-br from-white/10 to-white/5 rounded-2xl blur-xl group-hover:blur-2xl transition-all duration-500 opacity-0 group-hover:opacity-100">
                             </div>
-                            <div class="text-3xl sm:text-4xl font-bold text-white mb-2 font-mono" id="stat-today">
-                                <span class="inline-block bg-white/10 rounded px-3 py-1 animate-pulse">---</span>
+                            <div
+                                class="relative glass-card p-8 rounded-2xl text-center transition-all duration-500 group-hover:border-white/30">
+                                <div class="mb-4">
+                                    <div
+                                        class="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-white/5 border border-white/10 mb-4 group-hover:border-white/30 group-hover:bg-white/10 transition-all duration-300">
+                                        <i class="fas fa-shipping-fast text-xl text-white"></i>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <div class="text-4xl sm:text-5xl font-bold text-white mb-1 tracking-tight"
+                                        id="stat-today" style="font-family: 'Prompt', sans-serif;">
+                                        <span
+                                            class="inline-block bg-white/10 rounded px-4 py-2 animate-pulse">---</span>
+                                    </div>
+                                </div>
+                                <p class="text-slate-400 text-sm font-medium tracking-wide">Deployments Today</p>
+                                <div
+                                    class="mt-3 h-1 w-12 bg-gradient-to-r from-white/20 to-transparent rounded-full mx-auto">
+                                </div>
                             </div>
-                            <p class="text-slate-400 text-xs sm:text-sm font-medium">Deployments Today</p>
                         </div>
                     </div>
 
-                    <!-- Additional Trust Indicators -->
-                    <div class="mt-12 flex flex-wrap justify-center items-center gap-4 sm:gap-6">
+                    <!-- Trust Indicators - Refined -->
+                    <div class="flex flex-wrap justify-center items-center gap-3 sm:gap-4 max-w-4xl mx-auto fade-in-up"
+                        style="transition-delay: 0.2s;">
                         <!-- SSL Badge -->
-                        <div class="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
-                            <i class="fas fa-lock text-green-400"></i>
-                            <span class="text-white text-sm font-medium">SSL Secured</span>
+                        <div
+                            class="group flex items-center gap-2.5 px-5 py-3 rounded-xl bg-gradient-to-br from-white/[0.08] to-white/[0.03] border border-white/10 hover:border-white/20 transition-all duration-300 hover:scale-105">
+                            <div
+                                class="flex items-center justify-center w-8 h-8 rounded-lg bg-green-500/10 border border-green-500/20">
+                                <i class="fas fa-lock text-green-400 text-sm"></i>
+                            </div>
+                            <span class="text-white text-sm font-medium tracking-wide">Enterprise SSL</span>
                         </div>
 
                         <!-- 24/7 Support -->
-                        <div class="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
-                            <i class="fas fa-headset text-blue-400"></i>
-                            <span class="text-white text-sm font-medium">24/7 Support</span>
+                        <div
+                            class="group flex items-center gap-2.5 px-5 py-3 rounded-xl bg-gradient-to-br from-white/[0.08] to-white/[0.03] border border-white/10 hover:border-white/20 transition-all duration-300 hover:scale-105">
+                            <div
+                                class="flex items-center justify-center w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20">
+                                <i class="fas fa-headset text-blue-400 text-sm"></i>
+                            </div>
+                            <span class="text-white text-sm font-medium tracking-wide">24/7 Support</span>
                         </div>
 
                         <!-- Fast Deploy -->
-                        <div class="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
-                            <i class="fas fa-bolt text-yellow-400"></i>
-                            <span class="text-white text-sm font-medium">Lightning Fast</span>
+                        <div
+                            class="group flex items-center gap-2.5 px-5 py-3 rounded-xl bg-gradient-to-br from-white/[0.08] to-white/[0.03] border border-white/10 hover:border-white/20 transition-all duration-300 hover:scale-105">
+                            <div
+                                class="flex items-center justify-center w-8 h-8 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
+                                <i class="fas fa-bolt text-yellow-400 text-sm"></i>
+                            </div>
+                            <span class="text-white text-sm font-medium tracking-wide">Sub-Second Deploy</span>
                         </div>
 
-                        <!-- Open Source -->
-                        <div class="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
-                            <i class="fab fa-github text-purple-400"></i>
-                            <span class="text-white text-sm font-medium">GitHub Integrated</span>
+                        <!-- GitHub Integrated -->
+                        <div
+                            class="group flex items-center gap-2.5 px-5 py-3 rounded-xl bg-gradient-to-br from-white/[0.08] to-white/[0.03] border border-white/10 hover:border-white/20 transition-all duration-300 hover:scale-105">
+                            <div
+                                class="flex items-center justify-center w-8 h-8 rounded-lg bg-purple-500/10 border border-purple-500/20">
+                                <i class="fab fa-github text-purple-400 text-sm"></i>
+                            </div>
+                            <span class="text-white text-sm font-medium tracking-wide">GitHub Native</span>
                         </div>
                     </div>
                 </div>

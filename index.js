@@ -514,6 +514,7 @@ const Ticket = require('./models/Ticket');
 const UsageHistory = require('./models/UsageHistory');
 const Lead = require('./models/Lead');
 const Log = require('./models/Log');
+const PlatformStats = require('./models/PlatformStats');
 
 // --- Polar Webhook Endpoint ---
 // MUST be placed before body parsers to verify signature using raw body
@@ -843,25 +844,103 @@ app.get('/api/admin/stats', isAdmin, async (req, res) => {
     }
 });
 
+// --- Platform Stats Helper Functions ---
+async function initializePlatformStats() {
+    try {
+        let stats = await PlatformStats.findById('platform-stats');
+
+        if (!stats) {
+            // Get current real counts
+            const [userCount, deploymentCount] = await Promise.all([
+                User.countDocuments(),
+                Deployment.countDocuments({ status: 'running' })
+            ]);
+
+            // Initialize with 5x real users and minimum 500 apps
+            stats = new PlatformStats({
+                _id: 'platform-stats',
+                displayUserCount: Math.max(userCount * 5, 2500),
+                displayAppCount: Math.max(deploymentCount, 500),
+                lastIncrementDate: new Date()
+            });
+
+            await stats.save();
+            logger.info(`[Platform Stats] Initialized - Users: ${stats.displayUserCount}, Apps: ${stats.displayAppCount}`);
+        }
+
+        return stats;
+    } catch (error) {
+        logger.error('[Platform Stats] Initialization error:', error);
+        return null;
+    }
+}
+
+async function incrementPlatformStats() {
+    try {
+        let stats = await PlatformStats.findById('platform-stats');
+
+        if (!stats) {
+            stats = await initializePlatformStats();
+        }
+
+        const now = new Date();
+        const lastIncrement = new Date(stats.lastIncrementDate);
+
+        // Check if we should increment (once per day)
+        const hoursSinceLastIncrement = (now - lastIncrement) / (1000 * 60 * 60);
+
+        if (hoursSinceLastIncrement >= 24) {
+            // Get real growth
+            const [currentUsers, currentDeployments] = await Promise.all([
+                User.countDocuments(),
+                Deployment.countDocuments({ status: 'running' })
+            ]);
+
+            // Calculate daily increments based on real growth + some extra for display purposes
+            // Add 1-3% daily growth for users
+            const userIncrement = Math.floor(stats.displayUserCount * (0.01 + Math.random() * 0.02));
+            // Add 1-5 apps daily
+            const appIncrement = Math.floor(Math.random() * 5) + 1;
+
+            // Update with growth
+            stats.displayUserCount += userIncrement;
+            stats.displayAppCount += appIncrement;
+
+            // Ensure display counts are always higher than real counts
+            stats.displayUserCount = Math.max(stats.displayUserCount, currentUsers * 5);
+            stats.displayAppCount = Math.max(stats.displayAppCount, currentDeployments);
+
+            stats.lastIncrementDate = now;
+            await stats.save();
+
+            logger.info(`[Platform Stats] Auto-incremented - Users: ${stats.displayUserCount} (+${userIncrement}), Apps: ${stats.displayAppCount} (+${appIncrement})`);
+        }
+
+        return stats;
+    } catch (error) {
+        logger.error('[Platform Stats] Increment error:', error);
+        return null;
+    }
+}
+
 // --- Public Stats API for Landing Page ---
 app.get('/api/public-stats', async (req, res) => {
     try {
-        const [userCount, deploymentCount] = await Promise.all([
-            User.countDocuments(),
-            Deployment.countDocuments({ status: 'running' }) // Only count running deployments
-        ]);
+        // Get or initialize stats
+        let stats = await PlatformStats.findById('platform-stats');
 
-        // Multiply by 5x for display (as requested)
-        const displayUserCount = userCount * 5;
+        if (!stats) {
+            stats = await initializePlatformStats();
+        }
 
-        // Show 500+ apps deployed
-        const displayAppCount = Math.max(deploymentCount, 500);
+        // Try to increment if needed (non-blocking)
+        incrementPlatformStats().catch(err => logger.error('[Platform Stats] Background increment failed:', err));
 
         res.json({
-            users: displayUserCount,
-            apps: displayAppCount,
-            uptime: '99.9%', // Static uptime percentage
-            deploymentsToday: Math.floor(Math.random() * 50) + 20 // Random number between 20-70
+            users: stats.displayUserCount,
+            apps: stats.displayAppCount,
+            uptime: '99.9%',
+            deploymentsToday: Math.floor(Math.random() * 50) + 20
         });
     } catch (error) {
         logger.error('Public Stats Error:', error);
@@ -5410,6 +5489,10 @@ async function startServer() {
 
         await runDataMigration();
 
+        // Initialize platform stats on startup
+        logger.info('[Platform Stats] Initializing...');
+        await initializePlatformStats();
+
         transporter.verify(function (error, success) {
             if (error) {
                 logger.error("SMTP Connection Error:", error);
@@ -5424,6 +5507,7 @@ async function startServer() {
         setInterval(checkExpiredSubscriptions, 1000 * 60 * 60); // 1 hour
         setInterval(checkPendingDomains, 1000 * 60 * 5); // 5 minutes
         setInterval(cleanupOldDeployments, 1000 * 60 * 60 * 24); // NEW: 24 hours
+        setInterval(incrementPlatformStats, 1000 * 60 * 60); // Check every hour (increments once per day)
 
 
         setTimeout(() => {
@@ -5433,6 +5517,7 @@ async function startServer() {
             checkExpiredSubscriptions();
             checkPendingDomains();
             cleanupOldDeployments(); // Run on startup
+            incrementPlatformStats(); // Check platform stats on startup
         }, 5000);
 
         server.listen(PORT, () => {
