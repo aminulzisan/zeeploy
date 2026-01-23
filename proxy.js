@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const mongoose = require('mongoose');
 const { createProxyMiddleware } = require('http-proxy-middleware');
+const httpProxy = require('http-proxy'); // Requires 'http-proxy' (installed as dependency of http-proxy-middleware)
 const winston = require('winston');
 const path = require('path');
 const fs = require('fs').promises;
@@ -37,6 +38,20 @@ const logger = winston.createLogger({
 
 const app = express();
 
+// Global Proxy Server for WebSockets
+const wsProxy = httpProxy.createProxyServer({
+    ws: true,
+    changeOrigin: true
+});
+
+wsProxy.on('error', (err, req, socket) => {
+    // Silent error for sockets to prevent crashing, just close connection
+    logger.warn(`[WS Proxy Error] ${err.message}`);
+    if (socket.writable) {
+        socket.end();
+    }
+});
+
 // Trust Caddy reverse proxy for accurate IP detection
 app.set('trust proxy', 1);
 
@@ -65,7 +80,6 @@ function getSubdomainFromHostname(hostname, baseDomain) {
     return hostname.replace('.' + baseDomain, '');
 }
 
-// Proxy Middleware
 // Helper to serve dynamic offline page
 async function serveOfflinePage(res, statusCode, title, message, status, errorCode) {
     try {
@@ -74,10 +88,6 @@ async function serveOfflinePage(res, statusCode, title, message, status, errorCo
             .replace('{{MESSAGE}}', message || 'The application is currently unavailable.')
             .replace('{{STATUS}}', status || 'Unknown Status')
             .replace('{{ERROR_CODE}}', errorCode || statusCode.toString());
-
-        // Also handle the gradient text span separate if needed, but TITLE handles it mostly.
-        // If we want "Application <span class='gradient-text'>Unavailable</span>", we pass that as title.
-
         res.status(statusCode).send(html);
     } catch (err) {
         logger.error('Failed to serve offline page:', err);
@@ -85,152 +95,187 @@ async function serveOfflinePage(res, statusCode, title, message, status, errorCo
     }
 }
 
-// Proxy Middleware
+/**
+ * Shared logic to find a deployment based on hostname.
+ * Returns { deployment, errorResponse }
+ * errorResponse is an object { code, title, message, status } if an error occurred.
+ */
+async function findDeployment(hostname) {
+    // Skip main domain
+    if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost') {
+        return { errorResponse: { code: 404, title: 'Not Found', message: 'Main site is on a different port.', status: 'Not Found' } };
+    }
+
+    let runningDeployment;
+    let nonRunningDeployment;
+
+    // 1. Check for Running Deployment
+    if (!hostname.endsWith('.' + BASE_DOMAIN)) {
+        // Custom Domain
+        runningDeployment = await Deployment.findOne({
+            customDomain: hostname,
+            status: 'running',
+            customDomainStatus: 'active'
+        }).populate('userId');
+    } else {
+        // Subdomain
+        const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
+        if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
+            runningDeployment = await Deployment.findOne({
+                subdomain: subdomain,
+                status: 'running'
+            }).populate('userId');
+        }
+    }
+
+    if (runningDeployment && runningDeployment.port) {
+        const user = runningDeployment.userId;
+        if (user && user.subscriptionStatus === 'inactive') {
+            return {
+                errorResponse: {
+                    code: 403,
+                    title: 'Access <span class="gradient-text">Denied</span>',
+                    message: 'This application has been paused due to a subscription issue.',
+                    status: 'Limit Exceeded'
+                }
+            };
+        }
+        return { deployment: runningDeployment };
+    }
+
+    // 2. Check for Non-Running Deployment (for error messaging)
+    if (!hostname.endsWith('.' + BASE_DOMAIN)) {
+        nonRunningDeployment = await Deployment.findOne({ customDomain: hostname });
+    } else {
+        const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
+        if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
+            nonRunningDeployment = await Deployment.findOne({ subdomain: subdomain });
+        }
+    }
+
+    if (nonRunningDeployment) {
+        if (nonRunningDeployment.customDomain === hostname && nonRunningDeployment.customDomainStatus === 'pending') {
+            // Special HTML for pending domain
+            return { isPendingDomain: true, deployment: nonRunningDeployment };
+        }
+
+        let statusText = 'Stopped';
+        let messageText = 'This application is currently not running.';
+        
+        if (nonRunningDeployment.status === 'paused') {
+            statusText = 'Paused';
+            messageText = `The application <strong>${nonRunningDeployment.repoName}</strong> is currently paused.`;
+        } else if (nonRunningDeployment.status === 'building') {
+            statusText = 'Building';
+            messageText = 'This application is currently being built. Please check back in a few minutes.';
+        } else if (nonRunningDeployment.status === 'failed') {
+            statusText = 'Build Failed';
+            messageText = 'The last build for this application failed. Please check the logs.';
+        }
+
+        return {
+            errorResponse: {
+                code: 503,
+                title: `Application <span class="gradient-text">${statusText}</span>`,
+                message: messageText,
+                status: statusText
+            }
+        };
+    }
+
+    return {
+        errorResponse: {
+            code: 404,
+            title: 'Deployment <span class="gradient-text">Not Found</span>',
+            message: `The domain <strong>${hostname}</strong> is not configured correctly.`,
+            status: 'Not Found'
+        }
+    };
+}
+
+// HTTP Proxy Middleware
 app.use(async (req, res, next) => {
     try {
-        const hostname = req.hostname;
+        const result = await findDeployment(req.hostname);
 
-        // Skip main domain (handled by API server)
-        if (hostname === MAIN_APP_DOMAIN || hostname === BASE_DOMAIN || hostname === 'localhost') {
-            return res.status(404).send('Not Found: This is the User App Proxy. Main site is on a different port.');
+        if (result.errorResponse) {
+            return serveOfflinePage(res, result.errorResponse.code, result.errorResponse.title, result.errorResponse.message, result.errorResponse.status, result.errorResponse.code.toString());
         }
 
-        let runningDeployment;
-        let nonRunningDeployment;
-
-        // First, check for a running deployment
-        if (!hostname.endsWith('.' + BASE_DOMAIN)) {
-            runningDeployment = await Deployment.findOne({
-                customDomain: hostname,
-                status: 'running',
-                customDomainStatus: 'active'
-            }).populate('userId');
-        } else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
-            const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
-            if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
-                runningDeployment = await Deployment.findOne({
-                    subdomain: subdomain,
-                    status: 'running'
-                }).populate('userId');
-            }
+        if (result.isPendingDomain) {
+             return res.status(503).send(`
+                <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
+                    <h1>Domain Pending Verification</h1>
+                    <p>The domain <strong>${req.hostname}</strong> is not yet active.</p>
+                    <p>Please add the DNS records shown in your dashboard.</p>
+                </div>
+            `);
         }
 
-        if (runningDeployment && runningDeployment.port) {
-            const user = runningDeployment.userId;
-            if (user && user.subscriptionStatus === 'inactive') {
-                logger.warn(`Blocking access for inactive user ${user.username} to ${hostname}`);
-                return serveOfflinePage(res, 403,
-                    'Access <span class="gradient-text">Denied</span>',
-                    'This application has been paused due to a subscription issue or exceeded bandwidth limits. Please check your dashboard.',
-                    'Limit Exceeded',
-                    '403'
-                );
-            }
-
+        if (result.deployment) {
             const proxy = createProxyMiddleware({
-                target: `http://localhost:${runningDeployment.port}`,
+                target: `http://localhost:${result.deployment.port}`,
                 changeOrigin: true,
-                ws: true,
+                ws: true, // Keep this for polling transports
                 logLevel: 'warn',
                 onError: (err, proxyReq, proxyRes) => {
-                    logger.error(`[Proxy Error] for ${hostname}:`, err.message);
+                    logger.error(`[Proxy Error] for ${req.hostname}:`, err.message);
                     if (proxyRes && !proxyRes.headersSent) {
                         serveOfflinePage(proxyRes, 502,
                             'Service <span class="gradient-text">Unavailable</span>',
-                            'The application is temporarily unavailable. The container may have crashed or is restarting.',
+                            'The application is temporarily unavailable.',
                             'Connection Failed',
                             '502'
                         );
                     }
                 }
             });
-
             return proxy(req, res, next);
         }
-
-        // Check for non-running
-        if (!hostname.endsWith('.' + BASE_DOMAIN)) {
-            nonRunningDeployment = await Deployment.findOne({
-                customDomain: hostname
-            });
-        } else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
-            const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
-            if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
-                nonRunningDeployment = await Deployment.findOne({
-                    subdomain: subdomain
-                });
-            }
-        }
-
-        if (nonRunningDeployment) {
-            if (nonRunningDeployment.customDomain === hostname && nonRunningDeployment.customDomainStatus === 'pending') {
-                return res.status(503).send(`
-                    <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
-                        <h1>Domain Pending Verification</h1>
-                        <p>The domain <strong>${hostname}</strong> has been saved but is not yet active.</p>
-                        <p>Please add the following DNS records to your domain provider:</p>
-                        <div style="display: inline-block; text-align: left; background: #f4f4f4; padding: 20px; border-radius: 8px; margin-top: 20px;">
-                            <pre style="margin: 0; line-height: 1.6;"><strong>Type:</strong>  A<br><strong>Name:</strong>  @<br><strong>Value:</strong> ${SERVER_IP}</pre>
-                            <hr style="border: 0; border-top: 1px solid #ddd; margin: 15px 0;">
-                            <pre style="margin: 0; line-height: 1.6;"><strong>Type:</strong>  TXT<br><strong>Name:</strong>  _zeeploy-verify<br><strong>Value:</strong> ${nonRunningDeployment.verificationToken || 'Check your dashboard'}</pre>
-                        </div>
-                        <p style="margin-top: 20px;">We are checking your DNS settings in the background and will activate the domain automatically.</p>
-                    </div>
-                `);
-            }
-            if (nonRunningDeployment.status === 'paused') {
-                return serveOfflinePage(res, 503,
-                    'Application <span class="gradient-text">Paused</span>',
-                    `The application <strong>${nonRunningDeployment.repoName}</strong> is currently paused. Please resume it from the dashboard.`,
-                    'Paused',
-                    '503'
-                );
-            }
-
-            // Map other statuses
-            let statusText = 'Stopped';
-            let messageText = 'This application is currently not running.';
-
-            if (nonRunningDeployment.status === 'building') {
-                statusText = 'Building';
-                messageText = 'This application is currently being built. Please check back in a few minutes.';
-            } else if (nonRunningDeployment.status === 'failed') {
-                statusText = 'Build Failed';
-                messageText = 'The last build for this application failed. Please check the logs in your dashboard.';
-            }
-
-            return serveOfflinePage(res, 503,
-                'Application <span class="gradient-text">Offline</span>',
-                messageText,
-                statusText,
-                '503'
-            );
-        }
-
-        logger.warn(`404 Not Found for hostname: ${hostname}`);
-        return serveOfflinePage(res, 404,
-            'Deployment <span class="gradient-text">Not Found</span>',
-            `The domain <strong>${hostname}</strong> is not configured correctly or no deployment was found.`,
-            'Not Found',
-            '404'
-        );
-
     } catch (error) {
         logger.error('[Proxy] Middleware error:', error);
-        if (!res.headersSent) {
-            res.status(500).send('<h1>500 Internal Server Error</h1><p>An error occurred in the proxy.</p>');
-        }
+        if (!res.headersSent) res.status(500).send('Internal Server Error');
     }
 });
 
-// Start Server
+// Start Server & Handle WebSocket Upgrades
 async function startServer() {
     try {
         await mongoose.connect(MONGODB_URI);
         logger.info('Proxy Service: Connected to MongoDB.');
-        app.listen(PORT, () => {
+        
+        const server = app.listen(PORT, () => {
             logger.info(`Proxy Service running on port ${PORT}`);
         });
+
+        // MANUAL UPGRADE HANDLING FOR WEBSOCKETS
+        server.on('upgrade', async (req, socket, head) => {
+            try {
+                // Parse hostname manually from headers for upgrade requests
+                const hostHeader = req.headers['x-forwarded-host'] || req.headers.host;
+                const hostname = hostHeader ? hostHeader.split(':')[0] : null;
+
+                if (!hostname) {
+                    socket.destroy();
+                    return;
+                }
+
+                const result = await findDeployment(hostname);
+
+                if (result.deployment && result.deployment.status === 'running' && result.deployment.port) {
+                    wsProxy.ws(req, socket, head, {
+                        target: `http://localhost:${result.deployment.port}`
+                    });
+                } else {
+                    // If no valid deployment found, close the socket
+                    socket.destroy();
+                }
+            } catch (err) {
+                logger.error('[WS Upgrade Error]', err);
+                socket.destroy();
+            }
+        });
+
     } catch (err) {
         logger.error('Proxy Service failed to start:', err);
         process.exit(1);
