@@ -44,6 +44,8 @@ const wsProxy = httpProxy.createProxyServer({
     changeOrigin: true
 });
 
+
+
 wsProxy.on('error', (err, req, socket) => {
     // Silent error for sockets to prevent crashing, just close connection
     logger.warn(`[WS Proxy Error] ${err.message}`);
@@ -251,7 +253,6 @@ async function startServer() {
         // MANUAL UPGRADE HANDLING FOR WEBSOCKETS
         server.on('upgrade', async (req, socket, head) => {
             try {
-                // Parse hostname manually from headers for upgrade requests
                 const hostHeader = req.headers['x-forwarded-host'] || req.headers.host;
                 const hostname = hostHeader ? hostHeader.split(':')[0] : null;
 
@@ -264,10 +265,14 @@ async function startServer() {
 
                 if (result.deployment && result.deployment.status === 'running' && result.deployment.port) {
                     wsProxy.ws(req, socket, head, {
-                        target: `http://localhost:${result.deployment.port}`
+                        target: `http://localhost:${result.deployment.port}`,
+                        headers: {
+                            'X-Forwarded-Proto': 'https',
+                            'X-Forwarded-For': req.socket.remoteAddress,
+                            'X-Forwarded-Host': req.headers.host
+                        }
                     });
                 } else {
-                    // If no valid deployment found, close the socket
                     socket.destroy();
                 }
             } catch (err) {
@@ -283,3 +288,4 @@ async function startServer() {
 }
 
 startServer();
+
