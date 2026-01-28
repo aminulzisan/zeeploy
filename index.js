@@ -1685,13 +1685,23 @@ app.get('/blogs/:pagename', (req, res) => {
         pagename
     } = req.params;
 
-    const safePageName = path.normalize(pagename.replace(/\.html$/, ''))
-        .replace(/^(\.\.[\/\\])+/, '');
+    // SECURITY FIX: Local File Inclusion (LFI)
+    // 1. Ensure we only look for .html files (append extension if missing, though typically helpful to enforce)
+    // 2. Resolve absolute path
+    // 3. Prevent traversal out of 'blogs' directory
 
-    const blogPath = path.join(__dirname, 'blogs', `${safePageName}.html`);
+    const blogsDir = path.resolve(__dirname, 'blogs');
+    // Normalize and remove extension if provided to avoid doubling
+    const nameWithoutExt = pagename.replace(/\.html$/, '');
+    const targetPath = path.resolve(blogsDir, `${nameWithoutExt}.html`);
 
-    if (fs.existsSync(blogPath)) {
-        res.sendFile(blogPath);
+    if (!targetPath.startsWith(blogsDir)) {
+        logger.warn(`[Security] Blocked LFI attempt: ${pagename} from ${req.ip}`);
+        return res.status(403).send('Forbidden');
+    }
+
+    if (fs.existsSync(targetPath)) {
+        res.sendFile(targetPath);
     } else {
         res.status(404).send('Blog post not found');
     }
@@ -5021,6 +5031,13 @@ async function reconnectToRunningContainers() {
 
         for (const deployment of deploymentsMarkedRunning) {
             const containerName = ('zeeploy-app-' + deployment.userId + '-' + deployment.repoName).toLowerCase();
+
+            // SECURITY FIX: Command Injection Prevention
+            // Validate containerName only contains alphanumeric characters and dashes
+            if (!/^[a-z0-9-]+$/.test(containerName)) {
+                logger.error(`[Security] Skipped potentially malicious container name: ${containerName}`);
+                continue;
+            }
 
             try {
                 const inspectResult = await execPromise('docker inspect --format=\'{{.State.Running}}\' ' + containerName);
