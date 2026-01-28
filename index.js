@@ -1351,6 +1351,23 @@ function cleanupContainerBandwidthHistory(containerId) {
 
 // This middleware will now only serve files for requests to the MAIN_APP_DOMAIN or BASE_DOMAIN
 // because the proxy middleware above will handle all other domains.
+
+// --- SECURITY: Block dotfiles and sensitive source files ---
+app.use((req, res, next) => {
+    // Block dotfiles (e.g. .git, .env) but allow .well-known for ACME
+    if (req.path.includes('/.') && !req.path.includes('/.well-known')) {
+        logger.warn(`[Security] Blocked access to dotfile: ${req.path} from ${req.ip}`);
+        return res.status(403).send('Forbidden');
+    }
+    // Block specific sensitive source files if served from root
+    const sensitiveFiles = ['package.json', 'package-lock.json', 'index.js', 'Caddyfile', 'README.md'];
+    if (sensitiveFiles.some(file => req.path.endsWith('/' + file))) {
+        logger.warn(`[Security] Blocked access to source file: ${req.path} from ${req.ip}`);
+        return res.status(403).send('Forbidden');
+    }
+    next();
+});
+
 app.use(express.static(__dirname));
 
 // --- Passport Configuration ---
