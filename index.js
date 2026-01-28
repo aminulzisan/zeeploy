@@ -1354,32 +1354,37 @@ function cleanupContainerBandwidthHistory(containerId) {
 
 // --- SECURITY: Block dotfiles and sensitive source files ---
 app.use((req, res, next) => {
-    // 1. Block dotfiles (e.g. .git, .env) but allow .well-known for ACME
-    if (req.path.includes('/.') && !req.path.includes('/.well-known')) {
-        logger.warn(`[Security] Blocked access to dotfile: ${req.path} from ${req.ip}`);
-        return res.status(403).send('Forbidden');
-    }
+    try {
+        // 1. Block dotfiles (e.g. .git, .env) but allow .well-known for ACME
+        if (req.path.includes('/.') && !req.path.includes('/.well-known')) {
+            logger.warn(`[Security] Blocked access to dotfile: ${req.path} from ${req.ip}`);
+            return res.status(403).send('Forbidden');
+        }
 
-    // 2. Block sensitive directories
-    const blockedDirs = ['/node_modules', '/models', '/logs', '/uploads', '/repos'];
-    if (blockedDirs.some(dir => req.path.startsWith(dir))) {
-        logger.warn(`[Security] Blocked access to sensitive directory: ${req.path} from ${req.ip}`);
-        return res.status(403).send('Forbidden');
-    }
+        // 2. Block sensitive directories
+        const blockedDirs = ['/node_modules', '/models', '/logs', '/uploads', '/repos'];
+        if (blockedDirs.some(dir => req.path.startsWith(dir))) {
+            logger.warn(`[Security] Blocked access to sensitive directory: ${req.path} from ${req.ip}`);
+            return res.status(403).send('Forbidden');
+        }
 
-    // 3. Block specific sensitive server files
-    const sensitiveFiles = [
-        'package.json', 'package-lock.json', 'index.js', 'proxy.js',
-        'Caddyfile', 'Dockerfile', 'docker-compose.yml',
-        'ecosystem.config.js', 'README.md', 'README_PROXY.md'
-    ];
-    // Check if the request path *ends* with any of these filenames (to catch /index.js)
-    if (sensitiveFiles.some(file => req.path.endsWith('/' + file) || req.path === '/' + file)) {
-        logger.warn(`[Security] Blocked access to source file: ${req.path} from ${req.ip}`);
-        return res.status(403).send('Forbidden');
-    }
+        // 3. Block specific sensitive server files
+        const sensitiveFiles = [
+            'package.json', 'package-lock.json', 'index.js', 'proxy.js',
+            'Caddyfile', 'Dockerfile', 'docker-compose.yml',
+            'ecosystem.config.js', 'README.md', 'README_PROXY.md'
+        ];
+        // Check if the request path *ends* with any of these filenames (to catch /index.js)
+        if (sensitiveFiles.some(file => req.path.endsWith('/' + file) || req.path === '/' + file)) {
+            logger.warn(`[Security] Blocked access to source file: ${req.path} from ${req.ip}`);
+            return res.status(403).send('Forbidden');
+        }
 
-    next();
+        next();
+    } catch (error) {
+        logger.error('[Security Middleware] Error:', error);
+        next();
+    }
 });
 
 app.use(express.static(__dirname));
