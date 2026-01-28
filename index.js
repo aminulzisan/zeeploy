@@ -2222,6 +2222,18 @@ app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip
         }
 
         const zip = new AdmZip(req.file.path);
+
+        // SECURITY FIX: Zip Slip Vulnerability
+        // Validate all entries before extraction to prevent directory traversal
+        const zipEntries = zip.getEntries();
+        zipEntries.forEach((entry) => {
+            const entryName = entry.entryName;
+            const targetPath = path.resolve(cloneDir, entryName);
+            if (!targetPath.startsWith(cloneDir)) {
+                throw new Error(`Malicious ZIP entry detected: ${entryName}`);
+            }
+        });
+
         zip.extractAllTo(cloneDir, true);
         fs.unlinkSync(req.file.path);
 
