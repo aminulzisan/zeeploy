@@ -702,6 +702,7 @@ const cspDirectives = {
             // Allow WebSocket connections to our own domain
             `wss://${MAIN_APP_DOMAIN}`,
             `wss://${BASE_DOMAIN}`,
+            "wss:", // Allow secure WebSockets for custom domains
         ],
         frameSrc: [
             "'self'",

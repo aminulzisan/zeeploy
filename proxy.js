@@ -242,14 +242,83 @@ app.use(async (req, res, next) => {
     }
 });
 
+// --- WebSocket Upgrade Handling ---
+const httpProxy = require('http-proxy'); // Ensure http-proxy is available (dependency of http-proxy-middleware)
+const wsProxy = httpProxy.createProxyServer({
+    ws: true,
+    changeOrigin: true
+});
+
+wsProxy.on('error', (err, req, socket) => {
+    logger.error('[Proxy WebSocket] Error:', err);
+    socket.end();
+});
+
 // Start Server
 async function startServer() {
     try {
         await mongoose.connect(MONGODB_URI);
         logger.info('Proxy Service: Connected to MongoDB.');
-        app.listen(PORT, () => {
+
+        const server = app.listen(PORT, () => {
             logger.info(`Proxy Service running on port ${PORT}`);
         });
+
+        // Handle WebSocket Upgrades
+        server.on('upgrade', async (req, socket, head) => {
+            try {
+                const hostHeader = req.headers.host;
+                if (!hostHeader) {
+                    socket.destroy();
+                    return;
+                }
+
+                // Remove port from host if present
+                const hostname = hostHeader.split(':')[0];
+
+                logger.info(`[Proxy WebSocket] Upgrade request for: ${hostname}`);
+
+                // Logic matches standard middleware lookup
+                let port = null;
+
+                // 1. Check Custom Domain (Running)
+                if (!hostname.endsWith('.' + BASE_DOMAIN)) {
+                    const deployment = await Deployment.findOne({
+                        customDomain: hostname,
+                        status: 'running',
+                        customDomainStatus: 'active'
+                    }).select('port');
+                    if (deployment) port = deployment.port;
+                }
+                // 2. Check Subdomain (Running)
+                else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
+                    const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
+                    if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
+                        const deployment = await Deployment.findOne({
+                            subdomain: subdomain,
+                            status: 'running'
+                        }).select('port');
+                        if (deployment) port = deployment.port;
+                    }
+                }
+
+                if (port) {
+                    logger.info(`[Proxy WebSocket] Proxying to localhost:${port}`);
+                    // Proxy the WebSocket
+                    wsProxy.ws(req, socket, head, {
+                        target: `http://localhost:${port}`
+                    });
+                } else {
+                    logger.warn(`[Proxy WebSocket] No running deployment found for ${hostname}`);
+                    socket.destroy(); // Or simpler close
+                }
+
+            } catch (err) {
+                logger.error('[Proxy WebSocket] Error handling upgrade:', err);
+                socket.destroy();
+            }
+        });
+
     } catch (err) {
         logger.error('Proxy Service failed to start:', err);
         process.exit(1);
