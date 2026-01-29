@@ -4671,6 +4671,12 @@ async function enforcePlanLimits(userId, shouldResume = false) {
     const user = await User.findById(userId);
     if (!user) return;
 
+    // Owner gets unlimited apps
+    if (user.email === 'aminulzisan76@gmail.com') {
+        logger.info(`[Limits] Skipping limit check for owner account: ${user.username}`);
+        return;
+    }
+
     const planLimits = PLANS[user.plan];
     const userDeployments = await Deployment.find({
         userId: user._id
