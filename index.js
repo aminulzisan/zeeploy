@@ -5033,8 +5033,9 @@ async function reconnectToRunningContainers() {
             const containerName = ('zeeploy-app-' + deployment.userId + '-' + deployment.repoName).toLowerCase();
 
             // SECURITY FIX: Command Injection Prevention
-            // Validate containerName only contains alphanumeric characters and dashes
-            if (!/^[a-z0-9-]+$/.test(containerName)) {
+            // Validate containerName only contains safe characters (letters, numbers, dashes, underscores, dots)
+            // Docker allows: [a-zA-Z0-9][a-zA-Z0-9_.-]*
+            if (!/^[a-z0-9][a-z0-9_.-]*$/.test(containerName)) {
                 logger.error(`[Security] Skipped potentially malicious container name: ${containerName}`);
                 continue;
             }
