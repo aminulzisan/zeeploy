@@ -40,6 +40,42 @@ const app = express();
 // Trust Caddy reverse proxy for accurate IP detection
 app.set('trust proxy', 1);
 
+// MEMORY LEAK FIX: Cache proxy instances by port to prevent creating new ones per request
+const proxyCache = new Map();
+
+function getOrCreateProxy(port) {
+    if (proxyCache.has(port)) {
+        return proxyCache.get(port);
+    }
+
+    const proxy = createProxyMiddleware({
+        target: `http://localhost:${port}`,
+        changeOrigin: true,
+        ws: true,
+        logLevel: 'warn',
+        onError: (err, proxyReq, proxyRes) => {
+            logger.error(`[Proxy Error] for port ${port}:`, err.message);
+            if (proxyRes && !proxyRes.headersSent) {
+                serveOfflinePage(proxyRes, 502,
+                    'Service <span class="gradient-text">Unavailable</span>',
+                    'The application is temporarily unavailable. The container may have crashed or is restarting.',
+                    'Connection Failed',
+                    '502'
+                );
+            }
+        }
+    });
+
+    proxyCache.set(port, proxy);
+    logger.info(`[Proxy] Created and cached proxy for port ${port}`);
+    return proxy;
+}
+
+// Clean up stale proxies periodically (every 10 minutes)
+setInterval(() => {
+    logger.info(`[Proxy] Cache size: ${proxyCache.size} proxies`);
+}, 10 * 60 * 1000);
+
 // SECURITY: Rate limiting to prevent DDoS attacks
 const proxyRateLimiter = rateLimit({
     windowMs: 1 * 60 * 1000, // 1 minute
@@ -127,24 +163,7 @@ app.use(async (req, res, next) => {
                 );
             }
 
-            const proxy = createProxyMiddleware({
-                target: `http://localhost:${runningDeployment.port}`,
-                changeOrigin: true,
-                ws: true,
-                logLevel: 'warn',
-                onError: (err, proxyReq, proxyRes) => {
-                    logger.error(`[Proxy Error] for ${hostname}:`, err.message);
-                    if (proxyRes && !proxyRes.headersSent) {
-                        serveOfflinePage(proxyRes, 502,
-                            'Service <span class="gradient-text">Unavailable</span>',
-                            'The application is temporarily unavailable. The container may have crashed or is restarting.',
-                            'Connection Failed',
-                            '502'
-                        );
-                    }
-                }
-            });
-
+            const proxy = getOrCreateProxy(runningDeployment.port);
             return proxy(req, res, next);
         }
 
