@@ -34,6 +34,12 @@ const DeploymentSchema = new mongoose.Schema({
         default: 'paused',
         enum: ['deploying', 'running', 'paused', 'failed']
     },
+    // Track why app was paused - allows auto-resume for system pauses
+    pauseReason: {
+        type: String,
+        enum: ['manual', 'bandwidth_limit', 'subscription_inactive', 'plan_limit', 'system', null],
+        default: null
+    },
     language: {
         type: String,
         default: 'unknown'

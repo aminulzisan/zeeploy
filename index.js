@@ -3268,6 +3268,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         appendToLog('✅ Health check passed!');
 
         deployment.status = 'running';
+        deployment.pauseReason = null; // Clear pause reason on successful start
         await deployment.save();
         activeDeployments[repoUrl].status = 'running';
 
@@ -4689,6 +4690,7 @@ async function enforcePlanLimits(userId, shouldResume = false) {
                         if (active.port) releasePort(active.port);
                         delete activeDeployments[deployment.repoUrl];
                         deployment.status = 'paused';
+                        deployment.pauseReason = 'plan_limit';
                         await deployment.save();
                         logger.info(`[Limits] Paused excess deployment: ${deployment.repoName}`);
                     } catch (err) {
@@ -4810,6 +4812,7 @@ async function checkBandwidthUsage() {
 
                     // Update DB status to paused
                     deployment.status = 'paused';
+                    deployment.pauseReason = 'bandwidth_limit';
                     deployment.lastBuildLogs = (deployment.lastBuildLogs || '') + '\n[System] Paused due to bandwidth limit exceeded.';
                     await deployment.save();
                 }
@@ -4842,7 +4845,7 @@ async function checkBandwidthUsage() {
                     }
                 }
 
-                await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
+                await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused', pauseReason: 'subscription_inactive' });
             }
         }
     } catch (error) {
@@ -5069,14 +5072,55 @@ async function reconnectToRunningContainers() {
                     logger.info('[Startup] Reconnected to ' + containerName + ' on port ' + (actualPort || deployment.port));
                     reconnectedCount++;
                 } else {
-                    await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
-                    logger.warn('[Startup] Container ' + containerName + ' exists but not running, marked as paused');
-                    pausedCount++;
+                    // Container exists but not running - try to restart it
+                    logger.info('[Startup] Container ' + containerName + ' exists but not running, attempting restart...');
+                    try {
+                        await execPromise('docker start ' + containerName);
+
+                        // Wait a moment for container to start
+                        await new Promise(resolve => setTimeout(resolve, 2000));
+
+                        // Check if it started successfully
+                        const checkResult = await execPromise('docker inspect --format=\'{{.State.Running}}\' ' + containerName);
+                        if (checkResult.stdout.trim() === 'true') {
+                            const portResult = await execPromise('docker inspect --format=\'{{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}\' ' + containerName);
+                            const actualPort = parseInt(portResult.stdout.trim());
+
+                            activeDeployments[deployment.repoName] = {
+                                containerName: containerName,
+                                port: actualPort || deployment.port,
+                                status: 'running',
+                                repoName: deployment.repoName
+                            };
+                            portRegistry.add(actualPort || deployment.port);
+
+                            logger.info('[Startup] Successfully auto-restarted ' + containerName);
+                            reconnectedCount++;
+                        } else {
+                            await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused', pauseReason: 'system' });
+                            logger.warn('[Startup] Failed to auto-restart ' + containerName + ', marked as paused');
+                            pausedCount++;
+                        }
+                    } catch (restartError) {
+                        await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused', pauseReason: 'system' });
+                        logger.warn('[Startup] Could not restart ' + containerName + ': ' + restartError.message);
+                        pausedCount++;
+                    }
                 }
             } catch (error) {
-                await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
-                logger.warn('[Startup] Container ' + containerName + ' not found, marked as paused');
-                pausedCount++;
+                // Container doesn't exist - check if it was paused due to limits
+                const user = await User.findById(deployment.userId);
+                if (user && (user.subscriptionStatus === 'inactive' || deployment.pauseReason === 'bandwidth_limit' || deployment.pauseReason === 'subscription_inactive' || deployment.pauseReason === 'plan_limit')) {
+                    // Don't try to restart - it was paused for a reason
+                    await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
+                    logger.info('[Startup] Container ' + containerName + ' not found, keeping paused (limit-related)');
+                    pausedCount++;
+                } else {
+                    // Try to redeploy since container doesn't exist
+                    logger.info('[Startup] Container ' + containerName + ' not found, will attempt rebuild...');
+                    await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused', pauseReason: 'system' });
+                    pausedCount++;
+                }
             }
         }
 
