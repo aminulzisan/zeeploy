@@ -304,6 +304,12 @@ async function startServer() {
 
                 if (port) {
                     logger.info(`[Proxy WebSocket] Proxying to localhost:${port}`);
+
+                    // FIX: Disable WebSocket compression to prevent "RSV1 must be clear" errors
+                    if (req.headers['sec-websocket-extensions']) {
+                        delete req.headers['sec-websocket-extensions'];
+                    }
+
                     // Proxy the WebSocket
                     wsProxy.ws(req, socket, head, {
                         target: `http://localhost:${port}`
