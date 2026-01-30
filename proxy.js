@@ -63,6 +63,14 @@ function getOrCreateProxy(port) {
                     '502'
                 );
             }
+        },
+        onProxyReq: (proxyReq, req, res) => {
+            // FIX: Sanitize Origin header if it contains :0
+            if (req.headers.origin && req.headers.origin.includes(':0')) {
+                const newOrigin = req.headers.origin.replace(':0', '');
+                proxyReq.setHeader('Origin', newOrigin);
+                // logger.debug(`[Proxy] Sanitized Origin header: ${req.headers.origin} -> ${newOrigin}`);
+            }
         }
     });
 
@@ -275,6 +283,12 @@ async function startServer() {
 
                 // Remove port from host if present
                 const hostname = hostHeader.split(':')[0];
+
+                // FIX: Sanitize Origin header for WebSocket upgrade
+                if (req.headers.origin && req.headers.origin.includes(':0')) {
+                    req.headers.origin = req.headers.origin.replace(':0', '');
+                    logger.debug(`[Proxy WebSocket] Sanitized Origin header for upgrade`);
+                }
 
                 logger.info(`[Proxy WebSocket] Upgrade request for: ${hostname}`);
 
