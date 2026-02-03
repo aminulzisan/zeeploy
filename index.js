@@ -3122,11 +3122,27 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             const projectExists = fs.existsSync(projectRoot);
             if (projectExists) {
                 appendToLog('Project directory exists. Pulling latest changes...');
+
+                // Auth setup for pull
+                const decryptedToken = decrypt(user.accessToken);
+                let credFilePath;
+
                 try {
+                    if (decryptedToken) {
+                        credFilePath = path.join(os.tmpdir(), `git-cred-pull-${crypto.randomBytes(8).toString('hex')}.txt`);
+                        const credContent = `https://${decryptedToken}@github.com`;
+                        await fs.promises.writeFile(credFilePath, credContent, { mode: 0o600 });
+                    }
+
                     await execPromise('git stash', {
                         cwd: projectRoot
                     });
-                    await execPromise('git pull', {
+
+                    const pullCmd = decryptedToken
+                        ? `git -c credential.helper="store --file=${credFilePath}" pull`
+                        : 'git pull';
+
+                    await execPromise(pullCmd, {
                         cwd: projectRoot
                     });
                     appendToLog('Successfully pulled latest changes.');
@@ -3137,7 +3153,12 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                         force: true
                     });
                     await cloneRepo();
+                } finally {
+                    if (credFilePath && fs.existsSync(credFilePath)) {
+                        try { await fs.promises.unlink(credFilePath); } catch (e) { }
+                    }
                 }
+
             } else {
                 appendToLog('Project directory not found. Cloning repository...');
                 await cloneRepo();
