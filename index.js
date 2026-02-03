@@ -1964,11 +1964,22 @@ async function handleGitHubWebhook(req, res) {
         if (payload.ref === `refs/heads/${defaultBranch}`) {
             logger.info(`✅ Push to default branch '${defaultBranch}' detected for ${repoUrl}`);
 
+            // Improved matching: normalized URL comparison to handle .git suffix mismatches
+            const normalizedRepoUrl = repoUrl.toLowerCase().replace(/\.git$/, '');
+
+            logger.info(`🔍 Searching for deployments matching repo: ${normalizedRepoUrl} (original: ${repoUrl})`);
+
+            // Find deployments that match the repo URL (with or without .git, case insensitive)
             const deployments = await Deployment.find({
-                repoUrl
+                repoUrl: { $regex: new RegExp(`^${normalizedRepoUrl}(\\.git)?$`, 'i') }
             });
+
             if (!deployments.length) {
-                logger.info(`❌ No deployment found for repository: ${repoUrl}`);
+                logger.warn(`❌ No deployment found for repository: ${repoUrl} (Normalized: ${normalizedRepoUrl})`);
+                // Log all active deployments for debugging
+                const allDeployments = await Deployment.find({}, 'repoUrl');
+                logger.info(`📝 Available deployment URLs: ${allDeployments.map(d => d.repoUrl).join(', ')}`);
+
                 return res.status(200).send('No deployment configured for this repository.');
             }
 
