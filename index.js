@@ -2008,7 +2008,8 @@ async function handleGitHubWebhook(req, res) {
                         deployment.repoUrl,
                         deployment.buildCommand,
                         deployment.startCommand,
-                        deployment.customDomain
+                        deployment.customDomain,
+                        deployment.buildType || 'auto'
                     ).catch(err => {
                         logger.error(`[FATAL] Unhandled error in webhook-triggered deployment for ${repoUrl}:`, err);
                         Deployment.findByIdAndUpdate(deployment._id, {
@@ -3029,6 +3030,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 subdomain,
                 buildCommand: buildCommand || null,
                 startCommand: startCommand || null,
+                buildType: buildType || 'auto',
                 status: 'deploying',
                 port: newPort,
                 source: 'github'
@@ -3080,6 +3082,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
             deployment.buildCommand = buildCommand || deployment.buildCommand;
             deployment.startCommand = startCommand || deployment.startCommand;
+            deployment.buildType = buildType || deployment.buildType || 'auto';
             deployment.status = 'deploying';
             deployment.port = newPort;
 
@@ -3674,6 +3677,7 @@ app.post('/api/deployments/:repoName/resume', ensureApiAuthenticated, ensureEmai
                 deployment.buildCommand,
                 deployment.startCommand,
                 deployment.customDomain,
+                deployment.buildType || 'auto',
                 true // sendSuccessEmail
             ).catch(err => {
                 logger.error(`[RESUME] Unhandled error in deployment trigger for ${repoName}:`, err);
@@ -4741,6 +4745,7 @@ async function enforcePlanLimits(userId, shouldResume = false) {
                 deployment.buildCommand,
                 deployment.startCommand,
                 deployment.customDomain,
+                deployment.buildType || 'auto',
                 false
             ).catch(err => logger.error(`[Limits] Failed to resume ${deployment.repoName}: ${err.message}`));
         }
