@@ -3263,6 +3263,14 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         }
 
         appendToLog(`Starting container ${containerName}...`);
+
+        // Cleanup: Ensure any existing container with the same name is removed first
+        try {
+            await execPromise(`docker rm -f ${containerName}`);
+        } catch (e) {
+            // Ignore error if container doesn't exist
+        }
+
         // SECURITY TODO: This is the most critical command to sandbox.
         // The `startCommand` is user-defined and executed here.
         // A user could set their `startCommand` to `rm -rf /` or something malicious.
