@@ -44,6 +44,12 @@ const DeploymentSchema = new mongoose.Schema({
         type: String,
         default: 'unknown'
     },
+    // Build type: 'auto' = Zeeploy generates Dockerfile, 'dockerfile' = use project's Dockerfile
+    buildType: {
+        type: String,
+        default: 'auto',
+        enum: ['auto', 'dockerfile']
+    },
     port: {
         type: Number
     },

@@ -2689,7 +2689,8 @@ app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res)
         repoUrl,
         buildCommand,
         startCommand,
-        customDomain
+        customDomain,
+        buildType  // 'auto' (default) or 'dockerfile' to use project's Dockerfile
     } = req.body;
 
     logger.info(`[${new Date().toISOString()}] Received deployment request for: ${repoUrl}`);
@@ -2735,7 +2736,7 @@ app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res)
         timestamp: Date.now()
     });
 
-    triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain)
+    triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType)
         .catch(err => {
             logger.error(`[FATAL] Unhandled error in deployment trigger for ${repoUrl}:`, err);
             io.to(userSpecificRoom).emit('deployment-failed', {
@@ -2894,7 +2895,7 @@ CMD ["/bin/sh", "-c", "${startCommand}"]
 }
 
 
-async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, sendSuccessEmail = true) {
+async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType = 'auto', sendSuccessEmail = true) {
     const isManualUpload = repoUrl.startsWith('manual:');
     const repoName = isManualUpload ? repoUrl.split(':')[2] : repoUrl.split('/').pop().replace('.git', '');
 
@@ -3167,17 +3168,40 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         }
 
         deployment.isStatic = isStatic;
+        deployment.buildType = buildType || 'auto';  // Save buildType to deployment record
         await deployment.save();
 
-        const dockerfileContent = generateDockerfileContent(
-            detectedLanguage,
-            finalBuildCommand,
-            finalStartCommand,
-            envVars,
-            repoName
-        );
-        fs.writeFileSync(path.join(projectRoot, 'Dockerfile'), dockerfileContent);
-        appendToLog('Generated optimized Dockerfile for a wide range of languages.');
+        // Handle Dockerfile based on buildType
+        const dockerfilePath = path.join(projectRoot, 'Dockerfile');
+        const userDockerfileExists = fs.existsSync(dockerfilePath);
+
+        if (buildType === 'dockerfile' && userDockerfileExists) {
+            // User wants to use their own Dockerfile and it exists
+            appendToLog('✓ Using project\'s existing Dockerfile (user-selected build type).');
+        } else if (buildType === 'dockerfile' && !userDockerfileExists) {
+            // User selected dockerfile mode but no Dockerfile found - fall back to auto
+            appendToLog('⚠ No Dockerfile found in project root. Falling back to auto-generation...');
+            const dockerfileContent = generateDockerfileContent(
+                detectedLanguage,
+                finalBuildCommand,
+                finalStartCommand,
+                envVars,
+                repoName
+            );
+            fs.writeFileSync(dockerfilePath, dockerfileContent);
+            appendToLog('Generated optimized Dockerfile (fallback from missing user Dockerfile).');
+        } else {
+            // Default: Auto-generate Dockerfile (overwrites any existing)
+            const dockerfileContent = generateDockerfileContent(
+                detectedLanguage,
+                finalBuildCommand,
+                finalStartCommand,
+                envVars,
+                repoName
+            );
+            fs.writeFileSync(dockerfilePath, dockerfileContent);
+            appendToLog('Generated optimized Dockerfile for a wide range of languages.');
+        }
 
         appendToLog(`Building Docker image: ${imageName}...`);
         // SECURITY: Add timeout to prevent infinite builds from hanging the server

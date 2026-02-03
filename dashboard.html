@@ -946,33 +946,80 @@
                                             class="fas fa-cogs text-slate-400"></i><span>Build &amp; Run Settings</span>
                                     </h3>
                                     <div class="space-y-6">
+                                        <!-- Build Type Toggle -->
                                         <div class="form-group">
-                                            <label for="build-command-input"
-                                                class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i
-                                                    class="fas fa-terminal text-xs opacity-70"></i><span>Build
-                                                    Command</span></label>
-                                            <input type="text" id="build-command-input"
-                                                placeholder="e.g., npm install &amp;&amp; npm run build"
-                                                class="input-field w-full px-4 py-3 rounded-lg">
-                                            <p class="mt-1 text-xs text-slate-500">Leave empty if no build step is
-                                                needed</p>
+                                            <label
+                                                class="block text-sm font-medium text-slate-300 mb-3 flex items-center space-x-2">
+                                                <i class="fas fa-docker text-xs opacity-70"></i>
+                                                <span>Build Type</span>
+                                            </label>
+                                            <div class="grid grid-cols-2 gap-3">
+                                                <button type="button" id="build-type-auto"
+                                                    class="build-type-btn active flex flex-col items-center justify-center p-4 rounded-lg border-2 border-white/30 bg-white/10 transition-all hover:bg-white/15">
+                                                    <i class="fas fa-magic text-lg mb-2"></i>
+                                                    <span class="font-medium">Auto Build</span>
+                                                    <span class="text-xs text-slate-400 mt-1">Zeeploy generates
+                                                        Dockerfile</span>
+                                                </button>
+                                                <button type="button" id="build-type-dockerfile"
+                                                    class="build-type-btn flex flex-col items-center justify-center p-4 rounded-lg border-2 border-white/10 bg-white/5 transition-all hover:bg-white/10">
+                                                    <i class="fab fa-docker text-lg mb-2"></i>
+                                                    <span class="font-medium">Use Dockerfile</span>
+                                                    <span class="text-xs text-slate-400 mt-1">From your project</span>
+                                                </button>
+                                            </div>
+                                            <input type="hidden" id="build-type-input" value="auto">
                                         </div>
-                                        <div class="form-group">
-                                            <label for="start-command-input"
-                                                class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i
-                                                    class="fas fa-play text-xs opacity-70"></i><span>Start
-                                                    Command</span></label>
-                                            <input type="text" id="start-command-input"
-                                                placeholder="e.g., npm start or node dist/index.js"
-                                                class="input-field w-full px-4 py-3 rounded-lg">
-                                            <p class="mt-1 text-xs text-slate-500">Required to start your application
-                                            </p>
-                                            <p
-                                                class="mt-2 text-xs text-amber-200/80 bg-amber-500/10 p-2 rounded-md border border-amber-500/20">
-                                                <i class="fas fa-info-circle mr-1"></i><strong>Important:</strong> Your
-                                                application must listen on the port provided by the <code>PORT</code>
-                                                environment variable.
-                                            </p>
+
+                                        <!-- Auto build command inputs (hidden when dockerfile selected) -->
+                                        <div id="auto-build-options">
+                                            <div class="form-group">
+                                                <label for="build-command-input"
+                                                    class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i
+                                                        class="fas fa-terminal text-xs opacity-70"></i><span>Build
+                                                        Command</span></label>
+                                                <input type="text" id="build-command-input"
+                                                    placeholder="e.g., npm install &amp;&amp; npm run build"
+                                                    class="input-field w-full px-4 py-3 rounded-lg">
+                                                <p class="mt-1 text-xs text-slate-500">Leave empty if no build step is
+                                                    needed</p>
+                                            </div>
+                                            <div class="form-group mt-6">
+                                                <label for="start-command-input"
+                                                    class="block text-sm font-medium text-slate-300 mb-2 flex items-center space-x-2"><i
+                                                        class="fas fa-play text-xs opacity-70"></i><span>Start
+                                                        Command</span></label>
+                                                <input type="text" id="start-command-input"
+                                                    placeholder="e.g., npm start or node dist/index.js"
+                                                    class="input-field w-full px-4 py-3 rounded-lg">
+                                                <p class="mt-1 text-xs text-slate-500">Required to start your
+                                                    application
+                                                </p>
+                                                <p
+                                                    class="mt-2 text-xs text-amber-200/80 bg-amber-500/10 p-2 rounded-md border border-amber-500/20">
+                                                    <i class="fas fa-info-circle mr-1"></i><strong>Important:</strong>
+                                                    Your
+                                                    application must listen on the port provided by the
+                                                    <code>PORT</code>
+                                                    environment variable.
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <!-- Dockerfile info (shown when dockerfile selected) -->
+                                        <div id="dockerfile-info" class="hidden">
+                                            <div class="p-4 rounded-lg bg-blue-500/10 border border-blue-500/20">
+                                                <p class="text-blue-200 text-sm">
+                                                    <i class="fab fa-docker mr-2"></i>
+                                                    Your project's <code
+                                                        class="bg-blue-500/20 px-1 rounded">Dockerfile</code> will be
+                                                    used for building.
+                                                </p>
+                                                <p class="mt-2 text-xs text-slate-400">
+                                                    Make sure your Dockerfile exposes port 8080 or uses the
+                                                    <code>PORT</code> environment variable.
+                                                </p>
+                                            </div>
                                         </div>
                                     </div>
                                     <div class="mt-6 flex justify-end">
@@ -1746,7 +1793,7 @@
 
             initGlobalSocket();
 
-            const startDeployment = async (repoUrl, repoName, buildCommand, startCommand, customDomain) => {
+            const startDeployment = async (repoUrl, repoName, buildCommand, startCommand, customDomain, buildType = 'auto') => {
                 navigateTo('details');
                 _showTab('deploy-logs-tab');
 
@@ -1764,8 +1811,9 @@
                     // FIXED: Ensure commands are strings even if empty
                     const safeBuildCommand = buildCommand || "";
                     const safeStartCommand = startCommand || "";
+                    const safeBuildType = buildType || "auto";
 
-                    await api.startDeployment({ repoUrl, repoName, buildCommand: safeBuildCommand, startCommand: safeStartCommand, customDomain });
+                    await api.startDeployment({ repoUrl, repoName, buildCommand: safeBuildCommand, startCommand: safeStartCommand, customDomain, buildType: safeBuildType });
                     addLogRow('✅ Deployment request submitted successfully', 'success');
                 } catch (error) {
                     console.error('Deployment error:', error);
@@ -1906,6 +1954,41 @@
                 document.getElementById('build-command-input').value = currentRepo.buildCommand || '';
                 document.getElementById('start-command-input').value = currentRepo.startCommand || '';
                 document.getElementById('custom-domain-input').value = currentRepo.customDomain || '';
+
+                // Restore buildType from saved deployment
+                const savedBuildType = currentRepo.buildType || 'auto';
+                const buildTypeInput = document.getElementById('build-type-input');
+                if (buildTypeInput) buildTypeInput.value = savedBuildType;
+
+                // Update toggle UI to match saved buildType
+                const autoBtn = document.getElementById('build-type-auto');
+                const dockerfileBtn = document.getElementById('build-type-dockerfile');
+                const autoBuildOptions = document.getElementById('auto-build-options');
+                const dockerfileInfo = document.getElementById('dockerfile-info');
+
+                if (savedBuildType === 'dockerfile') {
+                    if (dockerfileBtn) {
+                        dockerfileBtn.classList.add('active', 'border-white/30', 'bg-white/10');
+                        dockerfileBtn.classList.remove('border-white/10', 'bg-white/5');
+                    }
+                    if (autoBtn) {
+                        autoBtn.classList.remove('active', 'border-white/30', 'bg-white/10');
+                        autoBtn.classList.add('border-white/10', 'bg-white/5');
+                    }
+                    if (autoBuildOptions) autoBuildOptions.classList.add('hidden');
+                    if (dockerfileInfo) dockerfileInfo.classList.remove('hidden');
+                } else {
+                    if (autoBtn) {
+                        autoBtn.classList.add('active', 'border-white/30', 'bg-white/10');
+                        autoBtn.classList.remove('border-white/10', 'bg-white/5');
+                    }
+                    if (dockerfileBtn) {
+                        dockerfileBtn.classList.remove('active', 'border-white/30', 'bg-white/10');
+                        dockerfileBtn.classList.add('border-white/10', 'bg-white/5');
+                    }
+                    if (autoBuildOptions) autoBuildOptions.classList.remove('hidden');
+                    if (dockerfileInfo) dockerfileInfo.classList.add('hidden');
+                }
 
                 document.getElementById('deploy-redeploy-btn').innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
                 updateStatusUI(deployment.status);
@@ -2724,18 +2807,19 @@
                 const buildCommand = document.getElementById('build-command-input').value.trim() || "";
                 const startCommand = document.getElementById('start-command-input').value.trim() || "";
                 const savedCustomDomain = currentRepo.customDomain || null;
+                const buildType = document.getElementById('build-type-input')?.value || 'auto';
 
                 const isExistingDeployment = currentRepo._id;
 
                 if (isExistingDeployment) {
-                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain);
+                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain, buildType);
                 } else {
                     if (currentUser.plan === 'free' && savedCustomDomain) {
                         showNotification('Upgrade to add domains.', 'warning');
                         showPricingModal();
                         return;
                     }
-                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain);
+                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain, buildType);
                 }
             };
 
@@ -2783,7 +2867,7 @@
                     id: 'redeploy-quick-btn', event: 'click', handler: () => {
                         if (currentRepo) {
                             // Ensure defaults here too
-                            startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand || "", currentRepo.startCommand || "", currentRepo.customDomain);
+                            startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand || "", currentRepo.startCommand || "", currentRepo.customDomain, currentRepo.buildType || 'auto');
                         }
                     }
                 },
@@ -2918,6 +3002,40 @@
             });
 
             document.querySelectorAll('.tab-button').forEach(tab => tab.addEventListener('click', () => showTab(tab.dataset.tab)));
+
+            // Build Type Toggle Event Handlers
+            const setupBuildTypeToggle = () => {
+                const autoBtn = document.getElementById('build-type-auto');
+                const dockerfileBtn = document.getElementById('build-type-dockerfile');
+                const buildTypeInput = document.getElementById('build-type-input');
+                const autoBuildOptions = document.getElementById('auto-build-options');
+                const dockerfileInfo = document.getElementById('dockerfile-info');
+
+                const selectBuildType = (type) => {
+                    if (!buildTypeInput) return;
+                    buildTypeInput.value = type;
+
+                    if (type === 'auto') {
+                        autoBtn.classList.add('active', 'border-white/30', 'bg-white/10');
+                        autoBtn.classList.remove('border-white/10', 'bg-white/5');
+                        dockerfileBtn.classList.remove('active', 'border-white/30', 'bg-white/10');
+                        dockerfileBtn.classList.add('border-white/10', 'bg-white/5');
+                        if (autoBuildOptions) autoBuildOptions.classList.remove('hidden');
+                        if (dockerfileInfo) dockerfileInfo.classList.add('hidden');
+                    } else {
+                        dockerfileBtn.classList.add('active', 'border-white/30', 'bg-white/10');
+                        dockerfileBtn.classList.remove('border-white/10', 'bg-white/5');
+                        autoBtn.classList.remove('active', 'border-white/30', 'bg-white/10');
+                        autoBtn.classList.add('border-white/10', 'bg-white/5');
+                        if (autoBuildOptions) autoBuildOptions.classList.add('hidden');
+                        if (dockerfileInfo) dockerfileInfo.classList.remove('hidden');
+                    }
+                };
+
+                if (autoBtn) autoBtn.addEventListener('click', () => selectBuildType('auto'));
+                if (dockerfileBtn) dockerfileBtn.addEventListener('click', () => selectBuildType('dockerfile'));
+            };
+            setupBuildTypeToggle();
 
             document.addEventListener('click', (e) => {
                 if (!e.target.closest('#fab-menu-container')) {
