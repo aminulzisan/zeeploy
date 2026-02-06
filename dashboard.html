@@ -3314,7 +3314,7 @@
                 saveBulkEnvBtn.addEventListener('click', async (e) => {
                     e.preventDefault(); // Prevent form submission if inside one
                     const text = bulkEnvInput.value;
-                    const lines = text.split('\\n');
+                    const lines = text.split(/\r?\n/);
                     const variables = {};
                     lines.forEach(line => {
                         if (!line.trim() || line.trim().startsWith('#')) return; // Skip empty lines and comments
