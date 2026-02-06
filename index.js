@@ -3926,7 +3926,7 @@ app.get('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, vali
         });
         res.json(vars.map(v => ({
             key: v.key,
-            value: '••••••••'
+            value: v.value
         })));
     } catch (error) {
         logger.error('Failed to get env vars:', error);
