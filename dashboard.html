@@ -468,6 +468,55 @@
         .z-60 {
             z-index: 60;
         }
+
+        /* Env Editor Syntax Highlighting */
+        .env-editor-container {
+            position: relative;
+        }
+
+        .env-editor-backdrop {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            color: transparent;
+            background: transparent;
+            border-color: transparent;
+            z-index: 1;
+            line-height: 1.5;
+        }
+
+        .env-editor-textarea {
+            position: relative;
+            z-index: 2;
+            background: transparent;
+            caret-color: white;
+            color: transparent;
+            resize: vertical;
+            line-height: 1.5;
+        }
+
+        .env-editor-textarea::placeholder {
+            color: #555;
+        }
+
+        .env-editor-backdrop .env-comment {
+            color: #10b981;
+        }
+
+        .env-editor-backdrop .env-key {
+            color: #67e8f9;
+        }
+
+        .env-editor-backdrop .env-value {
+            color: #fcd34d;
+        }
+
+        .env-editor-backdrop .env-equals {
+            color: #fff;
+        }
     </style>
 </head>
 
@@ -1121,11 +1170,18 @@
 
                                     <div id="env-vars-bulk-view" class="hidden space-y-4">
                                         <div class="flex items-center justify-between mb-2">
-                                            <p class="text-sm text-slate-400">Paste your .env content.</p>
+                                            <p class="text-sm text-slate-400">Paste your .env content. <span
+                                                    class="text-emerald-400"># Comments appear in green</span></p>
                                         </div>
-                                        <textarea id="bulk-env-input" rows="10"
-                                            class="input-field w-full px-4 py-3 rounded-lg font-mono text-sm"
-                                            placeholder="KEY=VALUE&#10;ANOTHER_KEY=something"></textarea>
+                                        <div class="env-editor-container relative">
+                                            <div id="env-editor-backdrop"
+                                                class="env-editor-backdrop input-field w-full px-4 py-3 rounded-lg font-mono text-sm overflow-auto whitespace-pre-wrap break-all"
+                                                aria-hidden="true"></div>
+                                            <textarea id="bulk-env-input" rows="10"
+                                                class="env-editor-textarea input-field w-full px-4 py-3 rounded-lg font-mono text-sm"
+                                                placeholder="KEY=VALUE&#10;# This is a comment&#10;ANOTHER_KEY=something"
+                                                spellcheck="false"></textarea>
+                                        </div>
                                         <div class="flex justify-end">
                                             <button id="save-bulk-env-btn"
                                                 class="btn-primary px-6 py-2 rounded-lg font-semibold"><i
@@ -3267,6 +3323,49 @@
             const bulkEnvInput = document.getElementById('bulk-env-input');
             const envFileUpload = document.getElementById('env-file-upload');
             const saveBulkEnvBtn = document.getElementById('save-bulk-env-btn');
+            const envEditorBackdrop = document.getElementById('env-editor-backdrop');
+
+            // Syntax highlighting function for env editor
+            function highlightEnvSyntax(text) {
+                const lines = text.split('\n');
+                return lines.map(line => {
+                    // Escape HTML
+                    const escaped = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+                    // Check if it's a comment line
+                    if (escaped.trim().startsWith('#')) {
+                        return `<span class="env-comment">${escaped}</span>`;
+                    }
+
+                    // Check if it's a KEY=VALUE line
+                    const eqIndex = escaped.indexOf('=');
+                    if (eqIndex > 0) {
+                        const key = escaped.substring(0, eqIndex);
+                        const value = escaped.substring(eqIndex + 1);
+                        return `<span class="env-key">${key}</span><span class="env-equals">=</span><span class="env-value">${value}</span>`;
+                    }
+
+                    return escaped;
+                }).join('\n');
+            }
+
+            // Sync textarea with backdrop
+            function syncEnvEditor() {
+                if (bulkEnvInput && envEditorBackdrop) {
+                    envEditorBackdrop.innerHTML = highlightEnvSyntax(bulkEnvInput.value) + '\n';
+                    // Sync scroll position
+                    envEditorBackdrop.scrollTop = bulkEnvInput.scrollTop;
+                    envEditorBackdrop.scrollLeft = bulkEnvInput.scrollLeft;
+                }
+            }
+
+            if (bulkEnvInput && envEditorBackdrop) {
+                bulkEnvInput.addEventListener('input', syncEnvEditor);
+                bulkEnvInput.addEventListener('scroll', () => {
+                    envEditorBackdrop.scrollTop = bulkEnvInput.scrollTop;
+                    envEditorBackdrop.scrollLeft = bulkEnvInput.scrollLeft;
+                });
+            }
 
             if (bulkEditToggle) {
                 bulkEditToggle.addEventListener('change', (e) => {
@@ -3276,6 +3375,7 @@
                         // Do NOT populate to avoid overwriting with masked values
                         bulkEnvInput.value = '';
                         bulkEnvInput.placeholder = "Enter variables here (KEY=VALUE).\\nExisting variables are not shown for security.\\nOnly variables entered here will be updated/added.";
+                        syncEnvEditor(); // Clear syntax highlighting
                     } else {
                         envVarsListView.classList.remove('hidden');
                         envVarsBulkView.classList.add('hidden');
@@ -3300,6 +3400,7 @@
                     reader.onload = (event) => {
                         const text = event.target.result;
                         bulkEnvInput.value = text;
+                        syncEnvEditor(); // Update syntax highlighting
                         if (bulkEditToggle && !bulkEditToggle.checked) {
                             bulkEditToggle.checked = true;
                             bulkEditToggle.dispatchEvent(new Event('change'));
