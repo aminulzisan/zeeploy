@@ -3225,8 +3225,11 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             );
             fs.writeFileSync(dockerfilePath, dockerfileContent);
             appendToLog('Generated optimized Dockerfile (fallback from missing user Dockerfile).');
+        } else if (userDockerfileExists) {
+            // Auto mode but user has a Dockerfile - respect it
+            appendToLog('✓ Found existing Dockerfile in project. Using it.');
         } else {
-            // Default: Auto-generate Dockerfile (overwrites any existing)
+            // No Dockerfile found - generate one
             const dockerfileContent = generateDockerfileContent(
                 detectedLanguage,
                 finalBuildCommand,
@@ -3235,7 +3238,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 repoName
             );
             fs.writeFileSync(dockerfilePath, dockerfileContent);
-            appendToLog('Generated optimized Dockerfile for a wide range of languages.');
+            appendToLog('Generated optimized Dockerfile (no existing Dockerfile found).');
         }
 
         appendToLog(`Building Docker image: ${imageName}...`);
@@ -3276,7 +3279,13 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         // A user could set their `startCommand` to `rm -rf /` or something malicious.
         // Running this in an isolated, unprivileged environment is non-negotiable for
         // a real-world multi-tenant PaaS.
-        const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" -p ${newPort}:8080 ${imageName}`;
+        // Build -e flags for environment variables (works with all Dockerfiles)
+        const envFlags = envVars.map(v => {
+            // Escape double quotes and dollar signs in values
+            const escapedValue = v.value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$');
+            return `-e ${v.key}="${escapedValue}"`;
+        }).join(' ');
+        const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" ${envFlags} -p ${newPort}:8080 ${imageName}`;
         const {
             stdout: containerIdStdout
         } = await execPromise(dockerRunCommand);
