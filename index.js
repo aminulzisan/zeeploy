@@ -212,37 +212,44 @@ const PLANS = {
     free: {
         name: 'Free',
         price: 0,
+        yearlyPrice: 0,
         apps: 1,
         ram: '256m',
         cpu: '0.1',
         storage: '500MB',
         bandwidthGB: 1, // Bandwidth in GB
         support: 'Community',
-        polarProductId: null
+        polarProductId: null,
+        polarYearlyProductId: null
     },
     hobby: {
         name: 'Hobby',
-        price: 4,
+        price: 3.99,
+        yearlyPrice: 39.99,
         apps: 5,
         ram: '2g',
         cpu: '1.0',
         storage: '5GB',
         bandwidthGB: 70, // Bandwidth in GB
         support: 'Community + basic email',
-        polarProductId: '275f20ce-6177-47ef-a6d2-ac0eb79323a8' // Zeeploy Hobby
+        polarProductId: '275f20ce-6177-47ef-a6d2-ac0eb79323a8', // Zeeploy Hobby Monthly
+        polarYearlyProductId: 'd01d333e-4376-479d-86ee-8f793bfcd279' // Zeeploy Hobby Yearly
     },
     business: { // Mapped to Zeeploy Business
         name: 'Business',
-        price: 10,
+        price: 9.99,
+        yearlyPrice: 99.99,
         apps: 10,
         ram: '5g',
         cpu: '2.0',
         storage: '15GB',
         bandwidthGB: Infinity, // Unlimited bandwidth
         support: 'Priority email support',
-        polarProductId: '5ab38e90-4ac1-4de4-ba6e-be83aafe1f50' // Zeeploy Business
+        polarProductId: '5ab38e90-4ac1-4de4-ba6e-be83aafe1f50', // Zeeploy Business Monthly
+        polarYearlyProductId: 'cdc086cd-d86b-4754-8d72-e69a2ad5502a' // Zeeploy Business Yearly
     }
 };
+
 
 
 // --- Directory & Upload Setup ---
@@ -2499,22 +2506,32 @@ app.get('/api/logout', (req, res, next) => {
 
 app.post('/api/polar/subscribe', ensureApiAuthenticated, async (req, res) => {
     try {
-        const { plan } = req.body;
+        const { plan, billing = 'monthly' } = req.body;
         const user = req.user;
 
-        if (!PLANS[plan] || !PLANS[plan].polarProductId) {
+        if (!PLANS[plan]) {
             return res.status(400).json({ error: 'Invalid plan' });
+        }
+
+        // Select product ID based on billing period
+        const productId = billing === 'yearly'
+            ? PLANS[plan].polarYearlyProductId
+            : PLANS[plan].polarProductId;
+
+        if (!productId) {
+            return res.status(400).json({ error: 'Invalid plan or billing period' });
         }
 
         const response = await axios.post(
             'https://api.polar.sh/v1/checkouts',
             {
-                product_id: PLANS[plan].polarProductId,
+                product_id: productId,
                 success_url: `https://${MAIN_APP_DOMAIN}/dashboard`,
                 cancel_url: `https://${MAIN_APP_DOMAIN}/dashboard`,
                 metadata: {
                     userId: user.id,
-                    plan
+                    plan,
+                    billing
                 }
             },
             {
@@ -2553,6 +2570,7 @@ app.post('/api/polar/subscribe', ensureApiAuthenticated, async (req, res) => {
         });
     }
 });
+
 
 
 app.get('/api/github-webhook/config', ensureApiAuthenticated, async (req, res) => {
@@ -4317,7 +4335,8 @@ app.put('/api/tickets/:id/status', ensureApiAuthenticated, ensureAdmin, validate
 
 // --- Polar Subscription Management Routes ---
 app.post('/api/polar/subscribe', ensureApiAuthenticated, ensureEmailProvided, [
-    body('plan').isIn(['hobby', 'business']).withMessage('Invalid plan. Must be hobby or business.')
+    body('plan').isIn(['hobby', 'business']).withMessage('Invalid plan. Must be hobby or business.'),
+    body('billing').optional().isIn(['monthly', 'yearly']).withMessage('Invalid billing period. Must be monthly or yearly.')
 ], async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -4325,7 +4344,7 @@ app.post('/api/polar/subscribe', ensureApiAuthenticated, ensureEmailProvided, [
     }
 
     try {
-        const { plan } = req.body;
+        const { plan, billing = 'monthly' } = req.body;
         const user = await User.findById(req.user._id);
 
         if (!user) {
@@ -4333,22 +4352,29 @@ app.post('/api/polar/subscribe', ensureApiAuthenticated, ensureEmailProvided, [
         }
 
         const planConfig = PLANS[plan];
-        if (!planConfig || !planConfig.polarProductId) {
+
+        // Select product ID based on billing period
+        const productId = billing === 'yearly'
+            ? planConfig.polarYearlyProductId
+            : planConfig.polarProductId;
+
+        if (!productId) {
             return res.status(400).json({ error: 'Invalid plan configuration.' });
         }
 
         // Create checkout session with Polar
         const checkoutData = {
-            product_id: planConfig.polarProductId,
+            product_id: productId,
             success_url: `https://${MAIN_APP_DOMAIN}/dashboard?payment=success`,
             customer_email: user.email,
             metadata: {
                 userId: user._id.toString(),
-                plan: plan
+                plan: plan,
+                billing: billing
             }
         };
 
-        logger.info(`[Polar Subscribe] Creating checkout for user ${user.username}, plan: ${plan}`);
+        logger.info(`[Polar Subscribe] Creating checkout for user ${user.username}, plan: ${plan}, billing: ${billing}`);
 
         const response = await axios.post(
             'https://api.polar.sh/v1/checkouts/custom',
@@ -4375,6 +4401,7 @@ app.post('/api/polar/subscribe', ensureApiAuthenticated, ensureEmailProvided, [
         });
     }
 });
+
 
 app.post('/api/polar/cancel-subscription', ensureApiAuthenticated, async (req, res) => {
     try {

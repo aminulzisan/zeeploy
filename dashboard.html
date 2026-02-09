@@ -1325,10 +1325,13 @@
             const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
 
             const PLANS = {
-                free: { name: 'Free', price: 0, apps: 1, ram: '256MB', cpu: '0.1 vCPU', storage: '500MB', bandwidth: '1GB/month', bandwidthGB: 1, support: 'Community' },
-                hobby: { name: 'Hobby', price: 4, apps: 5, ram: '2GB', cpu: '1 vCPU', storage: '5GB', bandwidth: '70GB/month', bandwidthGB: 70, support: 'Email' },
-                business: { name: 'Business', price: 10, apps: 10, ram: '5GB', cpu: '2 vCPU', storage: '15GB', bandwidth: 'Unlimited', bandwidthGB: Infinity, support: 'Priority' }
+                free: { name: 'Free', price: 0, yearlyPrice: 0, apps: 1, ram: '256MB', cpu: '0.1 vCPU', storage: '500MB', bandwidth: '1GB/month', bandwidthGB: 1, support: 'Community' },
+                hobby: { name: 'Hobby', price: 3.99, yearlyPrice: 39.99, apps: 5, ram: '2GB', cpu: '1 vCPU', storage: '5GB', bandwidth: '70GB/month', bandwidthGB: 70, support: 'Email' },
+                business: { name: 'Business', price: 9.99, yearlyPrice: 99.99, apps: 10, ram: '5GB', cpu: '2 vCPU', storage: '15GB', bandwidth: 'Unlimited', bandwidthGB: Infinity, support: 'Priority' }
             };
+            
+            // Billing period state (monthly or yearly)
+            let selectedBillingPeriod = 'monthly';
 
             const views = {
                 app: document.getElementById('app-shell'),

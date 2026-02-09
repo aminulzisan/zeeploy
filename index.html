@@ -1123,6 +1123,22 @@
                             Pricing</h2>
                         <p class="text-slate-400 text-lg font-light fade-in-up" style="transition-delay: 0.1s;">Pay for
                             what you use. Scale without penalty.</p>
+
+                        <!-- Billing Toggle -->
+                        <div class="flex items-center justify-center mt-8 fade-in-up" style="transition-delay: 0.2s;">
+                            <span id="monthly-label" class="text-white font-medium mr-3">Monthly</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="billing-toggle" class="sr-only peer">
+                                <div
+                                    class="w-14 h-7 bg-white/20 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[4px] after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-white/40">
+                                </div>
+                            </label>
+                            <span id="yearly-label" class="text-slate-400 font-medium ml-3">
+                                Yearly <span
+                                    class="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full ml-1">Save
+                                    17%</span>
+                            </span>
+                        </div>
                     </div>
 
                     <div class="max-w-7xl mx-auto grid md:grid-cols-3 gap-8">
@@ -1146,6 +1162,9 @@
                                         class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>500MB Storage</span>
                                 </li>
                                 <li class="flex items-start"><i
+                                        class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>1GB/month
+                                        Bandwidth</span></li>
+                                <li class="flex items-start"><i
                                         class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>Community
                                         Support</span></li>
                             </ul>
@@ -1161,8 +1180,8 @@
                             <h3 class="text-xl font-bold text-white font-mono">Pro</h3>
                             <p class="text-slate-500 text-xs mb-6 uppercase tracking-wider">For Creators</p>
                             <div class="my-6 pb-6 border-b border-white/5">
-                                <span class="text-5xl font-bold text-white">$4</span>
-                                <span class="text-slate-500 text-sm">/mo</span>
+                                <span id="pro-price" class="text-5xl font-bold text-white">$3.99</span>
+                                <span id="pro-period" class="text-slate-500 text-sm">/mo</span>
                             </div>
                             <ul class="space-y-4 text-slate-300 mb-8 flex-grow text-sm font-light">
                                 <li class="flex items-start"><i
@@ -1175,10 +1194,10 @@
                                         class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>5GB Storage</span>
                                 </li>
                                 <li class="flex items-start"><i
-                                        class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>99.99% Uptime
-                                        SLA</span></li>
+                                        class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>70GB/month
+                                        Bandwidth</span></li>
                                 <li class="flex items-start"><i
-                                        class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>Standard Email
+                                        class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>Email
                                         Support</span></li>
                             </ul>
                             <a href="/auth/github" class="btn-base btn-primary btn-md w-full">Get Pro</a>
@@ -1190,8 +1209,8 @@
                             <h3 class="text-xl font-bold text-white font-mono">Business</h3>
                             <p class="text-slate-500 text-xs mb-6 uppercase tracking-wider">For Teams</p>
                             <div class="my-6 pb-6 border-b border-white/5">
-                                <span class="text-5xl font-bold text-white">$10</span>
-                                <span class="text-slate-500 text-sm">/mo</span>
+                                <span id="business-price" class="text-5xl font-bold text-white">$9.99</span>
+                                <span id="business-period" class="text-slate-500 text-sm">/mo</span>
                             </div>
                             <ul class="space-y-4 text-slate-300 mb-8 flex-grow text-sm font-light">
                                 <li class="flex items-start"><i
@@ -1210,7 +1229,7 @@
                                         class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>Priority
                                         Support</span></li>
                             </ul>
-                            <a href="/auth/github" class="btn-base btn-secondary btn-md w-full">Contact Sales</a>
+                            <a href="/auth/github" class="btn-base btn-secondary btn-md w-full">Get Business</a>
                         </div>
                     </div>
                 </div>
@@ -1370,6 +1389,49 @@
             };
 
             checkAuthStatus();
+
+            // --- Billing Toggle Logic ---
+            const billingToggle = document.getElementById('billing-toggle');
+            const monthlyLabel = document.getElementById('monthly-label');
+            const yearlyLabel = document.getElementById('yearly-label');
+            const proPrice = document.getElementById('pro-price');
+            const proPeriod = document.getElementById('pro-period');
+            const businessPrice = document.getElementById('business-price');
+            const businessPeriod = document.getElementById('business-period');
+
+            if (billingToggle) {
+                billingToggle.addEventListener('change', () => {
+                    const isYearly = billingToggle.checked;
+
+                    // Update label styles
+                    if (isYearly) {
+                        monthlyLabel.classList.remove('text-white');
+                        monthlyLabel.classList.add('text-slate-400');
+                        yearlyLabel.classList.remove('text-slate-400');
+                        yearlyLabel.classList.add('text-white');
+                    } else {
+                        monthlyLabel.classList.add('text-white');
+                        monthlyLabel.classList.remove('text-slate-400');
+                        yearlyLabel.classList.add('text-slate-400');
+                        yearlyLabel.classList.remove('text-white');
+                    }
+
+                    // Update prices
+                    if (proPrice) {
+                        proPrice.textContent = isYearly ? '$39.99' : '$3.99';
+                    }
+                    if (proPeriod) {
+                        proPeriod.textContent = isYearly ? '/yr' : '/mo';
+                    }
+                    if (businessPrice) {
+                        businessPrice.textContent = isYearly ? '$99.99' : '$9.99';
+                    }
+                    if (businessPeriod) {
+                        businessPeriod.textContent = isYearly ? '/yr' : '/mo';
+                    }
+                });
+            }
+
 
             const mobileMenuButton = document.getElementById('mobile-menu-button');
             const mobileMenu = document.getElementById('mobile-menu');
