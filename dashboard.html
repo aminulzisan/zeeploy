@@ -1354,6 +1354,11 @@
         <script>
             document.addEventListener('DOMContentLoaded', () => {
 
+                // --- FAIL-SAFE: FORCE SHOW UI ---
+                document.getElementById('loading-indicator')?.classList.add('hidden');
+                document.getElementById('app-shell')?.classList.remove('hidden');
+                document.getElementById('dashboard-view')?.classList.remove('hidden');
+
                 // --- MAIN APPLICATION LOGIC ---
                 const ansiConverter = typeof AnsiToHtml !== 'undefined' ? new AnsiToHtml({
                     fg: '#E2E8F0',
@@ -2544,257 +2549,333 @@
                     });
                 };
 
-                const showDeployConfigView = (repoUrl, repoName, language) => {
-                    currentRepo = {
-                        repoUrl,
-                        repoName,
-                        status: 'new',
-                        customDomain: null,
-                        customDomainStatus: 'pending',
-                        subdomain: null,
-                        buildCommand: null,
-                        startCommand: null
-                    };
-
-                    joinLogRoom(currentRepo.repoName);
-
-                    navigateTo('details');
-                    document.getElementById('details-repo-name').textContent = repoName;
-                    document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold text-white">${repoName}</h3><p class="text-sm text-slate-400">New Deployment</p>`;
-
-                    const buildInput = document.getElementById('build-command-input');
-                    const startInput = document.getElementById('start-command-input');
-                    buildInput.value = '';
-                    startInput.value = '';
-                    const lang = language ? language.toLowerCase() : 'unknown';
-
-                    switch (lang) {
-                        case 'javascript':
-                        case 'typescript':
-                        case 'node':
-                            buildInput.placeholder = 'e.g., npm install && npm run build';
-                            startInput.placeholder = 'e.g., npm start';
-                            buildInput.value = 'npm install';
-                            startInput.value = 'npm start';
-                            break;
-                        case 'python':
-                            buildInput.placeholder = 'e.g., pip install -r requirements.txt';
-                            startInput.placeholder = 'e.g., python app.py';
-                            buildInput.value = 'pip install -r requirements.txt';
-                            startInput.value = 'python main.py';
-                            break;
-                        case 'go':
-                            buildInput.value = 'go build -o main .';
-                            startInput.value = './main';
-                            break;
-                        case 'php':
-                            buildInput.value = 'composer install';
-                            startInput.value = '';
-                            break;
-                        case 'html':
-                            buildInput.value = '';
-                            startInput.value = '';
-                            break;
-                        default:
-                            buildInput.value = '';
-                            startInput.value = '';
-                            break;
-                    }
-
-                    const deployBtn = document.getElementById('deploy-redeploy-btn');
-                    deployBtn.innerHTML = '<i class="fas fa-rocket mr-2"></i> Deploy Now';
-                    deployBtn.disabled = false;
-                    document.getElementById('live-url-container').classList.add('hidden');
-
-                    renderDomainUI();
-
-                    _showTab('build-settings-tab');
-                    document.getElementById('env-vars-list').innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
-                    document.getElementById('logs-body').innerHTML = '<div class="text-sm font-mono text-slate-400 p-2">Ready to deploy. Configure settings and click Deploy Now.</div>';
-
-                    updateStatusUI('new');
-                };
-
-                const renderDomainStatusIndicatorAndInstructions = (status, dnsInstructions) => {
-                    const statusIndicator = document.getElementById('domain-status-indicator');
-                    const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
-                    const instructionsContainerSaved = document.getElementById('pending-verification-instructions');
-
-                    const updateIndicators = (html) => {
-                        if (statusIndicator) statusIndicator.innerHTML = html;
-                        if (statusIndicatorInput) statusIndicatorInput.innerHTML = html;
-                    };
-
-                    if (instructionsContainerSaved) {
-                        instructionsContainerSaved.innerHTML = '';
-                        instructionsContainerSaved.classList.add('hidden');
-                    }
-
-                    let statusText = '', statusColor = '', statusIcon = '';
-                    let buttonHtml = '';
-
-                    switch (status) {
-                        case 'active':
-                            statusText = 'Live'; statusColor = 'text-green-400'; statusIcon = 'fa-check-circle';
-                            if (currentRepo) {
-                                currentRepo.customDomainStatus = 'active';
-                                renderLiveUrls();
-                            }
-                            break;
-                        case 'pending':
-                            statusText = 'Pending Verification'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle';
-                            buttonHtml = `<button id="recheck-domain-status-btn" class="btn-secondary px-3 py-1 rounded-lg font-semibold text-xs ml-2 hover:bg-white/10"><i class="fas fa-sync-alt mr-1"></i> Re-check</button>`;
-                            if (instructionsContainerSaved && dnsInstructions) {
-                                renderDnsInstructions(dnsInstructions, 'pending-verification-instructions');
-                            }
-                            break;
-                        case 'not_configured':
-                            statusText = 'Not Configured'; statusColor = 'text-gray-400'; statusIcon = 'fa-circle-question'; break;
-                        default:
-                            statusText = 'Error'; statusColor = 'text-red-400'; statusIcon = 'fa-times-circle';
-                    }
-                    updateIndicators(`<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>${buttonHtml}`);
-
-                    const recheckBtn = document.getElementById('recheck-domain-status-btn');
-                    if (recheckBtn) {
-                        recheckBtn.addEventListener('click', () => {
-                            if (currentRepo && currentRepo.customDomain) {
-                                checkDomainStatus(currentRepo.customDomain);
-                            }
-                        });
-                    }
-                };
-
-                const checkDomainStatus = async (domain) => {
-                    const statusIndicator = document.getElementById('domain-status-indicator');
-                    const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
-
-                    const updateIndicators = (html) => {
-                        if (statusIndicator) statusIndicator.innerHTML = html;
-                        if (statusIndicatorInput) statusIndicatorInput.innerHTML = html;
-                    };
-
-                    updateIndicators(`<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`);
-
+                const init = async () => {
+                    console.log('🚀 Init started');
                     try {
-                        const result = await api.checkDomainStatus(domain);
-                        if (currentRepo) {
-                            currentRepo.customDomainStatus = result.status;
-                            currentRepo.dnsInstructions = result.dnsInstructions;
+                        console.log('👤 Fetching user...');
+                        // Force UI to be visible immediately (redundant but safe)
+                        document.getElementById('app-shell').classList.remove('hidden');
+                        document.getElementById('dashboard-view').classList.remove('hidden');
+
+                        currentUser = await api.getUser();
+                        console.log('✅ User fetched:', currentUser.username);
+                        document.getElementById('profile-username').textContent = currentUser.username;
+                        document.getElementById('profile-detail-username').textContent = currentUser.username;
+                        document.getElementById('profile-email').textContent = currentUser.email || 'No email set';
+                        document.getElementById('profile-detail-email').textContent = currentUser.email || 'No email set';
+                        document.getElementById('profile-avatar').textContent = currentUser.username.charAt(0).toUpperCase();
+
+                        // Update plan badge
+                        const planBadge = document.getElementById('user-plan-badge');
+                        const plan = PLANS[currentUser.plan] || PLANS.free;
+                        planBadge.textContent = plan.name;
+                        planBadge.className = `text-xs font-bold uppercase px-3 py-1 rounded-full border cursor-pointer transition-all hover:bg-white/10 ${getPlanColor(currentUser.plan)}`;
+
+                        // Show/Hide Upgrade Button
+                        const upgradeBtn = document.getElementById('upgrade-btn');
+                        if (currentUser.plan === 'free') {
+                            upgradeBtn.classList.remove('hidden');
+                            upgradeBtn.classList.add('flex');
+                        } else {
+                            upgradeBtn.classList.add('hidden');
+                            upgradeBtn.classList.remove('flex');
                         }
-                        renderDomainStatusIndicatorAndInstructions(result.status, result.dnsInstructions);
-                    } catch (e) {
-                        renderDomainStatusIndicatorAndInstructions('error', null);
+
+                        console.log('📂 Fetching repos...');
+                        await loadRepos();
+
+                        // Check for GitHub access token in URL (from OAuth callback)
+                        const urlParams = new URLSearchParams(window.location.search);
+                        const encryptedToken = urlParams.get('token');
+                        const iv = urlParams.get('iv');
+                        if (encryptedToken && iv) {
+                            console.log('🔑 Token found in URL, saving...');
+                            await api.saveGitHubToken(encryptedToken, iv);
+                            window.history.replaceState({}, document.title, window.location.pathname); // Clean URL
+                            showNotification('GitHub connected successfully!', 'success');
+                        }
+
+                        await loadDeployments();
+
+                        // Handle initial routing or default to dashboard
+                        const hash = window.location.hash.substring(1);
+                        if (hash) {
+                            console.log('🔗 Navigating to hash:', hash);
+                            _displayView(hash);
+                        } else {
+                            _displayView('dashboard');
+                        }
+
+                    } catch (error) {
+                        console.error('❌ Init failed:', error);
+                        // Even if init fails, we MUST show the dashboard structure
+                        // so the user isn't staring at a blank screen.
+                        if (error.status === 401) {
+                            // handled by apiFetch redirect usually, but just in case
+                            window.location.href = '/';
+                        } else {
+                            showNotification('Failed to load application data. Backend may be down.', 'error');
+                            _displayView('dashboard'); // Force show dashboard even if empty
+                        }
+                    } finally {
+                        // ALWAYS hide loading indicator
+                        document.getElementById('loading-indicator').classList.add('hidden');
                     }
                 };
 
+                init();
+            });
+            const showDeployConfigView = (repoUrl, repoName, language) => {
+                currentRepo = {
+                    repoUrl,
+                    repoName,
+                    status: 'new',
+                    customDomain: null,
+                    customDomainStatus: 'pending',
+                    subdomain: null,
+                    buildCommand: null,
+                    startCommand: null
+                };
 
-                const customDomainInput = document.getElementById('custom-domain-input');
-                let debounceTimeout;
-                if (customDomainInput) {
-                    customDomainInput.addEventListener('input', () => {
-                        clearTimeout(debounceTimeout);
-                        const domain = customDomainInput.value.trim();
-                        const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
-                        if (domain.length > 0) {
-                            debounceTimeout = setTimeout(async () => {
-                                if (statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i></span>`;
-                                try {
-                                    const { status } = await api.checkDomainStatus(domain);
-                                    if (status === 'active' || status === 'pending') {
-                                        if (statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center" title="Unavailable"><i class="fas fa-times-circle mr-2"></i></span>`;
-                                    } else {
-                                        if (statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-green-400 font-semibold flex items-center" title="Available"><i class="fas fa-check-circle mr-2"></i></span>`;
-                                    }
-                                } catch (e) {
-                                    if (statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas fa-times-circle mr-2"></i></span>`;
-                                }
-                            }, 500);
-                        } else {
-                            if (statusIndicatorInput) statusIndicatorInput.innerHTML = '';
+                joinLogRoom(currentRepo.repoName);
+
+                navigateTo('details');
+                document.getElementById('details-repo-name').textContent = repoName;
+                document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold text-white">${repoName}</h3><p class="text-sm text-slate-400">New Deployment</p>`;
+
+                const buildInput = document.getElementById('build-command-input');
+                const startInput = document.getElementById('start-command-input');
+                buildInput.value = '';
+                startInput.value = '';
+                const lang = language ? language.toLowerCase() : 'unknown';
+
+                switch (lang) {
+                    case 'javascript':
+                    case 'typescript':
+                    case 'node':
+                        buildInput.placeholder = 'e.g., npm install && npm run build';
+                        startInput.placeholder = 'e.g., npm start';
+                        buildInput.value = 'npm install';
+                        startInput.value = 'npm start';
+                        break;
+                    case 'python':
+                        buildInput.placeholder = 'e.g., pip install -r requirements.txt';
+                        startInput.placeholder = 'e.g., python app.py';
+                        buildInput.value = 'pip install -r requirements.txt';
+                        startInput.value = 'python main.py';
+                        break;
+                    case 'go':
+                        buildInput.value = 'go build -o main .';
+                        startInput.value = './main';
+                        break;
+                    case 'php':
+                        buildInput.value = 'composer install';
+                        startInput.value = '';
+                        break;
+                    case 'html':
+                        buildInput.value = '';
+                        startInput.value = '';
+                        break;
+                    default:
+                        buildInput.value = '';
+                        startInput.value = '';
+                        break;
+                }
+
+                const deployBtn = document.getElementById('deploy-redeploy-btn');
+                deployBtn.innerHTML = '<i class="fas fa-rocket mr-2"></i> Deploy Now';
+                deployBtn.disabled = false;
+                document.getElementById('live-url-container').classList.add('hidden');
+
+                renderDomainUI();
+
+                _showTab('build-settings-tab');
+                document.getElementById('env-vars-list').innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
+                document.getElementById('logs-body').innerHTML = '<div class="text-sm font-mono text-slate-400 p-2">Ready to deploy. Configure settings and click Deploy Now.</div>';
+
+                updateStatusUI('new');
+            };
+
+            const renderDomainStatusIndicatorAndInstructions = (status, dnsInstructions) => {
+                const statusIndicator = document.getElementById('domain-status-indicator');
+                const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
+                const instructionsContainerSaved = document.getElementById('pending-verification-instructions');
+
+                const updateIndicators = (html) => {
+                    if (statusIndicator) statusIndicator.innerHTML = html;
+                    if (statusIndicatorInput) statusIndicatorInput.innerHTML = html;
+                };
+
+                if (instructionsContainerSaved) {
+                    instructionsContainerSaved.innerHTML = '';
+                    instructionsContainerSaved.classList.add('hidden');
+                }
+
+                let statusText = '', statusColor = '', statusIcon = '';
+                let buttonHtml = '';
+
+                switch (status) {
+                    case 'active':
+                        statusText = 'Live'; statusColor = 'text-green-400'; statusIcon = 'fa-check-circle';
+                        if (currentRepo) {
+                            currentRepo.customDomainStatus = 'active';
+                            renderLiveUrls();
+                        }
+                        break;
+                    case 'pending':
+                        statusText = 'Pending Verification'; statusColor = 'text-yellow-400'; statusIcon = 'fa-exclamation-circle';
+                        buttonHtml = `<button id="recheck-domain-status-btn" class="btn-secondary px-3 py-1 rounded-lg font-semibold text-xs ml-2 hover:bg-white/10"><i class="fas fa-sync-alt mr-1"></i> Re-check</button>`;
+                        if (instructionsContainerSaved && dnsInstructions) {
+                            renderDnsInstructions(dnsInstructions, 'pending-verification-instructions');
+                        }
+                        break;
+                    case 'not_configured':
+                        statusText = 'Not Configured'; statusColor = 'text-gray-400'; statusIcon = 'fa-circle-question'; break;
+                    default:
+                        statusText = 'Error'; statusColor = 'text-red-400'; statusIcon = 'fa-times-circle';
+                }
+                updateIndicators(`<span class="text-xs ${statusColor} font-semibold flex items-center"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>${buttonHtml}`);
+
+                const recheckBtn = document.getElementById('recheck-domain-status-btn');
+                if (recheckBtn) {
+                    recheckBtn.addEventListener('click', () => {
+                        if (currentRepo && currentRepo.customDomain) {
+                            checkDomainStatus(currentRepo.customDomain);
                         }
                     });
                 }
+            };
 
-                const updateStatusUI = (status) => {
-                    const statusIndicator = document.getElementById('deploy-status-indicator');
-                    if (!statusIndicator) return;
+            const checkDomainStatus = async (domain) => {
+                const statusIndicator = document.getElementById('domain-status-indicator');
+                const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
 
-                    let statusColorClass = '', statusMessage = '', statusIcon = '';
-                    const s = (status || 'unknown').toLowerCase();
-
-                    switch (s) {
-                        case 'running': statusColorClass = 'text-green-400'; statusMessage = 'Running'; statusIcon = 'fa-circle-check'; break;
-                        case 'paused': statusColorClass = 'text-yellow-400'; statusMessage = 'Paused'; statusIcon = 'fa-circle-pause'; break;
-                        case 'failed': statusColorClass = 'text-red-400'; statusMessage = 'Failed'; statusIcon = 'fa-circle-exclamation'; break;
-                        case 'deploying': statusColorClass = 'text-slate-200'; statusMessage = 'Deploying'; statusIcon = 'fa-circle-notch fa-spin'; break;
-                        case 'new': statusColorClass = 'text-slate-500'; statusMessage = 'New'; statusIcon = 'fa-circle-question'; break;
-                        default: statusColorClass = 'text-slate-500'; statusMessage = 'Unknown'; statusIcon = 'fa-circle-question';
-                    }
-                    statusIndicator.innerHTML = `<span class="${statusColorClass} mr-2"><i class="fas ${statusIcon}"></i></span><span class="text-slate-300">${statusMessage}</span>`;
-
-                    const pauseBtn = document.getElementById('pause-quick-btn');
-                    const resumeBtn = document.getElementById('resume-quick-btn');
-                    const redeployBtn = document.getElementById('redeploy-quick-btn');
-                    const mainDeployBtn = document.getElementById('deploy-redeploy-btn');
-
-                    if (!pauseBtn || !resumeBtn || !redeployBtn || !mainDeployBtn) return;
-
-                    pauseBtn.classList.add('hidden');
-                    resumeBtn.classList.add('hidden');
-                    redeployBtn.classList.add('hidden');
-                    mainDeployBtn.classList.add('hidden');
-
-                    switch (s) {
-                        case 'running':
-                            pauseBtn.classList.remove('hidden');
-                            redeployBtn.classList.remove('hidden');
-                            mainDeployBtn.classList.remove('hidden');
-                            mainDeployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                            mainDeployBtn.disabled = false;
-                            break;
-                        case 'paused':
-                            resumeBtn.classList.remove('hidden');
-                            break;
-                        case 'failed':
-                            redeployBtn.classList.remove('hidden');
-                            mainDeployBtn.classList.remove('hidden');
-                            mainDeployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                            mainDeployBtn.disabled = false;
-                            break;
-                        case 'deploying':
-                            mainDeployBtn.classList.remove('hidden');
-                            mainDeployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
-                            mainDeployBtn.disabled = true;
-                            break;
-                        case 'new':
-                            mainDeployBtn.classList.remove('hidden');
-                            mainDeployBtn.disabled = false;
-                            break;
-                        default:
-                            redeployBtn.classList.remove('hidden');
-                            mainDeployBtn.classList.remove('hidden');
-                            mainDeployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
-                            mainDeployBtn.disabled = false;
-                            break;
-                    }
+                const updateIndicators = (html) => {
+                    if (statusIndicator) statusIndicator.innerHTML = html;
+                    if (statusIndicatorInput) statusIndicatorInput.innerHTML = html;
                 };
 
-                const renderEnvVars = async () => {
-                    const list = document.getElementById('env-vars-list');
-                    if (!list) return;
-                    list.innerHTML = '<div class="text-center py-4 text-slate-500">Loading variables...</div>';
-                    try {
-                        const vars = await api.getVars(currentRepo.repoName);
-                        list.innerHTML = '';
-                        if (vars.length === 0) {
-                            list.innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
-                            return;
-                        }
-                        vars.forEach(v => {
-                            const div = document.createElement('div');
-                            div.className = 'grid grid-cols-12 gap-4 items-center p-3 rounded-lg bg-white/5';
-                            div.innerHTML = `
+                updateIndicators(`<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>Checking...</span>`);
+
+                try {
+                    const result = await api.checkDomainStatus(domain);
+                    if (currentRepo) {
+                        currentRepo.customDomainStatus = result.status;
+                        currentRepo.dnsInstructions = result.dnsInstructions;
+                    }
+                    renderDomainStatusIndicatorAndInstructions(result.status, result.dnsInstructions);
+                } catch (e) {
+                    renderDomainStatusIndicatorAndInstructions('error', null);
+                }
+            };
+
+
+            const customDomainInput = document.getElementById('custom-domain-input');
+            let debounceTimeout;
+            if (customDomainInput) {
+                customDomainInput.addEventListener('input', () => {
+                    clearTimeout(debounceTimeout);
+                    const domain = customDomainInput.value.trim();
+                    const statusIndicatorInput = document.getElementById('domain-status-indicator-input');
+                    if (domain.length > 0) {
+                        debounceTimeout = setTimeout(async () => {
+                            if (statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-slate-400 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i></span>`;
+                            try {
+                                const { status } = await api.checkDomainStatus(domain);
+                                if (status === 'active' || status === 'pending') {
+                                    if (statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center" title="Unavailable"><i class="fas fa-times-circle mr-2"></i></span>`;
+                                } else {
+                                    if (statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-green-400 font-semibold flex items-center" title="Available"><i class="fas fa-check-circle mr-2"></i></span>`;
+                                }
+                            } catch (e) {
+                                if (statusIndicatorInput) statusIndicatorInput.innerHTML = `<span class="text-xs text-red-400 font-semibold flex items-center"><i class="fas fa-times-circle mr-2"></i></span>`;
+                            }
+                        }, 500);
+                    } else {
+                        if (statusIndicatorInput) statusIndicatorInput.innerHTML = '';
+                    }
+                });
+            }
+
+            const updateStatusUI = (status) => {
+                const statusIndicator = document.getElementById('deploy-status-indicator');
+                if (!statusIndicator) return;
+
+                let statusColorClass = '', statusMessage = '', statusIcon = '';
+                const s = (status || 'unknown').toLowerCase();
+
+                switch (s) {
+                    case 'running': statusColorClass = 'text-green-400'; statusMessage = 'Running'; statusIcon = 'fa-circle-check'; break;
+                    case 'paused': statusColorClass = 'text-yellow-400'; statusMessage = 'Paused'; statusIcon = 'fa-circle-pause'; break;
+                    case 'failed': statusColorClass = 'text-red-400'; statusMessage = 'Failed'; statusIcon = 'fa-circle-exclamation'; break;
+                    case 'deploying': statusColorClass = 'text-slate-200'; statusMessage = 'Deploying'; statusIcon = 'fa-circle-notch fa-spin'; break;
+                    case 'new': statusColorClass = 'text-slate-500'; statusMessage = 'New'; statusIcon = 'fa-circle-question'; break;
+                    default: statusColorClass = 'text-slate-500'; statusMessage = 'Unknown'; statusIcon = 'fa-circle-question';
+                }
+                statusIndicator.innerHTML = `<span class="${statusColorClass} mr-2"><i class="fas ${statusIcon}"></i></span><span class="text-slate-300">${statusMessage}</span>`;
+
+                const pauseBtn = document.getElementById('pause-quick-btn');
+                const resumeBtn = document.getElementById('resume-quick-btn');
+                const redeployBtn = document.getElementById('redeploy-quick-btn');
+                const mainDeployBtn = document.getElementById('deploy-redeploy-btn');
+
+                if (!pauseBtn || !resumeBtn || !redeployBtn || !mainDeployBtn) return;
+
+                pauseBtn.classList.add('hidden');
+                resumeBtn.classList.add('hidden');
+                redeployBtn.classList.add('hidden');
+                mainDeployBtn.classList.add('hidden');
+
+                switch (s) {
+                    case 'running':
+                        pauseBtn.classList.remove('hidden');
+                        redeployBtn.classList.remove('hidden');
+                        mainDeployBtn.classList.remove('hidden');
+                        mainDeployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
+                        mainDeployBtn.disabled = false;
+                        break;
+                    case 'paused':
+                        resumeBtn.classList.remove('hidden');
+                        break;
+                    case 'failed':
+                        redeployBtn.classList.remove('hidden');
+                        mainDeployBtn.classList.remove('hidden');
+                        mainDeployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
+                        mainDeployBtn.disabled = false;
+                        break;
+                    case 'deploying':
+                        mainDeployBtn.classList.remove('hidden');
+                        mainDeployBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Deploying...';
+                        mainDeployBtn.disabled = true;
+                        break;
+                    case 'new':
+                        mainDeployBtn.classList.remove('hidden');
+                        mainDeployBtn.disabled = false;
+                        break;
+                    default:
+                        redeployBtn.classList.remove('hidden');
+                        mainDeployBtn.classList.remove('hidden');
+                        mainDeployBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i> Save & Redeploy';
+                        mainDeployBtn.disabled = false;
+                        break;
+                }
+            };
+
+            const renderEnvVars = async () => {
+                const list = document.getElementById('env-vars-list');
+                if (!list) return;
+                list.innerHTML = '<div class="text-center py-4 text-slate-500">Loading variables...</div>';
+                try {
+                    const vars = await api.getVars(currentRepo.repoName);
+                    list.innerHTML = '';
+                    if (vars.length === 0) {
+                        list.innerHTML = '<div class="text-center py-4 text-slate-500">No environment variables set.</div>';
+                        return;
+                    }
+                    vars.forEach(v => {
+                        const div = document.createElement('div');
+                        div.className = 'grid grid-cols-12 gap-4 items-center p-3 rounded-lg bg-white/5';
+                        div.innerHTML = `
                             <div class="col-span-12 md:col-span-4 font-mono text-sm break-all text-slate-200">${v.key}</div>
                             <div class="col-span-12 md:col-span-6">
                                 <input type="text" 
@@ -2812,669 +2893,669 @@
                                     <i class="fas fa-trash-alt text-xs"></i>
                                 </button>
                             </div>`;
-                            list.appendChild(div);
-                        });
-
-                        // Add event listeners for inputs
-                        list.querySelectorAll('.env-var-input').forEach(input => {
-                            input.addEventListener('input', (e) => {
-                                const btn = e.target.parentElement.nextElementSibling.querySelector('.save-var-btn');
-                                if (e.target.value !== e.target.getAttribute('data-original')) {
-                                    btn.classList.remove('opacity-0', 'pointer-events-none');
-                                } else {
-                                    btn.classList.add('opacity-0', 'pointer-events-none');
-                                }
-                            });
-                        });
-
-                        // Add event listeners for save buttons
-                        list.querySelectorAll('.save-var-btn').forEach(btn => {
-                            btn.addEventListener('click', async (e) => {
-                                const key = btn.getAttribute('data-key');
-                                const input = btn.parentElement.previousElementSibling.querySelector('input');
-                                const value = input.value;
-
-                                const originalIcon = btn.innerHTML;
-                                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-
-                                try {
-                                    await api.addVar(currentRepo.repoName, key, value, currentRepo.repoUrl);
-                                    showNotification(`Variable ${key} updated. Redeploy to apply.`, 'success');
-                                    btn.classList.add('opacity-0', 'pointer-events-none');
-                                    btn.innerHTML = '<i class="fas fa-save"></i>';
-                                    input.setAttribute('data-original', value);
-                                } catch (error) {
-                                    showNotification(`Failed to update: ${error.message}`, 'error');
-                                    btn.innerHTML = '<i class="fas fa-exclamation-triangle"></i>';
-                                    setTimeout(() => btn.innerHTML = originalIcon, 2000);
-                                }
-                            });
-                        });
-
-                        // Add event listeners for delete buttons
-                        list.querySelectorAll('.delete-var-btn').forEach(btn => {
-                            btn.addEventListener('click', (e) => {
-                                const key = btn.getAttribute('data-key');
-                                handleDeleteVar(key);
-                            });
-                        });
-                    } catch (e) {
-                        list.innerHTML = '<div class="text-center py-4 text-red-400">Error loading variables</div>';
-                    }
-                };
-
-                const handleDeleteVar = async (key) => {
-                    if (!currentRepo || !key) return;
-                    showConfirmationModal(`Delete Variable "${key}"?`, `Are you sure?`, async () => {
-                        try {
-                            await api.deleteVar(currentRepo.repoName, key);
-                            showNotification(`Variable "${key}" deleted.`, 'success');
-                            await renderEnvVars();
-                        } catch (error) {
-                            showNotification(`Failed: ${error.message}`, 'error');
-                        }
+                        list.appendChild(div);
                     });
-                };
 
-                const handleDelete = () => {
-                    showConfirmationModal('Delete Project?', `This will permanently delete ${currentRepo.repoName}.`, () => {
-                        const repoNameToDelete = currentRepo.repoName;
-                        allDeployments = allDeployments.filter(d => d._id !== currentRepo._id);
-                        renderDeployments(allDeployments);
-                        navigateTo('dashboard');
-                        api.deleteDeployment(repoNameToDelete)
-                            .then(() => showNotification(`Deletion started.`, 'info'))
-                            .catch(e => {
-                                showNotification(`Failed: ${e.message}`, 'error');
-                                fetchAndRenderDashboard();
-                            });
-                    });
-                };
-
-                const handlePause = async () => {
-                    if (!currentRepo) return;
-                    showConfirmationModal('Pause Application?', `Application will be stopped.`, async () => {
-                        try {
-                            addLogRow('ℹ️ Pausing application...', 'info');
-                            updateStatusUI('deploying');
-                            const result = await api.pauseDeployment(currentRepo.repoName);
-                            showNotification(result.message || 'Application pausing.', 'success');
-                            addLogRow('✅ Application successfully paused.', 'success');
-                            currentRepo.status = 'paused';
-                            updateStatusUI('paused');
-                            updateConnectionStatus('disconnected', 'Not Live (Paused)');
-                        } catch (error) {
-                            showNotification(`Failed to pause: ${error.message}`, 'error');
-                            addLogRow(`❌ Pause failed: ${error.message}`, 'error');
-                            updateStatusUI(currentRepo.status);
-                        }
-                    });
-                };
-
-                const handleResume = async () => {
-                    if (!currentRepo) return;
-                    try {
-                        addLogRow('ℹ️ Resuming application...', 'info');
-                        updateStatusUI('deploying');
-                        joinLogRoom(currentRepo.repoName);
-                        const result = await api.resumeDeployment(currentRepo.repoName);
-                        showNotification(result.message || 'Application resuming.', 'info');
-                        addLogRow('🚀 Resume request accepted.', 'redeploy');
-                    } catch (error) {
-                        showNotification(`Failed to resume: ${error.message}`, 'error');
-                        addLogRow(`❌ Resume failed: ${error.message}`, 'error');
-                        updateStatusUI('failed');
-                    }
-                };
-
-                const init = async () => {
-                    try {
-                        currentUser = await api.getUser();
-                        if (!currentUser.username) {
-                            window.location.href = '/';
-                            return;
-                        }
-                        if (!currentUser.email) {
-                            loadingIndicator.classList.add('hidden');
-                            showEmailPromptModal();
-                            return;
-                        }
-                        const username = currentUser.username || 'user';
-                        const userInfo = document.getElementById('user-info');
-                        if (userInfo) {
-                            const avatarDiv = userInfo.querySelector('div');
-                            if (currentUser.profilePictureUrl) {
-                                avatarDiv.innerHTML = `<img src="${currentUser.profilePictureUrl}" alt="${username}" class="w-8 h-8 rounded-full object-cover" onerror="this.onerror=null; this.parentElement.innerHTML='${username.substring(0, 2).toUpperCase()}'; this.parentElement.classList.add('text-white', 'font-semibold', 'text-sm');">`;
-                                avatarDiv.classList.remove('text-white', 'font-semibold', 'text-sm');
+                    // Add event listeners for inputs
+                    list.querySelectorAll('.env-var-input').forEach(input => {
+                        input.addEventListener('input', (e) => {
+                            const btn = e.target.parentElement.nextElementSibling.querySelector('.save-var-btn');
+                            if (e.target.value !== e.target.getAttribute('data-original')) {
+                                btn.classList.remove('opacity-0', 'pointer-events-none');
                             } else {
-                                avatarDiv.textContent = username.substring(0, 2).toUpperCase();
+                                btn.classList.add('opacity-0', 'pointer-events-none');
                             }
-                            userInfo.querySelector('span').textContent = username;
-                        }
+                        });
+                    });
 
-                        const userPlanBadge = document.getElementById('user-plan-badge');
-                        const upgradeBtn = document.getElementById('upgrade-btn');
-                        const planName = currentUser.plan.charAt(0).toUpperCase() + currentUser.plan.slice(1);
-                        userPlanBadge.textContent = planName;
+                    // Add event listeners for save buttons
+                    list.querySelectorAll('.save-var-btn').forEach(btn => {
+                        btn.addEventListener('click', async (e) => {
+                            const key = btn.getAttribute('data-key');
+                            const input = btn.parentElement.previousElementSibling.querySelector('input');
+                            const value = input.value;
 
-                        if (currentUser.plan === 'free') {
-                            upgradeBtn.classList.remove('hidden');
+                            const originalIcon = btn.innerHTML;
+                            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+                            try {
+                                await api.addVar(currentRepo.repoName, key, value, currentRepo.repoUrl);
+                                showNotification(`Variable ${key} updated. Redeploy to apply.`, 'success');
+                                btn.classList.add('opacity-0', 'pointer-events-none');
+                                btn.innerHTML = '<i class="fas fa-save"></i>';
+                                input.setAttribute('data-original', value);
+                            } catch (error) {
+                                showNotification(`Failed to update: ${error.message}`, 'error');
+                                btn.innerHTML = '<i class="fas fa-exclamation-triangle"></i>';
+                                setTimeout(() => btn.innerHTML = originalIcon, 2000);
+                            }
+                        });
+                    });
+
+                    // Add event listeners for delete buttons
+                    list.querySelectorAll('.delete-var-btn').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            const key = btn.getAttribute('data-key');
+                            handleDeleteVar(key);
+                        });
+                    });
+                } catch (e) {
+                    list.innerHTML = '<div class="text-center py-4 text-red-400">Error loading variables</div>';
+                }
+            };
+
+            const handleDeleteVar = async (key) => {
+                if (!currentRepo || !key) return;
+                showConfirmationModal(`Delete Variable "${key}"?`, `Are you sure?`, async () => {
+                    try {
+                        await api.deleteVar(currentRepo.repoName, key);
+                        showNotification(`Variable "${key}" deleted.`, 'success');
+                        await renderEnvVars();
+                    } catch (error) {
+                        showNotification(`Failed: ${error.message}`, 'error');
+                    }
+                });
+            };
+
+            const handleDelete = () => {
+                showConfirmationModal('Delete Project?', `This will permanently delete ${currentRepo.repoName}.`, () => {
+                    const repoNameToDelete = currentRepo.repoName;
+                    allDeployments = allDeployments.filter(d => d._id !== currentRepo._id);
+                    renderDeployments(allDeployments);
+                    navigateTo('dashboard');
+                    api.deleteDeployment(repoNameToDelete)
+                        .then(() => showNotification(`Deletion started.`, 'info'))
+                        .catch(e => {
+                            showNotification(`Failed: ${e.message}`, 'error');
+                            fetchAndRenderDashboard();
+                        });
+                });
+            };
+
+            const handlePause = async () => {
+                if (!currentRepo) return;
+                showConfirmationModal('Pause Application?', `Application will be stopped.`, async () => {
+                    try {
+                        addLogRow('ℹ️ Pausing application...', 'info');
+                        updateStatusUI('deploying');
+                        const result = await api.pauseDeployment(currentRepo.repoName);
+                        showNotification(result.message || 'Application pausing.', 'success');
+                        addLogRow('✅ Application successfully paused.', 'success');
+                        currentRepo.status = 'paused';
+                        updateStatusUI('paused');
+                        updateConnectionStatus('disconnected', 'Not Live (Paused)');
+                    } catch (error) {
+                        showNotification(`Failed to pause: ${error.message}`, 'error');
+                        addLogRow(`❌ Pause failed: ${error.message}`, 'error');
+                        updateStatusUI(currentRepo.status);
+                    }
+                });
+            };
+
+            const handleResume = async () => {
+                if (!currentRepo) return;
+                try {
+                    addLogRow('ℹ️ Resuming application...', 'info');
+                    updateStatusUI('deploying');
+                    joinLogRoom(currentRepo.repoName);
+                    const result = await api.resumeDeployment(currentRepo.repoName);
+                    showNotification(result.message || 'Application resuming.', 'info');
+                    addLogRow('🚀 Resume request accepted.', 'redeploy');
+                } catch (error) {
+                    showNotification(`Failed to resume: ${error.message}`, 'error');
+                    addLogRow(`❌ Resume failed: ${error.message}`, 'error');
+                    updateStatusUI('failed');
+                }
+            };
+
+            const init = async () => {
+                try {
+                    currentUser = await api.getUser();
+                    if (!currentUser.username) {
+                        window.location.href = '/';
+                        return;
+                    }
+                    if (!currentUser.email) {
+                        loadingIndicator.classList.add('hidden');
+                        showEmailPromptModal();
+                        return;
+                    }
+                    const username = currentUser.username || 'user';
+                    const userInfo = document.getElementById('user-info');
+                    if (userInfo) {
+                        const avatarDiv = userInfo.querySelector('div');
+                        if (currentUser.profilePictureUrl) {
+                            avatarDiv.innerHTML = `<img src="${currentUser.profilePictureUrl}" alt="${username}" class="w-8 h-8 rounded-full object-cover" onerror="this.onerror=null; this.parentElement.innerHTML='${username.substring(0, 2).toUpperCase()}'; this.parentElement.classList.add('text-white', 'font-semibold', 'text-sm');">`;
+                            avatarDiv.classList.remove('text-white', 'font-semibold', 'text-sm');
                         } else {
-                            upgradeBtn.classList.add('hidden');
+                            avatarDiv.textContent = username.substring(0, 2).toUpperCase();
                         }
+                        userInfo.querySelector('span').textContent = username;
+                    }
 
-                        // Handle subscription status badges
-                        if (currentUser.subscriptionStatus === 'cancelled' && currentUser.plan !== 'free') {
-                            userPlanBadge.textContent = `${planName} (Ending)`;
-                            userPlanBadge.classList.add('text-yellow-400', 'border-yellow-400');
-                            const expiryDate = currentUser.planExpiresAt
-                                ? new Date(currentUser.planExpiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-                                : 'soon';
-                            showNotification(`⚠️ Subscription cancelled. Access until ${expiryDate}.`, 'warning', 8000);
-                        } else if (currentUser.subscriptionStatus === 'inactive' && currentUser.plan !== 'free') {
-                            userPlanBadge.textContent = 'Payment Failed';
-                            userPlanBadge.classList.add('text-red-400', 'border-red-400');
-                            showNotification('⚠️ Subscription inactive. Please update payment.', 'warning', 8000);
-                        }
+                    const userPlanBadge = document.getElementById('user-plan-badge');
+                    const upgradeBtn = document.getElementById('upgrade-btn');
+                    const planName = currentUser.plan.charAt(0).toUpperCase() + currentUser.plan.slice(1);
+                    userPlanBadge.textContent = planName;
 
-                        const githubInstallBtn = document.getElementById('github-install-btn');
-                        if (githubInstallBtn && currentUser.githubId) {
-                            githubInstallBtn.href = `https://github.com/apps/zeeploy-xyz/installations/new/permissions?target_id=${currentUser.githubId}`;
-                        }
+                    if (currentUser.plan === 'free') {
+                        upgradeBtn.classList.remove('hidden');
+                    } else {
+                        upgradeBtn.classList.add('hidden');
+                    }
 
-                        document.getElementById('app-shell').classList.remove('hidden');
+                    // Handle subscription status badges
+                    if (currentUser.subscriptionStatus === 'cancelled' && currentUser.plan !== 'free') {
+                        userPlanBadge.textContent = `${planName} (Ending)`;
+                        userPlanBadge.classList.add('text-yellow-400', 'border-yellow-400');
+                        const expiryDate = currentUser.planExpiresAt
+                            ? new Date(currentUser.planExpiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                            : 'soon';
+                        showNotification(`⚠️ Subscription cancelled. Access until ${expiryDate}.`, 'warning', 8000);
+                    } else if (currentUser.subscriptionStatus === 'inactive' && currentUser.plan !== 'free') {
+                        userPlanBadge.textContent = 'Payment Failed';
+                        userPlanBadge.classList.add('text-red-400', 'border-red-400');
+                        showNotification('⚠️ Subscription inactive. Please update payment.', 'warning', 8000);
+                    }
 
-                        const initialView = window.location.hash.substring(1) || 'dashboard';
+                    const githubInstallBtn = document.getElementById('github-install-btn');
+                    if (githubInstallBtn && currentUser.githubId) {
+                        githubInstallBtn.href = `https://github.com/apps/zeeploy-xyz/installations/new/permissions?target_id=${currentUser.githubId}`;
+                    }
 
-                        if (initialView.startsWith('details')) {
-                            const savedRepoName = sessionStorage.getItem('currentRepoName');
-                            if (savedRepoName) {
-                                try {
-                                    allDeployments = await api.getDeployments();
-                                } catch (e) {
-                                    navigateTo('dashboard', true);
-                                    await fetchAndRenderDashboard();
-                                    return;
-                                }
+                    document.getElementById('app-shell').classList.remove('hidden');
 
-                                const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
-                                if (deploymentToLoad) {
-                                    showDetailsView(deploymentToLoad);
-                                } else {
-                                    navigateTo('dashboard', true);
-                                    await fetchAndRenderDashboard();
-                                }
+                    const initialView = window.location.hash.substring(1) || 'dashboard';
+
+                    if (initialView.startsWith('details')) {
+                        const savedRepoName = sessionStorage.getItem('currentRepoName');
+                        if (savedRepoName) {
+                            try {
+                                allDeployments = await api.getDeployments();
+                            } catch (e) {
+                                navigateTo('dashboard', true);
+                                await fetchAndRenderDashboard();
+                                return;
+                            }
+
+                            const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
+                            if (deploymentToLoad) {
+                                showDetailsView(deploymentToLoad);
                             } else {
                                 navigateTo('dashboard', true);
                                 await fetchAndRenderDashboard();
                             }
                         } else {
-                            navigateTo(initialView, true);
-                            if (initialView === 'dashboard') {
-                                await fetchAndRenderDashboard();
-                            }
+                            navigateTo('dashboard', true);
+                            await fetchAndRenderDashboard();
                         }
-                    } catch (e) {
-                        console.error("Init failed:", e);
-                        if (!currentUser && !window.location.pathname.startsWith('/auth')) {
-                            window.location.href = '/';
-                        } else {
-                            loadingIndicator.innerHTML = '<p class="text-red-400">Failed to load dashboard.</p>';
+                    } else {
+                        navigateTo(initialView, true);
+                        if (initialView === 'dashboard') {
+                            await fetchAndRenderDashboard();
                         }
                     }
-                };
+                } catch (e) {
+                    console.error("Init failed:", e);
+                    if (!currentUser && !window.location.pathname.startsWith('/auth')) {
+                        window.location.href = '/';
+                    } else {
+                        loadingIndicator.innerHTML = '<p class="text-red-400">Failed to load dashboard.</p>';
+                    }
+                }
+            };
 
-                const handleSaveDomainOnly = async () => {
-                    if (!currentRepo) return;
-                    const customDomainFromInput = document.getElementById('custom-domain-input').value.trim() || null;
+            const handleSaveDomainOnly = async () => {
+                if (!currentRepo) return;
+                const customDomainFromInput = document.getElementById('custom-domain-input').value.trim() || null;
 
-                    if (currentUser.plan === 'free' && customDomainFromInput) {
+                if (currentUser.plan === 'free' && customDomainFromInput) {
+                    showNotification('Upgrade to add domains.', 'warning');
+                    showPricingModal();
+                    return;
+                }
+
+                const saveBtn = document.getElementById('save-domain-btn');
+                saveBtn.disabled = true;
+                saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
+
+                try {
+                    const result = await api.updateDomain(currentRepo.repoName, customDomainFromInput);
+                    currentRepo = { ...currentRepo, ...result.deployment };
+                    currentRepo.dnsInstructions = result.dnsInstructions;
+                    showNotification('Domain saved. Add DNS records.', 'success');
+                    renderDomainUI();
+                    checkDomainStatus(currentRepo.customDomain);
+                } catch (err) {
+                    showNotification(`Error: ${err.message}`, 'error');
+                } finally {
+                    saveBtn.disabled = false;
+                    saveBtn.innerHTML = 'Save Domain';
+                }
+            };
+
+            const handleDeleteDomain = () => {
+                if (!currentRepo) return;
+                showConfirmationModal('Remove Domain?', `Remove ${currentRepo.customDomain}?`, async () => {
+                    try {
+                        const result = await api.updateDomain(currentRepo.repoName, null);
+                        showNotification('Domain removed.', 'success');
+                        currentRepo.customDomain = null;
+                        if (result.deployment) currentRepo = { ...currentRepo, ...result.deployment };
+                        renderDomainUI();
+                        renderLiveUrls();
+                    } catch (err) {
+                        showNotification(`Error: ${err.message}`, 'error');
+                    }
+                });
+            };
+
+            const handleMainSaveAndRedeploy = async () => {
+                if (!currentRepo) return;
+
+                // FIXED: Changed logic to default to empty strings instead of null
+                const buildCommand = document.getElementById('build-command-input').value.trim() || "";
+                const startCommand = document.getElementById('start-command-input').value.trim() || "";
+                const savedCustomDomain = currentRepo.customDomain || null;
+                const buildType = document.getElementById('build-type-input')?.value || 'auto';
+
+                const isExistingDeployment = currentRepo._id;
+
+                if (isExistingDeployment) {
+                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain, buildType);
+                } else {
+                    if (currentUser.plan === 'free' && savedCustomDomain) {
                         showNotification('Upgrade to add domains.', 'warning');
                         showPricingModal();
                         return;
                     }
+                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain, buildType);
+                }
+            };
 
-                    const saveBtn = document.getElementById('save-domain-btn');
-                    saveBtn.disabled = true;
-                    saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
-
-                    try {
-                        const result = await api.updateDomain(currentRepo.repoName, customDomainFromInput);
-                        currentRepo = { ...currentRepo, ...result.deployment };
-                        currentRepo.dnsInstructions = result.dnsInstructions;
-                        showNotification('Domain saved. Add DNS records.', 'success');
-                        renderDomainUI();
-                        checkDomainStatus(currentRepo.customDomain);
-                    } catch (err) {
-                        showNotification(`Error: ${err.message}`, 'error');
-                    } finally {
-                        saveBtn.disabled = false;
-                        saveBtn.innerHTML = 'Save Domain';
+            const eventListeners = [
+                { id: 'subscription-cancel-btn', event: 'click', handler: () => hideModal(subscriptionModal) },
+                { id: 'plan-details-close-btn', event: 'click', handler: () => hideModal(planDetailsModal) },
+                { id: 'plan-details-overlay', event: 'click', handler: () => hideModal(planDetailsModal) },
+                { id: 'user-plan-badge', event: 'click', handler: () => showPlanDetailsModal(currentUser.plan) },
+                { id: 'upgrade-btn', event: 'click', handler: () => showPricingModal() },
+                {
+                    id: 'upgrade-yearly-btn',
+                    event: 'click',
+                    handler: () => {
+                        // Open the pricing modal with yearly selected by default
+                        showPricingModal('yearly');
                     }
-                };
+                },
+                {
+                    id: 'subscription-modal', event: 'click', handler: async (e) => {
+                        const btn = e.target.closest('.upgrade-plan-btn');
+                        if (btn) {
+                            const plan = btn.dataset.plan;
+                            const billing = btn.dataset.billing || 'monthly';
 
-                const handleDeleteDomain = () => {
-                    if (!currentRepo) return;
-                    showConfirmationModal('Remove Domain?', `Remove ${currentRepo.customDomain}?`, async () => {
-                        try {
-                            const result = await api.updateDomain(currentRepo.repoName, null);
-                            showNotification('Domain removed.', 'success');
-                            currentRepo.customDomain = null;
-                            if (result.deployment) currentRepo = { ...currentRepo, ...result.deployment };
-                            renderDomainUI();
-                            renderLiveUrls();
-                        } catch (err) {
-                            showNotification(`Error: ${err.message}`, 'error');
+                            // Don't process free plan clicks
+                            if (plan === 'free') {
+                                hideModal(subscriptionModal);
+                                return;
+                            }
+
+                            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                            btn.disabled = true;
+                            try {
+                                const res = await api.subscribe(plan, billing);
+                                if (res.checkoutUrl) {
+                                    window.location.href = res.checkoutUrl;
+                                } else if (res.url) {
+                                    window.location.href = res.url;
+                                }
+                            } catch (error) {
+                                showNotification(`Could not initiate subscription: ${error.message}`, 'error');
+                                btn.innerHTML = `Select ${PLANS[plan].name}`;
+                                btn.disabled = false;
+                            }
                         }
-                    });
-                };
+                    }
+                },
+                { id: 'project-search-input', event: 'input', handler: (e) => renderDeployments(allDeployments.filter(d => d.repoName.toLowerCase().includes(e.target.value.toLowerCase()))) },
+                { id: 'new-deployment-btn', event: 'click', handler: handleNewDeploymentClick },
+                { id: 'back-to-dashboard-btn', event: 'click', handler: fetchAndRenderDashboard },
+                { id: 'back-to-dashboard-btn-2', event: 'click', handler: fetchAndRenderDashboard },
+                { id: 'nav-brand', event: 'click', handler: (e) => { e.preventDefault(); if (currentUser) fetchAndRenderDashboard(); } },
+                { id: 'repos-list', event: 'click', handler: (e) => { const btn = e.target.closest('.deploy-repo-btn'); if (btn) showDeployConfigView(btn.dataset.url, btn.dataset.name, btn.dataset.language); } },
+                { id: 'repo-search-input', event: 'input', handler: (e) => displayFilteredRepos(e.target.value) },
 
-                const handleMainSaveAndRedeploy = async () => {
-                    if (!currentRepo) return;
+                // ADDED: Sort Button Handler
+                { id: 'sort-btn', event: 'click', handler: () => showNotification('Sorting options coming soon', 'info') },
 
-                    // FIXED: Changed logic to default to empty strings instead of null
-                    const buildCommand = document.getElementById('build-command-input').value.trim() || "";
-                    const startCommand = document.getElementById('start-command-input').value.trim() || "";
-                    const savedCustomDomain = currentRepo.customDomain || null;
-                    const buildType = document.getElementById('build-type-input')?.value || 'auto';
+                { id: 'deploy-redeploy-btn', event: 'click', handler: handleMainSaveAndRedeploy },
+                { id: 'save-build-settings-btn', event: 'click', handler: handleMainSaveAndRedeploy },
+                { id: 'save-domain-btn', event: 'click', handler: handleSaveDomainOnly },
+                { id: 'delete-domain-btn', event: 'click', handler: handleDeleteDomain },
 
-                    const isExistingDeployment = currentRepo._id;
+                {
+                    id: 'redeploy-quick-btn', event: 'click', handler: () => {
+                        if (currentRepo) {
+                            // Ensure defaults here too
+                            startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand || "", currentRepo.startCommand || "", currentRepo.customDomain, currentRepo.buildType || 'auto');
+                        }
+                    }
+                },
 
-                    if (isExistingDeployment) {
-                        startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain, buildType);
-                    } else {
-                        if (currentUser.plan === 'free' && savedCustomDomain) {
-                            showNotification('Upgrade to add domains.', 'warning');
-                            showPricingModal();
+                { id: 'pause-quick-btn', event: 'click', handler: handlePause },
+                { id: 'resume-quick-btn', event: 'click', handler: handleResume },
+
+                {
+                    id: 'add-env-var-form', event: 'submit', handler: async (e) => {
+                        e.preventDefault();
+                        const keyInput = document.getElementById('env-key');
+                        const valueInput = document.getElementById('env-value');
+                        if (!currentRepo || !keyInput.value || !valueInput.value) return;
+                        await api.addVar(currentRepo.repoName, keyInput.value, valueInput.value, currentRepo.repoUrl);
+                        keyInput.value = ''; valueInput.value = '';
+                        showNotification('Variable added', 'success');
+                        await renderEnvVars();
+                    }
+                },
+                {
+                    id: 'env-vars-list', event: 'click', handler: (e) => {
+                        const deleteButton = e.target.closest('.delete-var-btn');
+                        if (deleteButton) {
+                            handleDeleteVar(deleteButton.dataset.key);
+                        }
+                    }
+                },
+                { id: 'delete-btn', event: 'click', handler: handleDelete },
+                {
+                    id: 'clear-logs-btn', event: 'click', handler: () => {
+                        const logsBody = document.getElementById('logs-body');
+                        if (logsBody) logsBody.innerHTML = '';
+                        addLogRow('🗑️ Logs cleared manually', 'info');
+                        if (currentRepo) joinLogRoom(currentRepo.repoName);
+                    }
+                },
+                {
+                    id: 'email-prompt-form', event: 'submit', handler: async (e) => {
+                        e.preventDefault();
+                        const emailInput = document.getElementById('email-input');
+                        const email = emailInput.value.trim();
+                        const errorMsg = document.getElementById('email-error-message');
+                        const submitBtn = document.getElementById('email-submit-btn');
+                        errorMsg.textContent = '';
+                        submitBtn.disabled = true;
+                        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
+                        try {
+                            const result = await api.saveEmail(email);
+                            currentUser = result.user;
+                            showNotification('Email saved.', 'success');
+                            hideModal(emailPromptModal);
+                            setTimeout(async () => {
+                                loadingIndicator.classList.remove('hidden');
+                                await init();
+                            }, 300);
+                        } catch (error) {
+                            errorMsg.textContent = error.message || 'An error occurred.';
+                            submitBtn.disabled = false;
+                            submitBtn.textContent = 'Continue';
+                        }
+                    }
+                },
+                { id: 'connect-github-btn', event: 'click', handler: handleConnectGitHub },
+                {
+                    id: 'upload-manual-btn', event: 'click', handler: () => {
+                        const planLimits = PLANS[currentUser.plan];
+                        if (allDeployments.length >= planLimits.apps) {
+                            showNotification(`Limit reached (${planLimits.apps} apps) for ${currentUser.plan} plan.`, 'warning');
+                            if (currentUser.plan === 'free') showPricingModal();
                             return;
                         }
-                        startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain, buildType);
+                        hideModal(createProjectModal);
+                        animateModalIn(document.getElementById('manual-upload-modal-content'));
+                    }
+                },
+                { id: 'manual-upload-cancel-btn', event: 'click', handler: () => hideModal(manualUploadModal) },
+                {
+                    id: 'manual-upload-form', event: 'submit', handler: async (e) => {
+                        e.preventDefault();
+                        const submitBtn = document.getElementById('manual-upload-submit-btn');
+                        const errorMsg = document.getElementById('upload-error-message');
+                        const projectName = document.getElementById('project-name-input').value;
+                        const zipFile = document.getElementById('zip-file-input').files[0];
+
+                        if (!projectName || !zipFile) {
+                            errorMsg.textContent = 'Please provide a project name and a zip file.';
+                            return;
+                        }
+
+                        submitBtn.disabled = true;
+                        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Uploading...';
+                        errorMsg.textContent = '';
+
+                        const formData = new FormData();
+                        formData.append('projectName', projectName);
+                        formData.append('projectZip', zipFile);
+
+                        try {
+                            const response = await fetch('/api/upload/manual', {
+                                method: 'POST',
+                                body: formData
+                            });
+                            if (!response.ok) {
+                                let errorResult;
+                                try { errorResult = await response.json(); } catch (e) { }
+                                throw new Error(errorResult?.error || 'Upload failed');
+                            }
+                            const result = await response.json();
+                            showNotification('Project uploaded!', 'success');
+                            hideModal(manualUploadModal);
+                            showDeployConfigView(result.repoUrl, result.repoName);
+                        } catch (error) {
+                            errorMsg.textContent = error.message;
+                        } finally {
+                            submitBtn.disabled = false;
+                            submitBtn.textContent = 'Upload & Continue';
+                        }
+                    }
+                },
+                { id: 'create-project-cancel-btn', event: 'click', handler: () => hideModal(createProjectModal) },
+
+                {
+                    id: 'fab-main-btn', event: 'click', handler: () => {
+                        document.getElementById('fab-menu-container').classList.toggle('open');
+                    }
+                },
+            ];
+
+            eventListeners.forEach(({ id, event, handler }) => {
+                const element = document.getElementById(id);
+                if (element) element.addEventListener(event, handler);
+            });
+
+            document.querySelectorAll('.tab-button').forEach(tab => tab.addEventListener('click', () => showTab(tab.dataset.tab)));
+
+            // Build Type Toggle Event Handlers
+            const setupBuildTypeToggle = () => {
+                const autoBtn = document.getElementById('build-type-auto');
+                const dockerfileBtn = document.getElementById('build-type-dockerfile');
+                const buildTypeInput = document.getElementById('build-type-input');
+                const autoBuildOptions = document.getElementById('auto-build-options');
+                const dockerfileInfo = document.getElementById('dockerfile-info');
+
+                const selectBuildType = (type) => {
+                    if (!buildTypeInput) return;
+                    buildTypeInput.value = type;
+
+                    if (type === 'auto') {
+                        autoBtn.classList.add('active', 'border-white/30', 'bg-white/10');
+                        autoBtn.classList.remove('border-white/10', 'bg-white/5');
+                        dockerfileBtn.classList.remove('active', 'border-white/30', 'bg-white/10');
+                        dockerfileBtn.classList.add('border-white/10', 'bg-white/5');
+                        if (autoBuildOptions) autoBuildOptions.classList.remove('hidden');
+                        if (dockerfileInfo) dockerfileInfo.classList.add('hidden');
+                    } else {
+                        dockerfileBtn.classList.add('active', 'border-white/30', 'bg-white/10');
+                        dockerfileBtn.classList.remove('border-white/10', 'bg-white/5');
+                        autoBtn.classList.remove('active', 'border-white/30', 'bg-white/10');
+                        autoBtn.classList.add('border-white/10', 'bg-white/5');
+                        if (autoBuildOptions) autoBuildOptions.classList.add('hidden');
+                        if (dockerfileInfo) dockerfileInfo.classList.remove('hidden');
                     }
                 };
 
-                const eventListeners = [
-                    { id: 'subscription-cancel-btn', event: 'click', handler: () => hideModal(subscriptionModal) },
-                    { id: 'plan-details-close-btn', event: 'click', handler: () => hideModal(planDetailsModal) },
-                    { id: 'plan-details-overlay', event: 'click', handler: () => hideModal(planDetailsModal) },
-                    { id: 'user-plan-badge', event: 'click', handler: () => showPlanDetailsModal(currentUser.plan) },
-                    { id: 'upgrade-btn', event: 'click', handler: () => showPricingModal() },
-                    {
-                        id: 'upgrade-yearly-btn',
-                        event: 'click',
-                        handler: () => {
-                            // Open the pricing modal with yearly selected by default
-                            showPricingModal('yearly');
-                        }
-                    },
-                    {
-                        id: 'subscription-modal', event: 'click', handler: async (e) => {
-                            const btn = e.target.closest('.upgrade-plan-btn');
-                            if (btn) {
-                                const plan = btn.dataset.plan;
-                                const billing = btn.dataset.billing || 'monthly';
+                if (autoBtn) autoBtn.addEventListener('click', () => selectBuildType('auto'));
+                if (dockerfileBtn) dockerfileBtn.addEventListener('click', () => selectBuildType('dockerfile'));
+            };
+            setupBuildTypeToggle();
 
-                                // Don't process free plan clicks
-                                if (plan === 'free') {
-                                    hideModal(subscriptionModal);
-                                    return;
-                                }
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#fab-menu-container')) {
+                    document.getElementById('fab-menu-container').classList.remove('open');
+                }
+            });
 
-                                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-                                btn.disabled = true;
-                                try {
-                                    const res = await api.subscribe(plan, billing);
-                                    if (res.checkoutUrl) {
-                                        window.location.href = res.checkoutUrl;
-                                    } else if (res.url) {
-                                        window.location.href = res.url;
-                                    }
-                                } catch (error) {
-                                    showNotification(`Could not initiate subscription: ${error.message}`, 'error');
-                                    btn.innerHTML = `Select ${PLANS[plan].name}`;
-                                    btn.disabled = false;
-                                }
-                            }
-                        }
-                    },
-                    { id: 'project-search-input', event: 'input', handler: (e) => renderDeployments(allDeployments.filter(d => d.repoName.toLowerCase().includes(e.target.value.toLowerCase()))) },
-                    { id: 'new-deployment-btn', event: 'click', handler: handleNewDeploymentClick },
-                    { id: 'back-to-dashboard-btn', event: 'click', handler: fetchAndRenderDashboard },
-                    { id: 'back-to-dashboard-btn-2', event: 'click', handler: fetchAndRenderDashboard },
-                    { id: 'nav-brand', event: 'click', handler: (e) => { e.preventDefault(); if (currentUser) fetchAndRenderDashboard(); } },
-                    { id: 'repos-list', event: 'click', handler: (e) => { const btn = e.target.closest('.deploy-repo-btn'); if (btn) showDeployConfigView(btn.dataset.url, btn.dataset.name, btn.dataset.language); } },
-                    { id: 'repo-search-input', event: 'input', handler: (e) => displayFilteredRepos(e.target.value) },
-
-                    // ADDED: Sort Button Handler
-                    { id: 'sort-btn', event: 'click', handler: () => showNotification('Sorting options coming soon', 'info') },
-
-                    { id: 'deploy-redeploy-btn', event: 'click', handler: handleMainSaveAndRedeploy },
-                    { id: 'save-build-settings-btn', event: 'click', handler: handleMainSaveAndRedeploy },
-                    { id: 'save-domain-btn', event: 'click', handler: handleSaveDomainOnly },
-                    { id: 'delete-domain-btn', event: 'click', handler: handleDeleteDomain },
-
-                    {
-                        id: 'redeploy-quick-btn', event: 'click', handler: () => {
-                            if (currentRepo) {
-                                // Ensure defaults here too
-                                startDeployment(currentRepo.repoUrl, currentRepo.repoName, currentRepo.buildCommand || "", currentRepo.startCommand || "", currentRepo.customDomain, currentRepo.buildType || 'auto');
-                            }
-                        }
-                    },
-
-                    { id: 'pause-quick-btn', event: 'click', handler: handlePause },
-                    { id: 'resume-quick-btn', event: 'click', handler: handleResume },
-
-                    {
-                        id: 'add-env-var-form', event: 'submit', handler: async (e) => {
-                            e.preventDefault();
-                            const keyInput = document.getElementById('env-key');
-                            const valueInput = document.getElementById('env-value');
-                            if (!currentRepo || !keyInput.value || !valueInput.value) return;
-                            await api.addVar(currentRepo.repoName, keyInput.value, valueInput.value, currentRepo.repoUrl);
-                            keyInput.value = ''; valueInput.value = '';
-                            showNotification('Variable added', 'success');
-                            await renderEnvVars();
-                        }
-                    },
-                    {
-                        id: 'env-vars-list', event: 'click', handler: (e) => {
-                            const deleteButton = e.target.closest('.delete-var-btn');
-                            if (deleteButton) {
-                                handleDeleteVar(deleteButton.dataset.key);
-                            }
-                        }
-                    },
-                    { id: 'delete-btn', event: 'click', handler: handleDelete },
-                    {
-                        id: 'clear-logs-btn', event: 'click', handler: () => {
-                            const logsBody = document.getElementById('logs-body');
-                            if (logsBody) logsBody.innerHTML = '';
-                            addLogRow('🗑️ Logs cleared manually', 'info');
-                            if (currentRepo) joinLogRoom(currentRepo.repoName);
-                        }
-                    },
-                    {
-                        id: 'email-prompt-form', event: 'submit', handler: async (e) => {
-                            e.preventDefault();
-                            const emailInput = document.getElementById('email-input');
-                            const email = emailInput.value.trim();
-                            const errorMsg = document.getElementById('email-error-message');
-                            const submitBtn = document.getElementById('email-submit-btn');
-                            errorMsg.textContent = '';
-                            submitBtn.disabled = true;
-                            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
-                            try {
-                                const result = await api.saveEmail(email);
-                                currentUser = result.user;
-                                showNotification('Email saved.', 'success');
-                                hideModal(emailPromptModal);
-                                setTimeout(async () => {
-                                    loadingIndicator.classList.remove('hidden');
-                                    await init();
-                                }, 300);
-                            } catch (error) {
-                                errorMsg.textContent = error.message || 'An error occurred.';
-                                submitBtn.disabled = false;
-                                submitBtn.textContent = 'Continue';
-                            }
-                        }
-                    },
-                    { id: 'connect-github-btn', event: 'click', handler: handleConnectGitHub },
-                    {
-                        id: 'upload-manual-btn', event: 'click', handler: () => {
-                            const planLimits = PLANS[currentUser.plan];
-                            if (allDeployments.length >= planLimits.apps) {
-                                showNotification(`Limit reached (${planLimits.apps} apps) for ${currentUser.plan} plan.`, 'warning');
-                                if (currentUser.plan === 'free') showPricingModal();
-                                return;
-                            }
-                            hideModal(createProjectModal);
-                            animateModalIn(document.getElementById('manual-upload-modal-content'));
-                        }
-                    },
-                    { id: 'manual-upload-cancel-btn', event: 'click', handler: () => hideModal(manualUploadModal) },
-                    {
-                        id: 'manual-upload-form', event: 'submit', handler: async (e) => {
-                            e.preventDefault();
-                            const submitBtn = document.getElementById('manual-upload-submit-btn');
-                            const errorMsg = document.getElementById('upload-error-message');
-                            const projectName = document.getElementById('project-name-input').value;
-                            const zipFile = document.getElementById('zip-file-input').files[0];
-
-                            if (!projectName || !zipFile) {
-                                errorMsg.textContent = 'Please provide a project name and a zip file.';
-                                return;
-                            }
-
-                            submitBtn.disabled = true;
-                            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Uploading...';
-                            errorMsg.textContent = '';
-
-                            const formData = new FormData();
-                            formData.append('projectName', projectName);
-                            formData.append('projectZip', zipFile);
-
-                            try {
-                                const response = await fetch('/api/upload/manual', {
-                                    method: 'POST',
-                                    body: formData
-                                });
-                                if (!response.ok) {
-                                    let errorResult;
-                                    try { errorResult = await response.json(); } catch (e) { }
-                                    throw new Error(errorResult?.error || 'Upload failed');
-                                }
-                                const result = await response.json();
-                                showNotification('Project uploaded!', 'success');
-                                hideModal(manualUploadModal);
-                                showDeployConfigView(result.repoUrl, result.repoName);
-                            } catch (error) {
-                                errorMsg.textContent = error.message;
-                            } finally {
-                                submitBtn.disabled = false;
-                                submitBtn.textContent = 'Upload & Continue';
-                            }
-                        }
-                    },
-                    { id: 'create-project-cancel-btn', event: 'click', handler: () => hideModal(createProjectModal) },
-
-                    {
-                        id: 'fab-main-btn', event: 'click', handler: () => {
-                            document.getElementById('fab-menu-container').classList.toggle('open');
-                        }
-                    },
-                ];
-
-                eventListeners.forEach(({ id, event, handler }) => {
-                    const element = document.getElementById(id);
-                    if (element) element.addEventListener(event, handler);
-                });
-
-                document.querySelectorAll('.tab-button').forEach(tab => tab.addEventListener('click', () => showTab(tab.dataset.tab)));
-
-                // Build Type Toggle Event Handlers
-                const setupBuildTypeToggle = () => {
-                    const autoBtn = document.getElementById('build-type-auto');
-                    const dockerfileBtn = document.getElementById('build-type-dockerfile');
-                    const buildTypeInput = document.getElementById('build-type-input');
-                    const autoBuildOptions = document.getElementById('auto-build-options');
-                    const dockerfileInfo = document.getElementById('dockerfile-info');
-
-                    const selectBuildType = (type) => {
-                        if (!buildTypeInput) return;
-                        buildTypeInput.value = type;
-
-                        if (type === 'auto') {
-                            autoBtn.classList.add('active', 'border-white/30', 'bg-white/10');
-                            autoBtn.classList.remove('border-white/10', 'bg-white/5');
-                            dockerfileBtn.classList.remove('active', 'border-white/30', 'bg-white/10');
-                            dockerfileBtn.classList.add('border-white/10', 'bg-white/5');
-                            if (autoBuildOptions) autoBuildOptions.classList.remove('hidden');
-                            if (dockerfileInfo) dockerfileInfo.classList.add('hidden');
-                        } else {
-                            dockerfileBtn.classList.add('active', 'border-white/30', 'bg-white/10');
-                            dockerfileBtn.classList.remove('border-white/10', 'bg-white/5');
-                            autoBtn.classList.remove('active', 'border-white/30', 'bg-white/10');
-                            autoBtn.classList.add('border-white/10', 'bg-white/5');
-                            if (autoBuildOptions) autoBuildOptions.classList.add('hidden');
-                            if (dockerfileInfo) dockerfileInfo.classList.remove('hidden');
-                        }
-                    };
-
-                    if (autoBtn) autoBtn.addEventListener('click', () => selectBuildType('auto'));
-                    if (dockerfileBtn) dockerfileBtn.addEventListener('click', () => selectBuildType('dockerfile'));
-                };
-                setupBuildTypeToggle();
-
-                document.addEventListener('click', (e) => {
-                    if (!e.target.closest('#fab-menu-container')) {
-                        document.getElementById('fab-menu-container').classList.remove('open');
-                    }
-                });
-
-                window.addEventListener('popstate', (e) => {
-                    const view = e.state?.view || (window.location.hash.substring(1)) || 'dashboard';
-                    if (view === 'details') {
-                        const savedRepoName = sessionStorage.getItem('currentRepoName');
-                        if (savedRepoName) {
-                            const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
-                            if (deploymentToLoad) {
-                                showDetailsView(deploymentToLoad);
-                            } else {
-                                fetchAndRenderDashboard();
-                            }
+            window.addEventListener('popstate', (e) => {
+                const view = e.state?.view || (window.location.hash.substring(1)) || 'dashboard';
+                if (view === 'details') {
+                    const savedRepoName = sessionStorage.getItem('currentRepoName');
+                    if (savedRepoName) {
+                        const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
+                        if (deploymentToLoad) {
+                            showDetailsView(deploymentToLoad);
                         } else {
                             fetchAndRenderDashboard();
                         }
-                    } else if (view === 'repoSelection') {
-                        renderRepoSelection();
                     } else {
                         fetchAndRenderDashboard();
                     }
-                });
+                } else if (view === 'repoSelection') {
+                    renderRepoSelection();
+                } else {
+                    fetchAndRenderDashboard();
+                }
+            });
 
-                // =============================
-                // PROFILE MODAL FUNCTIONALITY
-                // =============================
-                const profileModal = document.getElementById('profile-modal');
+            // =============================
+            // PROFILE MODAL FUNCTIONALITY
+            // =============================
+            const profileModal = document.getElementById('profile-modal');
 
-                const showProfileModal = () => {
-                    if (!currentUser) return;
+            const showProfileModal = () => {
+                if (!currentUser) return;
 
-                    // Populate header
-                    const profileAvatar = document.getElementById('profile-avatar');
-                    const profileUsername = document.getElementById('profile-username');
-                    const profileEmail = document.getElementById('profile-email');
+                // Populate header
+                const profileAvatar = document.getElementById('profile-avatar');
+                const profileUsername = document.getElementById('profile-username');
+                const profileEmail = document.getElementById('profile-email');
 
-                    const username = currentUser.username || 'User';
-                    if (currentUser.profilePictureUrl) {
-                        profileAvatar.innerHTML = `<img src="${currentUser.profilePictureUrl}" alt="${username}" class="w-full h-full rounded-full object-cover" onerror="this.onerror=null; this.parentElement.innerHTML='${username.substring(0, 2).toUpperCase()}'; this.parentElement.classList.add('text-white', 'font-bold', 'text-2xl');">`;
-                        profileAvatar.classList.remove('text-white', 'font-bold', 'text-2xl');
-                    } else {
-                        profileAvatar.textContent = username.substring(0, 2).toUpperCase();
+                const username = currentUser.username || 'User';
+                if (currentUser.profilePictureUrl) {
+                    profileAvatar.innerHTML = `<img src="${currentUser.profilePictureUrl}" alt="${username}" class="w-full h-full rounded-full object-cover" onerror="this.onerror=null; this.parentElement.innerHTML='${username.substring(0, 2).toUpperCase()}'; this.parentElement.classList.add('text-white', 'font-bold', 'text-2xl');">`;
+                    profileAvatar.classList.remove('text-white', 'font-bold', 'text-2xl');
+                } else {
+                    profileAvatar.textContent = username.substring(0, 2).toUpperCase();
+                }
+                profileUsername.textContent = username;
+                profileEmail.textContent = currentUser.email || 'No email provided';
+
+                // Populate account details
+                document.getElementById('profile-detail-username').textContent = username;
+                document.getElementById('profile-detail-email').textContent = currentUser.email || 'No email provided';
+                document.getElementById('profile-member-since').textContent = currentUser.createdAt
+                    ? new Date(currentUser.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+                    : 'N/A';
+                document.getElementById('profile-account-type').textContent = currentUser.githubId ? 'GitHub' : 'Google';
+
+                // Populate subscription details
+                const planInfo = PLANS[currentUser.plan] || PLANS.free;
+                const planName = planInfo.name;
+                document.getElementById('profile-current-plan').textContent = planName;
+
+                const profilePlanBadge = document.getElementById('profile-plan-badge');
+                profilePlanBadge.textContent = planName.toUpperCase();
+                profilePlanBadge.className = 'px-4 py-2 rounded-full text-sm font-bold uppercase border';
+
+                if (currentUser.plan === 'free') {
+                    profilePlanBadge.classList.add('bg-slate-500/20', 'text-slate-300', 'border-slate-500/30');
+                    document.getElementById('subscription-details').classList.add('hidden');
+                    document.getElementById('free-plan-message').classList.remove('hidden');
+                    document.getElementById('billing-actions').classList.add('hidden');
+                } else {
+                    profilePlanBadge.classList.add('bg-white/10', 'text-white', 'border-white/30');
+                    document.getElementById('subscription-details').classList.remove('hidden');
+                    document.getElementById('free-plan-message').classList.add('hidden');
+
+                    // Subscription status with 3-state system
+                    const subStatus = document.getElementById('profile-sub-status');
+                    const billingActions = document.getElementById('billing-actions');
+
+                    // Remove any existing cancellation notice
+                    const existingNotice = document.getElementById('subscription-details').querySelector('.cancellation-notice');
+                    if (existingNotice) {
+                        existingNotice.remove();
                     }
-                    profileUsername.textContent = username;
-                    profileEmail.textContent = currentUser.email || 'No email provided';
 
-                    // Populate account details
-                    document.getElementById('profile-detail-username').textContent = username;
-                    document.getElementById('profile-detail-email').textContent = currentUser.email || 'No email provided';
-                    document.getElementById('profile-member-since').textContent = currentUser.createdAt
-                        ? new Date(currentUser.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
-                        : 'N/A';
-                    document.getElementById('profile-account-type').textContent = currentUser.githubId ? 'GitHub' : 'Google';
+                    if (currentUser.subscriptionStatus === 'active') {
+                        // Active subscription - billing on, can cancel
+                        subStatus.textContent = 'Active';
+                        subStatus.className = 'font-semibold text-green-400';
+                        billingActions.classList.remove('hidden');
 
-                    // Populate subscription details
-                    const planInfo = PLANS[currentUser.plan] || PLANS.free;
-                    const planName = planInfo.name;
-                    document.getElementById('profile-current-plan').textContent = planName;
-
-                    const profilePlanBadge = document.getElementById('profile-plan-badge');
-                    profilePlanBadge.textContent = planName.toUpperCase();
-                    profilePlanBadge.className = 'px-4 py-2 rounded-full text-sm font-bold uppercase border';
-
-                    if (currentUser.plan === 'free') {
-                        profilePlanBadge.classList.add('bg-slate-500/20', 'text-slate-300', 'border-slate-500/30');
-                        document.getElementById('subscription-details').classList.add('hidden');
-                        document.getElementById('free-plan-message').classList.remove('hidden');
-                        document.getElementById('billing-actions').classList.add('hidden');
-                    } else {
-                        profilePlanBadge.classList.add('bg-white/10', 'text-white', 'border-white/30');
-                        document.getElementById('subscription-details').classList.remove('hidden');
-                        document.getElementById('free-plan-message').classList.add('hidden');
-
-                        // Subscription status with 3-state system
-                        const subStatus = document.getElementById('profile-sub-status');
-                        const billingActions = document.getElementById('billing-actions');
-
-                        // Remove any existing cancellation notice
-                        const existingNotice = document.getElementById('subscription-details').querySelector('.cancellation-notice');
-                        if (existingNotice) {
-                            existingNotice.remove();
+                        // Show upgrade to yearly button for active paid subscriptions
+                        const upgradeYearlyContainer = document.getElementById('upgrade-yearly-container');
+                        if (upgradeYearlyContainer) {
+                            upgradeYearlyContainer.classList.remove('hidden');
                         }
 
-                        if (currentUser.subscriptionStatus === 'active') {
-                            // Active subscription - billing on, can cancel
-                            subStatus.textContent = 'Active';
-                            subStatus.className = 'font-semibold text-green-400';
-                            billingActions.classList.remove('hidden');
+                        // Show next renewal
+                        document.getElementById('profile-next-renewal').textContent = 'Auto-renews monthly';
 
-                            // Show upgrade to yearly button for active paid subscriptions
-                            const upgradeYearlyContainer = document.getElementById('upgrade-yearly-container');
-                            if (upgradeYearlyContainer) {
-                                upgradeYearlyContainer.classList.remove('hidden');
-                            }
+                    } else if (currentUser.subscriptionStatus === 'cancelled') {
+                        // Cancelled - renewal stopped, access until expiry
+                        subStatus.textContent = 'Cancelled';
+                        subStatus.className = 'font-semibold text-yellow-400';
+                        billingActions.classList.add('hidden'); // Hide cancel button
 
-                            // Show next renewal
-                            document.getElementById('profile-next-renewal').textContent = 'Auto-renews monthly';
+                        // Show when access ends
+                        const expiryDate = currentUser.planExpiresAt
+                            ? new Date(currentUser.planExpiresAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+                            : 'Unknown';
+                        document.getElementById('profile-next-renewal').textContent = `Access until ${expiryDate}`;
 
-                        } else if (currentUser.subscriptionStatus === 'cancelled') {
-                            // Cancelled - renewal stopped, access until expiry
-                            subStatus.textContent = 'Cancelled';
-                            subStatus.className = 'font-semibold text-yellow-400';
-                            billingActions.classList.add('hidden'); // Hide cancel button
-
-                            // Show when access ends
-                            const expiryDate = currentUser.planExpiresAt
-                                ? new Date(currentUser.planExpiresAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
-                                : 'Unknown';
-                            document.getElementById('profile-next-renewal').textContent = `Access until ${expiryDate}`;
-
-                            // Add info message
-                            const subDetails = document.getElementById('subscription-details');
-                            const existingMsg = subDetails.querySelector('.cancellation-notice');
-                            if (!existingMsg) {
-                                const notice = document.createElement('div');
-                                notice.className = 'cancellation-notice bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3 mt-3';
-                                notice.innerHTML = `
+                        // Add info message
+                        const subDetails = document.getElementById('subscription-details');
+                        const existingMsg = subDetails.querySelector('.cancellation-notice');
+                        if (!existingMsg) {
+                            const notice = document.createElement('div');
+                            notice.className = 'cancellation-notice bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3 mt-3';
+                            notice.innerHTML = `
                                 <p class="text-yellow-200 text-sm">
                                     <i class="fas fa-info-circle mr-2"></i>
                                     Your subscription has been cancelled. You'll keep access to ${planInfo.name} features until ${expiryDate}.
                                 </p>
                             `;
-                                subDetails.appendChild(notice);
-                            }
-
-                        } else {
-                            // Inactive - no access, payment failed or expired
-                            subStatus.textContent = 'Inactive';
-                            subStatus.className = 'font-semibold text-red-400';
-                            billingActions.classList.add('hidden');
-                            document.getElementById('profile-next-renewal').textContent = 'Subscription expired';
+                            subDetails.appendChild(notice);
                         }
 
-                        // Last payment (using createdAt as placeholder since we don't track payment history)
-                        document.getElementById('profile-last-payment').textContent = currentUser.createdAt
-                            ? new Date(currentUser.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
-                            : 'N/A';
-
-                        // Monthly cost
-                        document.getElementById('profile-monthly-cost').textContent = `$${planInfo.price}/mo`;
+                    } else {
+                        // Inactive - no access, payment failed or expired
+                        subStatus.textContent = 'Inactive';
+                        subStatus.className = 'font-semibold text-red-400';
+                        billingActions.classList.add('hidden');
+                        document.getElementById('profile-next-renewal').textContent = 'Subscription expired';
                     }
 
-                    // Populate plan features
-                    const featuresContainer = document.getElementById('profile-plan-features');
-                    featuresContainer.innerHTML = `
+                    // Last payment (using createdAt as placeholder since we don't track payment history)
+                    document.getElementById('profile-last-payment').textContent = currentUser.createdAt
+                        ? new Date(currentUser.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+                        : 'N/A';
+
+                    // Monthly cost
+                    document.getElementById('profile-monthly-cost').textContent = `$${planInfo.price}/mo`;
+                }
+
+                // Populate plan features
+                const featuresContainer = document.getElementById('profile-plan-features');
+                featuresContainer.innerHTML = `
                     <div class="flex items-center space-x-2 text-slate-300">
                         <i class="fas fa-check-circle text-green-400 text-xs"></i>
                         <span>${planInfo.apps} App${planInfo.apps > 1 ? 's' : ''}</span>
@@ -3501,284 +3582,284 @@
                     </div>
                 `;
 
-                    // --- BANDWIDTH USAGE DISPLAY ---
-                    const bandwidthUsedBytes = currentUser.bandwidthUsed || 0;
-                    const bandwidthLimitGB = planInfo.bandwidthGB;
-                    const bandwidthLimitBytes = bandwidthLimitGB === Infinity ? Infinity : bandwidthLimitGB * 1024 * 1024 * 1024;
+                // --- BANDWIDTH USAGE DISPLAY ---
+                const bandwidthUsedBytes = currentUser.bandwidthUsed || 0;
+                const bandwidthLimitGB = planInfo.bandwidthGB;
+                const bandwidthLimitBytes = bandwidthLimitGB === Infinity ? Infinity : bandwidthLimitGB * 1024 * 1024 * 1024;
 
-                    // Format used bandwidth
-                    const formattedUsed = formatBytes(bandwidthUsedBytes);
+                // Format used bandwidth
+                const formattedUsed = formatBytes(bandwidthUsedBytes);
 
-                    // Format limit
-                    const formattedLimit = bandwidthLimitGB === Infinity ? 'Unlimited' : `${bandwidthLimitGB} GB`;
+                // Format limit
+                const formattedLimit = bandwidthLimitGB === Infinity ? 'Unlimited' : `${bandwidthLimitGB} GB`;
 
-                    document.getElementById('profile-bandwidth-used').textContent = formattedUsed;
-                    document.getElementById('profile-plan-limit').textContent = formattedLimit;
+                document.getElementById('profile-bandwidth-used').textContent = formattedUsed;
+                document.getElementById('profile-plan-limit').textContent = formattedLimit;
 
-                    // Add Progress Bar Logic
-                    const usedEl = document.getElementById('profile-bandwidth-used');
-                    const container = usedEl.parentElement;
+                // Add Progress Bar Logic
+                const usedEl = document.getElementById('profile-bandwidth-used');
+                const container = usedEl.parentElement;
 
-                    // Remove any existing progress bar to prevent duplicates
-                    const existingBar = container.querySelector('.bandwidth-progress-container');
-                    if (existingBar) existingBar.remove();
+                // Remove any existing progress bar to prevent duplicates
+                const existingBar = container.querySelector('.bandwidth-progress-container');
+                if (existingBar) existingBar.remove();
 
-                    if (bandwidthLimitGB !== Infinity) {
-                        const percentage = Math.min((bandwidthUsedBytes / bandwidthLimitBytes) * 100, 100);
-                        const progressHtml = `
+                if (bandwidthLimitGB !== Infinity) {
+                    const percentage = Math.min((bandwidthUsedBytes / bandwidthLimitBytes) * 100, 100);
+                    const progressHtml = `
                         <div class="bandwidth-progress-container mt-2 w-full bg-white/10 rounded-full h-1.5 overflow-hidden">
                             <div class="bg-blue-500 h-full rounded-full transition-all duration-500" style="width: ${percentage}%"></div>
                         </div>
                         <p class="text-xs text-slate-400 mt-1 text-right">${percentage.toFixed(1)}%</p>
                     `;
-                        container.insertAdjacentHTML('beforeend', progressHtml);
-                    }
-
-                    // Populate usage statistics
-                    document.getElementById('profile-active-projects').textContent = allDeployments.length;
-
-                    // Show modal
-                    profileModal.classList.remove('hidden');
-                    requestAnimationFrame(() => {
-                        document.getElementById('profile-modal-content').style.opacity = '1';
-                        document.getElementById('profile-modal-content').style.transform = 'scale(1)';
-                    });
-                };
-
-                const hideProfileModal = () => {
-                    const modalContent = document.getElementById('profile-modal-content');
-                    modalContent.style.opacity = '0';
-                    modalContent.style.transform = 'scale(0.95)';
-                    setTimeout(() => {
-                        profileModal.classList.add('hidden');
-                    }, 300);
-                };
-
-                // Profile modal event listeners
-                // Bulk Env Vars Logic
-                const bulkEditToggle = document.getElementById('bulk-edit-toggle');
-                const envVarsListView = document.getElementById('env-vars-list-view');
-                const envVarsBulkView = document.getElementById('env-vars-bulk-view');
-                const bulkEnvInput = document.getElementById('bulk-env-input');
-                const envFileUpload = document.getElementById('env-file-upload');
-                const saveBulkEnvBtn = document.getElementById('save-bulk-env-btn');
-                const envEditorBackdrop = document.getElementById('env-editor-backdrop');
-
-                // Syntax highlighting function for env editor
-                function highlightEnvSyntax(text) {
-                    const lines = text.split('\n');
-                    return lines.map(line => {
-                        // Escape HTML
-                        const escaped = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-                        // Check if it's a comment line
-                        if (escaped.trim().startsWith('#')) {
-                            return `<span class="env-comment">${escaped}</span>`;
-                        }
-
-                        // Check if it's a KEY=VALUE line
-                        const eqIndex = escaped.indexOf('=');
-                        if (eqIndex > 0) {
-                            const key = escaped.substring(0, eqIndex);
-                            const value = escaped.substring(eqIndex + 1);
-                            return `<span class="env-key">${key}</span><span class="env-equals">=</span><span class="env-value">${value}</span>`;
-                        }
-
-                        return escaped;
-                    }).join('\n');
+                    container.insertAdjacentHTML('beforeend', progressHtml);
                 }
 
-                // Sync textarea with backdrop
-                function syncEnvEditor() {
-                    if (bulkEnvInput && envEditorBackdrop) {
-                        envEditorBackdrop.innerHTML = highlightEnvSyntax(bulkEnvInput.value) + '\n';
-                        // Sync scroll position
-                        envEditorBackdrop.scrollTop = bulkEnvInput.scrollTop;
-                        envEditorBackdrop.scrollLeft = bulkEnvInput.scrollLeft;
-                    }
-                }
+                // Populate usage statistics
+                document.getElementById('profile-active-projects').textContent = allDeployments.length;
 
+                // Show modal
+                profileModal.classList.remove('hidden');
+                requestAnimationFrame(() => {
+                    document.getElementById('profile-modal-content').style.opacity = '1';
+                    document.getElementById('profile-modal-content').style.transform = 'scale(1)';
+                });
+            };
+
+            const hideProfileModal = () => {
+                const modalContent = document.getElementById('profile-modal-content');
+                modalContent.style.opacity = '0';
+                modalContent.style.transform = 'scale(0.95)';
+                setTimeout(() => {
+                    profileModal.classList.add('hidden');
+                }, 300);
+            };
+
+            // Profile modal event listeners
+            // Bulk Env Vars Logic
+            const bulkEditToggle = document.getElementById('bulk-edit-toggle');
+            const envVarsListView = document.getElementById('env-vars-list-view');
+            const envVarsBulkView = document.getElementById('env-vars-bulk-view');
+            const bulkEnvInput = document.getElementById('bulk-env-input');
+            const envFileUpload = document.getElementById('env-file-upload');
+            const saveBulkEnvBtn = document.getElementById('save-bulk-env-btn');
+            const envEditorBackdrop = document.getElementById('env-editor-backdrop');
+
+            // Syntax highlighting function for env editor
+            function highlightEnvSyntax(text) {
+                const lines = text.split('\n');
+                return lines.map(line => {
+                    // Escape HTML
+                    const escaped = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+                    // Check if it's a comment line
+                    if (escaped.trim().startsWith('#')) {
+                        return `<span class="env-comment">${escaped}</span>`;
+                    }
+
+                    // Check if it's a KEY=VALUE line
+                    const eqIndex = escaped.indexOf('=');
+                    if (eqIndex > 0) {
+                        const key = escaped.substring(0, eqIndex);
+                        const value = escaped.substring(eqIndex + 1);
+                        return `<span class="env-key">${key}</span><span class="env-equals">=</span><span class="env-value">${value}</span>`;
+                    }
+
+                    return escaped;
+                }).join('\n');
+            }
+
+            // Sync textarea with backdrop
+            function syncEnvEditor() {
                 if (bulkEnvInput && envEditorBackdrop) {
-                    bulkEnvInput.addEventListener('input', syncEnvEditor);
-                    bulkEnvInput.addEventListener('scroll', () => {
-                        envEditorBackdrop.scrollTop = bulkEnvInput.scrollTop;
-                        envEditorBackdrop.scrollLeft = bulkEnvInput.scrollLeft;
-                    });
+                    envEditorBackdrop.innerHTML = highlightEnvSyntax(bulkEnvInput.value) + '\n';
+                    // Sync scroll position
+                    envEditorBackdrop.scrollTop = bulkEnvInput.scrollTop;
+                    envEditorBackdrop.scrollLeft = bulkEnvInput.scrollLeft;
                 }
+            }
 
-                if (bulkEditToggle) {
-                    bulkEditToggle.addEventListener('change', (e) => {
-                        if (e.target.checked) {
-                            envVarsListView.classList.add('hidden');
-                            envVarsBulkView.classList.remove('hidden');
-                            // Do NOT populate to avoid overwriting with masked values
-                            bulkEnvInput.value = '';
-                            bulkEnvInput.placeholder = "Enter variables here (KEY=VALUE).\\nExisting variables are not shown for security.\\nOnly variables entered here will be updated/added.";
-                            syncEnvEditor(); // Clear syntax highlighting
-                        } else {
-                            envVarsListView.classList.remove('hidden');
-                            envVarsBulkView.classList.add('hidden');
-                            renderEnvVars();
+            if (bulkEnvInput && envEditorBackdrop) {
+                bulkEnvInput.addEventListener('input', syncEnvEditor);
+                bulkEnvInput.addEventListener('scroll', () => {
+                    envEditorBackdrop.scrollTop = bulkEnvInput.scrollTop;
+                    envEditorBackdrop.scrollLeft = bulkEnvInput.scrollLeft;
+                });
+            }
+
+            if (bulkEditToggle) {
+                bulkEditToggle.addEventListener('change', (e) => {
+                    if (e.target.checked) {
+                        envVarsListView.classList.add('hidden');
+                        envVarsBulkView.classList.remove('hidden');
+                        // Do NOT populate to avoid overwriting with masked values
+                        bulkEnvInput.value = '';
+                        bulkEnvInput.placeholder = "Enter variables here (KEY=VALUE).\\nExisting variables are not shown for security.\\nOnly variables entered here will be updated/added.";
+                        syncEnvEditor(); // Clear syntax highlighting
+                    } else {
+                        envVarsListView.classList.remove('hidden');
+                        envVarsBulkView.classList.add('hidden');
+                        renderEnvVars();
+                    }
+                });
+            }
+
+            const triggerUploadBtn = document.getElementById('trigger-upload-btn');
+
+            if (triggerUploadBtn && envFileUpload) {
+                triggerUploadBtn.addEventListener('click', () => {
+                    envFileUpload.click();
+                });
+            }
+
+            if (envFileUpload) {
+                envFileUpload.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        const text = event.target.result;
+                        bulkEnvInput.value = text;
+                        syncEnvEditor(); // Update syntax highlighting
+                        if (bulkEditToggle && !bulkEditToggle.checked) {
+                            bulkEditToggle.checked = true;
+                            bulkEditToggle.dispatchEvent(new Event('change'));
+                        }
+                    };
+                    reader.readAsText(file);
+                    e.target.value = ''; // Reset to allow re-uploading same file
+                });
+            }
+
+            if (saveBulkEnvBtn) {
+                saveBulkEnvBtn.addEventListener('click', async (e) => {
+                    e.preventDefault(); // Prevent form submission if inside one
+                    const text = bulkEnvInput.value;
+                    const lines = text.split(/\r?\n/);
+                    const variables = {};
+                    lines.forEach(line => {
+                        if (!line.trim() || line.trim().startsWith('#')) return; // Skip empty lines and comments
+                        const parts = line.split('=');
+                        if (parts.length >= 2) {
+                            const key = parts[0].trim();
+                            const value = parts.slice(1).join('=').trim();
+                            if (key) variables[key] = value;
                         }
                     });
-                }
 
-                const triggerUploadBtn = document.getElementById('trigger-upload-btn');
+                    if (Object.keys(variables).length === 0) {
+                        showNotification('No valid variables found.', 'warning');
+                        return;
+                    }
 
-                if (triggerUploadBtn && envFileUpload) {
-                    triggerUploadBtn.addEventListener('click', () => {
-                        envFileUpload.click();
-                    });
-                }
+                    showConfirmationModal('Save Bulk Variables?', `This will update/add ${Object.keys(variables).length} variables.`, async () => {
+                        try {
+                            await api.saveBulkVars(currentRepo.repoName, variables, currentRepo.repoUrl);
+                            showNotification('Variables saved successfully.', 'success');
 
-                if (envFileUpload) {
-                    envFileUpload.addEventListener('change', (e) => {
-                        const file = e.target.files[0];
-                        if (!file) return;
-                        const reader = new FileReader();
-                        reader.onload = (event) => {
-                            const text = event.target.result;
-                            bulkEnvInput.value = text;
-                            syncEnvEditor(); // Update syntax highlighting
-                            if (bulkEditToggle && !bulkEditToggle.checked) {
-                                bulkEditToggle.checked = true;
+                            // Switch back to list view
+                            if (bulkEditToggle) {
+                                bulkEditToggle.checked = false;
+                                // Trigger change event manually to update UI
                                 bulkEditToggle.dispatchEvent(new Event('change'));
                             }
-                        };
-                        reader.readAsText(file);
-                        e.target.value = ''; // Reset to allow re-uploading same file
-                    });
-                }
-
-                if (saveBulkEnvBtn) {
-                    saveBulkEnvBtn.addEventListener('click', async (e) => {
-                        e.preventDefault(); // Prevent form submission if inside one
-                        const text = bulkEnvInput.value;
-                        const lines = text.split(/\r?\n/);
-                        const variables = {};
-                        lines.forEach(line => {
-                            if (!line.trim() || line.trim().startsWith('#')) return; // Skip empty lines and comments
-                            const parts = line.split('=');
-                            if (parts.length >= 2) {
-                                const key = parts[0].trim();
-                                const value = parts.slice(1).join('=').trim();
-                                if (key) variables[key] = value;
-                            }
-                        });
-
-                        if (Object.keys(variables).length === 0) {
-                            showNotification('No valid variables found.', 'warning');
-                            return;
+                        } catch (error) {
+                            showNotification(`Failed to save: ${error.message}`, 'error');
                         }
-
-                        showConfirmationModal('Save Bulk Variables?', `This will update/add ${Object.keys(variables).length} variables.`, async () => {
-                            try {
-                                await api.saveBulkVars(currentRepo.repoName, variables, currentRepo.repoUrl);
-                                showNotification('Variables saved successfully.', 'success');
-
-                                // Switch back to list view
-                                if (bulkEditToggle) {
-                                    bulkEditToggle.checked = false;
-                                    // Trigger change event manually to update UI
-                                    bulkEditToggle.dispatchEvent(new Event('change'));
-                                }
-                            } catch (error) {
-                                showNotification(`Failed to save: ${error.message}`, 'error');
-                            }
-                        });
                     });
+                });
+            }
+
+            document.getElementById('user-info')?.addEventListener('click', showProfileModal);
+            document.getElementById('profile-modal-close-btn')?.addEventListener('click', hideProfileModal);
+            document.getElementById('profile-modal-overlay')?.addEventListener('click', hideProfileModal);
+
+            // Edit email
+            document.getElementById('edit-email-btn')?.addEventListener('click', () => {
+                const newEmail = prompt('Enter new email address:', currentUser.email || '');
+                if (newEmail && newEmail !== currentUser.email) {
+                    api.saveEmail(newEmail)
+                        .then(() => {
+                            currentUser.email = newEmail;
+                            showNotification('Email updated successfully!', 'success');
+                            hideProfileModal();
+                            setTimeout(() => showProfileModal(), 400);
+                        })
+                        .catch(err => {
+                            showNotification(`Failed to update email: ${err.message}`, 'error');
+                        });
                 }
+            });
 
-                document.getElementById('user-info')?.addEventListener('click', showProfileModal);
-                document.getElementById('profile-modal-close-btn')?.addEventListener('click', hideProfileModal);
-                document.getElementById('profile-modal-overlay')?.addEventListener('click', hideProfileModal);
+            // Upgrade from profile
+            document.getElementById('upgrade-from-profile-btn')?.addEventListener('click', () => {
+                hideProfileModal();
+                setTimeout(() => showPricingModal(), 300);
+            });
 
-                // Edit email
-                document.getElementById('edit-email-btn')?.addEventListener('click', () => {
-                    const newEmail = prompt('Enter new email address:', currentUser.email || '');
-                    if (newEmail && newEmail !== currentUser.email) {
-                        api.saveEmail(newEmail)
-                            .then(() => {
-                                currentUser.email = newEmail;
-                                showNotification('Email updated successfully!', 'success');
-                                hideProfileModal();
-                                setTimeout(() => showProfileModal(), 400);
-                            })
-                            .catch(err => {
-                                showNotification(`Failed to update email: ${err.message}`, 'error');
+            // Cancel subscription
+            document.getElementById('cancel-subscription-btn')?.addEventListener('click', () => {
+                showConfirmationModal(
+                    'Cancel Subscription?',
+                    'Your subscription will remain active until the end of the current billing period. You will not be charged again.',
+                    async () => {
+                        try {
+                            const response = await fetch('/api/polar/cancel-subscription', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' }
                             });
+
+                            if (!response.ok) {
+                                const error = await response.json();
+                                throw new Error(error.error || 'Failed to cancel subscription');
+                            }
+
+                            const result = await response.json();
+                            showNotification(result.message || 'Subscription canceled successfully!', 'success');
+
+                            // Refresh user data
+                            currentUser = await api.getUser();
+                            hideProfileModal();
+
+                        } catch (error) {
+                            showNotification(`Failed to cancel subscription: ${error.message}`, 'error');
+                        }
                     }
-                });
+                );
+            });
 
-                // Upgrade from profile
-                document.getElementById('upgrade-from-profile-btn')?.addEventListener('click', () => {
-                    hideProfileModal();
-                    setTimeout(() => showPricingModal(), 300);
-                });
-
-                // Cancel subscription
-                document.getElementById('cancel-subscription-btn')?.addEventListener('click', () => {
-                    showConfirmationModal(
-                        'Cancel Subscription?',
-                        'Your subscription will remain active until the end of the current billing period. You will not be charged again.',
-                        async () => {
+            // Delete account
+            document.getElementById('delete-account-btn')?.addEventListener('click', () => {
+                showConfirmationModal(
+                    'Delete Account?',
+                    'This action is PERMANENT and cannot be undone. All your projects and data will be deleted.',
+                    async () => {
+                        const confirmation = prompt('Type "DELETE" to confirm account deletion:');
+                        if (confirmation === 'DELETE') {
                             try {
-                                const response = await fetch('/api/polar/cancel-subscription', {
-                                    method: 'POST',
+                                const response = await fetch('/api/user/account', {
+                                    method: 'DELETE',
                                     headers: { 'Content-Type': 'application/json' }
                                 });
-
                                 if (!response.ok) {
                                     const error = await response.json();
-                                    throw new Error(error.error || 'Failed to cancel subscription');
+                                    throw new Error(error.error || 'Failed to delete account');
                                 }
-
                                 const result = await response.json();
-                                showNotification(result.message || 'Subscription canceled successfully!', 'success');
-
-                                // Refresh user data
-                                currentUser = await api.getUser();
-                                hideProfileModal();
-
+                                showNotification(result.message || 'Account deleted successfully!', 'success');
+                                setTimeout(() => { window.location.href = '/'; }, 1500);
                             } catch (error) {
-                                showNotification(`Failed to cancel subscription: ${error.message}`, 'error');
+                                showNotification('Failed to delete account: ' + error.message, 'error');
                             }
+
+                        } else {
+                            showNotification('Account deletion cancelled.', 'info');
                         }
-                    );
-                });
+                    }
+                );
+            });
 
-                // Delete account
-                document.getElementById('delete-account-btn')?.addEventListener('click', () => {
-                    showConfirmationModal(
-                        'Delete Account?',
-                        'This action is PERMANENT and cannot be undone. All your projects and data will be deleted.',
-                        async () => {
-                            const confirmation = prompt('Type "DELETE" to confirm account deletion:');
-                            if (confirmation === 'DELETE') {
-                                try {
-                                    const response = await fetch('/api/user/account', {
-                                        method: 'DELETE',
-                                        headers: { 'Content-Type': 'application/json' }
-                                    });
-                                    if (!response.ok) {
-                                        const error = await response.json();
-                                        throw new Error(error.error || 'Failed to delete account');
-                                    }
-                                    const result = await response.json();
-                                    showNotification(result.message || 'Account deleted successfully!', 'success');
-                                    setTimeout(() => { window.location.href = '/'; }, 1500);
-                                } catch (error) {
-                                    showNotification('Failed to delete account: ' + error.message, 'error');
-                                }
-
-                            } else {
-                                showNotification('Account deletion cancelled.', 'info');
-                            }
-                        }
-                    );
-                });
-
-                init();
+            init();
             });
         </script>
 
