@@ -1,4 +1,4 @@
-require('dotenv').config(); // Load environment variables from .env file
+require('dotenv').config(); // Load environment variables from .env fil
 const { JSDOM } = require("jsdom");
 const express = require('express');
 const mongoose = require('mongoose');
@@ -5733,6 +5733,7 @@ async function startServer() {
 startServer();
 
 module.exports = app;
+
 
 
 
