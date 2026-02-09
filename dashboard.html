@@ -837,7 +837,7 @@
                 </div>
             </div>
 
-            <div id="loading-indicator" class="fixed inset-0 z-[100] flex items-center justify-center bg-black">
+            <div id="loading-indicator" class="fixed inset-0 z-50 flex items-center justify-center bg-black">
                 <div class="flex flex-col items-center">
                     <div class="animate-spin rounded-full h-16 w-16 border-4 border-white border-t-transparent mb-4">
                     </div>
@@ -845,9 +845,9 @@
                 </div>
             </div>
 
-            <div id="notification-container" class="fixed bottom-4 right-4 z-[70] space-y-2"></div>
+            <div id="notification-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
 
-            <div id="app-shell" class="min-h-screen flex flex-col">
+            <div id="app-shell" class="hidden min-h-screen flex flex-col">
                 <!-- Navigation -->
                 <nav
                     class="bg-black/50 backdrop-blur-md border-b border-white/10 px-4 sm:px-6 py-4 flex justify-between items-center sticky top-0 z-40">
@@ -1014,7 +1014,7 @@
                                                 <i class="fas fa-trash-alt text-xs"></i>
                                             </button>
                                         </div>
-                                        <div class="relative h-[50vh] md:h-[60vh]">
+                                        <div class="relative h-[60vh]">
                                             <div id="logs-body"
                                                 class="absolute inset-0 overflow-y-auto font-mono text-sm p-4 pb-10 text-slate-300">
                                             </div>
@@ -1261,7 +1261,7 @@
                                     </div>
                                 </div>
                                 <!-- CODE EDITOR TAB -->
-                                <div id="editor-tab" class="tab-content hidden h-[calc(100vh-180px)] md:h-[80vh]">
+                                <div id="editor-tab" class="tab-content hidden h-[80vh]">
                                     <div
                                         class="theme-card rounded-2xl overflow-hidden flex flex-col h-full border border-white/10">
                                         <div
@@ -1353,11 +1353,6 @@
 
         <script>
             document.addEventListener('DOMContentLoaded', () => {
-
-                // --- FAIL-SAFE: FORCE SHOW UI ---
-                document.getElementById('loading-indicator')?.classList.add('hidden');
-                document.getElementById('app-shell')?.classList.remove('hidden');
-                document.getElementById('dashboard-view')?.classList.remove('hidden');
 
                 // --- MAIN APPLICATION LOGIC ---
                 const ansiConverter = typeof AnsiToHtml !== 'undefined' ? new AnsiToHtml({
@@ -1954,8 +1949,6 @@
                     } else {
                         views.dashboard.classList.remove('hidden');
                     }
-                    // Ensure app shell is visible
-                    if (views.app) views.app.classList.remove('hidden');
                     const fabMenu = document.getElementById('fab-menu-container');
                     if (fabMenu) {
                         if (viewName === 'dashboard') {
@@ -2432,7 +2425,53 @@
                     if (modal.id === 'confirmation-modal') confirmCallback = null;
                 };
 
+                const getLanguageIcon = (language) => {
+                    const lang = (language || 'unknown').toLowerCase();
+                    const icons = {
+                        nodejs: 'fab fa-node-js text-green-500',
+                        python: 'fab fa-python text-blue-500',
+                        java: 'fab fa-java text-red-500',
+                        go: 'fab fa-golang text-cyan-400',
+                        php: 'fab fa-php text-purple-400',
+                        unknown: 'fas fa-code text-gray-400',
+                        static: 'fas fa-file-code text-indigo-400'
+                    };
+                    return `<i class="${icons[lang] || icons.unknown}"></i>`;
+                };
+                const formatDate = (dateString) => new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 
+                const renderDeployments = (deploymentsToRender) => {
+                    const grid = document.getElementById('deployments-grid');
+                    if (!grid) return;
+                    grid.innerHTML = '';
+                    if (deploymentsToRender.length === 0) {
+                        grid.innerHTML = `<div class="theme-card rounded-2xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-4"><i class="fas fa-cloud-upload-alt text-2xl text-slate-400"></i></div><h3 class="text-lg font-semibold text-white mb-2">No Projects Found</h3><p class="text-slate-400 mb-4">You have no projects deployed yet.</p><button id="new-deployment-empty-btn" class="btn-primary px-6 py-2 rounded-lg font-semibold">New Project</button></div>`;
+                        document.getElementById('new-deployment-empty-btn').addEventListener('click', handleNewDeploymentClick);
+                        return;
+                    }
+                    deploymentsToRender.forEach((dep, index) => {
+                        const card = document.createElement('div');
+                        card.className = `theme-card rounded-2xl p-6 cursor-pointer`;
+                        card.setAttribute('data-repo', dep.repoName);
+                        card.style.animation = `fadeIn 0.6s ease-out ${index * 0.1}s forwards`;
+                        card.style.opacity = 0;
+                        const status = dep.status || 'unknown';
+                        const statusClass = `status-${status.toLowerCase()}`;
+                        let statusIcon = 'fa-circle-question';
+                        switch (status) {
+                            case 'running': statusIcon = 'fa-circle-check'; break;
+                            case 'paused': statusIcon = 'fa-circle-pause'; break;
+                            case 'failed': statusIcon = 'fa-circle-exclamation'; break;
+                            case 'deploying': statusIcon = 'fa-circle-notch fa-spin'; break;
+                        }
+                        const previewUrl = dep.subdomain ? `https://${dep.subdomain}.${BASE_DOMAIN}` : '#';
+                        const liveUrl = (dep.customDomain && dep.customDomainStatus === 'active') ? `https://${dep.customDomain}` : previewUrl;
+                        const displayUrl = (dep.customDomain && dep.customDomainStatus === 'active') ? dep.customDomain : `${dep.subdomain}.${BASE_DOMAIN}`;
+                        card.innerHTML = `<div class="h-full flex flex-col"><div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-semibold text-white">${dep.repoName}</h3><a href="${liveUrl}" target="_blank" class="text-xs text-slate-400 hover:text-white hover:underline break-all transition-colors">${displayUrl}</a></div><div class="status-badge ${statusClass} flex-shrink-0"><i class="fas ${statusIcon} mr-1"></i>${status.charAt(0).toUpperCase() + status.slice(1)}</div></div><div class="mt-auto flex justify-between items-center text-xs text-slate-500"><span>${getLanguageIcon(dep.language)} ${dep.language || 'unknown'}</span><span>${formatDate(dep.createdAt)}</span></div></div>`;
+                        card.addEventListener('click', () => showDetailsView(dep));
+                        grid.appendChild(card);
+                    });
+                };
 
                 const fetchAndRenderDashboard = async () => {
                     navigateTo('dashboard');
@@ -2502,266 +2541,6 @@
                         list.appendChild(li);
                     });
                 };
-
-                const getPlanColor = (plan) => {
-                    switch (plan) {
-                        case 'free': return 'text-slate-400 border-slate-400';
-                        case 'hobby': return 'text-blue-400 border-blue-400';
-                        case 'business': return 'text-purple-400 border-purple-400';
-                        default: return 'text-slate-400 border-slate-400';
-                    }
-                };
-
-                const loadRepos = async () => {
-                    if (!currentUser.githubAccessToken) {
-                        const reposList = document.getElementById('repos-list');
-                        reposList.innerHTML = `
-                            <div class="text-center py-8">
-                                <p class="text-slate-400 mb-4">Connect GitHub to deploy repositories</p>
-                                <a href="https://github.com/apps/zeeploy-xyz/installations/new" class="inline-flex items-center space-x-2 bg-[#2ea44f] hover:bg-[#2c974b] text-white px-4 py-2 rounded-md transition-colors">
-                                    <i class="fab fa-github"></i>
-                                    <span>Connect GitHub</span>
-                                </a>
-                            </div>
-                        `;
-                        return;
-                    }
-
-                    const reposList = document.getElementById('repos-list');
-                    reposList.innerHTML = '<li class="text-center py-4 text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading repositories...</li>';
-
-                    try {
-                        allRepos = await api.getRepos();
-                        renderRepos(allRepos);
-                    } catch (error) {
-                        reposList.innerHTML = `<li class="text-center py-4 text-red-400">Failed to load repositories: ${error.message}</li>`;
-                    }
-                };
-
-                const renderRepos = (repos) => {
-                    const list = document.getElementById('repos-list');
-                    list.innerHTML = '';
-                    if (repos.length === 0) {
-                        list.innerHTML = '<li class="px-4 py-6 text-center text-slate-400">No repositories found.</li>';
-                        return;
-                    }
-                    repos.forEach(repo => {
-                        const li = document.createElement('li');
-                        li.className = 'px-4 py-4 hover:bg-white/5 transition-colors border-b border-white/5 last:border-0';
-                        const language = repo.language || 'Unknown';
-                        // language colors
-                        const langColors = {
-                            'JavaScript': 'text-yellow-300',
-                            'TypeScript': 'text-blue-300',
-                            'Python': 'text-green-300',
-                            'HTML': 'text-orange-300',
-                            'CSS': 'text-blue-300',
-                            'Go': 'text-cyan-300',
-                            'Rust': 'text-orange-400',
-                            'Java': 'text-red-300',
-                            'PHP': 'text-indigo-300',
-                            'Ruby': 'text-red-500'
-                        };
-                        const langColor = langColors[language] || 'text-slate-400';
-
-                        li.innerHTML = `
-                        <div class="flex items-center justify-between">
-                            <div class="flex flex-col">
-                                <span class="font-medium text-slate-200">${repo.name}</span>
-                                <div class="flex items-center space-x-3 mt-1 text-xs text-slate-500">
-                                    <span class="flex items-center space-x-1">
-                                        <span class="w-2 h-2 rounded-full bg-current ${langColor}"></span>
-                                        <span>${language}</span>
-                                    </span>
-                                    <span>Updated ${new Date(repo.updated_at).toLocaleDateString()}</span>
-                                    ${repo.private ? '<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px] border border-slate-700">Private</span>' : ''}
-                                </div>
-                            </div>
-                            <button class="deploy-repo-btn btn-secondary flex items-center space-x-2 px-3 py-1.5 rounded-md text-xs" data-url="${repo.clone_url}" data-name="${repo.name}" data-language="${language}">
-                                <i class="fas fa-rocket"></i>
-                                <span>Deploy</span>
-                            </button>
-                        </div>`;
-                        list.appendChild(li);
-                    });
-
-                    // Add event listeners to buttons
-                    document.querySelectorAll('.deploy-repo-btn').forEach(btn => {
-                        btn.addEventListener('click', (e) => {
-                            // Handle button click (find closest or direct target)
-                            const target = e.currentTarget;
-                            showDeployConfigView(target.dataset.url, target.dataset.name, target.dataset.language);
-                        });
-                    });
-                };
-
-                const loadDeployments = async () => {
-                    const list = document.getElementById('deployments-list');
-                    // list.innerHTML = ... (loading state handled in ensureDashboardUI or view switch)
-                    try {
-                        allDeployments = await api.getDeployments();
-                        renderDeployments(allDeployments);
-                    } catch (error) {
-                        console.error('Failed to load deployments:', error);
-                        list.innerHTML = `<div class="text-center py-8 text-red-400">Failed to load deployments.</div>`;
-                    }
-                };
-
-                // Helper for rendering deployments (simplified version or full version depending on what was lost)
-                const renderDeployments = (deployments) => {
-                    const list = document.getElementById('deployments-list');
-                    if (!list) return;
-                    list.innerHTML = '';
-
-                    if (deployments.length === 0) {
-                        list.innerHTML = `
-                            <div class="text-center py-12">
-                                <div class="bg-white/5 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4">
-                                    <i class="fas fa-box-open text-2xl text-slate-500"></i>
-                                </div>
-                                <h3 class="text-lg font-medium text-white mb-1">No deployments yet</h3>
-                                <p class="text-slate-400 text-sm">Deploy your first project from the repositories list.</p>
-                            </div>
-                        `;
-                        return;
-                    }
-
-                    deployments.forEach(dept => {
-                        // ... (Reconstructing a basic render if original is lost, but hopefully it exists elsewhere or I can approximate)
-                        // For now, I'll use a robust simple render to ensure it works.
-                        const div = document.createElement('div');
-                        div.className = 'bg-white/5 rounded-lg p-4 border border-white/10 hover:border-white/20 transition-all cursor-pointer group';
-                        div.onclick = () => showDetailsView(dept);
-
-                        const statusColor = getStatusColor(dept.status);
-                        const date = new Date(dept.createdAt).toLocaleDateString();
-
-                        div.innerHTML = `
-                            <div class="flex items-center justify-between mb-2">
-                                <div class="flex items-center space-x-3">
-                                    <div class="p-2 rounded-md bg-white/5 text-xl">
-                                        <i class="${getLanguageIcon(dept.language)}"></i>
-                                    </div>
-                                    <div>
-                                        <h4 class="font-medium text-white group-hover:text-blue-400 transition-colors">${dept.repoName}</h4>
-                                        <a href="https://${dept.subdomain}.zeeploy.xyz" target="_blank" class="text-xs text-slate-400 hover:text-white hover:underline" onclick="event.stopPropagation()">
-                                            ${dept.subdomain}.zeeploy.xyz <i class="fas fa-external-link-alt ml-1"></i>
-                                        </a>
-                                    </div>
-                                </div>
-                                <span class="px-2.5 py-1 rounded-full text-xs font-medium border ${statusColor.bg} ${statusColor.text} ${statusColor.border}">
-                                    ${dept.status.toUpperCase()}
-                                </span>
-                            </div>
-                            <div class="flex items-center justify-between text-xs text-slate-500 mt-3">
-                                <span class="flex items-center space-x-1">
-                                    <i class="fas fa-code-branch"></i>
-                                    <span>main</span>
-                                </span>
-                                <span>${date}</span>
-                            </div>
-                         `;
-                        list.appendChild(div);
-                    });
-                };
-
-                const getLanguageIcon = (lang) => {
-                    const map = {
-                        'JavaScript': 'fab fa-js text-yellow-300',
-                        'TypeScript': 'fab fa-js text-blue-300', // FontAwesome doesn't have TS specific usually, use JS or custom
-                        'Python': 'fab fa-python text-blue-400',
-                        'HTML': 'fab fa-html5 text-orange-500',
-                        'Java': 'fab fa-java text-red-500',
-                        'Go': 'fab fa-golang text-cyan-400',
-                        'Rust': 'fab fa-rust text-orange-600'
-                    };
-                    return map[lang] || 'fas fa-code text-slate-400';
-                };
-
-                const getStatusColor = (status) => {
-                    switch (status) {
-                        case 'deployed': return { bg: 'bg-green-500/10', text: 'text-green-400', border: 'border-green-500/20' };
-                        case 'failed': return { bg: 'bg-red-500/10', text: 'text-red-400', border: 'border-red-500/20' };
-                        case 'building': return { bg: 'bg-blue-500/10', text: 'text-blue-400', border: 'border-blue-500/20' };
-                        case 'queued': return { bg: 'bg-yellow-500/10', text: 'text-yellow-400', border: 'border-yellow-500/20' };
-                        default: return { bg: 'bg-slate-500/10', text: 'text-slate-400', border: 'border-slate-500/20' };
-                    }
-                };
-
-                const init = async () => {
-                    console.log('🚀 Init started');
-                    try {
-                        console.log('👤 Fetching user...');
-                        // Force UI to be visible immediately (redundant but safe)
-                        document.getElementById('app-shell').classList.remove('hidden');
-                        document.getElementById('dashboard-view').classList.remove('hidden');
-
-                        currentUser = await api.getUser();
-                        console.log('✅ User fetched:', currentUser.username);
-                        document.getElementById('profile-username').textContent = currentUser.username;
-                        document.getElementById('profile-detail-username').textContent = currentUser.username;
-                        document.getElementById('profile-email').textContent = currentUser.email || 'No email set';
-                        document.getElementById('profile-detail-email').textContent = currentUser.email || 'No email set';
-                        document.getElementById('profile-avatar').textContent = currentUser.username.charAt(0).toUpperCase();
-
-                        // Update plan badge
-                        const planBadge = document.getElementById('user-plan-badge');
-                        const plan = PLANS[currentUser.plan] || PLANS.free;
-                        planBadge.textContent = plan.name;
-                        planBadge.className = `text-xs font-bold uppercase px-3 py-1 rounded-full border cursor-pointer transition-all hover:bg-white/10 ${getPlanColor(currentUser.plan)}`;
-
-                        // Show/Hide Upgrade Button
-                        const upgradeBtn = document.getElementById('upgrade-btn');
-                        if (currentUser.plan === 'free') {
-                            upgradeBtn.classList.remove('hidden');
-                            upgradeBtn.classList.add('flex');
-                        } else {
-                            upgradeBtn.classList.add('hidden');
-                            upgradeBtn.classList.remove('flex');
-                        }
-
-                        console.log('📂 Fetching repos...');
-                        await loadRepos();
-
-                        // Check for GitHub access token in URL (from OAuth callback)
-                        const urlParams = new URLSearchParams(window.location.search);
-                        const encryptedToken = urlParams.get('token');
-                        const iv = urlParams.get('iv');
-                        if (encryptedToken && iv) {
-                            console.log('🔑 Token found in URL, saving...');
-                            await api.saveGitHubToken(encryptedToken, iv);
-                            window.history.replaceState({}, document.title, window.location.pathname); // Clean URL
-                            showNotification('GitHub connected successfully!', 'success');
-                        }
-
-                        await loadDeployments();
-
-                        // Handle initial routing or default to dashboard
-                        const hash = window.location.hash.substring(1);
-                        if (hash) {
-                            console.log('🔗 Navigating to hash:', hash);
-                            _displayView(hash);
-                        } else {
-                            _displayView('dashboard');
-                        }
-
-                    } catch (error) {
-                        console.error('❌ Init failed:', error);
-                        // Even if init fails, we MUST show the dashboard structure
-                        // so the user isn't staring at a blank screen.
-                        if (error.status === 401) {
-                            // handled by apiFetch redirect usually, but just in case
-                            window.location.href = '/';
-                        } else {
-                            showNotification('Failed to load application data. Backend may be down.', 'error');
-                            _displayView('dashboard'); // Force show dashboard even if empty
-                        }
-                    } finally {
-                        // ALWAYS hide loading indicator
-                        document.getElementById('loading-indicator').classList.add('hidden');
-                    }
-                };
-
 
                 const showDeployConfigView = (repoUrl, repoName, language) => {
                     currentRepo = {
@@ -3146,7 +2925,102 @@
                     }
                 };
 
+                const init = async () => {
+                    try {
+                        currentUser = await api.getUser();
+                        if (!currentUser.username) {
+                            window.location.href = '/';
+                            return;
+                        }
+                        if (!currentUser.email) {
+                            loadingIndicator.classList.add('hidden');
+                            showEmailPromptModal();
+                            return;
+                        }
+                        const username = currentUser.username || 'user';
+                        const userInfo = document.getElementById('user-info');
+                        if (userInfo) {
+                            const avatarDiv = userInfo.querySelector('div');
+                            if (currentUser.profilePictureUrl) {
+                                avatarDiv.innerHTML = `<img src="${currentUser.profilePictureUrl}" alt="${username}" class="w-8 h-8 rounded-full object-cover" onerror="this.onerror=null; this.parentElement.innerHTML='${username.substring(0, 2).toUpperCase()}'; this.parentElement.classList.add('text-white', 'font-semibold', 'text-sm');">`;
+                                avatarDiv.classList.remove('text-white', 'font-semibold', 'text-sm');
+                            } else {
+                                avatarDiv.textContent = username.substring(0, 2).toUpperCase();
+                            }
+                            userInfo.querySelector('span').textContent = username;
+                        }
 
+                        const userPlanBadge = document.getElementById('user-plan-badge');
+                        const upgradeBtn = document.getElementById('upgrade-btn');
+                        const planName = currentUser.plan.charAt(0).toUpperCase() + currentUser.plan.slice(1);
+                        userPlanBadge.textContent = planName;
+
+                        if (currentUser.plan === 'free') {
+                            upgradeBtn.classList.remove('hidden');
+                        } else {
+                            upgradeBtn.classList.add('hidden');
+                        }
+
+                        // Handle subscription status badges
+                        if (currentUser.subscriptionStatus === 'cancelled' && currentUser.plan !== 'free') {
+                            userPlanBadge.textContent = `${planName} (Ending)`;
+                            userPlanBadge.classList.add('text-yellow-400', 'border-yellow-400');
+                            const expiryDate = currentUser.planExpiresAt
+                                ? new Date(currentUser.planExpiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                                : 'soon';
+                            showNotification(`⚠️ Subscription cancelled. Access until ${expiryDate}.`, 'warning', 8000);
+                        } else if (currentUser.subscriptionStatus === 'inactive' && currentUser.plan !== 'free') {
+                            userPlanBadge.textContent = 'Payment Failed';
+                            userPlanBadge.classList.add('text-red-400', 'border-red-400');
+                            showNotification('⚠️ Subscription inactive. Please update payment.', 'warning', 8000);
+                        }
+
+                        const githubInstallBtn = document.getElementById('github-install-btn');
+                        if (githubInstallBtn && currentUser.githubId) {
+                            githubInstallBtn.href = `https://github.com/apps/zeeploy-xyz/installations/new/permissions?target_id=${currentUser.githubId}`;
+                        }
+
+                        document.getElementById('app-shell').classList.remove('hidden');
+
+                        const initialView = window.location.hash.substring(1) || 'dashboard';
+
+                        if (initialView.startsWith('details')) {
+                            const savedRepoName = sessionStorage.getItem('currentRepoName');
+                            if (savedRepoName) {
+                                try {
+                                    allDeployments = await api.getDeployments();
+                                } catch (e) {
+                                    navigateTo('dashboard', true);
+                                    await fetchAndRenderDashboard();
+                                    return;
+                                }
+
+                                const deploymentToLoad = allDeployments.find(d => d.repoName === savedRepoName);
+                                if (deploymentToLoad) {
+                                    showDetailsView(deploymentToLoad);
+                                } else {
+                                    navigateTo('dashboard', true);
+                                    await fetchAndRenderDashboard();
+                                }
+                            } else {
+                                navigateTo('dashboard', true);
+                                await fetchAndRenderDashboard();
+                            }
+                        } else {
+                            navigateTo(initialView, true);
+                            if (initialView === 'dashboard') {
+                                await fetchAndRenderDashboard();
+                            }
+                        }
+                    } catch (e) {
+                        console.error("Init failed:", e);
+                        if (!currentUser && !window.location.pathname.startsWith('/auth')) {
+                            window.location.href = '/';
+                        } else {
+                            loadingIndicator.innerHTML = '<p class="text-red-400">Failed to load dashboard.</p>';
+                        }
+                    }
+                };
 
                 const handleSaveDomainOnly = async () => {
                     if (!currentRepo) return;

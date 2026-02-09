@@ -2,7 +2,10 @@ const CACHE_NAME = 'zeeploy-cache-v1';
 const OFFLINE_URL = '/offline.html';
 const ASSETS_TO_CACHE = [
     OFFLINE_URL,
-    '/manifest.json'
+    '/manifest.json',
+    'https://cdn.tailwindcss.com',
+    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
+    'https://iili.io/fOTA5iP.md.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -30,11 +33,6 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-    // Put this AT THE VERY TOP of the fetch listener
-    if (!event.request.url.startsWith(self.location.origin)) {
-        return; // Do not intercept external requests (CDN, APIs, etc.)
-    }
-
     if (event.request.mode === 'navigate') {
         event.respondWith(
             fetch(event.request).catch(() => {

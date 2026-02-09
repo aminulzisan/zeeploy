@@ -706,8 +706,6 @@ const cspDirectives = {
             "https://*.saashub.com", // SaaSHub
             "https://cdn.socket.io", // Socket.io source maps
             "https://cdnjs.cloudflare.com", // Monaco Editor source maps
-            "https://cdn.tailwindcss.com", // Tailwind CSS (Service Worker fetch)
-            "https://iili.io", // Images (Service Worker fetch)
             // Allow WebSocket connections to our own domain
             `wss://${MAIN_APP_DOMAIN}`,
             `wss://${BASE_DOMAIN}`,
