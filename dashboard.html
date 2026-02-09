@@ -1949,6 +1949,8 @@
                     } else {
                         views.dashboard.classList.remove('hidden');
                     }
+                    // Ensure app shell is visible
+                    if (views.app) views.app.classList.remove('hidden');
                     const fabMenu = document.getElementById('fab-menu-container');
                     if (fabMenu) {
                         if (viewName === 'dashboard') {

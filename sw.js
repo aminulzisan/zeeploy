@@ -3,9 +3,8 @@ const OFFLINE_URL = '/offline.html';
 const ASSETS_TO_CACHE = [
     OFFLINE_URL,
     '/manifest.json',
-    'https://cdn.tailwindcss.com',
-    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
-    'https://iili.io/fOTA5iP.md.png'
+    OFFLINE_URL,
+    '/manifest.json'
 ];
 
 self.addEventListener('install', (event) => {
