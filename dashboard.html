@@ -2549,6 +2549,15 @@
                     });
                 };
 
+                const getPlanColor = (plan) => {
+                    switch (plan) {
+                        case 'free': return 'text-slate-400 border-slate-400';
+                        case 'hobby': return 'text-blue-400 border-blue-400';
+                        case 'business': return 'text-purple-400 border-purple-400';
+                        default: return 'text-slate-400 border-slate-400';
+                    }
+                };
+
                 const init = async () => {
                     console.log('🚀 Init started');
                     try {
