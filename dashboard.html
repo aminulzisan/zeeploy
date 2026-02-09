@@ -5,6 +5,8 @@
     <!-- Core -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#000000">
+    <link rel="manifest" href="/manifest.json">
     <title>Zeeploy | Dashboard</title>
     <meta name="description" content="Manage your Zeeploy cloud deployments.">
     <meta name="robots" content="noindex, nofollow">
@@ -31,6 +33,18 @@
             background-color: #000;
             background-image: radial-gradient(circle at center, #111 0%, #000 100%);
             color: #E2E8F0;
+            /* App-like feel */
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+
+        input,
+        textarea,
+        [contenteditable] {
+            user-select: text;
+            -webkit-user-select: text;
         }
 
         h1,
@@ -3597,6 +3611,19 @@
         });
     </script>
 
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(registration => {
+                        console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                    })
+                    .catch(err => {
+                        console.log('ServiceWorker registration failed: ', err);
+                    });
+            });
+        }
+    </script>
 </body>
 
 </html>
