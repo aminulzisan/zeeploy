@@ -32,6 +32,11 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+    // Put this AT THE VERY TOP of the fetch listener
+    if (!event.request.url.startsWith(self.location.origin)) {
+        return; // Do not intercept external requests (CDN, APIs, etc.)
+    }
+
     if (event.request.mode === 'navigate') {
         event.respondWith(
             fetch(event.request).catch(() => {
