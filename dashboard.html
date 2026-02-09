@@ -2609,12 +2609,12 @@
 
                 // Helper for rendering deployments (simplified version or full version depending on what was lost)
                 const renderDeployments = (deployments) => {
-                    const grid = document.getElementById('deployments-grid');
-                    if (!grid) return;
-                    grid.innerHTML = '';
+                    const list = document.getElementById('deployments-list');
+                    if (!list) return;
+                    list.innerHTML = '';
 
                     if (deployments.length === 0) {
-                        grid.innerHTML = `
+                        list.innerHTML = `
                             <div class="text-center py-12">
                                 <div class="bg-white/5 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4">
                                     <i class="fas fa-box-open text-2xl text-slate-500"></i>
@@ -2661,7 +2661,7 @@
                                 <span>${date}</span>
                             </div>
                          `;
-                        grid.appendChild(div);
+                        list.appendChild(div);
                     });
                 };
 
@@ -2720,6 +2720,9 @@
                             upgradeBtn.classList.remove('flex');
                         }
 
+                        console.log('📂 Fetching repos...');
+                        await loadRepos();
+
                         // Check for GitHub access token in URL (from OAuth callback)
                         const urlParams = new URLSearchParams(window.location.search);
                         const encryptedToken = urlParams.get('token');
@@ -2731,8 +2734,7 @@
                             showNotification('GitHub connected successfully!', 'success');
                         }
 
-                        console.log('📂 Fetching deployments...');
-                        await fetchAndRenderDashboard();
+                        await loadDeployments();
 
                         // Handle initial routing or default to dashboard
                         const hash = window.location.hash.substring(1);
