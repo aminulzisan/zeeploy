@@ -2432,53 +2432,7 @@
                     if (modal.id === 'confirmation-modal') confirmCallback = null;
                 };
 
-                const getLanguageIcon = (language) => {
-                    const lang = (language || 'unknown').toLowerCase();
-                    const icons = {
-                        nodejs: 'fab fa-node-js text-green-500',
-                        python: 'fab fa-python text-blue-500',
-                        java: 'fab fa-java text-red-500',
-                        go: 'fab fa-golang text-cyan-400',
-                        php: 'fab fa-php text-purple-400',
-                        unknown: 'fas fa-code text-gray-400',
-                        static: 'fas fa-file-code text-indigo-400'
-                    };
-                    return `<i class="${icons[lang] || icons.unknown}"></i>`;
-                };
-                const formatDate = (dateString) => new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 
-                const renderDeployments = (deploymentsToRender) => {
-                    const grid = document.getElementById('deployments-grid');
-                    if (!grid) return;
-                    grid.innerHTML = '';
-                    if (deploymentsToRender.length === 0) {
-                        grid.innerHTML = `<div class="theme-card rounded-2xl p-8 text-center col-span-full flex flex-col items-center justify-center h-64"><div class="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-4"><i class="fas fa-cloud-upload-alt text-2xl text-slate-400"></i></div><h3 class="text-lg font-semibold text-white mb-2">No Projects Found</h3><p class="text-slate-400 mb-4">You have no projects deployed yet.</p><button id="new-deployment-empty-btn" class="btn-primary px-6 py-2 rounded-lg font-semibold">New Project</button></div>`;
-                        document.getElementById('new-deployment-empty-btn').addEventListener('click', handleNewDeploymentClick);
-                        return;
-                    }
-                    deploymentsToRender.forEach((dep, index) => {
-                        const card = document.createElement('div');
-                        card.className = `theme-card rounded-2xl p-6 cursor-pointer`;
-                        card.setAttribute('data-repo', dep.repoName);
-                        card.style.animation = `fadeIn 0.6s ease-out ${index * 0.1}s forwards`;
-                        card.style.opacity = 0;
-                        const status = dep.status || 'unknown';
-                        const statusClass = `status-${status.toLowerCase()}`;
-                        let statusIcon = 'fa-circle-question';
-                        switch (status) {
-                            case 'running': statusIcon = 'fa-circle-check'; break;
-                            case 'paused': statusIcon = 'fa-circle-pause'; break;
-                            case 'failed': statusIcon = 'fa-circle-exclamation'; break;
-                            case 'deploying': statusIcon = 'fa-circle-notch fa-spin'; break;
-                        }
-                        const previewUrl = dep.subdomain ? `https://${dep.subdomain}.${BASE_DOMAIN}` : '#';
-                        const liveUrl = (dep.customDomain && dep.customDomainStatus === 'active') ? `https://${dep.customDomain}` : previewUrl;
-                        const displayUrl = (dep.customDomain && dep.customDomainStatus === 'active') ? dep.customDomain : `${dep.subdomain}.${BASE_DOMAIN}`;
-                        card.innerHTML = `<div class="h-full flex flex-col"><div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-semibold text-white">${dep.repoName}</h3><a href="${liveUrl}" target="_blank" class="text-xs text-slate-400 hover:text-white hover:underline break-all transition-colors">${displayUrl}</a></div><div class="status-badge ${statusClass} flex-shrink-0"><i class="fas ${statusIcon} mr-1"></i>${status.charAt(0).toUpperCase() + status.slice(1)}</div></div><div class="mt-auto flex justify-between items-center text-xs text-slate-500"><span>${getLanguageIcon(dep.language)} ${dep.language || 'unknown'}</span><span>${formatDate(dep.createdAt)}</span></div></div>`;
-                        card.addEventListener('click', () => showDetailsView(dep));
-                        grid.appendChild(card);
-                    });
-                };
 
                 const fetchAndRenderDashboard = async () => {
                     navigateTo('dashboard');
