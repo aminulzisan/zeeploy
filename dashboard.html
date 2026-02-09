@@ -531,6 +531,16 @@
         .env-editor-backdrop .env-equals {
             color: #fff;
         }
+
+        /* Hide scrollbar for tabs */
+        .scrollbar-none::-webkit-scrollbar {
+            display: none;
+        }
+
+        .scrollbar-none {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
     </style>
 </head>
 
@@ -546,10 +556,10 @@
         <!-- MODALS -->
         <div id="confirmation-modal" class="fixed inset-0 z-60 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-6 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
+            <div class="theme-card rounded-2xl p-4 sm:p-6 max-w-[90vw] sm:max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
                 id="modal-content">
-                <h2 id="modal-title" class="text-2xl font-bold mb-3 text-white">Confirm Action</h2>
-                <p id="modal-message" class="text-slate-300 mb-6"></p>
+                <h2 id="modal-title" class="text-lg sm:text-2xl font-bold mb-2 sm:mb-3 text-white">Confirm Action</h2>
+                <p id="modal-message" class="text-slate-300 mb-4 sm:mb-6 text-sm sm:text-base"></p>
                 <div class="flex justify-end space-x-3">
                     <button id="modal-cancel-btn"
                         class="btn-secondary text-white px-4 py-2 rounded-lg font-semibold">Cancel</button>
@@ -561,10 +571,11 @@
 
         <div id="email-prompt-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
+            <div class="theme-card rounded-2xl p-4 sm:p-6 max-w-[90vw] sm:max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
                 id="email-prompt-modal-content">
-                <h2 class="text-3xl font-bold mb-3 text-center text-white">One Last Step!</h2>
-                <p class="text-slate-300 mb-6 text-center">Please provide your email address to continue.</p>
+                <h2 class="text-xl sm:text-2xl font-bold mb-2 sm:mb-3 text-center text-white">One Last Step!</h2>
+                <p class="text-slate-300 mb-4 sm:mb-6 text-center text-sm sm:text-base">Please provide your email
+                    address to continue.</p>
                 <form id="email-prompt-form">
                     <div class="mb-4">
                         <label for="email-input" class="sr-only">Email Address</label>
@@ -582,11 +593,13 @@
 
         <div id="subscription-modal" class="fixed inset-0 z-60 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-5xl w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
+            <div class="theme-card rounded-2xl p-4 sm:p-6 max-w-[95vw] sm:max-w-5xl w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0 max-h-[90vh] overflow-y-auto"
                 id="subscription-modal-content">
-                <h2 class="text-3xl font-bold mb-4 text-center text-white">Choose Your Plan</h2>
-                <p class="text-slate-300 mb-8 text-center">Select a plan that fits your needs.</p>
-                <div id="plans-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-8">
+                <h2 class="text-xl sm:text-2xl font-bold mb-2 sm:mb-4 text-center text-white">Choose Your Plan</h2>
+                <p class="text-slate-300 mb-4 sm:mb-8 text-center text-sm sm:text-base">Select a plan that fits your
+                    needs.</p>
+                <div id="plans-container"
+                    class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-8 mb-4 sm:mb-8">
                     <!-- Plan cards will be dynamically inserted here -->
                 </div>
                 <div class="text-center">
@@ -598,10 +611,12 @@
 
         <div id="plan-details-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" id="plan-details-overlay"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
+            <div class="theme-card rounded-2xl p-4 sm:p-6 max-w-[90vw] sm:max-w-lg w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
                 id="plan-details-modal-content">
-                <h2 id="plan-modal-title" class="text-3xl font-bold mb-4 text-center text-white"></h2>
-                <p class="text-slate-300 mb-8 text-center">Features included in your plan.</p>
+                <h2 id="plan-modal-title" class="text-xl sm:text-2xl font-bold mb-2 sm:mb-4 text-center text-white">
+                </h2>
+                <p class="text-slate-300 mb-4 sm:mb-8 text-center text-sm sm:text-base">Features included in your plan.
+                </p>
                 <ul id="plan-modal-features" class="space-y-4 mb-8 text-slate-300"></ul>
                 <div class="flex flex-col items-center space-y-4"><button id="plan-details-close-btn"
                         class="text-slate-400 hover:text-white transition-colors">Close</button></div>
@@ -610,10 +625,11 @@
 
         <div id="create-project-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
+            <div class="theme-card rounded-2xl p-4 sm:p-6 max-w-[90vw] sm:max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
                 id="create-project-modal-content">
-                <h2 class="text-3xl font-bold mb-3 text-center text-white">Create New Project</h2>
-                <p class="text-slate-300 mb-6 text-center">Choose how you want to create your new project.</p>
+                <h2 class="text-xl sm:text-2xl font-bold mb-2 sm:mb-3 text-center text-white">Create New Project</h2>
+                <p class="text-slate-300 mb-4 sm:mb-6 text-center text-sm sm:text-base">Choose how you want to create
+                    your new project.</p>
                 <div class="space-y-4">
                     <button id="connect-github-btn"
                         class="btn-primary w-full py-3 rounded-lg font-semibold text-lg flex items-center justify-center space-x-2">
@@ -635,10 +651,11 @@
 
         <div id="manual-upload-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
+            <div class="theme-card rounded-2xl p-4 sm:p-6 max-w-[90vw] sm:max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
                 id="manual-upload-modal-content">
-                <h2 class="text-3xl font-bold mb-3 text-center text-white">Upload Project</h2>
-                <p class="text-slate-300 mb-6 text-center">Enter project name and upload a .zip file.</p>
+                <h2 class="text-xl sm:text-2xl font-bold mb-2 sm:mb-3 text-center text-white">Upload Project</h2>
+                <p class="text-slate-300 mb-4 sm:mb-6 text-center text-sm sm:text-base">Enter project name and upload a
+                    .zip file.</p>
                 <form id="manual-upload-form">
                     <div class="mb-4">
                         <label for="project-name-input" class="block text-sm font-medium text-slate-300 mb-2">Project
@@ -667,27 +684,27 @@
 
         <div id="profile-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" id="profile-modal-overlay"></div>
-            <div class="theme-card rounded-2xl p-0 max-w-3xl w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0 max-h-[90vh] overflow-hidden flex flex-col"
+            <div class="theme-card rounded-2xl p-0 max-w-[95vw] sm:max-w-3xl w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0 max-h-[90vh] overflow-hidden flex flex-col"
                 id="profile-modal-content">
                 <!-- Header -->
-                <div class="bg-black border-b border-white/20 p-6 relative">
+                <div class="bg-black border-b border-white/20 p-4 sm:p-6 relative">
                     <button id="profile-modal-close-btn"
                         class="absolute top-4 right-4 text-white/60 hover:text-white transition-colors">
                         <i class="fas fa-times text-xl"></i>
                     </button>
                     <div class="flex items-center space-x-4">
                         <div id="profile-avatar"
-                            class="w-20 h-20 rounded-full bg-white/10 border-2 border-white/30 flex items-center justify-center text-white font-bold text-2xl">
+                            class="w-14 h-14 sm:w-20 sm:h-20 rounded-full bg-white/10 border-2 border-white/30 flex items-center justify-center text-white font-bold text-xl sm:text-2xl">
                         </div>
                         <div>
-                            <h2 id="profile-username" class="text-3xl font-bold text-white mb-1"></h2>
+                            <h2 id="profile-username" class="text-xl sm:text-3xl font-bold text-white mb-1"></h2>
                             <p id="profile-email" class="text-slate-400 text-sm"></p>
                         </div>
                     </div>
                 </div>
 
                 <!-- Content -->
-                <div class="overflow-y-auto flex-1 p-6 space-y-6">
+                <div class="overflow-y-auto flex-1 p-4 sm:p-6 space-y-4 sm:space-y-6">
                     <!-- Account Details Section -->
                     <div class="space-y-4">
                         <h3 class="text-xl font-semibold text-white flex items-center space-x-2">
@@ -968,22 +985,24 @@
                                     class="btn-primary px-6 py-3 rounded-lg font-semibold flex items-center space-x-2 group"></button>
                             </div>
                             <div class="theme-card rounded-xl p-1">
-                                <div class="tabs flex overflow-x-auto"><button
-                                        class="tab-button px-4 py-3 text-sm font-medium hover:text-white active"
-                                        data-tab="deploy-logs-tab"><i class="fas fa-scroll mr-2"></i>Deploy
-                                        Logs</button><button
-                                        class="tab-button px-4 py-3 text-sm font-medium hover:text-white"
-                                        data-tab="build-settings-tab"><i class="fas fa-cogs mr-2"></i>Build
-                                        Settings</button><button
-                                        class="tab-button px-4 py-3 text-sm font-medium hover:text-white"
-                                        data-tab="domain-tab"><i class="fas fa-globe mr-2"></i>Domain</button><button
-                                        class="tab-button px-4 py-3 text-sm font-medium hover:text-white"
-                                        data-tab="vars-tab"><i class="fas fa-key mr-2"></i>Variables</button><button
-                                        class="tab-button px-4 py-3 text-sm font-medium hover:text-white"
-                                        data-tab="settings-tab"><i class="fas fa-cog mr-2"></i>Settings</button><button
-                                        class="tab-button px-4 py-3 text-sm font-medium hover:text-white hidden"
-                                        id="editor-tab-btn" data-tab="editor-tab"><i class="fas fa-code mr-2"></i>Code
-                                        Editor</button></div>
+                                <div class="tabs flex overflow-x-auto flex-nowrap scrollbar-none"><button
+                                        class="tab-button px-2.5 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium hover:text-white active whitespace-nowrap"
+                                        data-tab="deploy-logs-tab"><i
+                                            class="fas fa-scroll mr-1 sm:mr-2"></i>Logs</button><button
+                                        class="tab-button px-2.5 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium hover:text-white whitespace-nowrap"
+                                        data-tab="build-settings-tab"><i
+                                            class="fas fa-cogs mr-1 sm:mr-2"></i>Build</button><button
+                                        class="tab-button px-2.5 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium hover:text-white whitespace-nowrap"
+                                        data-tab="domain-tab"><i
+                                            class="fas fa-globe mr-1 sm:mr-2"></i>Domain</button><button
+                                        class="tab-button px-2.5 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium hover:text-white whitespace-nowrap"
+                                        data-tab="vars-tab"><i class="fas fa-key mr-1 sm:mr-2"></i>Vars</button><button
+                                        class="tab-button px-2.5 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium hover:text-white whitespace-nowrap"
+                                        data-tab="settings-tab"><i
+                                            class="fas fa-cog mr-1 sm:mr-2"></i>Settings</button><button
+                                        class="tab-button px-2.5 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium hover:text-white hidden whitespace-nowrap"
+                                        id="editor-tab-btn" data-tab="editor-tab"><i
+                                            class="fas fa-code mr-1 sm:mr-2"></i>Editor</button></div>
                             </div>
                             <div id="deploy-logs-tab" class="tab-content">
                                 <div class="terminal-effect rounded-lg overflow-hidden">
@@ -1002,7 +1021,7 @@
                                             <i class="fas fa-trash-alt text-xs"></i>
                                         </button>
                                     </div>
-                                    <div class="relative h-[60vh]">
+                                    <div class="relative h-[40vh] sm:h-[60vh]">
                                         <div id="logs-body"
                                             class="absolute inset-0 overflow-y-auto font-mono text-sm p-4 pb-10 text-slate-300">
                                         </div>
@@ -1237,7 +1256,7 @@
                                 </div>
                             </div>
                             <!-- CODE EDITOR TAB -->
-                            <div id="editor-tab" class="tab-content hidden h-[80vh]">
+                            <div id="editor-tab" class="tab-content hidden h-[50vh] sm:h-[80vh]">
                                 <div
                                     class="theme-card rounded-2xl overflow-hidden flex flex-col h-full border border-white/10">
                                     <div
@@ -2237,7 +2256,7 @@
                 if (existingToggle) existingToggle.remove();
 
                 const toggleContainer = document.createElement('div');
-                toggleContainer.className = 'billing-toggle-container flex items-center justify-center mb-6 mt-2';
+                toggleContainer.className = 'billing-toggle-container flex items-center justify-center mb-3 sm:mb-6 mt-1 sm:mt-2';
                 toggleContainer.innerHTML = `
                     <span class="billing-label monthly-label text-white font-medium mr-3 transition-colors">Monthly</span>
                     <label class="relative inline-flex items-center cursor-pointer">
@@ -2299,7 +2318,7 @@
                     plansToShow.forEach(planDetails => {
                         const isCurrentPlan = currentUser && currentUser.plan === planDetails.id;
                         const card = document.createElement('div');
-                        card.className = `relative plan-card rounded-2xl p-6 flex flex-col ${planDetails.isRecommended ? 'recommended' : ''}`;
+                        card.className = `relative plan-card rounded-2xl p-4 sm:p-6 flex flex-col ${planDetails.isRecommended ? 'recommended' : ''}`;
 
                         let features = [];
                         if (planDetails.id === 'free') {
@@ -2331,12 +2350,12 @@
 
                         card.innerHTML = `
                             ${planDetails.isRecommended ? '<div class="absolute top-0 left-1/2 -translate-x-1/2 -mt-4 bg-white text-black text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider border border-white">Most Popular</div>' : ''}
-                            <h3 class="text-2xl font-bold text-white mb-2 text-center">${planDetails.name}</h3>
-                            <p class="text-slate-400 mb-4 text-center h-10">${planDetails.description}</p>
-                            <div class="text-4xl font-bold mb-2 text-center">${planDetails.priceText}</div>
+                            <h3 class="text-lg sm:text-2xl font-bold text-white mb-1 sm:mb-2 text-center">${planDetails.name}</h3>
+                            <p class="text-slate-400 mb-2 sm:mb-4 text-center text-xs sm:text-sm">${planDetails.description}</p>
+                            <div class="text-2xl sm:text-4xl font-bold mb-1 sm:mb-2 text-center">${planDetails.priceText}</div>
                             ${savingsHtml}
-                            <ul class="space-y-3 mb-8 text-slate-300 flex-grow text-sm">${featuresHtml}</ul>
-                            <button class="upgrade-plan-btn ${planDetails.buttonClass} w-full py-3 rounded-lg font-semibold ${isDisabled ? 'opacity-50 cursor-not-allowed' : ''}" data-plan="${planDetails.id}" data-billing="${billing}" ${isDisabled ? 'disabled' : ''}>${buttonText}</button>
+                            <ul class="space-y-2 sm:space-y-3 mb-4 sm:mb-8 text-slate-300 flex-grow text-xs sm:text-sm">${featuresHtml}</ul>
+                            <button class="upgrade-plan-btn ${planDetails.buttonClass} w-full py-2 sm:py-3 rounded-lg font-semibold text-sm sm:text-base ${isDisabled ? 'opacity-50 cursor-not-allowed' : ''}" data-plan="${planDetails.id}" data-billing="${billing}" ${isDisabled ? 'disabled' : ''}>${buttonText}</button>
                         `;
                         plansContainer.appendChild(card);
                     });
