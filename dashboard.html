@@ -779,12 +779,13 @@
                             <div id="upgrade-yearly-container" class="hidden">
                                 <button id="upgrade-yearly-btn"
                                     class="w-full px-4 py-3 rounded-lg font-semibold bg-gradient-to-r from-green-500/20 to-emerald-500/20 border border-green-500/30 text-green-400 hover:from-green-500/30 hover:to-emerald-500/30 transition-all">
-                                    <i class="fas fa-arrow-up mr-2"></i>Upgrade to Yearly
+                                    <i class="fas fa-exchange-alt mr-2"></i>Change Plan or Billing
                                     <span id="yearly-savings"
-                                        class="text-xs ml-2 bg-green-500/30 px-2 py-0.5 rounded-full">Save ~17%</span>
+                                        class="text-xs ml-2 bg-green-500/30 px-2 py-0.5 rounded-full">Save with
+                                        Yearly</span>
                                 </button>
-                                <p class="text-xs text-slate-400 mt-2 text-center">Switch to yearly billing and save
-                                    money</p>
+                                <p class="text-xs text-slate-400 mt-2 text-center">Switch plans or change to yearly
+                                    billing</p>
                             </div>
                             <button id="cancel-subscription-btn"
                                 class="btn-danger w-full px-4 py-2 rounded-lg font-semibold">
@@ -2223,49 +2224,151 @@
                 animateModalIn(modalContent);
             };
 
-            const showPricingModal = () => {
+            const showPricingModal = (initialBilling = 'monthly') => {
                 const plansContainer = document.getElementById('plans-container');
                 const modalContent = document.getElementById('subscription-modal-content');
                 plansContainer.innerHTML = '';
 
-                const plansToShow = [
-                    { id: 'free', ...PLANS.free, description: 'For personal projects & testing.', priceText: '$0 / forever', buttonText: 'Your Current Plan', isRecommended: false, buttonClass: 'btn-secondary' },
-                    { id: 'hobby', ...PLANS.hobby, description: 'For indie devs & small projects.', priceText: `$${PLANS.hobby.price} / month`, buttonText: 'Choose Hobby', isRecommended: true, buttonClass: 'btn-primary' },
-                    { id: 'business', ...PLANS.business, description: 'For businesses & high-traffic apps.', priceText: `$${PLANS.business.price} / month`, buttonText: 'Choose Business', isRecommended: false, buttonClass: 'btn-primary' }
-                ];
+                // Track current billing selection
+                let selectedBilling = initialBilling;
 
-                modalContent.classList.remove('max-w-4xl');
-                modalContent.classList.add('max-w-5xl');
+                // Add billing toggle to the modal header
+                const existingToggle = modalContent.querySelector('.billing-toggle-container');
+                if (existingToggle) existingToggle.remove();
 
-                plansToShow.forEach(planDetails => {
-                    const isCurrentPlan = currentUser && currentUser.plan === planDetails.id;
-                    const card = document.createElement('div');
-                    card.className = `relative plan-card rounded-2xl p-6 flex flex-col ${planDetails.isRecommended ? 'recommended' : ''}`;
-                    // Replaced "recommended" style with white/black index theme
+                const toggleContainer = document.createElement('div');
+                toggleContainer.className = 'billing-toggle-container flex items-center justify-center mb-6 mt-2';
+                toggleContainer.innerHTML = `
+                    <span class="billing-label monthly-label text-white font-medium mr-3 transition-colors">Monthly</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="modal-billing-toggle" class="sr-only peer" ${selectedBilling === 'yearly' ? 'checked' : ''}>
+                        <div class="w-14 h-7 bg-white/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[4px] after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-white/40"></div>
+                    </label>
+                    <span class="billing-label yearly-label text-slate-400 font-medium ml-3 transition-colors">
+                        Yearly <span class="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full ml-1">Save ~17%</span>
+                    </span>
+                `;
 
-                    let features = [];
-                    if (planDetails.id === 'free') {
-                        features = [`<strong>1</strong> Project`, `<strong>256MB</strong> RAM`, `<strong>500MB</strong> Storage`];
-                    } else if (planDetails.id === 'hobby') {
-                        features = [`Up to <strong>${planDetails.apps}</strong> Projects`, `<strong>${planDetails.ram}</strong> RAM`, `<strong>${planDetails.storage}</strong> Storage`];
+                // Insert toggle after the header paragraph
+                const headerP = modalContent.querySelector('p');
+                headerP.parentNode.insertBefore(toggleContainer, headerP.nextSibling);
+
+                const renderPlans = (billing) => {
+                    plansContainer.innerHTML = '';
+                    const isYearly = billing === 'yearly';
+
+                    const plansToShow = [
+                        {
+                            id: 'free',
+                            ...PLANS.free,
+                            description: 'For personal projects & testing.',
+                            monthlyPrice: 0,
+                            yearlyPrice: 0,
+                            priceText: '$0 / forever',
+                            buttonText: 'Stay on Free',
+                            isRecommended: false,
+                            buttonClass: 'btn-secondary'
+                        },
+                        {
+                            id: 'hobby',
+                            ...PLANS.hobby,
+                            description: 'For indie devs & small projects.',
+                            monthlyPrice: PLANS.hobby.price,
+                            yearlyPrice: PLANS.hobby.yearlyPrice,
+                            priceText: isYearly ? `$${PLANS.hobby.yearlyPrice} / year` : `$${PLANS.hobby.price} / month`,
+                            buttonText: 'Choose Hobby',
+                            isRecommended: true,
+                            buttonClass: 'btn-primary'
+                        },
+                        {
+                            id: 'business',
+                            ...PLANS.business,
+                            description: 'For businesses & high-traffic apps.',
+                            monthlyPrice: PLANS.business.price,
+                            yearlyPrice: PLANS.business.yearlyPrice,
+                            priceText: isYearly ? `$${PLANS.business.yearlyPrice} / year` : `$${PLANS.business.price} / month`,
+                            buttonText: 'Choose Business',
+                            isRecommended: false,
+                            buttonClass: 'btn-primary'
+                        }
+                    ];
+
+                    modalContent.classList.remove('max-w-4xl');
+                    modalContent.classList.add('max-w-5xl');
+
+                    plansToShow.forEach(planDetails => {
+                        const isCurrentPlan = currentUser && currentUser.plan === planDetails.id;
+                        const card = document.createElement('div');
+                        card.className = `relative plan-card rounded-2xl p-6 flex flex-col ${planDetails.isRecommended ? 'recommended' : ''}`;
+
+                        let features = [];
+                        if (planDetails.id === 'free') {
+                            features = [`<strong>1</strong> Project`, `<strong>256MB</strong> RAM`, `<strong>500MB</strong> Storage`, `<strong>1GB</strong> Bandwidth`];
+                        } else if (planDetails.id === 'hobby') {
+                            features = [`Up to <strong>${planDetails.apps}</strong> Projects`, `<strong>${planDetails.ram}</strong> RAM`, `<strong>${planDetails.storage}</strong> Storage`, `<strong>70GB</strong> Bandwidth`];
+                        } else {
+                            features = [`Up to <strong>${planDetails.apps}</strong> Projects`, `<strong>${planDetails.ram}</strong> RAM`, `<strong>${planDetails.storage}</strong> Storage`, `Unlimited Bandwidth`];
+                        }
+                        const featuresHtml = features.map(feature => `<li class="flex items-center space-x-3"><i class="fas fa-check text-slate-500"></i><span>${feature}</span></li>`).join('');
+
+                        // Calculate savings for yearly
+                        let savingsHtml = '';
+                        if (isYearly && planDetails.id !== 'free') {
+                            const monthlyCost = planDetails.monthlyPrice * 12;
+                            const savings = monthlyCost - planDetails.yearlyPrice;
+                            savingsHtml = `<p class="text-xs text-green-400 text-center mb-4">Save $${savings.toFixed(2)}/year</p>`;
+                        }
+
+                        let buttonText = planDetails.buttonText;
+                        let isDisabled = false;
+                        if (isCurrentPlan && planDetails.id === 'free') {
+                            buttonText = 'Current Plan';
+                            isDisabled = true;
+                        } else if (isCurrentPlan) {
+                            buttonText = isYearly ? 'Switch to Yearly' : 'Current Plan (Monthly)';
+                            isDisabled = !isYearly; // Allow switching to yearly if on monthly
+                        }
+
+                        card.innerHTML = `
+                            ${planDetails.isRecommended ? '<div class="absolute top-0 left-1/2 -translate-x-1/2 -mt-4 bg-white text-black text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider border border-white">Most Popular</div>' : ''}
+                            <h3 class="text-2xl font-bold text-white mb-2 text-center">${planDetails.name}</h3>
+                            <p class="text-slate-400 mb-4 text-center h-10">${planDetails.description}</p>
+                            <div class="text-4xl font-bold mb-2 text-center">${planDetails.priceText}</div>
+                            ${savingsHtml}
+                            <ul class="space-y-3 mb-8 text-slate-300 flex-grow text-sm">${featuresHtml}</ul>
+                            <button class="upgrade-plan-btn ${planDetails.buttonClass} w-full py-3 rounded-lg font-semibold ${isDisabled ? 'opacity-50 cursor-not-allowed' : ''}" data-plan="${planDetails.id}" data-billing="${billing}" ${isDisabled ? 'disabled' : ''}>${buttonText}</button>
+                        `;
+                        plansContainer.appendChild(card);
+                    });
+
+                    // Update toggle label styles
+                    const monthlyLabel = modalContent.querySelector('.monthly-label');
+                    const yearlyLabel = modalContent.querySelector('.yearly-label');
+                    if (isYearly) {
+                        monthlyLabel.classList.remove('text-white');
+                        monthlyLabel.classList.add('text-slate-400');
+                        yearlyLabel.classList.remove('text-slate-400');
+                        yearlyLabel.classList.add('text-white');
                     } else {
-                        features = [`Up to <strong>${planDetails.apps}</strong> Projects`, `<strong>${planDetails.ram}</strong> RAM`, `Priority Support`];
+                        monthlyLabel.classList.add('text-white');
+                        monthlyLabel.classList.remove('text-slate-400');
+                        yearlyLabel.classList.add('text-slate-400');
+                        yearlyLabel.classList.remove('text-white');
                     }
-                    const featuresHtml = features.map(feature => `<li class="flex items-center space-x-3"><i class="fas fa-check text-slate-500"></i><span>${feature}</span></li>`).join('');
+                };
 
-                    card.innerHTML = `
-                        ${planDetails.isRecommended ? '<div class="absolute top-0 left-1/2 -translate-x-1/2 -mt-4 bg-white text-black text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider border border-white">Most Popular</div>' : ''}
-                        <h3 class="text-2xl font-bold text-white mb-2 text-center">${planDetails.name}</h3>
-                        <p class="text-slate-400 mb-6 text-center h-10">${planDetails.description}</p>
-                        <div class="text-4xl font-bold mb-6 text-center">${planDetails.priceText}</div>
-                        <ul class="space-y-4 mb-8 text-slate-300 flex-grow text-sm">${featuresHtml}</ul>
-                        <button class="upgrade-plan-btn ${planDetails.buttonClass} w-full py-3 rounded-lg font-semibold ${isCurrentPlan ? 'opacity-50 cursor-not-allowed' : ''}" data-plan="${planDetails.id}" ${isCurrentPlan ? 'disabled' : ''}>${isCurrentPlan ? 'Your Current Plan' : planDetails.buttonText}</button>
-                    `;
-                    plansContainer.appendChild(card);
+                // Initial render
+                renderPlans(selectedBilling);
+
+                // Toggle event listener
+                const billingToggle = modalContent.querySelector('#modal-billing-toggle');
+                billingToggle.addEventListener('change', () => {
+                    selectedBilling = billingToggle.checked ? 'yearly' : 'monthly';
+                    renderPlans(selectedBilling);
                 });
 
-                modalContent.querySelector('h2').textContent = 'Upgrade Your Plan';
-                modalContent.querySelector('p').textContent = 'Choose a plan that fits your needs to unlock more features.';
+                modalContent.querySelector('h2').textContent = 'Choose Your Plan';
+                modalContent.querySelector('p').textContent = 'Select a plan and billing cycle that fits your needs.';
                 animateModalIn(modalContent);
             };
 
@@ -2970,26 +3073,9 @@
                 {
                     id: 'upgrade-yearly-btn',
                     event: 'click',
-                    handler: async () => {
-                        const btn = document.getElementById('upgrade-yearly-btn');
-                        if (!btn || !currentUser || currentUser.plan === 'free') return;
-
-                        const originalHtml = btn.innerHTML;
-                        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
-                        btn.disabled = true;
-
-                        try {
-                            const res = await api.subscribe(currentUser.plan, 'yearly');
-                            if (res.checkoutUrl) {
-                                window.location.href = res.checkoutUrl;
-                            } else if (res.url) {
-                                window.location.href = res.url;
-                            }
-                        } catch (error) {
-                            showNotification(`Could not initiate yearly upgrade: ${error.message}`, 'error');
-                            btn.innerHTML = originalHtml;
-                            btn.disabled = false;
-                        }
+                    handler: () => {
+                        // Open the pricing modal with yearly selected by default
+                        showPricingModal('yearly');
                     }
                 },
                 {
@@ -2997,11 +3083,23 @@
                         const btn = e.target.closest('.upgrade-plan-btn');
                         if (btn) {
                             const plan = btn.dataset.plan;
+                            const billing = btn.dataset.billing || 'monthly';
+
+                            // Don't process free plan clicks
+                            if (plan === 'free') {
+                                hideModal(subscriptionModal);
+                                return;
+                            }
+
                             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
                             btn.disabled = true;
                             try {
-                                const res = await api.subscribe(plan);
-                                window.location.href = res.url;
+                                const res = await api.subscribe(plan, billing);
+                                if (res.checkoutUrl) {
+                                    window.location.href = res.checkoutUrl;
+                                } else if (res.url) {
+                                    window.location.href = res.url;
+                                }
                             } catch (error) {
                                 showNotification(`Could not initiate subscription: ${error.message}`, 'error');
                                 btn.innerHTML = `Select ${PLANS[plan].name}`;
