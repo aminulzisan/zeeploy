@@ -774,7 +774,18 @@
                         </div>
 
                         <!-- Billing Actions -->
-                        <div id="billing-actions" class="hidden">
+                        <div id="billing-actions" class="hidden space-y-3">
+                            <!-- Upgrade to Yearly Button -->
+                            <div id="upgrade-yearly-container" class="hidden">
+                                <button id="upgrade-yearly-btn"
+                                    class="w-full px-4 py-3 rounded-lg font-semibold bg-gradient-to-r from-green-500/20 to-emerald-500/20 border border-green-500/30 text-green-400 hover:from-green-500/30 hover:to-emerald-500/30 transition-all">
+                                    <i class="fas fa-arrow-up mr-2"></i>Upgrade to Yearly
+                                    <span id="yearly-savings"
+                                        class="text-xs ml-2 bg-green-500/30 px-2 py-0.5 rounded-full">Save ~17%</span>
+                                </button>
+                                <p class="text-xs text-slate-400 mt-2 text-center">Switch to yearly billing and save
+                                    money</p>
+                            </div>
                             <button id="cancel-subscription-btn"
                                 class="btn-danger w-full px-4 py-2 rounded-lg font-semibold">
                                 <i class="fas fa-times-circle mr-2"></i>Cancel Renewal
@@ -1329,7 +1340,7 @@
                 hobby: { name: 'Hobby', price: 3.99, yearlyPrice: 39.99, apps: 5, ram: '2GB', cpu: '1 vCPU', storage: '5GB', bandwidth: '70GB/month', bandwidthGB: 70, support: 'Email' },
                 business: { name: 'Business', price: 9.99, yearlyPrice: 99.99, apps: 10, ram: '5GB', cpu: '2 vCPU', storage: '15GB', bandwidth: 'Unlimited', bandwidthGB: Infinity, support: 'Priority' }
             };
-            
+
             // Billing period state (monthly or yearly)
             let selectedBillingPeriod = 'monthly';
 
@@ -1479,10 +1490,10 @@
                     body: JSON.stringify({ key })
                 }),
                 deleteDeployment: (repoName) => apiFetch(`/api/deployments/${repoName}`, { method: 'DELETE' }),
-                subscribe: (plan) => apiFetch('/api/polar/subscribe', {
+                subscribe: (plan, billing = 'monthly') => apiFetch('/api/polar/subscribe', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ plan })
+                    body: JSON.stringify({ plan, billing })
                 }),
                 checkDomainStatus: (domain) => apiFetch(`/api/check-domain-status/${domain}`),
                 updateDomain: (repoName, customDomain) => apiFetch(`/api/deployments/${repoName}/domain`, {
@@ -2957,6 +2968,31 @@
                 { id: 'user-plan-badge', event: 'click', handler: () => showPlanDetailsModal(currentUser.plan) },
                 { id: 'upgrade-btn', event: 'click', handler: () => showPricingModal() },
                 {
+                    id: 'upgrade-yearly-btn',
+                    event: 'click',
+                    handler: async () => {
+                        const btn = document.getElementById('upgrade-yearly-btn');
+                        if (!btn || !currentUser || currentUser.plan === 'free') return;
+
+                        const originalHtml = btn.innerHTML;
+                        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+                        btn.disabled = true;
+
+                        try {
+                            const res = await api.subscribe(currentUser.plan, 'yearly');
+                            if (res.checkoutUrl) {
+                                window.location.href = res.checkoutUrl;
+                            } else if (res.url) {
+                                window.location.href = res.url;
+                            }
+                        } catch (error) {
+                            showNotification(`Could not initiate yearly upgrade: ${error.message}`, 'error');
+                            btn.innerHTML = originalHtml;
+                            btn.disabled = false;
+                        }
+                    }
+                },
+                {
                     id: 'subscription-modal', event: 'click', handler: async (e) => {
                         const btn = e.target.closest('.upgrade-plan-btn');
                         if (btn) {
@@ -3256,6 +3292,12 @@
                         subStatus.textContent = 'Active';
                         subStatus.className = 'font-semibold text-green-400';
                         billingActions.classList.remove('hidden');
+
+                        // Show upgrade to yearly button for active paid subscriptions
+                        const upgradeYearlyContainer = document.getElementById('upgrade-yearly-container');
+                        if (upgradeYearlyContainer) {
+                            upgradeYearlyContainer.classList.remove('hidden');
+                        }
 
                         // Show next renewal
                         document.getElementById('profile-next-renewal').textContent = 'Auto-renews monthly';
