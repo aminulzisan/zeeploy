@@ -3884,12 +3884,12 @@
                 terminalInstance.open(container);
                 terminalFitAddon.fit();
 
-                terminalInstance.writeln('\x1b[1;37m╔══════════════════════════════════════╗');
-                terminalInstance.writeln('║     Zeeploy Secure Terminal          ║');
-                terminalInstance.writeln('╚══════════════════════════════════════╝\x1b[0m');
                 terminalInstance.writeln('');
-                terminalInstance.writeln('\x1b[90mPress \x1b[1;37mConnect\x1b[0;90m to open a shell session.\x1b[0m');
-                terminalInstance.writeln('\x1b[90mSessions are limited to 15 minutes.\x1b[0m');
+                terminalInstance.writeln('  \x1b[1;37mZeeploy Secure Terminal\x1b[0m');
+                terminalInstance.writeln('  \x1b[90m-------------------------------\x1b[0m');
+                terminalInstance.writeln('');
+                terminalInstance.writeln('  \x1b[90mPress \x1b[1;37mConnect\x1b[0;90m to open a shell session.\x1b[0m');
+                terminalInstance.writeln('  \x1b[90mSessions are limited to 15 minutes.\x1b[0m');
                 terminalInstance.writeln('');
 
                 // Resize handler

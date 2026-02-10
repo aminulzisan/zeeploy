@@ -679,6 +679,7 @@ const cspDirectives = {
             "'unsafe-inline'", // Allow inline styles (dashboard.html needs this)
             "https://cdnjs.cloudflare.com",
             "https://fonts.googleapis.com",
+            "https://cdn.jsdelivr.net", // xterm.js CSS
         ],
         imgSrc: [
             "'self'",
@@ -706,6 +707,7 @@ const cspDirectives = {
             "https://*.saashub.com", // SaaSHub
             "https://cdn.socket.io", // Socket.io source maps
             "https://cdnjs.cloudflare.com", // Monaco Editor source maps
+            "https://cdn.jsdelivr.net", // xterm.js source maps
             // Allow WebSocket connections to our own domain
             `wss://${MAIN_APP_DOMAIN}`,
             `wss://${BASE_DOMAIN}`,
