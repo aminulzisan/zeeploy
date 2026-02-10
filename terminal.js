@@ -199,9 +199,12 @@ function setupTerminalNamespace(io, sessionMiddleware, options = {}) {
 
                 // --- Spawn docker exec process ---
                 // Using spawn (NOT exec) for streaming I/O
+                // -i = keep stdin open, -t = allocate pseudo-TTY for proper shell rendering
                 const termProcess = spawn('docker', [
                     'exec',
                     '-i',                    // Interactive (stdin open)
+                    '-t',                    // Allocate pseudo-TTY (required for proper prompt/echo)
+                    '-e', 'TERM=xterm-256color',  // Tell shell the terminal type
                     containerName,
                     shell
                 ], {
