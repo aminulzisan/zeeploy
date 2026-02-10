@@ -217,6 +217,7 @@ const PLANS = {
         ram: '256m',
         cpu: '0.1',
         storage: '500MB',
+        storageBytes: 500 * 1024 * 1024, // 500MB in bytes
         bandwidthGB: 1, // Bandwidth in GB
         terminalBandwidthGB: 0, // No terminal access for free plan
         support: 'Community',
@@ -231,6 +232,7 @@ const PLANS = {
         ram: '2g',
         cpu: '1.0',
         storage: '5GB',
+        storageBytes: 5 * 1024 * 1024 * 1024, // 5GB in bytes
         bandwidthGB: 70, // Bandwidth in GB
         terminalBandwidthGB: 3, // 3GB terminal bandwidth per month
         support: 'Community + basic email',
@@ -245,6 +247,7 @@ const PLANS = {
         ram: '5g',
         cpu: '2.0',
         storage: '15GB',
+        storageBytes: 15 * 1024 * 1024 * 1024, // 15GB in bytes
         bandwidthGB: Infinity, // Unlimited bandwidth
         terminalBandwidthGB: 20, // 20GB terminal bandwidth per month
         support: 'Priority email support',
@@ -4978,6 +4981,75 @@ async function checkBandwidthUsage() {
 }
 
 
+// --- Storage Usage Enforcement Job ---
+async function checkStorageUsage() {
+    logger.info('[Storage] Checking container storage usage...');
+    try {
+        // Get all running deployments with their user info
+        const runningDeployments = await Deployment.find({
+            status: 'running'
+        });
+
+        for (const deployment of runningDeployments) {
+            try {
+                const user = await User.findById(deployment.userId);
+                if (!user) continue;
+
+                const plan = PLANS[user.plan] || PLANS['free'];
+                if (!plan.storageBytes) continue;
+
+                // Get container name
+                const containerName = `zeeploy-app-${user.id}-${deployment.repoName}`.toLowerCase();
+
+                // Check if container exists in activeDeployments
+                const active = activeDeployments[deployment.repoUrl];
+                if (!active || !active.containerName) continue;
+
+                // Measure disk usage inside container
+                let usedBytes = 0;
+                try {
+                    const result = execSync(
+                        `docker exec ${active.containerName} du -s / 2>/dev/null || echo 0`,
+                        { timeout: 15000, stdio: ['pipe', 'pipe', 'pipe'] }
+                    ).toString().trim();
+                    const usedKB = parseInt(result.split('\t')[0], 10) || 0;
+                    usedBytes = usedKB * 1024;
+                } catch (e) {
+                    continue; // Container may have stopped, skip
+                }
+
+                const percentUsed = (usedBytes / plan.storageBytes * 100).toFixed(1);
+
+                if (usedBytes >= plan.storageBytes) {
+                    logger.warn(`[Storage] ${user.username}/${deployment.repoName} exceeded storage limit: ${percentUsed}% of ${plan.storage}. Pausing.`);
+
+                    // Stop the container
+                    try {
+                        if (active.containerId) cleanupContainerBandwidthHistory(active.containerId);
+                        await execPromise(`docker stop ${active.containerName}`);
+                        if (active.port) releasePort(active.port);
+                        delete activeDeployments[deployment.repoUrl];
+                    } catch (err) {
+                        logger.error(`[Storage Enforce] Failed to stop container ${active.containerName}:`, err);
+                    }
+
+                    // Update deployment status
+                    deployment.status = 'paused';
+                    deployment.pauseReason = 'storage_limit';
+                    deployment.lastBuildLogs = (deployment.lastBuildLogs || '') + `\n[System] Paused: storage limit exceeded (${percentUsed}% of ${plan.storage}).`;
+                    await deployment.save();
+                } else if (usedBytes >= plan.storageBytes * 0.9) {
+                    logger.info(`[Storage] Warning: ${user.username}/${deployment.repoName} at ${percentUsed}% of ${plan.storage} storage limit.`);
+                }
+            } catch (deployErr) {
+                logger.error(`[Storage] Error checking deployment ${deployment.repoName}:`, deployErr.message);
+            }
+        }
+    } catch (error) {
+        logger.error('[Storage] Error in storage check job:', error);
+    }
+}
+
 // MODIFIED: Background job now checks for TXT records instead of CNAME
 async function checkPendingDomains() {
     logger.info('[Domain Check] Running background job for pending domains (TXT verification)...');
@@ -5234,7 +5306,7 @@ async function reconnectToRunningContainers() {
             } catch (error) {
                 // Container doesn't exist - check if it was paused due to limits
                 const user = await User.findById(deployment.userId);
-                if (user && (user.subscriptionStatus === 'inactive' || deployment.pauseReason === 'bandwidth_limit' || deployment.pauseReason === 'subscription_inactive' || deployment.pauseReason === 'plan_limit')) {
+                if (user && (user.subscriptionStatus === 'inactive' || deployment.pauseReason === 'bandwidth_limit' || deployment.pauseReason === 'storage_limit' || deployment.pauseReason === 'subscription_inactive' || deployment.pauseReason === 'plan_limit')) {
                     // Don't try to restart - it was paused for a reason
                     await Deployment.findByIdAndUpdate(deployment._id, { status: 'paused' });
                     logger.info('[Startup] Container ' + containerName + ' not found, keeping paused (limit-related)');
@@ -5738,6 +5810,7 @@ async function startServer() {
         // Setup background jobs
         setInterval(trackAllContainerBandwidth, 30 * 1000); // 30 seconds
         setInterval(checkBandwidthUsage, 1000 * 60 * 5); // 5 minutes (Increased frequency for better enforcement)
+        setInterval(checkStorageUsage, 1000 * 60 * 5); // 5 minutes — storage enforcement
         setInterval(checkExpiredSubscriptions, 1000 * 60 * 60); // 1 hour
         setInterval(checkPendingDomains, 1000 * 60 * 5); // 5 minutes
         setInterval(cleanupOldDeployments, 1000 * 60 * 60 * 24); // NEW: 24 hours
@@ -5748,6 +5821,7 @@ async function startServer() {
             logger.info('[System] Starting initial background checks...');
             trackAllContainerBandwidth();
             checkBandwidthUsage();
+            checkStorageUsage();
             checkExpiredSubscriptions();
             checkPendingDomains();
             cleanupOldDeployments(); // Run on startup

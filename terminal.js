@@ -29,6 +29,7 @@ const MAX_INPUT_PER_SECOND = 30;
 const KILL_TIMEOUT_MS = 3000;                      // Time between SIGTERM and SIGKILL
 const MAX_PASTE_SIZE = 5 * 1024;                   // 5KB max paste
 const BANDWIDTH_FLUSH_INTERVAL_MS = 30 * 1000;     // Flush byte count to DB every 30s
+const STORAGE_CHECK_INTERVAL_MS = 60 * 1000;       // Check container disk usage every 60s
 
 /**
  * Sets up the /terminal Socket.IO namespace with authentication,
@@ -74,6 +75,8 @@ function setupTerminalNamespace(io, sessionMiddleware, PLANS) {
         let bytesFlushed = 0;
         let bandwidthFlushTimer = null;
         let bandwidthUserId = null;
+        let storageCheckTimer = null;
+        let storageContainerName = null;
 
         // --- Cleanup function (idempotent) ---
         function cleanup(reason = 'unknown') {
@@ -86,6 +89,7 @@ function setupTerminalNamespace(io, sessionMiddleware, PLANS) {
             if (sessionTimer) { clearTimeout(sessionTimer); sessionTimer = null; }
             if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
             if (bandwidthFlushTimer) { clearInterval(bandwidthFlushTimer); bandwidthFlushTimer = null; }
+            if (storageCheckTimer) { clearInterval(storageCheckTimer); storageCheckTimer = null; }
 
             // Flush remaining bytes to DB
             const unflushed = bytesThisSession - bytesFlushed;
@@ -266,6 +270,34 @@ function setupTerminalNamespace(io, sessionMiddleware, PLANS) {
                         bytesFlushed = bytesThisSession;
                     }
                 }, BANDWIDTH_FLUSH_INTERVAL_MS);
+
+                // --- Periodic storage usage check (every 60s) ---
+                storageContainerName = containerName;
+                const storageLimitBytes = plan.storageBytes;
+                if (storageLimitBytes) {
+                    storageCheckTimer = setInterval(() => {
+                        if (isCleanedUp) return;
+                        try {
+                            const result = execSync(
+                                `docker exec ${storageContainerName} du -s / 2>/dev/null || echo 0`,
+                                { timeout: 10000, stdio: ['pipe', 'pipe', 'pipe'] }
+                            ).toString().trim();
+                            const usedKB = parseInt(result.split('\t')[0], 10) || 0;
+                            const usedBytes = usedKB * 1024;
+                            const percentUsed = (usedBytes / storageLimitBytes * 100).toFixed(1);
+
+                            if (usedBytes >= storageLimitBytes) {
+                                socket.emit('terminal:output', `\r\n\x1b[1;31m✖ Storage limit exceeded (${percentUsed}% of ${plan.storage}). Disconnecting.\x1b[0m\r\n`);
+                                cleanup('storage_limit_exceeded');
+                                socket.emit('terminal:exit', { message: `Storage limit exceeded (${plan.storage}). Please remove files or upgrade your plan.` });
+                            } else if (usedBytes >= storageLimitBytes * 0.9) {
+                                socket.emit('terminal:output', `\r\n\x1b[1;33m⚠ Warning: Storage at ${percentUsed}% of ${plan.storage} limit.\x1b[0m\r\n`);
+                            }
+                        } catch (e) {
+                            // Silently ignore check errors (container may have stopped)
+                        }
+                    }, STORAGE_CHECK_INTERVAL_MS);
+                }
 
                 // --- Stream stderr → log only (PTY merges all output to stdout) ---
                 proc.stderr.on('data', (data) => {
