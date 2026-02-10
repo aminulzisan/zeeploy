@@ -199,14 +199,17 @@ function setupTerminalNamespace(io, sessionMiddleware, options = {}) {
 
                 // --- Spawn docker exec process ---
                 // Using spawn (NOT exec) for streaming I/O
-                // -i = keep stdin open, -t = allocate pseudo-TTY for proper shell rendering
+                // We use `script` as a PTY allocator inside the container.
+                // Docker's -t flag fails with piped stdin, but `script -qc`
+                // creates a PTY inside the container, giving proper prompt/echo.
+                // Falls back to plain interactive shell if `script` isn't available.
+                const scriptCmd = `script -qc "${shell}" /dev/null 2>/dev/null || exec ${shell}`;
                 const termProcess = spawn('docker', [
                     'exec',
                     '-i',                    // Interactive (stdin open)
-                    '-t',                    // Allocate pseudo-TTY (required for proper prompt/echo)
                     '-e', 'TERM=xterm-256color',  // Tell shell the terminal type
                     containerName,
-                    shell
+                    '/bin/sh', '-c', scriptCmd
                 ], {
                     stdio: ['pipe', 'pipe', 'pipe']
                 });
