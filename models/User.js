@@ -41,6 +41,10 @@ const UserSchema = new mongoose.Schema({
         type: Number,
         default: 0 // Stored in bytes
     },
+    terminalBandwidthUsed: {
+        type: Number,
+        default: 0 // Stored in bytes — terminal I/O usage
+    },
     bandwidthResetDate: {
         type: Date,
         default: () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // Default to 30 days from now

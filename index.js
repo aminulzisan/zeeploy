@@ -218,6 +218,7 @@ const PLANS = {
         cpu: '0.1',
         storage: '500MB',
         bandwidthGB: 1, // Bandwidth in GB
+        terminalBandwidthGB: 0, // No terminal access for free plan
         support: 'Community',
         polarProductId: null,
         polarYearlyProductId: null
@@ -231,6 +232,7 @@ const PLANS = {
         cpu: '1.0',
         storage: '5GB',
         bandwidthGB: 70, // Bandwidth in GB
+        terminalBandwidthGB: 3, // 3GB terminal bandwidth per month
         support: 'Community + basic email',
         polarProductId: '275f20ce-6177-47ef-a6d2-ac0eb79323a8', // Zeeploy Hobby Monthly
         polarYearlyProductId: 'd01d333e-4376-479d-86ee-8f793bfcd279' // Zeeploy Hobby Yearly
@@ -244,6 +246,7 @@ const PLANS = {
         cpu: '2.0',
         storage: '15GB',
         bandwidthGB: Infinity, // Unlimited bandwidth
+        terminalBandwidthGB: 20, // 20GB terminal bandwidth per month
         support: 'Priority email support',
         polarProductId: '5ab38e90-4ac1-4de4-ba6e-be83aafe1f50', // Zeeploy Business Monthly
         polarYearlyProductId: 'cdc086cd-d86b-4754-8d72-e69a2ad5502a' // Zeeploy Business Yearly
@@ -594,6 +597,7 @@ app.post('/api/polar-webhook', express.raw({ type: 'application/json' }), async 
 
                 if (type === 'subscription.created') {
                     user.bandwidthUsed = 0; // Reset usage for new sub
+                    user.terminalBandwidthUsed = 0;
                 }
 
                 await user.save();
@@ -1086,7 +1090,7 @@ io.on('connection', (socket) => {
 
 // --- Secure Terminal Namespace ---
 const { setupTerminalNamespace } = require('./terminal');
-setupTerminalNamespace(io, sessionMiddleware);
+setupTerminalNamespace(io, sessionMiddleware, PLANS);
 
 // --- Helper Functions ---
 /**
@@ -2118,6 +2122,7 @@ async function handlePolarWebhook(req, res) {
 
                             // Reset bandwidth on new subscription or renewal
                             user.bandwidthUsed = 0;
+                            user.terminalBandwidthUsed = 0;
                             user.bandwidthResetDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
                             await user.save();
@@ -4857,6 +4862,7 @@ async function checkExpiredSubscriptions() {
                 user.planExpiresAt = undefined;
                 user.subscriptionStatus = 'active';
                 user.bandwidthUsed = 0;
+                user.terminalBandwidthUsed = 0;
                 user.bandwidthResetDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
                 await user.save();
@@ -4883,6 +4889,7 @@ async function checkBandwidthUsage() {
         for (const user of usersToReset) {
             logger.info(`Resetting bandwidth for ${user.username}`);
             user.bandwidthUsed = 0;
+            user.terminalBandwidthUsed = 0;
             user.bandwidthResetDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
             user.subscriptionStatus = 'active';
             await user.save();

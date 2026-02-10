@@ -18,6 +18,7 @@
 
 const { spawn, execSync } = require('child_process');
 const Deployment = require('./models/Deployment');
+const User = require('./models/User');
 const passport = require('passport');
 
 // --- Constants ---
@@ -27,6 +28,7 @@ const MAX_INPUT_SIZE = 1024;                       // 1KB per message
 const MAX_INPUT_PER_SECOND = 30;
 const KILL_TIMEOUT_MS = 3000;                      // Time between SIGTERM and SIGKILL
 const MAX_PASTE_SIZE = 5 * 1024;                   // 5KB max paste
+const BANDWIDTH_FLUSH_INTERVAL_MS = 30 * 1000;     // Flush byte count to DB every 30s
 
 /**
  * Sets up the /terminal Socket.IO namespace with authentication,
@@ -35,7 +37,7 @@ const MAX_PASTE_SIZE = 5 * 1024;                   // 5KB max paste
  * @param {import('socket.io').Server} io - The Socket.IO server instance
  * @param {Function} sessionMiddleware - Express session middleware
  */
-function setupTerminalNamespace(io, sessionMiddleware) {
+function setupTerminalNamespace(io, sessionMiddleware, PLANS) {
     const terminalNs = io.of('/terminal');
 
     // --- Authentication middleware (reuse existing session + passport) ---
@@ -67,6 +69,12 @@ function setupTerminalNamespace(io, sessionMiddleware) {
         let inputCount = 0;
         let inputWindowStart = Date.now();
 
+        // Bandwidth tracking state
+        let bytesThisSession = 0;
+        let bytesFlushed = 0;
+        let bandwidthFlushTimer = null;
+        let bandwidthUserId = null;
+
         // --- Cleanup function (idempotent) ---
         function cleanup(reason = 'unknown') {
             if (isCleanedUp) return;
@@ -77,6 +85,16 @@ function setupTerminalNamespace(io, sessionMiddleware) {
             // Clear timers
             if (sessionTimer) { clearTimeout(sessionTimer); sessionTimer = null; }
             if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+            if (bandwidthFlushTimer) { clearInterval(bandwidthFlushTimer); bandwidthFlushTimer = null; }
+
+            // Flush remaining bytes to DB
+            const unflushed = bytesThisSession - bytesFlushed;
+            if (unflushed > 0 && bandwidthUserId) {
+                User.findByIdAndUpdate(bandwidthUserId, {
+                    $inc: { terminalBandwidthUsed: unflushed }
+                }).catch(err => console.error('[Terminal] Final bandwidth flush error:', err.message));
+                bytesFlushed = bytesThisSession;
+            }
 
             // Kill the process
             if (activeProcess) {
@@ -157,6 +175,23 @@ function setupTerminalNamespace(io, sessionMiddleware) {
                     return;
                 }
 
+                // --- PLAN GATE ---
+                const plan = PLANS[user.plan] || PLANS['free'];
+                if (plan.terminalBandwidthGB === 0) {
+                    socket.emit('terminal:error', { message: 'Terminal access requires a paid plan. Please upgrade to Hobby or Business.' });
+                    return;
+                }
+
+                // --- BANDWIDTH QUOTA CHECK ---
+                const freshUser = await User.findById(user._id).select('terminalBandwidthUsed');
+                const limitBytes = plan.terminalBandwidthGB * 1024 * 1024 * 1024;
+                if (freshUser && freshUser.terminalBandwidthUsed >= limitBytes) {
+                    const usedGB = (freshUser.terminalBandwidthUsed / (1024 * 1024 * 1024)).toFixed(2);
+                    socket.emit('terminal:error', { message: `Terminal bandwidth limit reached (${usedGB}GB / ${plan.terminalBandwidthGB}GB). Resets on your billing cycle.` });
+                    return;
+                }
+                bandwidthUserId = user._id;
+
                 // --- OWNERSHIP VERIFICATION ---
                 // Container name is NEVER derived from user input.
                 // We look up the deployment in DB and construct it server-side.
@@ -213,12 +248,24 @@ function setupTerminalNamespace(io, sessionMiddleware) {
 
                 activeProcess = proc;
 
-                // --- Stream stdout → client ---
+                // --- Stream stdout → client + track bytes ---
                 proc.stdout.on('data', (data) => {
                     if (!isCleanedUp) {
+                        bytesThisSession += data.length;
                         socket.emit('terminal:output', data.toString('utf-8'));
                     }
                 });
+
+                // --- Periodic bandwidth flush to DB (every 30s) ---
+                bandwidthFlushTimer = setInterval(() => {
+                    const unflushed = bytesThisSession - bytesFlushed;
+                    if (unflushed > 0 && bandwidthUserId) {
+                        User.findByIdAndUpdate(bandwidthUserId, {
+                            $inc: { terminalBandwidthUsed: unflushed }
+                        }).catch(err => console.error('[Terminal] Bandwidth flush error:', err.message));
+                        bytesFlushed = bytesThisSession;
+                    }
+                }, BANDWIDTH_FLUSH_INTERVAL_MS);
 
                 // --- Stream stderr → log only (PTY merges all output to stdout) ---
                 proc.stderr.on('data', (data) => {
