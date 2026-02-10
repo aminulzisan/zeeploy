@@ -26,6 +26,19 @@
 
     <!-- Custom Styles -->
     <style>
+        /* xterm.js critical layout fixes */
+        .xterm {
+            height: 100%;
+        }
+
+        .xterm-viewport {
+            overflow-y: auto !important;
+        }
+
+        .xterm-screen {
+            width: 100% !important;
+        }
+
         :root {
             --background-start-rgb: 0, 0, 0;
             --background-end-rgb: 10, 10, 10;
@@ -1283,9 +1296,7 @@
                                         </div>
                                     </div>
                                     <div class="flex-1 bg-black overflow-hidden relative">
-                                        <div id="terminal-container"
-                                            style="width:100%; height:100%; opacity:0; transition: opacity 0.3s ease-in-out;">
-                                        </div>
+                                        <div id="terminal-container" style="width:100%; height:100%;"></div>
                                     </div>
                                     <div class="p-2 border-t border-white/10 flex-shrink-0" style="background:#0a0a0a;">
                                         <p class="text-xs text-slate-500 flex items-center gap-2">
@@ -3844,12 +3855,11 @@
                 const container = document.getElementById('terminal-container');
                 if (!container) return;
                 container.innerHTML = '';
-                container.style.opacity = '0'; // Ensure hidden initially
 
                 xterm = new Terminal({
                     cursorBlink: true,
-                    fontSize: 14,
-                    fontFamily: "'Fira Code', 'Cascadia Code', 'Consolas', monospace",
+                    fontSize: 13,
+                    fontFamily: "'Fira Code', monospace",
                     theme: {
                         background: '#000000',
                         foreground: '#e2e8f0',
@@ -3864,15 +3874,16 @@
                         cyan: '#22d3ee',
                         white: '#e2e8f0'
                     },
-                    scrollback: 1000,
-                    convertEol: true
+                    scrollback: 2000,
+                    convertEol: true,
+                    allowProposedApi: true
                 });
 
                 fitAddon = new FitAddon.FitAddon();
                 xterm.loadAddon(fitAddon);
                 xterm.open(container);
-                // Delay fit to ensure container is fully rendered
-                setTimeout(() => { if (fitAddon) fitAddon.fit(); }, 100);
+                // Fit after a frame so container dimensions are settled
+                setTimeout(() => { if (fitAddon) fitAddon.fit(); }, 50);
 
                 // Connect to /terminal namespace
                 updateTerminalStatus('Connecting...', 'text-yellow-400');
@@ -3893,31 +3904,20 @@
                     updateTerminalStatus('Active', 'text-green-400');
                     document.getElementById('terminal-reconnect-btn').classList.add('hidden');
 
-                    // Clear terminal and fade in after a delay to hide startup garble
-                    if (xterm) xterm.clear();
-
+                    // Reset terminal to kill any garble, fit to container, then clear
+                    if (xterm) xterm.reset();
+                    if (fitAddon) fitAddon.fit();
                     setTimeout(() => {
                         if (terminalSocket && terminalActive) {
                             terminalSocket.emit('terminal:input', 'clear\n');
                         }
-
-                        // Use a second timeout for the visual reveal to allow the clear command to process
-                        setTimeout(() => {
-                            const container = document.getElementById('terminal-container');
-                            if (container) container.style.opacity = '1';
-                            if (fitAddon) fitAddon.fit();
-                            if (xterm) {
-                                xterm.focus();
-                                xterm.scrollToBottom();
-                            }
-                        }, 100);
-
-                    }, 250);
+                        if (fitAddon) fitAddon.fit();
+                        if (xterm) xterm.focus();
+                    }, 150);
                 });
 
                 terminalSocket.on('terminal:output', (data) => {
-                    // Only render output after session is active (suppresses script startup garble)
-                    if (xterm && terminalActive) xterm.write(data);
+                    if (xterm) xterm.write(data);
                 });
 
                 terminalSocket.on('terminal:error', (data) => {
@@ -3950,10 +3950,9 @@
                     if (xterm) xterm.writeln('\r\n\x1b[31m[Connection failed: ' + err.message + ']\x1b[0m');
                 });
 
-                // Forward xterm input to server
+                // Forward xterm input to server — do NOT echo locally (backend echoes)
                 xterm.onData((data) => {
                     if (terminalSocket && terminalActive) {
-                        // Reject paste > 5KB
                         if (data.length > 5120) {
                             xterm.writeln('\r\n\x1b[31m[Paste too large - max 5KB]\x1b[0m');
                             return;
