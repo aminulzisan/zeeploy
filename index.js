@@ -1082,6 +1082,10 @@ io.on('connection', (socket) => {
     });
 });
 
+// --- Secure Terminal Namespace ---
+const { setupTerminalNamespace } = require('./terminal');
+setupTerminalNamespace(io, sessionMiddleware, { logger });
+
 
 // --- Helper Functions ---
 /**
@@ -3303,7 +3307,13 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             const escapedValue = v.value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$');
             return `-e ${v.key}="${escapedValue}"`;
         }).join(' ');
-        const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" ${envFlags} -p ${newPort}:8080 ${imageName}`;
+        const dockerRunCommand = `docker run -d --name ${containerName} `
+            + `--memory="${planLimits.ram}" --cpus="${planLimits.cpu}" `
+            + `--pids-limit=256 `
+            + `--cap-drop=ALL `
+            + `--security-opt no-new-privileges `
+            + `--tmpfs /tmp:rw,noexec,nosuid,size=64m `
+            + `${envFlags} -p ${newPort}:8080 ${imageName}`;
         const {
             stdout: containerIdStdout
         } = await execPromise(dockerRunCommand);

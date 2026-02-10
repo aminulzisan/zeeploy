@@ -21,6 +21,9 @@
         rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
 
+    <!-- xterm.js Terminal -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css">
+
     <!-- Custom Styles -->
     <style>
         :root {
@@ -1002,7 +1005,10 @@
                                             class="fas fa-cog mr-1 sm:mr-2"></i>Settings</button><button
                                         class="tab-button px-2.5 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium hover:text-white hidden whitespace-nowrap"
                                         id="editor-tab-btn" data-tab="editor-tab"><i
-                                            class="fas fa-code mr-1 sm:mr-2"></i>Editor</button></div>
+                                            class="fas fa-code mr-1 sm:mr-2"></i>Editor</button><button
+                                        class="tab-button px-2.5 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium hover:text-white whitespace-nowrap"
+                                        id="terminal-tab-btn" data-tab="terminal-tab"><i
+                                            class="fas fa-terminal mr-1 sm:mr-2"></i>Terminal</button></div>
                             </div>
                             <div id="deploy-logs-tab" class="tab-content">
                                 <div class="terminal-effect rounded-lg overflow-hidden">
@@ -1255,6 +1261,37 @@
                                     </div>
                                 </div>
                             </div>
+                            <!-- TERMINAL TAB -->
+                            <div id="terminal-tab" class="tab-content hidden">
+                                <div class="terminal-effect rounded-lg overflow-hidden">
+                                    <div class="terminal-header flex justify-between items-center p-3">
+                                        <div class="flex items-center gap-2">
+                                            <div class="terminal-dot" style="background:#ff5f57"></div>
+                                            <div class="terminal-dot" style="background:#ffbd2e"></div>
+                                            <div class="terminal-dot" style="background:#28c840"></div>
+                                            <span class="text-sm font-mono text-slate-400 ml-2"
+                                                id="terminal-title">Terminal</span>
+                                        </div>
+                                        <div class="flex items-center gap-3">
+                                            <span id="terminal-status"
+                                                class="text-xs font-mono text-slate-500">Disconnected</span>
+                                            <button id="terminal-reconnect-btn"
+                                                class="hidden text-xs btn-secondary px-3 py-1 rounded-md font-semibold">
+                                                <i class="fas fa-sync-alt mr-1"></i>Reconnect
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="p-1" style="background:#000; min-height:350px; max-height:60vh;">
+                                        <div id="terminal-container" style="width:100%; height:350px;"></div>
+                                    </div>
+                                    <div class="p-2 border-t border-white/10" style="background:#0a0a0a;">
+                                        <p class="text-xs text-slate-500 flex items-center gap-2">
+                                            <i class="fas fa-shield-alt"></i>
+                                            <span>Terminal access is container-scoped. Max session: 15 min.</span>
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
                             <!-- CODE EDITOR TAB -->
                             <div id="editor-tab" class="tab-content hidden h-[50vh] sm:h-[80vh]">
                                 <div
@@ -1343,6 +1380,8 @@
     <!-- Core libraries -->
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/bundle.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
@@ -2135,6 +2174,12 @@
                     if (currentRepo) {
                         joinLogRoom(currentRepo.repoName);
                     }
+                }
+                if (tabId === 'terminal-tab') {
+                    initTerminalSession();
+                } else {
+                    // Cleanup terminal when switching away
+                    cleanupTerminalSession();
                 }
             };
 
@@ -3768,6 +3813,173 @@
                     }
                 );
             });
+
+            // =============================
+            // TERMINAL INTEGRATION
+            // =============================
+            let terminalSocket = null;
+            let xterm = null;
+            let fitAddon = null;
+            let terminalActive = false;
+
+            function initTerminalSession() {
+                if (!currentRepo || !currentRepo.repoName) {
+                    updateTerminalStatus('No app selected', 'text-yellow-400');
+                    return;
+                }
+                if (currentRepo.status !== 'running') {
+                    updateTerminalStatus('App not running', 'text-yellow-400');
+                    const container = document.getElementById('terminal-container');
+                    if (container && !xterm) {
+                        container.innerHTML = '<div class="p-4 text-slate-400 font-mono text-sm">Application must be running to use terminal. Deploy your app first.</div>';
+                    }
+                    return;
+                }
+                if (terminalActive) return;
+
+                // Initialize xterm.js
+                const container = document.getElementById('terminal-container');
+                if (!container) return;
+                container.innerHTML = '';
+
+                xterm = new Terminal({
+                    cursorBlink: true,
+                    fontSize: 14,
+                    fontFamily: "'Fira Code', 'Cascadia Code', 'Consolas', monospace",
+                    theme: {
+                        background: '#000000',
+                        foreground: '#e2e8f0',
+                        cursor: '#ffffff',
+                        selectionBackground: 'rgba(255,255,255,0.2)',
+                        black: '#000000',
+                        red: '#f87171',
+                        green: '#4ade80',
+                        yellow: '#facc15',
+                        blue: '#60a5fa',
+                        magenta: '#c084fc',
+                        cyan: '#22d3ee',
+                        white: '#e2e8f0'
+                    },
+                    scrollback: 1000,
+                    convertEol: true
+                });
+
+                fitAddon = new FitAddon.FitAddon();
+                xterm.loadAddon(fitAddon);
+                xterm.open(container);
+                fitAddon.fit();
+
+                // Connect to /terminal namespace
+                updateTerminalStatus('Connecting...', 'text-yellow-400');
+                terminalSocket = io('/terminal', {
+                    path: '/platform-socket/',
+                    transports: ['polling']
+                });
+
+                terminalSocket.on('connect', () => {
+                    updateTerminalStatus('Connected', 'text-green-400');
+                    // Start terminal session
+                    terminalSocket.emit('terminal:start', { repoName: currentRepo.repoName });
+                });
+
+                terminalSocket.on('terminal:started', (data) => {
+                    terminalActive = true;
+                    document.getElementById('terminal-title').textContent = `${data.containerName} (${data.shell})`;
+                    updateTerminalStatus('Active', 'text-green-400');
+                    document.getElementById('terminal-reconnect-btn').classList.add('hidden');
+                    xterm.focus();
+                });
+
+                terminalSocket.on('terminal:output', (data) => {
+                    if (xterm) xterm.write(data);
+                });
+
+                terminalSocket.on('terminal:error', (data) => {
+                    if (xterm) xterm.writeln('\r\n\x1b[31m[Error] ' + (data.message || 'Unknown error') + '\x1b[0m');
+                    updateTerminalStatus('Error', 'text-red-400');
+                });
+
+                terminalSocket.on('terminal:exit', (data) => {
+                    if (xterm) xterm.writeln('\r\n\x1b[33m[Session ended: code=' + data.code + ']\x1b[0m');
+                    terminalActive = false;
+                    updateTerminalStatus('Disconnected', 'text-slate-500');
+                    document.getElementById('terminal-reconnect-btn').classList.remove('hidden');
+                });
+
+                terminalSocket.on('terminal:terminated', (data) => {
+                    if (xterm) xterm.writeln('\r\n\x1b[33m[' + (data.reason || 'Session terminated') + ']\x1b[0m');
+                    terminalActive = false;
+                    updateTerminalStatus('Expired', 'text-yellow-400');
+                    document.getElementById('terminal-reconnect-btn').classList.remove('hidden');
+                });
+
+                terminalSocket.on('disconnect', () => {
+                    terminalActive = false;
+                    updateTerminalStatus('Disconnected', 'text-slate-500');
+                    document.getElementById('terminal-reconnect-btn').classList.remove('hidden');
+                });
+
+                terminalSocket.on('connect_error', (err) => {
+                    updateTerminalStatus('Connection failed', 'text-red-400');
+                    if (xterm) xterm.writeln('\r\n\x1b[31m[Connection failed: ' + err.message + ']\x1b[0m');
+                });
+
+                // Forward xterm input to server
+                xterm.onData((data) => {
+                    if (terminalSocket && terminalActive) {
+                        // Reject paste > 5KB
+                        if (data.length > 5120) {
+                            xterm.writeln('\r\n\x1b[31m[Paste too large - max 5KB]\x1b[0m');
+                            return;
+                        }
+                        terminalSocket.emit('terminal:input', data);
+                    }
+                });
+
+                // Handle resize
+                window.addEventListener('resize', handleTerminalResize);
+            }
+
+            function handleTerminalResize() {
+                if (fitAddon && xterm) {
+                    fitAddon.fit();
+                    if (terminalSocket && terminalActive) {
+                        terminalSocket.emit('terminal:resize', { cols: xterm.cols, rows: xterm.rows });
+                    }
+                }
+            }
+
+            function cleanupTerminalSession() {
+                window.removeEventListener('resize', handleTerminalResize);
+                if (terminalSocket) {
+                    terminalSocket.emit('terminal:stop');
+                    terminalSocket.disconnect();
+                    terminalSocket = null;
+                }
+                if (xterm) {
+                    xterm.dispose();
+                    xterm = null;
+                }
+                fitAddon = null;
+                terminalActive = false;
+            }
+
+            function updateTerminalStatus(text, colorClass) {
+                const el = document.getElementById('terminal-status');
+                if (el) {
+                    el.textContent = text;
+                    el.className = 'text-xs font-mono ' + colorClass;
+                }
+            }
+
+            // Reconnect button handler
+            const reconnectBtn = document.getElementById('terminal-reconnect-btn');
+            if (reconnectBtn) {
+                reconnectBtn.addEventListener('click', () => {
+                    cleanupTerminalSession();
+                    initTerminalSession();
+                });
+            }
 
             init();
         });
