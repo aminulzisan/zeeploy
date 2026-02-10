@@ -200,7 +200,7 @@ function setupTerminalNamespace(io, sessionMiddleware) {
                 socket.emit('terminal:output', `\x1b[90mShell: ${shell} | Timeout: 15min | Container-scoped access only\x1b[0m\r\n\r\n`);
 
                 // --- SPAWN docker exec (NOT exec()) ---
-                const proc = spawn('docker', ['exec', '-i', containerName, shell], {
+                const proc = spawn('docker', ['exec', '-it', containerName, shell], {
                     stdio: ['pipe', 'pipe', 'pipe']
                 });
 
