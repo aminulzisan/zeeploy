@@ -200,7 +200,14 @@ function setupTerminalNamespace(io, sessionMiddleware) {
                 socket.emit('terminal:output', `\x1b[90mShell: ${shell} | Timeout: 15min | Container-scoped access only\x1b[0m\r\n\r\n`);
 
                 // --- SPAWN docker exec (NOT exec()) ---
-                const proc = spawn('docker', ['exec', '-it', containerName, shell], {
+                // Note: We use 'script -qc' to allocate a PTY inside the container.
+                // Node.js spawn creates pipes (not TTYs), so 'docker exec -t' fails
+                // with "the input device is not a TTY". The 'script' command wraps
+                // the shell in a real PTY, giving us proper echo, prompt, and editing.
+                const proc = spawn('docker', [
+                    'exec', '-i', containerName,
+                    'script', '-qc', shell, '/dev/null'
+                ], {
                     stdio: ['pipe', 'pipe', 'pipe']
                 });
 
