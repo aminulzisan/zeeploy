@@ -459,6 +459,35 @@ const EmailTemplates = {
             </div>
         `
     }),
+    limitReached: (username, limitType, planName, usage, limit) => ({
+        subject: `⚠️ Your ${limitType} limit has been reached`,
+        html: `
+            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #1a1a1a; max-width: 600px; margin: 20px auto; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                <div style="background: linear-gradient(90deg, #8B0000, #CC0000); color: white; padding: 30px 20px; text-align: center;">
+                    <h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.5px;">Plan Limit Reached</h1>
+                </div>
+                <div style="padding: 30px 25px; background: #ffffff;">
+                    <h2 style="color: #1a1a1a; font-size: 20px; margin-bottom: 16px;">Hi ${username},</h2>
+                    <p style="color: #4a4a4a; line-height: 1.7; margin-bottom: 14px;">Your <strong>${limitType}</strong> limit on the <strong>${planName}</strong> plan has been reached.</p>
+                    <div style="background: #fff3f3; border-left: 4px solid #CC0000; padding: 16px; margin: 20px 0; border-radius: 4px;">
+                        <p style="margin: 8px 0; color: #1a1a1a;"><strong>Usage:</strong> ${usage}</p>
+                        <p style="margin: 8px 0; color: #1a1a1a;"><strong>Limit:</strong> ${limit}</p>
+                    </div>
+                    <p style="color: #4a4a4a; line-height: 1.7; margin-bottom: 14px;">Your affected deployments have been paused. To restore service, you can upgrade your plan or wait for your limits to reset on your next billing cycle.</p>
+                    <table cellpadding="0" cellspacing="0" border="0" style="margin: 25px 0;">
+                        <tr>
+                            <td style="border-radius: 6px; background: #ffffff; border: 2px solid #000000;">
+                                <a href="https://${MAIN_APP_DOMAIN}/dashboard" style="display: inline-block; padding: 14px 28px; background: #ffffff; color: #000000; text-decoration: none; font-weight: 600; font-size: 15px; letter-spacing: 0.3px;">Upgrade Plan</a>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+                <div style="background-color: #f5f5f5; padding: 20px; text-align: center; font-size: 13px; color: #999999; border-top: 1px solid #e0e0e0;">
+                    &copy; ${new Date().getFullYear()} Zeeploy. All rights reserved.
+                </div>
+            </div>
+        `
+    }),
 };
 
 
@@ -560,7 +589,11 @@ app.post('/api/polar-webhook', express.raw({ type: 'application/json' }), async 
         const type = event.type;
         const data = event.data;
 
-        logger.info(`[Polar Webhook] Received event: ${type}`);
+        logger.info(`[Polar Webhook] Received event: ${type}, status: ${data.status || 'N/A'}`);
+
+        // SECURITY: Verify the subscription status from Polar before activating
+        // Polar sends subscription.updated even for failed payments (status: past_due)
+        const subStatus = data.status; // 'active', 'past_due', 'unpaid', 'canceled', etc.
 
         if (type === 'subscription.created' || type === 'subscription.active' || type === 'subscription.updated') {
             const userId = data.metadata?.userId;
@@ -588,6 +621,11 @@ app.post('/api/polar-webhook', express.raw({ type: 'application/json' }), async 
 
             // Update User logic
             if (type === 'subscription.created' || type === 'subscription.active') {
+                // Only activate if the status confirms payment succeeded
+                if (subStatus && subStatus !== 'active' && subStatus !== 'trialing') {
+                    logger.warn(`[Polar Webhook] Ignoring ${type} with non-active status: ${subStatus} for user ${user.username}`);
+                    return res.status(200).send('OK');
+                }
                 if (planName && PLANS[planName]) {
                     user.plan = planName;
                 }
@@ -610,13 +648,23 @@ app.post('/api/polar-webhook', express.raw({ type: 'application/json' }), async 
                 await enforcePlanLimits(user._id, true);
 
             } else if (type === 'subscription.updated') {
-                // Mostly for renewal
-                user.planExpiresAt = expiresAt;
-                user.bandwidthResetDate = expiresAt;
-                user.subscriptionStatus = 'active'; // Ensure active
-                await user.save();
-                logger.info(`[Polar Webhook] User ${user.username} subscription updated (renewal). Expires: ${expiresAt}`);
-                await enforcePlanLimits(user._id, true);
+                // Only renew/activate if Polar confirms the payment went through
+                if (subStatus === 'active') {
+                    user.planExpiresAt = expiresAt;
+                    user.bandwidthResetDate = expiresAt;
+                    user.subscriptionStatus = 'active';
+                    await user.save();
+                    logger.info(`[Polar Webhook] User ${user.username} subscription renewed. Expires: ${expiresAt}`);
+                    await enforcePlanLimits(user._id, true);
+                } else if (subStatus === 'past_due' || subStatus === 'unpaid') {
+                    // Payment failed — do NOT activate, mark as inactive
+                    logger.warn(`[Polar Webhook] Payment failed for ${user.username}. Status: ${subStatus}. NOT activating.`);
+                    user.subscriptionStatus = 'inactive';
+                    await user.save();
+                    await enforcePlanLimits(user._id, false); // Pause apps
+                } else {
+                    logger.info(`[Polar Webhook] Ignoring subscription.updated with status: ${subStatus} for ${user.username}`);
+                }
             }
 
         } else if (type === 'subscription.revoked' || type === 'subscription.canceled') {
@@ -2111,26 +2159,45 @@ async function handlePolarWebhook(req, res) {
 
                 if (userId) {
                     const polarProductId = event.data.product_id;
-                    const planKey = Object.keys(PLANS).find(key => PLANS[key].polarProductId === polarProductId);
+                    const planKey = Object.keys(PLANS).find(key => PLANS[key].polarProductId === polarProductId || PLANS[key].polarYearlyProductId === polarProductId);
+                    const subStatus = event.data.status; // 'active', 'past_due', 'unpaid', etc.
+
+                    logger.info(`[Polar Webhook] Event: ${event.type}, status: ${subStatus}, product: ${polarProductId}, plan: ${planKey || 'unknown'}`);
 
                     if (planKey) {
                         const user = await User.findById(userId);
                         if (user) {
-                            user.plan = planKey;
-                            user.subscriptionStatus = 'active';
+                            user.lastPolarEventId = polarEventId;
                             user.polarSubscriptionId = event.data.id;
                             user.polarCustomerId = event.data.customer_id;
-                            user.lastPolarEventId = polarEventId;
-                            user.planExpiresAt = null; // Active subscriptions auto-renew
 
-                            // Reset bandwidth on new subscription or renewal
-                            user.bandwidthUsed = 0;
-                            user.terminalBandwidthUsed = 0;
-                            user.bandwidthResetDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+                            // SECURITY: Only activate if Polar confirms payment succeeded
+                            if (subStatus === 'active') {
+                                user.plan = planKey;
+                                user.subscriptionStatus = 'active';
+                                user.planExpiresAt = null; // Active subscriptions auto-renew
 
-                            await user.save();
-                            logger.info(`[Polar Webhook] Updated user ${user.username} to plan ${planKey}.`);
-                            await enforcePlanLimits(user._id, true);
+                                // Only reset bandwidth on NEW subscriptions, not renewals
+                                if (event.type === 'subscription.created') {
+                                    user.bandwidthUsed = 0;
+                                    user.terminalBandwidthUsed = 0;
+                                }
+                                user.bandwidthResetDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+                                await user.save();
+                                logger.info(`[Polar Webhook] User ${user.username} activated on plan ${planKey}.`);
+                                await enforcePlanLimits(user._id, true);
+                            } else if (subStatus === 'past_due' || subStatus === 'unpaid') {
+                                // Payment FAILED — do NOT upgrade, mark as inactive
+                                logger.warn(`[Polar Webhook] Payment failed for ${user.username}. Status: ${subStatus}. NOT activating.`);
+                                user.subscriptionStatus = 'inactive';
+                                await user.save();
+                                await enforcePlanLimits(user._id, false); // Pause apps
+                            } else {
+                                // Other statuses (canceled, etc.) — just log
+                                logger.info(`[Polar Webhook] Ignoring status ${subStatus} for user ${user.username}`);
+                                await user.save(); // Save lastPolarEventId for idempotency
+                            }
                         } else {
                             logger.warn(`[Polar Webhook] User ID ${userId} not found in database.`);
                         }
@@ -4943,6 +5010,14 @@ async function checkBandwidthUsage() {
                     deployment.lastBuildLogs = (deployment.lastBuildLogs || '') + '\n[System] Paused due to bandwidth limit exceeded.';
                     await deployment.save();
                 }
+
+                // 4. Send email notification
+                if (user.email) {
+                    const usageGB = (user.bandwidthUsed / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+                    const limitGB = plan.bandwidthGB + ' GB';
+                    const emailData = EmailTemplates.limitReached(user.username, 'Bandwidth', user.plan, usageGB, limitGB);
+                    sendEmail({ to: user.email, ...emailData }).catch(err => logger.error('[Bandwidth] Email error:', err.message));
+                }
             }
         }
 
@@ -5038,6 +5113,13 @@ async function checkStorageUsage() {
                     deployment.pauseReason = 'storage_limit';
                     deployment.lastBuildLogs = (deployment.lastBuildLogs || '') + `\n[System] Paused: storage limit exceeded (${percentUsed}% of ${plan.storage}).`;
                     await deployment.save();
+
+                    // Send email notification
+                    if (user.email) {
+                        const usedGB = (usedBytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+                        const emailData = EmailTemplates.limitReached(user.username, 'Storage', user.plan, usedGB, plan.storage);
+                        sendEmail({ to: user.email, ...emailData }).catch(err => logger.error('[Storage] Email error:', err.message));
+                    }
                 } else if (usedBytes >= plan.storageBytes * 0.9) {
                     logger.info(`[Storage] Warning: ${user.username}/${deployment.repoName} at ${percentUsed}% of ${plan.storage} storage limit.`);
                 }
