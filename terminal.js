@@ -1,77 +1,41 @@
 /**
- * Secure Web Terminal Module for Zeeploy PaaS
- * 
- * Provides isolated terminal access to user containers via Socket.IO + docker exec.
- * - Each session is verified against MongoDB for ownership
- * - Container names are resolved from DB only (never user input)
- * - Uses child_process.spawn (not exec) for streaming I/O
- * - Kills terminal processes on disconnect
- * - 15-minute max session lifetime, 10-minute idle timeout
+ * terminal.js — Secure Web Terminal for Zeeploy PaaS
+ *
+ * Provides isolated terminal access to user Docker containers via Socket.IO.
+ * Each terminal session is scoped to a single container, verified via DB ownership.
+ *
+ * Security guarantees:
+ * - Container name resolved ONLY from database (never user input)
+ * - Ownership verified: userId + repoName must match Deployment record
+ * - Uses spawn() not exec() — no shell injection
+ * - Session timeout (15 min max)
+ * - Idle timeout (10 min)
+ * - Input rate limiting (30 messages/sec)
+ * - Input size limiting (1KB per message)
+ * - Null byte filtering
+ * - Proper cleanup on disconnect (listeners removed, process killed)
  */
 
 const { spawn, execSync } = require('child_process');
-const passport = require('passport');
 const Deployment = require('./models/Deployment');
+const passport = require('passport');
 
-// --- Configuration ---
-const MAX_INPUT_LENGTH = 1024;           // Max bytes per terminal:input message
-const KILL_TIMEOUT_MS = 5000;            // Time to wait after SIGTERM before SIGKILL
-const MAX_SESSION_DURATION_MS = 15 * 60 * 1000;  // 15 minutes max session lifetime
-const IDLE_TIMEOUT_MS = 10 * 60 * 1000;          // 10 minutes idle timeout
-const MAX_INPUT_PER_SECOND = 30;         // Rate limit: max inputs per second
-const INPUT_WINDOW_MS = 1000;            // Window for rate limiting
-
-// Logger placeholder — will use the same winston logger from index.js
-let logger = console;
-
-/**
- * Detect available shell inside a container.
- * Tries bash first, falls back to sh.
- */
-function detectShell(containerName) {
-    try {
-        execSync(`docker exec ${containerName} which bash`, {
-            timeout: 5000,
-            stdio: 'pipe'
-        });
-        return '/bin/bash';
-    } catch {
-        return '/bin/sh';
-    }
-}
-
-/**
- * Validate a repoName to prevent injection.
- * Only allows alphanumeric, hyphens, underscores, and dots.
- */
-function isValidRepoName(repoName) {
-    if (!repoName || typeof repoName !== 'string') return false;
-    if (repoName.length > 100) return false;
-    return /^[a-zA-Z0-9._-]+$/.test(repoName);
-}
-
-/**
- * Sanitize terminal input — strip null bytes.
- */
-function sanitizeInput(data) {
-    if (typeof data !== 'string') return '';
-    return data.replace(/\0/g, '');
-}
+// --- Constants ---
+const MAX_SESSION_DURATION_MS = 15 * 60 * 1000;  // 15 minutes
+const IDLE_TIMEOUT_MS = 10 * 60 * 1000;           // 10 minutes
+const MAX_INPUT_SIZE = 1024;                       // 1KB per message
+const MAX_INPUT_PER_SECOND = 30;
+const KILL_TIMEOUT_MS = 3000;                      // Time between SIGTERM and SIGKILL
+const MAX_PASTE_SIZE = 5 * 1024;                   // 5KB max paste
 
 /**
  * Sets up the /terminal Socket.IO namespace with authentication,
- * ownership verification, and secure docker exec spawning.
- * 
+ * ownership verification, and secure docker exec streaming.
+ *
  * @param {import('socket.io').Server} io - The Socket.IO server instance
  * @param {Function} sessionMiddleware - Express session middleware
- * @param {Object} [options] - Optional configuration
- * @param {Object} [options.logger] - Winston logger instance
  */
-function setupTerminalNamespace(io, sessionMiddleware, options = {}) {
-    if (options.logger) {
-        logger = options.logger;
-    }
-
+function setupTerminalNamespace(io, sessionMiddleware) {
     const terminalNs = io.of('/terminal');
 
     // --- Authentication middleware (reuse existing session + passport) ---
@@ -80,12 +44,10 @@ function setupTerminalNamespace(io, sessionMiddleware, options = {}) {
     terminalNs.use(wrap(passport.initialize()));
     terminalNs.use(wrap(passport.session()));
 
-    // Reject unauthenticated connections
     terminalNs.use((socket, next) => {
         if (socket.request.user) {
             next();
         } else {
-            logger.warn(`[Terminal] Connection rejected: unauthorized socket ${socket.id}`);
             next(new Error('unauthorized'));
         }
     });
@@ -93,314 +55,277 @@ function setupTerminalNamespace(io, sessionMiddleware, options = {}) {
     // --- Connection handler ---
     terminalNs.on('connection', (socket) => {
         const user = socket.request.user;
-        logger.info(`[Terminal] Socket connected: ${socket.id} for user: ${user.username}`);
+        console.log(`[Terminal] Socket connected: ${socket.id} for user: ${user.username}`);
 
-        // Track active terminal process for this socket
+        // Per-socket state
         let activeProcess = null;
-        let activeContainerName = null;
         let sessionTimer = null;
         let idleTimer = null;
+        let isCleanedUp = false;
+
+        // Rate limiting state
         let inputCount = 0;
         let inputWindowStart = Date.now();
 
-        // --- Stdout/stderr handlers (stored for proper cleanup) ---
-        let stdoutHandler = null;
-        let stderrHandler = null;
-        let exitHandler = null;
-        let errorHandler = null;
+        // --- Cleanup function (idempotent) ---
+        function cleanup(reason = 'unknown') {
+            if (isCleanedUp) return;
+            isCleanedUp = true;
 
-        /**
-         * Reset idle timeout — called on every user input
-         */
-        function resetIdleTimeout() {
+            console.log(`[Terminal] Cleaning up session for ${user.username} (reason: ${reason})`);
+
+            // Clear timers
+            if (sessionTimer) { clearTimeout(sessionTimer); sessionTimer = null; }
+            if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+
+            // Kill the process
+            if (activeProcess) {
+                const proc = activeProcess;
+                activeProcess = null;
+
+                // Remove all listeners to prevent memory leaks
+                proc.stdout.removeAllListeners();
+                proc.stderr.removeAllListeners();
+                proc.removeAllListeners();
+
+                try {
+                    proc.kill('SIGTERM');
+                } catch (e) { /* process may already be dead */ }
+
+                // Force kill after timeout
+                setTimeout(() => {
+                    try {
+                        proc.kill('SIGKILL');
+                    } catch (e) { /* already dead */ }
+                }, KILL_TIMEOUT_MS);
+            }
+        }
+
+        // --- Reset idle timer ---
+        function resetIdleTimer() {
             if (idleTimer) clearTimeout(idleTimer);
             idleTimer = setTimeout(() => {
-                logger.info(`[Terminal] Idle timeout for socket ${socket.id}, container: ${activeContainerName}`);
-                socket.emit('terminal:terminated', { reason: 'Idle timeout (10 minutes). Reconnect to continue.' });
-                cleanupProcess(socket.id);
+                socket.emit('terminal:output', '\r\n\x1b[33m⚠ Session terminated: idle timeout (10 minutes)\x1b[0m\r\n');
+                socket.emit('terminal:terminated', 'Idle timeout');
+                cleanup('idle_timeout');
                 socket.disconnect(true);
             }, IDLE_TIMEOUT_MS);
         }
 
-        /**
-         * Check input rate limit — returns true if within limits
-         */
-        function checkRateLimit() {
+        // --- Check input rate limit ---
+        function isRateLimited() {
             const now = Date.now();
-            if (now - inputWindowStart >= INPUT_WINDOW_MS) {
-                // Reset window
+            if (now - inputWindowStart > 1000) {
                 inputCount = 0;
                 inputWindowStart = now;
             }
             inputCount++;
-            return inputCount <= MAX_INPUT_PER_SECOND;
+            return inputCount > MAX_INPUT_PER_SECOND;
         }
 
-        // --- Start terminal session ---
+        // --- Detect available shell inside container ---
+        function detectShell(containerName) {
+            try {
+                execSync(`docker exec ${containerName} which bash`, {
+                    timeout: 5000,
+                    stdio: ['pipe', 'pipe', 'pipe']
+                });
+                return '/bin/bash';
+            } catch (e) {
+                return '/bin/sh';
+            }
+        }
+
+        // --- terminal:start event ---
         socket.on('terminal:start', async (data) => {
             try {
                 // Prevent multiple sessions per socket
                 if (activeProcess) {
-                    socket.emit('terminal:error', { message: 'Terminal session already active. Disconnect first.' });
+                    socket.emit('terminal:error', 'Terminal session already active. Close it first.');
                     return;
                 }
 
-                const { repoName } = data || {};
-
-                // Validate repoName format
-                if (!isValidRepoName(repoName)) {
-                    socket.emit('terminal:error', { message: 'Invalid application name.' });
-                    logger.warn(`[Terminal] Invalid repoName from user ${user.username}: ${repoName}`);
+                const repoName = data?.repoName;
+                if (!repoName || typeof repoName !== 'string') {
+                    socket.emit('terminal:error', 'Invalid repoName.');
                     return;
                 }
 
-                // --- CRITICAL: Verify ownership via database ---
+                // Sanitize repoName — only allow alphanumeric, dash, underscore, dot
+                if (!/^[a-zA-Z0-9._-]+$/.test(repoName)) {
+                    socket.emit('terminal:error', 'Invalid repoName format.');
+                    return;
+                }
+
+                // --- OWNERSHIP VERIFICATION ---
+                // Container name is NEVER derived from user input.
+                // We look up the deployment in DB and construct it server-side.
                 const deployment = await Deployment.findOne({
                     repoName: repoName,
                     userId: user._id
                 });
 
                 if (!deployment) {
-                    socket.emit('terminal:error', { message: 'Application not found or access denied.' });
-                    logger.warn(`[Terminal] Access denied: user ${user.username} tried to access ${repoName}`);
+                    socket.emit('terminal:error', 'Deployment not found or access denied.');
+                    console.warn(`[Terminal] Access denied: user ${user.username} tried to access ${repoName}`);
                     return;
                 }
 
-                // Only allow terminal access to running containers
                 if (deployment.status !== 'running') {
-                    socket.emit('terminal:error', {
-                        message: `Application is not running (status: ${deployment.status}). Deploy it first.`
-                    });
+                    socket.emit('terminal:error', `Cannot open terminal: app is ${deployment.status}. Deploy it first.`);
                     return;
                 }
 
-                // --- Resolve container name from DB data (NEVER from user input) ---
+                // --- RESOLVE CONTAINER NAME FROM DATABASE ---
+                // This is the ONLY place the container name is constructed.
+                // It uses the verified userId and repoName from the DB record.
                 const containerName = `zeeploy-app-${user._id}-${deployment.repoName}`.toLowerCase();
-                activeContainerName = containerName;
-
-                logger.info(`[Terminal] Starting session for ${user.username} → container: ${containerName}`);
 
                 // Verify container is actually running
                 try {
                     execSync(`docker inspect --format="{{.State.Running}}" ${containerName}`, {
                         timeout: 5000,
-                        stdio: 'pipe'
+                        stdio: ['pipe', 'pipe', 'pipe']
                     });
-                } catch (err) {
-                    socket.emit('terminal:error', { message: 'Container is not running. Please redeploy.' });
-                    logger.warn(`[Terminal] Container not running: ${containerName}`);
-                    activeContainerName = null;
+                } catch (e) {
+                    socket.emit('terminal:error', 'Container is not running. Please redeploy your app.');
                     return;
                 }
 
-                // Detect available shell
+                // Detect shell
                 const shell = detectShell(containerName);
-                logger.info(`[Terminal] Using shell: ${shell} for container: ${containerName}`);
+                console.log(`[Terminal] Starting session: user=${user.username}, container=${containerName}, shell=${shell}`);
 
-                // --- Spawn docker exec process ---
-                // Using spawn (NOT exec) for streaming I/O
-                // We use `script` as a PTY allocator inside the container.
-                // Docker's -t flag fails with piped stdin, but `script -qc`
-                // creates a PTY inside the container, giving proper prompt/echo.
-                // Falls back to plain interactive shell if `script` isn't available.
-                const scriptCmd = `script -qc "${shell}" /dev/null 2>/dev/null || exec ${shell}`;
-                const termProcess = spawn('docker', [
-                    'exec',
-                    '-i',                    // Interactive (stdin open)
-                    '-e', 'TERM=xterm-256color',  // Tell shell the terminal type
-                    containerName,
-                    '/bin/sh', '-c', scriptCmd
-                ], {
+                socket.emit('terminal:output', `\x1b[32m✓ Connected to ${deployment.repoName}\x1b[0m\r\n`);
+                socket.emit('terminal:output', `\x1b[90mShell: ${shell} | Timeout: 15min | Container-scoped access only\x1b[0m\r\n\r\n`);
+
+                // --- SPAWN docker exec (NOT exec()) ---
+                const proc = spawn('docker', ['exec', '-i', containerName, shell], {
                     stdio: ['pipe', 'pipe', 'pipe']
                 });
 
-                activeProcess = termProcess;
+                activeProcess = proc;
 
-                socket.emit('terminal:started', {
-                    shell,
-                    containerName: deployment.repoName  // Only send repoName, not internal container name
+                // --- Stream stdout → client ---
+                proc.stdout.on('data', (data) => {
+                    if (!isCleanedUp) {
+                        socket.emit('terminal:output', data.toString('utf-8'));
+                    }
                 });
 
-                // --- Set max session lifetime (15 minutes) ---
+                // --- Stream stderr → client ---
+                proc.stderr.on('data', (data) => {
+                    if (!isCleanedUp) {
+                        socket.emit('terminal:output', data.toString('utf-8'));
+                    }
+                });
+
+                // --- Process exit ---
+                proc.on('close', (code) => {
+                    if (!isCleanedUp) {
+                        socket.emit('terminal:output', `\r\n\x1b[31m● Session ended (exit code: ${code})\x1b[0m\r\n`);
+                        socket.emit('terminal:terminated', 'Process exited');
+                        cleanup('process_exit');
+                    }
+                });
+
+                proc.on('error', (err) => {
+                    console.error(`[Terminal] Process error for ${user.username}:`, err.message);
+                    if (!isCleanedUp) {
+                        socket.emit('terminal:error', 'Terminal process error.');
+                        cleanup('process_error');
+                    }
+                });
+
+                // --- SESSION TIMEOUT (15 minutes max) ---
                 sessionTimer = setTimeout(() => {
-                    logger.info(`[Terminal] Session expired for socket ${socket.id}, container: ${containerName}`);
-                    socket.emit('terminal:terminated', { reason: 'Session expired (15 minute limit). Reconnect to continue.' });
-                    cleanupProcess(socket.id);
+                    socket.emit('terminal:output', '\r\n\x1b[33m⚠ Session terminated: maximum duration reached (15 minutes)\x1b[0m\r\n');
+                    socket.emit('terminal:terminated', 'Session expired');
+                    cleanup('session_timeout');
                     socket.disconnect(true);
                 }, MAX_SESSION_DURATION_MS);
 
-                // --- Start idle timeout ---
-                resetIdleTimeout();
+                // --- Start idle timer ---
+                resetIdleTimer();
 
-                // --- Stream stdout → client ---
-                let isFirstOutput = true;
-                stdoutHandler = (data) => {
-                    let output = data.toString('utf-8');
-                    // Filter out "Script started..." line if it appears at the start
-                    if (isFirstOutput && output.includes('Script started')) {
-                        output = output.replace(/Script started.*[\r\n]*/, '');
-                        isFirstOutput = false;
-                    }
-                    if (output) socket.emit('terminal:output', output);
-                };
-                termProcess.stdout.on('data', stdoutHandler);
-
-                // --- Stream stderr → client ---
-                stderrHandler = (data) => {
-                    let output = data.toString('utf-8');
-                    if (isFirstOutput && output.includes('Script started')) {
-                        output = output.replace(/Script started.*[\r\n]*/, '');
-                        isFirstOutput = false;
-                    }
-                    if (output) socket.emit('terminal:output', output);
-                };
-                termProcess.stderr.on('data', stderrHandler);
-
-                // --- Handle process exit ---
-                exitHandler = (code, signal) => {
-                    logger.info(`[Terminal] Process exited for ${containerName}: code=${code}, signal=${signal}`);
-                    cleanupProcess(socket.id);
-                    socket.emit('terminal:exit', { code, signal });
-                };
-                termProcess.on('exit', exitHandler);
-
-                errorHandler = (err) => {
-                    logger.error(`[Terminal] Process error for ${containerName}:`, err.message);
-                    cleanupProcess(socket.id);
-                    socket.emit('terminal:error', { message: 'Terminal process error.' });
-                };
-                termProcess.on('error', errorHandler);
-
-            } catch (err) {
-                logger.error(`[Terminal] Failed to start session:`, err);
-                socket.emit('terminal:error', { message: 'Failed to start terminal session.' });
-            }
-        });
-
-        // --- Handle terminal input from client ---
-        socket.on('terminal:input', (data) => {
-            if (!activeProcess || !activeProcess.stdin.writable) {
-                return;
-            }
-
-            // Rate limit check
-            if (!checkRateLimit()) {
-                return; // Silently drop excess input
-            }
-
-            // Reset idle timeout on input
-            resetIdleTimeout();
-
-            // Validate and sanitize input
-            if (typeof data !== 'string') return;
-            if (data.length > MAX_INPUT_LENGTH) {
-                socket.emit('terminal:error', { message: 'Input too large.' });
-                return;
-            }
-
-            const sanitized = sanitizeInput(data);
-            if (sanitized.length > 0) {
-                try {
-                    activeProcess.stdin.write(sanitized);
-                } catch (err) {
-                    logger.warn(`[Terminal] Failed to write to stdin:`, err.message);
-                }
-            }
-        });
-
-        // --- Handle terminal resize ---
-        socket.on('terminal:resize', (data) => {
-            // docker exec -i doesn't support resize natively without a PTY.
-            // Known limitation — terminal still works, just without dynamic resizing.
-            logger.debug(`[Terminal] Resize requested (cols=${data?.cols}, rows=${data?.rows}) — not supported in non-PTY mode`);
-        });
-
-        // --- Stop terminal session ---
-        socket.on('terminal:stop', () => {
-            cleanupProcess(socket.id);
-        });
-
-        // --- Cleanup on disconnect ---
-        socket.on('disconnect', (reason) => {
-            logger.info(`[Terminal] Socket ${socket.id} disconnected: ${reason}`);
-            cleanupProcess(socket.id);
-        });
-
-        // --- Process cleanup helper ---
-        // Removes all listeners, clears timers, kills process, nulls references
-        function cleanupProcess(socketId) {
-            // Clear timers
-            if (sessionTimer) {
-                clearTimeout(sessionTimer);
-                sessionTimer = null;
-            }
-            if (idleTimer) {
-                clearTimeout(idleTimer);
-                idleTimer = null;
-            }
-
-            if (!activeProcess) return;
-
-            const proc = activeProcess;
-            const container = activeContainerName;
-            activeProcess = null;
-            activeContainerName = null;
-
-            logger.info(`[Terminal] Cleaning up process for socket ${socketId}, container: ${container}`);
-
-            // Remove all listeners to prevent memory leaks
-            if (stdoutHandler && proc.stdout) {
-                proc.stdout.removeListener('data', stdoutHandler);
-            }
-            if (stderrHandler && proc.stderr) {
-                proc.stderr.removeListener('data', stderrHandler);
-            }
-            if (exitHandler) {
-                proc.removeListener('exit', exitHandler);
-            }
-            if (errorHandler) {
-                proc.removeListener('error', errorHandler);
-            }
-            stdoutHandler = null;
-            stderrHandler = null;
-            exitHandler = null;
-            errorHandler = null;
-
-            try {
-                // Close stdin first
-                if (proc.stdin && proc.stdin.writable) {
-                    proc.stdin.end();
-                }
-
-                // Send SIGTERM
-                if (!proc.killed) {
-                    proc.kill('SIGTERM');
-                }
-
-                // Force kill after timeout if still alive
-                const killTimeout = setTimeout(() => {
-                    try {
-                        if (!proc.killed) {
-                            proc.kill('SIGKILL');
-                            logger.warn(`[Terminal] Force-killed process for container: ${container}`);
-                        }
-                    } catch (e) {
-                        // Process already dead
-                    }
-                }, KILL_TIMEOUT_MS);
-
-                // Clear kill timeout if process exits cleanly
-                proc.once('exit', () => {
-                    clearTimeout(killTimeout);
+                socket.emit('terminal:started', {
+                    repoName: deployment.repoName,
+                    shell: shell
                 });
+
             } catch (err) {
-                logger.error(`[Terminal] Error during cleanup:`, err.message);
+                console.error(`[Terminal] Failed to start session for ${user.username}:`, err);
+                socket.emit('terminal:error', 'Failed to start terminal session.');
             }
-        }
+        });
+
+        // --- terminal:input event (keystrokes from client) ---
+        socket.on('terminal:input', (data) => {
+            if (!activeProcess || isCleanedUp) {
+                socket.emit('terminal:error', 'No active terminal session.');
+                return;
+            }
+
+            if (typeof data !== 'string') return;
+
+            // Input size check
+            if (data.length > MAX_INPUT_SIZE) {
+                socket.emit('terminal:output', '\x1b[31m⚠ Input too large (max 1KB)\x1b[0m\r\n');
+                return;
+            }
+
+            // Paste size check
+            if (data.length > MAX_PASTE_SIZE) {
+                socket.emit('terminal:output', '\x1b[31m⚠ Paste too large (max 5KB)\x1b[0m\r\n');
+                return;
+            }
+
+            // Rate limiting
+            if (isRateLimited()) {
+                return; // Silently drop — don't spam the client
+            }
+
+            // Block null bytes (command injection vector)
+            if (data.includes('\x00')) {
+                console.warn(`[Terminal] Null byte detected from user ${user.username}`);
+                return;
+            }
+
+            // Reset idle timer on input
+            resetIdleTimer();
+
+            // Write to stdin
+            try {
+                activeProcess.stdin.write(data);
+            } catch (e) {
+                // stdin may be closed
+                socket.emit('terminal:error', 'Terminal input stream closed.');
+                cleanup('stdin_error');
+            }
+        });
+
+        // --- terminal:resize event ---
+        socket.on('terminal:resize', (data) => {
+            // docker exec without -t doesn't support resize natively
+            // This is a no-op but we keep the event for future PTY support
+            resetIdleTimer();
+        });
+
+        // --- terminal:stop event (client requests close) ---
+        socket.on('terminal:stop', () => {
+            console.log(`[Terminal] Client requested stop: ${user.username}`);
+            cleanup('client_stop');
+            socket.emit('terminal:terminated', 'Closed by user');
+        });
+
+        // --- Socket disconnect ---
+        socket.on('disconnect', (reason) => {
+            console.log(`[Terminal] Socket disconnected: ${socket.id} (${reason})`);
+            cleanup('disconnect');
+        });
     });
 
-    logger.info('[Terminal] Terminal namespace /terminal initialized.');
-    return terminalNs;
+    console.log('[Terminal] Namespace /terminal initialized');
 }
 
 module.exports = { setupTerminalNamespace };

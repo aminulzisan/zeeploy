@@ -21,24 +21,8 @@
         rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
 
-    <!-- xterm.js Terminal -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css">
-
     <!-- Custom Styles -->
     <style>
-        /* xterm.js critical layout fixes */
-        .xterm {
-            height: 100%;
-        }
-
-        .xterm-viewport {
-            overflow-y: auto !important;
-        }
-
-        .xterm-screen {
-            width: 100% !important;
-        }
-
         :root {
             --background-start-rgb: 0, 0, 0;
             --background-end-rgb: 10, 10, 10;
@@ -556,6 +540,42 @@
         .scrollbar-none {
             -ms-overflow-style: none;
             scrollbar-width: none;
+        }
+
+        /* --- Web Terminal (xterm.js) --- */
+        #terminal-container .xterm {
+            padding: 8px;
+        }
+
+        #terminal-container .xterm-viewport {
+            overflow-y: auto !important;
+        }
+
+        .terminal-session-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 14px;
+            background: #111;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            font-family: 'Fira Code', monospace;
+            font-size: 0.75rem;
+        }
+
+        .terminal-timer {
+            color: #94a3b8;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .terminal-timer.warning {
+            color: #facc15;
+        }
+
+        .terminal-timer.critical {
+            color: #f87171;
+            animation: pulse-border 1.5s infinite;
         }
     </style>
 </head>
@@ -1274,38 +1294,6 @@
                                     </div>
                                 </div>
                             </div>
-                            <!-- TERMINAL TAB -->
-                            <div id="terminal-tab" class="tab-content hidden">
-                                <div class="terminal-effect rounded-lg overflow-hidden flex flex-col"
-                                    style="height: 60vh; min-height: 400px;">
-                                    <div class="terminal-header flex justify-between items-center p-3 flex-shrink-0">
-                                        <div class="flex items-center gap-2">
-                                            <div class="terminal-dot" style="background:#ff5f57"></div>
-                                            <div class="terminal-dot" style="background:#ffbd2e"></div>
-                                            <div class="terminal-dot" style="background:#28c840"></div>
-                                            <span class="text-sm font-mono text-slate-400 ml-2"
-                                                id="terminal-title">Terminal</span>
-                                        </div>
-                                        <div class="flex items-center gap-3">
-                                            <span id="terminal-status"
-                                                class="text-xs font-mono text-slate-500">Disconnected</span>
-                                            <button id="terminal-reconnect-btn"
-                                                class="hidden text-xs btn-secondary px-3 py-1 rounded-md font-semibold">
-                                                <i class="fas fa-sync-alt mr-1"></i>Reconnect
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <div class="flex-1 bg-black overflow-hidden relative">
-                                        <div id="terminal-container" style="width:100%; height:100%;"></div>
-                                    </div>
-                                    <div class="p-2 border-t border-white/10 flex-shrink-0" style="background:#0a0a0a;">
-                                        <p class="text-xs text-slate-500 flex items-center gap-2">
-                                            <i class="fas fa-shield-alt"></i>
-                                            <span>Terminal access is container-scoped. Max session: 15 min.</span>
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
                             <!-- CODE EDITOR TAB -->
                             <div id="editor-tab" class="tab-content hidden h-[50vh] sm:h-[80vh]">
                                 <div
@@ -1352,6 +1340,30 @@
                                     </div>
                                 </div>
                             </div>
+                            <!-- WEB TERMINAL TAB -->
+                            <div id="terminal-tab" class="tab-content hidden">
+                                <div class="theme-card rounded-2xl overflow-hidden border border-white/10">
+                                    <div class="terminal-session-bar">
+                                        <div class="flex items-center gap-3">
+                                            <button id="terminal-connect-btn"
+                                                class="btn-primary px-4 py-1.5 text-xs rounded-lg font-semibold flex items-center gap-2">
+                                                <i class="fas fa-plug"></i> Connect
+                                            </button>
+                                            <button id="terminal-disconnect-btn"
+                                                class="btn-danger px-4 py-1.5 text-xs rounded-lg font-semibold hidden flex items-center gap-2">
+                                                <i class="fas fa-times"></i> Disconnect
+                                            </button>
+                                            <span id="terminal-status-text"
+                                                class="text-slate-500 text-xs">Disconnected</span>
+                                        </div>
+                                        <div id="terminal-timer" class="terminal-timer hidden">
+                                            <i class="fas fa-clock"></i>
+                                            <span id="terminal-timer-text">15:00</span>
+                                        </div>
+                                    </div>
+                                    <div id="terminal-container" style="height: 55vh; background: #000;"></div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1394,6 +1406,7 @@
     <!-- Core libraries -->
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/bundle.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css">
     <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
 
@@ -2190,10 +2203,7 @@
                     }
                 }
                 if (tabId === 'terminal-tab') {
-                    initTerminalSession();
-                } else {
-                    // Cleanup terminal when switching away
-                    cleanupTerminalSession();
+                    initTerminalUI();
                 }
             };
 
@@ -3829,43 +3839,35 @@
             });
 
             // =============================
-            // TERMINAL INTEGRATION
+            // SECURE WEB TERMINAL LOGIC
             // =============================
+            let terminalInstance = null;
+            let terminalFitAddon = null;
             let terminalSocket = null;
-            let xterm = null;
-            let fitAddon = null;
-            let terminalActive = false;
+            let terminalSessionTimer = null;
+            let terminalSessionStart = null;
+            const TERMINAL_MAX_SESSION_MS = 15 * 60 * 1000; // 15 minutes
 
-            function initTerminalSession() {
-                if (!currentRepo || !currentRepo.repoName) {
-                    updateTerminalStatus('No app selected', 'text-yellow-400');
+            function initTerminalUI() {
+                if (terminalInstance) {
+                    // Already initialized, just re-fit
+                    setTimeout(() => { if (terminalFitAddon) terminalFitAddon.fit(); }, 100);
                     return;
                 }
-                if (currentRepo.status !== 'running') {
-                    updateTerminalStatus('App not running', 'text-yellow-400');
-                    const container = document.getElementById('terminal-container');
-                    if (container && !xterm) {
-                        container.innerHTML = '<div class="p-4 text-slate-400 font-mono text-sm">Application must be running to use terminal. Deploy your app first.</div>';
-                    }
-                    return;
-                }
-                if (terminalActive) return;
-
-                // Initialize xterm.js
                 const container = document.getElementById('terminal-container');
-                if (!container) return;
-                container.innerHTML = '';
+                if (!container || typeof Terminal === 'undefined') return;
 
-                xterm = new Terminal({
+                terminalInstance = new Terminal({
                     cursorBlink: true,
-                    fontSize: 13,
-                    fontFamily: "'Fira Code', monospace",
+                    fontFamily: "'Fira Code', 'Cascadia Code', 'Consolas', monospace",
+                    fontSize: 14,
                     theme: {
                         background: '#000000',
-                        foreground: '#e2e8f0',
-                        cursor: '#ffffff',
+                        foreground: '#E2E8F0',
+                        cursor: '#FFFFFF',
+                        cursorAccent: '#000000',
                         selectionBackground: 'rgba(255,255,255,0.2)',
-                        black: '#000000',
+                        black: '#1a1a2e',
                         red: '#f87171',
                         green: '#4ade80',
                         yellow: '#facc15',
@@ -3874,137 +3876,182 @@
                         cyan: '#22d3ee',
                         white: '#e2e8f0'
                     },
-                    scrollback: 2000,
-                    convertEol: true,
                     allowProposedApi: true
                 });
 
-                fitAddon = new FitAddon.FitAddon();
-                xterm.loadAddon(fitAddon);
-                xterm.open(container);
-                // Fit after a frame so container dimensions are settled
-                setTimeout(() => { if (fitAddon) fitAddon.fit(); }, 50);
+                terminalFitAddon = new FitAddon.FitAddon();
+                terminalInstance.loadAddon(terminalFitAddon);
+                terminalInstance.open(container);
+                terminalFitAddon.fit();
 
-                // Connect to /terminal namespace
-                updateTerminalStatus('Connecting...', 'text-yellow-400');
+                terminalInstance.writeln('\x1b[1;37m╔══════════════════════════════════════╗');
+                terminalInstance.writeln('║     Zeeploy Secure Terminal          ║');
+                terminalInstance.writeln('╚══════════════════════════════════════╝\x1b[0m');
+                terminalInstance.writeln('');
+                terminalInstance.writeln('\x1b[90mPress \x1b[1;37mConnect\x1b[0;90m to open a shell session.\x1b[0m');
+                terminalInstance.writeln('\x1b[90mSessions are limited to 15 minutes.\x1b[0m');
+                terminalInstance.writeln('');
+
+                // Resize handler
+                window.addEventListener('resize', () => { if (terminalFitAddon) terminalFitAddon.fit(); });
+            }
+
+            function connectTerminal() {
+                if (!currentRepo || !currentRepo.repoName) {
+                    showNotification('No deployment selected', 'error');
+                    return;
+                }
+                if (currentRepo.status !== 'running') {
+                    showNotification('Application must be running to connect', 'warning');
+                    return;
+                }
+                if (terminalSocket) {
+                    terminalSocket.disconnect();
+                    terminalSocket = null;
+                }
+
+                const connectBtn = document.getElementById('terminal-connect-btn');
+                const disconnectBtn = document.getElementById('terminal-disconnect-btn');
+                const statusText = document.getElementById('terminal-status-text');
+                const timerEl = document.getElementById('terminal-timer');
+
+                connectBtn.classList.add('hidden');
+                statusText.textContent = 'Connecting...';
+                statusText.className = 'text-yellow-400 text-xs';
+
                 terminalSocket = io('/terminal', {
                     path: '/platform-socket/',
-                    transports: ['polling']
+                    transports: ['polling'],
+                    reconnection: false
                 });
 
                 terminalSocket.on('connect', () => {
-                    updateTerminalStatus('Connected', 'text-green-400');
-                    // Start terminal session
+                    statusText.textContent = 'Starting shell...';
                     terminalSocket.emit('terminal:start', { repoName: currentRepo.repoName });
                 });
 
-                terminalSocket.on('terminal:started', (data) => {
-                    terminalActive = true;
-                    document.getElementById('terminal-title').textContent = `${data.containerName} (${data.shell})`;
-                    updateTerminalStatus('Active', 'text-green-400');
-                    document.getElementById('terminal-reconnect-btn').classList.add('hidden');
+                terminalSocket.on('terminal:ready', () => {
+                    statusText.textContent = 'Connected';
+                    statusText.className = 'text-green-400 text-xs';
+                    connectBtn.classList.add('hidden');
+                    disconnectBtn.classList.remove('hidden');
+                    timerEl.classList.remove('hidden');
 
-                    // Reset terminal to kill any garble, fit to container, then clear
-                    if (xterm) xterm.reset();
-                    if (fitAddon) fitAddon.fit();
-                    setTimeout(() => {
-                        if (terminalSocket && terminalActive) {
-                            terminalSocket.emit('terminal:input', 'clear\n');
-                        }
-                        if (fitAddon) fitAddon.fit();
-                        if (xterm) xterm.focus();
-                    }, 150);
+                    if (terminalInstance) {
+                        terminalInstance.clear();
+                        terminalInstance.focus();
+                    }
+
+                    // Start countdown timer
+                    terminalSessionStart = Date.now();
+                    startSessionTimer();
+
+                    // Send keystrokes to server
+                    if (terminalInstance) {
+                        terminalInstance.onData((data) => {
+                            if (terminalSocket && terminalSocket.connected) {
+                                terminalSocket.emit('terminal:input', data);
+                            }
+                        });
+                    }
                 });
 
                 terminalSocket.on('terminal:output', (data) => {
-                    if (xterm) xterm.write(data);
-                });
-
-                terminalSocket.on('terminal:error', (data) => {
-                    if (xterm) xterm.writeln('\r\n\x1b[31m[Error] ' + (data.message || 'Unknown error') + '\x1b[0m');
-                    updateTerminalStatus('Error', 'text-red-400');
+                    if (terminalInstance) terminalInstance.write(data);
                 });
 
                 terminalSocket.on('terminal:exit', (data) => {
-                    if (xterm) xterm.writeln('\r\n\x1b[33m[Session ended: code=' + data.code + ']\x1b[0m');
-                    terminalActive = false;
-                    updateTerminalStatus('Disconnected', 'text-slate-500');
-                    document.getElementById('terminal-reconnect-btn').classList.remove('hidden');
+                    const msg = data?.message || 'Session ended';
+                    if (terminalInstance) {
+                        terminalInstance.writeln('');
+                        terminalInstance.writeln(`\x1b[1;33m⚠ ${msg}\x1b[0m`);
+                    }
+                    cleanupTerminalSession();
                 });
 
-                terminalSocket.on('terminal:terminated', (data) => {
-                    if (xterm) xterm.writeln('\r\n\x1b[33m[' + (data.reason || 'Session terminated') + ']\x1b[0m');
-                    terminalActive = false;
-                    updateTerminalStatus('Expired', 'text-yellow-400');
-                    document.getElementById('terminal-reconnect-btn').classList.remove('hidden');
+                terminalSocket.on('terminal:error', (data) => {
+                    const msg = data?.message || 'Terminal error';
+                    if (terminalInstance) {
+                        terminalInstance.writeln(`\x1b[1;31m✖ ${msg}\x1b[0m`);
+                    }
+                    showNotification(msg, 'error');
+                    cleanupTerminalSession();
                 });
 
-                terminalSocket.on('disconnect', () => {
-                    terminalActive = false;
-                    updateTerminalStatus('Disconnected', 'text-slate-500');
-                    document.getElementById('terminal-reconnect-btn').classList.remove('hidden');
+                terminalSocket.on('disconnect', (reason) => {
+                    if (terminalInstance) {
+                        terminalInstance.writeln('');
+                        terminalInstance.writeln(`\x1b[90mDisconnected: ${reason}\x1b[0m`);
+                    }
+                    cleanupTerminalSession();
                 });
 
                 terminalSocket.on('connect_error', (err) => {
-                    updateTerminalStatus('Connection failed', 'text-red-400');
-                    if (xterm) xterm.writeln('\r\n\x1b[31m[Connection failed: ' + err.message + ']\x1b[0m');
+                    statusText.textContent = 'Connection failed';
+                    statusText.className = 'text-red-400 text-xs';
+                    connectBtn.classList.remove('hidden');
+                    showNotification('Failed to connect to terminal', 'error');
                 });
-
-                // Forward xterm input to server — do NOT echo locally (backend echoes)
-                xterm.onData((data) => {
-                    if (terminalSocket && terminalActive) {
-                        if (data.length > 5120) {
-                            xterm.writeln('\r\n\x1b[31m[Paste too large - max 5KB]\x1b[0m');
-                            return;
-                        }
-                        terminalSocket.emit('terminal:input', data);
-                    }
-                });
-
-                // Handle resize
-                window.addEventListener('resize', handleTerminalResize);
             }
 
-            function handleTerminalResize() {
-                if (fitAddon && xterm) {
-                    fitAddon.fit();
-                    if (terminalSocket && terminalActive) {
-                        terminalSocket.emit('terminal:resize', { cols: xterm.cols, rows: xterm.rows });
-                    }
-                }
-            }
-
-            function cleanupTerminalSession() {
-                window.removeEventListener('resize', handleTerminalResize);
+            function disconnectTerminal() {
                 if (terminalSocket) {
                     terminalSocket.emit('terminal:stop');
                     terminalSocket.disconnect();
                     terminalSocket = null;
                 }
-                if (xterm) {
-                    xterm.dispose();
-                    xterm = null;
-                }
-                fitAddon = null;
-                terminalActive = false;
+                cleanupTerminalSession();
             }
 
-            function updateTerminalStatus(text, colorClass) {
-                const el = document.getElementById('terminal-status');
-                if (el) {
-                    el.textContent = text;
-                    el.className = 'text-xs font-mono ' + colorClass;
+            function cleanupTerminalSession() {
+                const connectBtn = document.getElementById('terminal-connect-btn');
+                const disconnectBtn = document.getElementById('terminal-disconnect-btn');
+                const statusText = document.getElementById('terminal-status-text');
+                const timerEl = document.getElementById('terminal-timer');
+
+                if (connectBtn) connectBtn.classList.remove('hidden');
+                if (disconnectBtn) disconnectBtn.classList.add('hidden');
+                if (statusText) {
+                    statusText.textContent = 'Disconnected';
+                    statusText.className = 'text-slate-500 text-xs';
                 }
+                if (timerEl) timerEl.classList.add('hidden');
+                if (terminalSessionTimer) {
+                    clearInterval(terminalSessionTimer);
+                    terminalSessionTimer = null;
+                }
+                terminalSessionStart = null;
             }
 
-            // Reconnect button handler
-            const reconnectBtn = document.getElementById('terminal-reconnect-btn');
-            if (reconnectBtn) {
-                reconnectBtn.addEventListener('click', () => {
-                    cleanupTerminalSession();
-                    initTerminalSession();
-                });
+            function startSessionTimer() {
+                if (terminalSessionTimer) clearInterval(terminalSessionTimer);
+                const timerText = document.getElementById('terminal-timer-text');
+                const timerEl = document.getElementById('terminal-timer');
+
+                terminalSessionTimer = setInterval(() => {
+                    if (!terminalSessionStart) { clearInterval(terminalSessionTimer); return; }
+                    const elapsed = Date.now() - terminalSessionStart;
+                    const remaining = Math.max(0, TERMINAL_MAX_SESSION_MS - elapsed);
+                    const mins = Math.floor(remaining / 60000);
+                    const secs = Math.floor((remaining % 60000) / 1000);
+                    if (timerText) timerText.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+
+                    // Visual warnings
+                    if (timerEl) {
+                        timerEl.className = 'terminal-timer';
+                        if (remaining < 60000) timerEl.classList.add('critical');
+                        else if (remaining < 180000) timerEl.classList.add('warning');
+                    }
+
+                    if (remaining <= 0) {
+                        clearInterval(terminalSessionTimer);
+                    }
+                }, 1000);
             }
+
+            // Attach terminal button listeners
+            document.getElementById('terminal-connect-btn')?.addEventListener('click', connectTerminal);
+            document.getElementById('terminal-disconnect-btn')?.addEventListener('click', disconnectTerminal);
 
             init();
         });
