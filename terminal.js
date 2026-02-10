@@ -233,14 +233,26 @@ function setupTerminalNamespace(io, sessionMiddleware, options = {}) {
                 resetIdleTimeout();
 
                 // --- Stream stdout → client ---
+                let isFirstOutput = true;
                 stdoutHandler = (data) => {
-                    socket.emit('terminal:output', data.toString('utf-8'));
+                    let output = data.toString('utf-8');
+                    // Filter out "Script started..." line if it appears at the start
+                    if (isFirstOutput && output.includes('Script started')) {
+                        output = output.replace(/Script started.*[\r\n]*/, '');
+                        isFirstOutput = false;
+                    }
+                    if (output) socket.emit('terminal:output', output);
                 };
                 termProcess.stdout.on('data', stdoutHandler);
 
                 // --- Stream stderr → client ---
                 stderrHandler = (data) => {
-                    socket.emit('terminal:output', data.toString('utf-8'));
+                    let output = data.toString('utf-8');
+                    if (isFirstOutput && output.includes('Script started')) {
+                        output = output.replace(/Script started.*[\r\n]*/, '');
+                        isFirstOutput = false;
+                    }
+                    if (output) socket.emit('terminal:output', output);
                 };
                 termProcess.stderr.on('data', stderrHandler);
 
