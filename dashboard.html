@@ -3846,6 +3846,7 @@
             let terminalSocket = null;
             let terminalSessionTimer = null;
             let terminalSessionStart = null;
+            let terminalDataDisposable = null; // Track onData listener for cleanup
             const TERMINAL_MAX_SESSION_MS = 15 * 60 * 1000; // 15 minutes
 
             function initTerminalUI() {
@@ -3921,7 +3922,7 @@
 
                 terminalSocket = io('/terminal', {
                     path: '/platform-socket/',
-                    transports: ['polling'],
+                    transports: ['websocket', 'polling'],
                     reconnection: false
                 });
 
@@ -3946,9 +3947,10 @@
                     terminalSessionStart = Date.now();
                     startSessionTimer();
 
-                    // Send keystrokes to server
+                    // Send keystrokes to server (dispose old listener first)
                     if (terminalInstance) {
-                        terminalInstance.onData((data) => {
+                        if (terminalDataDisposable) terminalDataDisposable.dispose();
+                        terminalDataDisposable = terminalInstance.onData((data) => {
                             if (terminalSocket && terminalSocket.connected) {
                                 terminalSocket.emit('terminal:input', data);
                             }
@@ -3957,7 +3959,10 @@
                 });
 
                 terminalSocket.on('terminal:output', (data) => {
-                    if (terminalInstance) terminalInstance.write(data);
+                    if (terminalInstance) {
+                        terminalInstance.write(data);
+                        terminalInstance.scrollToBottom();
+                    }
                 });
 
                 terminalSocket.on('terminal:exit', (data) => {

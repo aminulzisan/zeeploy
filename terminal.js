@@ -220,11 +220,9 @@ function setupTerminalNamespace(io, sessionMiddleware) {
                     }
                 });
 
-                // --- Stream stderr → client ---
+                // --- Stream stderr → log only (PTY merges all output to stdout) ---
                 proc.stderr.on('data', (data) => {
-                    if (!isCleanedUp) {
-                        socket.emit('terminal:output', data.toString('utf-8'));
-                    }
+                    console.error(`[Terminal] stderr for ${user.username}: ${data.toString('utf-8').substring(0, 200)}`);
                 });
 
                 // --- Process exit ---
