@@ -106,7 +106,7 @@ function setupTerminalNamespace(io, sessionMiddleware) {
             if (idleTimer) clearTimeout(idleTimer);
             idleTimer = setTimeout(() => {
                 socket.emit('terminal:output', '\r\n\x1b[33m⚠ Session terminated: idle timeout (10 minutes)\x1b[0m\r\n');
-                socket.emit('terminal:terminated', 'Idle timeout');
+                socket.emit('terminal:exit', { message: 'Idle timeout (10 minutes)' });
                 cleanup('idle_timeout');
                 socket.disconnect(true);
             }, IDLE_TIMEOUT_MS);
@@ -141,19 +141,19 @@ function setupTerminalNamespace(io, sessionMiddleware) {
             try {
                 // Prevent multiple sessions per socket
                 if (activeProcess) {
-                    socket.emit('terminal:error', 'Terminal session already active. Close it first.');
+                    socket.emit('terminal:error', { message: 'Terminal session already active. Close it first.' });
                     return;
                 }
 
                 const repoName = data?.repoName;
                 if (!repoName || typeof repoName !== 'string') {
-                    socket.emit('terminal:error', 'Invalid repoName.');
+                    socket.emit('terminal:error', { message: 'Invalid repoName.' });
                     return;
                 }
 
                 // Sanitize repoName — only allow alphanumeric, dash, underscore, dot
                 if (!/^[a-zA-Z0-9._-]+$/.test(repoName)) {
-                    socket.emit('terminal:error', 'Invalid repoName format.');
+                    socket.emit('terminal:error', { message: 'Invalid repoName format.' });
                     return;
                 }
 
@@ -166,20 +166,20 @@ function setupTerminalNamespace(io, sessionMiddleware) {
                 });
 
                 if (!deployment) {
-                    socket.emit('terminal:error', 'Deployment not found or access denied.');
+                    socket.emit('terminal:error', { message: 'Deployment not found or access denied.' });
                     console.warn(`[Terminal] Access denied: user ${user.username} tried to access ${repoName}`);
                     return;
                 }
 
                 if (deployment.status !== 'running') {
-                    socket.emit('terminal:error', `Cannot open terminal: app is ${deployment.status}. Deploy it first.`);
+                    socket.emit('terminal:error', { message: `Cannot open terminal: app is ${deployment.status}. Deploy it first.` });
                     return;
                 }
 
                 // --- RESOLVE CONTAINER NAME FROM DATABASE ---
                 // This is the ONLY place the container name is constructed.
                 // It uses the verified userId and repoName from the DB record.
-                const containerName = `zeeploy-app-${user._id}-${deployment.repoName}`.toLowerCase();
+                const containerName = `zeeploy-app-${user.id}-${deployment.repoName}`.toLowerCase();
 
                 // Verify container is actually running
                 try {
@@ -188,7 +188,7 @@ function setupTerminalNamespace(io, sessionMiddleware) {
                         stdio: ['pipe', 'pipe', 'pipe']
                     });
                 } catch (e) {
-                    socket.emit('terminal:error', 'Container is not running. Please redeploy your app.');
+                    socket.emit('terminal:error', { message: 'Container is not running. Please redeploy your app.' });
                     return;
                 }
 
@@ -224,7 +224,7 @@ function setupTerminalNamespace(io, sessionMiddleware) {
                 proc.on('close', (code) => {
                     if (!isCleanedUp) {
                         socket.emit('terminal:output', `\r\n\x1b[31m● Session ended (exit code: ${code})\x1b[0m\r\n`);
-                        socket.emit('terminal:terminated', 'Process exited');
+                        socket.emit('terminal:exit', { message: `Session ended (exit code: ${code})` });
                         cleanup('process_exit');
                     }
                 });
@@ -232,7 +232,7 @@ function setupTerminalNamespace(io, sessionMiddleware) {
                 proc.on('error', (err) => {
                     console.error(`[Terminal] Process error for ${user.username}:`, err.message);
                     if (!isCleanedUp) {
-                        socket.emit('terminal:error', 'Terminal process error.');
+                        socket.emit('terminal:error', { message: 'Terminal process error.' });
                         cleanup('process_error');
                     }
                 });
@@ -240,7 +240,7 @@ function setupTerminalNamespace(io, sessionMiddleware) {
                 // --- SESSION TIMEOUT (15 minutes max) ---
                 sessionTimer = setTimeout(() => {
                     socket.emit('terminal:output', '\r\n\x1b[33m⚠ Session terminated: maximum duration reached (15 minutes)\x1b[0m\r\n');
-                    socket.emit('terminal:terminated', 'Session expired');
+                    socket.emit('terminal:exit', { message: 'Maximum session duration reached (15 minutes)' });
                     cleanup('session_timeout');
                     socket.disconnect(true);
                 }, MAX_SESSION_DURATION_MS);
@@ -248,21 +248,21 @@ function setupTerminalNamespace(io, sessionMiddleware) {
                 // --- Start idle timer ---
                 resetIdleTimer();
 
-                socket.emit('terminal:started', {
+                socket.emit('terminal:ready', {
                     repoName: deployment.repoName,
                     shell: shell
                 });
 
             } catch (err) {
                 console.error(`[Terminal] Failed to start session for ${user.username}:`, err);
-                socket.emit('terminal:error', 'Failed to start terminal session.');
+                socket.emit('terminal:error', { message: 'Failed to start terminal session.' });
             }
         });
 
         // --- terminal:input event (keystrokes from client) ---
         socket.on('terminal:input', (data) => {
             if (!activeProcess || isCleanedUp) {
-                socket.emit('terminal:error', 'No active terminal session.');
+                socket.emit('terminal:error', { message: 'No active terminal session.' });
                 return;
             }
 
@@ -299,7 +299,7 @@ function setupTerminalNamespace(io, sessionMiddleware) {
                 activeProcess.stdin.write(data);
             } catch (e) {
                 // stdin may be closed
-                socket.emit('terminal:error', 'Terminal input stream closed.');
+                socket.emit('terminal:error', { message: 'Terminal input stream closed.' });
                 cleanup('stdin_error');
             }
         });
@@ -315,7 +315,7 @@ function setupTerminalNamespace(io, sessionMiddleware) {
         socket.on('terminal:stop', () => {
             console.log(`[Terminal] Client requested stop: ${user.username}`);
             cleanup('client_stop');
-            socket.emit('terminal:terminated', 'Closed by user');
+            socket.emit('terminal:exit', { message: 'Closed by user' });
         });
 
         // --- Socket disconnect ---
