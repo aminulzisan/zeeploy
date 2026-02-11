@@ -3635,6 +3635,9 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                 logger.info(`Starting background cleanup for project: ${repoName}`);
 
                 const active = activeDeployments[deployment.repoUrl];
+                const containerName = `zeeploy-app-${req.user.id}-${deployment.repoName}`.toLowerCase();
+                let containerStopped = false;
+
                 if (active) {
                     if (active.logStreamProcess) {
                         active.logStreamProcess.kill('SIGTERM');
@@ -3644,6 +3647,7 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                         try {
                             await execPromise(`docker stop ${active.containerName}`);
                             logger.info(`Stopped container for ${repoName}`);
+                            containerStopped = true;
                         } catch (err) {
                             logger.warn(`Could not stop container for ${repoName}: ${err.message}`);
                         }
@@ -3654,6 +3658,20 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                     if (active.port) releasePort(active.port);
                     delete activeDeployments[deployment.repoUrl];
                 }
+
+                // FALLBACK: If container wasn't tracked, try by constructed name
+                if (!containerStopped) {
+                    try {
+                        await execPromise(`docker stop ${containerName}`);
+                        logger.info(`[DELETE] Stopped container via Docker fallback: ${containerName}`);
+                    } catch (err) { /* already stopped or doesn't exist */ }
+                }
+
+                // Also remove the container entirely (not just stop)
+                try {
+                    await execPromise(`docker rm -f ${containerName}`);
+                    logger.info(`[DELETE] Removed container: ${containerName}`);
+                } catch (err) { /* container doesn't exist */ }
 
                 const cloneDir = getSafePath(req.user.id, repoName);
                 const logFilePath = path.join(LOGS_DIR, req.user.id.toString(), `${repoName}.log`);
