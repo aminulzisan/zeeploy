@@ -1543,6 +1543,8 @@ passport.use(new GitHubStrategy({
                 });
             }
 
+            // Mark as new user so the callback knows to redirect to GitHub App installation
+            newUser._isNewUser = true;
             return done(null, newUser);
 
         } catch (err) {
@@ -1804,9 +1806,10 @@ app.get('/auth/github/callback', passport.authenticate('github', {
 }), (req, res) => {
     // Successful authentication
     const githubAppName = process.env.GITHUB_APP_NAME;
-    if (githubAppName) {
-        // Redirect to the GitHub App installation page
-        // Adding /installations/new ensures they are prompted to install it
+
+    // Only redirect to GitHub App installation for NEW users
+    // Returning users already have it installed — send them straight to dashboard
+    if (githubAppName && req.user && req.user._isNewUser) {
         res.redirect(`https://github.com/apps/${githubAppName}/installations/new`);
     } else {
         res.redirect('/dashboard');
