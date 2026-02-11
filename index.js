@@ -3714,12 +3714,7 @@ app.post('/api/deployments/:repoName/pause', ensureApiAuthenticated, ensureEmail
         }
 
         const active = activeDeployments[deployment.repoUrl];
-        if (!active) {
-            // Database and active state are out of sync. Correct the DB.
-            deployment.status = 'paused';
-            await deployment.save();
-            return res.status(200).json({ message: 'Deployment was not active, status corrected to paused.' });
-        }
+        const containerName = `zeeploy-app-${req.user.id}-${deployment.repoName}`.toLowerCase();
 
         // Send response immediately to frontend
         res.status(202).json({ message: 'Pause request accepted. Stopping application.' });
@@ -3734,26 +3729,42 @@ app.post('/api/deployments/:repoName/pause', ensureApiAuthenticated, ensureEmail
                 appendToLog(`--- APPLICATION PAUSED BY USER ---`);
                 io.to(userSpecificRoom).emit('log', { log: 'Application pause requested by user...', timestamp: Date.now() });
 
-                if (active.logStreamProcess) {
-                    active.logStreamProcess.kill('SIGTERM');
-                    appendToLog('Stopped log stream.');
-                }
-                if (active.containerName) {
-                    try {
-                        await execPromise(`docker stop ${active.containerName}`);
-                        appendToLog(`Stopped container: ${active.containerName}`);
-                        cleanupContainerBandwidthHistory(active.containerId);
-                    } catch (err) {
-                        logger.warn(`Could not stop container for pause: ${err.message}`);
-                        appendToLog(`Warning: Could not stop container ${active.containerName}.`);
+                let containerStopped = false;
+
+                if (active) {
+                    if (active.logStreamProcess) {
+                        active.logStreamProcess.kill('SIGTERM');
+                        appendToLog('Stopped log stream.');
                     }
-                }
-                if (active.port) {
-                    releasePort(active.port);
-                    appendToLog(`Released port: ${active.port}`);
+                    if (active.containerName) {
+                        try {
+                            await execPromise(`docker stop ${active.containerName}`);
+                            appendToLog(`Stopped container: ${active.containerName}`);
+                            cleanupContainerBandwidthHistory(active.containerId);
+                            containerStopped = true;
+                        } catch (err) {
+                            logger.warn(`Could not stop container for pause: ${err.message}`);
+                            appendToLog(`Warning: Could not stop container ${active.containerName}.`);
+                        }
+                    }
+                    if (active.port) {
+                        releasePort(active.port);
+                        appendToLog(`Released port: ${active.port}`);
+                    }
+                    delete activeDeployments[deployment.repoUrl];
                 }
 
-                delete activeDeployments[deployment.repoUrl];
+                // FALLBACK: If container wasn't tracked or stop failed, try by constructed name
+                if (!containerStopped) {
+                    try {
+                        await execPromise(`docker stop ${containerName}`);
+                        appendToLog(`Stopped container via Docker fallback: ${containerName}`);
+                        logger.info(`[PAUSE] Stopped via Docker fallback: ${containerName}`);
+                    } catch (err) {
+                        // Container might already be stopped or doesn't exist
+                        logger.debug(`[PAUSE] Docker fallback: ${containerName} not found or already stopped.`);
+                    }
+                }
 
                 deployment.status = 'paused';
                 await deployment.save();
@@ -4869,41 +4880,83 @@ async function enforcePlanLimits(userId, shouldResume = false) {
         createdAt: -1
     });
 
-    if (userDeployments.length > planLimits.apps) {
-        logger.info(`[Limits] User ${user.username} is over the app limit for the '${user.plan}' plan. Pausing excess apps.`);
-        const deploymentsToPause = userDeployments.slice(planLimits.apps);
-        for (const deployment of deploymentsToPause) {
-            if (deployment.status === 'running') {
-                const active = activeDeployments[deployment.repoUrl];
-                if (active && active.containerName) {
-                    try {
-                        await execPromise(`docker stop ${active.containerName}`);
-                        if (active.port) releasePort(active.port);
-                        delete activeDeployments[deployment.repoUrl];
-                        deployment.status = 'paused';
-                        deployment.pauseReason = 'plan_limit';
-                        await deployment.save();
-                        logger.info(`[Limits] Paused excess deployment: ${deployment.repoName}`);
-                    } catch (err) {
-                        logger.error(`[Limits] Failed to stop container for app limit enforcement: ${deployment.repoName}`);
-                    }
-                }
+    // Helper: actually stop a container (with Docker fallback if not in activeDeployments)
+    async function stopDeploymentContainer(deployment, reason) {
+        const active = activeDeployments[deployment.repoUrl];
+        let stopped = false;
+
+        if (active && active.containerName) {
+            try {
+                if (active.containerId) cleanupContainerBandwidthHistory(active.containerId);
+                await execPromise(`docker stop ${active.containerName}`);
+                if (active.port) releasePort(active.port);
+                delete activeDeployments[deployment.repoUrl];
+                stopped = true;
+                logger.info(`[Limits] Stopped container via active tracking: ${active.containerName}`);
+            } catch (err) {
+                logger.warn(`[Limits] Failed to stop tracked container ${active.containerName}: ${err.message}`);
             }
         }
-    } else if (shouldResume && userDeployments.length <= planLimits.apps) {
-        logger.info(`[Limits] User ${user.username} is under the app limit for the '${user.plan}' plan. Resuming paused apps.`);
-        const deploymentsToResume = userDeployments.filter(d => d.status === 'paused').slice(0, planLimits.apps);
-        for (const deployment of deploymentsToResume) {
-            logger.info(`[Limits] Attempting to resume deployment: ${deployment.repoName}`);
-            triggerDirectExecutionDeployment(
-                user,
-                deployment.repoUrl,
-                deployment.buildCommand,
-                deployment.startCommand,
-                deployment.customDomain,
-                deployment.buildType || 'auto',
-                false
-            ).catch(err => logger.error(`[Limits] Failed to resume ${deployment.repoName}: ${err.message}`));
+
+        // FALLBACK: If not in activeDeployments (e.g., after server restart),
+        // try to stop by constructed container name directly
+        if (!stopped) {
+            const containerName = `zeeploy-app-${user.id}-${deployment.repoName}`.toLowerCase();
+            try {
+                await execPromise(`docker stop ${containerName}`);
+                stopped = true;
+                logger.info(`[Limits] Stopped container via Docker fallback: ${containerName}`);
+            } catch (err) {
+                // Container might not exist or already stopped — that's fine
+                logger.debug(`[Limits] Docker fallback: container ${containerName} not found or already stopped.`);
+            }
+        }
+
+        // Update DB status
+        deployment.status = 'paused';
+        deployment.pauseReason = reason;
+        await deployment.save();
+        return stopped;
+    }
+
+    if (!shouldResume) {
+        // --- PAUSE MODE: Stop ALL running apps for this user ---
+        const runningDeployments = userDeployments.filter(d => d.status === 'running' || d.status === 'deploying');
+        if (runningDeployments.length > 0) {
+            logger.info(`[Limits] Stopping ${runningDeployments.length} running app(s) for ${user.username} (plan: ${user.plan})`);
+            for (const deployment of runningDeployments) {
+                await stopDeploymentContainer(deployment, 'plan_limit');
+                logger.info(`[Limits] Paused deployment: ${deployment.repoName}`);
+            }
+        }
+    } else {
+        // --- RESUME/ENFORCE MODE ---
+        if (userDeployments.length > planLimits.apps) {
+            // User is over the app count limit — pause excess apps
+            logger.info(`[Limits] User ${user.username} is over the app limit for '${user.plan}' plan. Pausing excess apps.`);
+            const deploymentsToPause = userDeployments.slice(planLimits.apps);
+            for (const deployment of deploymentsToPause) {
+                if (deployment.status === 'running') {
+                    await stopDeploymentContainer(deployment, 'plan_limit');
+                    logger.info(`[Limits] Paused excess deployment: ${deployment.repoName}`);
+                }
+            }
+        } else {
+            // User is under the limit — resume paused apps
+            logger.info(`[Limits] User ${user.username} is under the app limit for '${user.plan}' plan. Resuming paused apps.`);
+            const deploymentsToResume = userDeployments.filter(d => d.status === 'paused').slice(0, planLimits.apps);
+            for (const deployment of deploymentsToResume) {
+                logger.info(`[Limits] Attempting to resume deployment: ${deployment.repoName}`);
+                triggerDirectExecutionDeployment(
+                    user,
+                    deployment.repoUrl,
+                    deployment.buildCommand,
+                    deployment.startCommand,
+                    deployment.customDomain,
+                    deployment.buildType || 'auto',
+                    false
+                ).catch(err => logger.error(`[Limits] Failed to resume ${deployment.repoName}: ${err.message}`));
+            }
         }
     }
 }
@@ -4990,6 +5043,7 @@ async function checkBandwidthUsage() {
                 // 3. Force stop containers
                 for (const deployment of userDeployments) {
                     const active = activeDeployments[deployment.repoUrl];
+                    let stopped = false;
 
                     // Stop via Docker if active tracking exists
                     if (active && active.containerName) {
@@ -4998,10 +5052,20 @@ async function checkBandwidthUsage() {
                             await execPromise(`docker stop ${active.containerName}`);
                             if (active.port) releasePort(active.port);
                             delete activeDeployments[deployment.repoUrl];
+                            stopped = true;
                             logger.info(`[Bandwidth Enforce] Stopped container for ${deployment.repoUrl}`);
                         } catch (err) {
                             logger.error(`[Bandwidth Enforce] Failed to stop container ${active.containerName}:`, err);
                         }
+                    }
+
+                    // FALLBACK: Try to stop by constructed name if not tracked
+                    if (!stopped) {
+                        const containerName = `zeeploy-app-${user.id}-${deployment.repoName}`.toLowerCase();
+                        try {
+                            await execPromise(`docker stop ${containerName}`);
+                            logger.info(`[Bandwidth Enforce] Stopped container via Docker fallback: ${containerName}`);
+                        } catch (e) { /* already stopped or doesn't exist */ }
                     }
 
                     // Update DB status to paused
@@ -5034,6 +5098,7 @@ async function checkBandwidthUsage() {
 
             for (const deployment of zombieDeployments) {
                 logger.warn(`[Sweeper] Found running app for inactive user. Stopping: ${deployment.repoName}`);
+                let stopped = false;
 
                 const active = activeDeployments[deployment.repoUrl];
                 if (active && active.containerName) {
@@ -5042,8 +5107,21 @@ async function checkBandwidthUsage() {
                         cleanupContainerBandwidthHistory(active.containerId);
                         if (active.port) releasePort(active.port);
                         delete activeDeployments[deployment.repoUrl];
+                        stopped = true;
                     } catch (err) {
                         logger.error(`[Sweeper] Failed to stop zombie container:`, err);
+                    }
+                }
+
+                // FALLBACK: Try by constructed name
+                if (!stopped) {
+                    const inactiveUser = inactiveUsers.find(u => u._id.toString() === deployment.userId.toString());
+                    if (inactiveUser) {
+                        const containerName = `zeeploy-app-${inactiveUser.id}-${deployment.repoName}`.toLowerCase();
+                        try {
+                            await execPromise(`docker stop ${containerName}`);
+                            logger.info(`[Sweeper] Stopped zombie via Docker fallback: ${containerName}`);
+                        } catch (e) { /* already stopped or doesn't exist */ }
                     }
                 }
 
@@ -5076,15 +5154,14 @@ async function checkStorageUsage() {
                 // Get container name
                 const containerName = `zeeploy-app-${user.id}-${deployment.repoName}`.toLowerCase();
 
-                // Check if container exists in activeDeployments
+                // Check if container exists in activeDeployments (for cleanup metadata)
                 const active = activeDeployments[deployment.repoUrl];
-                if (!active || !active.containerName) continue;
 
-                // Measure disk usage inside container
+                // Measure disk usage inside container (use constructed name directly)
                 let usedBytes = 0;
                 try {
                     const result = execSync(
-                        `docker exec ${active.containerName} du -s / 2>/dev/null || echo 0`,
+                        `docker exec ${containerName} du -s / 2>/dev/null || echo 0`,
                         { timeout: 15000, stdio: ['pipe', 'pipe', 'pipe'] }
                     ).toString().trim();
                     const usedKB = parseInt(result.split('\t')[0], 10) || 0;
@@ -5098,14 +5175,22 @@ async function checkStorageUsage() {
                 if (usedBytes >= plan.storageBytes) {
                     logger.warn(`[Storage] ${user.username}/${deployment.repoName} exceeded storage limit: ${percentUsed}% of ${plan.storage}. Pausing.`);
 
-                    // Stop the container
-                    try {
-                        if (active.containerId) cleanupContainerBandwidthHistory(active.containerId);
-                        await execPromise(`docker stop ${active.containerName}`);
-                        if (active.port) releasePort(active.port);
-                        delete activeDeployments[deployment.repoUrl];
-                    } catch (err) {
-                        logger.error(`[Storage Enforce] Failed to stop container ${active.containerName}:`, err);
+                    // Stop the container - use active tracking if available, otherwise Docker fallback
+                    if (active && active.containerName) {
+                        try {
+                            if (active.containerId) cleanupContainerBandwidthHistory(active.containerId);
+                            await execPromise(`docker stop ${active.containerName}`);
+                            if (active.port) releasePort(active.port);
+                            delete activeDeployments[deployment.repoUrl];
+                        } catch (err) {
+                            logger.error(`[Storage Enforce] Failed to stop container ${active.containerName}:`, err);
+                        }
+                    } else {
+                        // Docker fallback
+                        try {
+                            await execPromise(`docker stop ${containerName}`);
+                            logger.info(`[Storage Enforce] Stopped via Docker fallback: ${containerName}`);
+                        } catch (err) { /* already stopped or doesn't exist */ }
                     }
 
                     // Update deployment status
