@@ -2501,12 +2501,11 @@ app.delete('/api/user/account', ensureApiAuthenticated, async (req, res) => {
 
                 cleanupContainerBandwidthHistory(containerName);
 
-                if (activeDeployments[deployment.repoName]) {
-                    delete activeDeployments[deployment.repoName];
-                }
-
-                if (deployment.port) {
-                    portRegistry.delete(deployment.port);
+                if (activeDeployments[deployment.repoUrl]) {
+                    if (activeDeployments[deployment.repoUrl].port) {
+                        releasePort(activeDeployments[deployment.repoUrl].port);
+                    }
+                    delete activeDeployments[deployment.repoUrl];
                 }
             } catch (error) {
                 logger.warn('[Account Deletion] Container cleanup error:', error.message);
@@ -5007,7 +5006,7 @@ async function checkExpiredSubscriptions() {
                 user.bandwidthResetDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
                 await user.save();
-                await enforcePlanLimits(user._id, false);
+                await enforcePlanLimits(user._id, true); // Enforce free plan limits (keep 1 app, pause excess)
             }
         } else {
             logger.info('[Subscription] No expired plans found.');
@@ -5339,6 +5338,9 @@ async function cleanupOldDeployments() {
 
                 // 1. Cleanup Active Processes (Docker & Ports)
                 const active = activeDeployments[deployment.repoUrl];
+                const containerName = deployment.userId ? `zeeploy-app-${deployment.userId._id}-${deployment.repoName}`.toLowerCase() : null;
+                let containerStopped = false;
+
                 if (active) {
                     if (active.logStreamProcess) {
                         try {
@@ -5348,20 +5350,25 @@ async function cleanupOldDeployments() {
                     if (active.containerName) {
                         try {
                             await execPromise(`docker stop ${active.containerName}`);
-                        } catch (err) {
-                            // Container might already be stopped
-                        }
+                            containerStopped = true;
+                        } catch (err) { /* Container might already be stopped */ }
                         try {
                             await execPromise(`docker rm ${active.containerName}`);
-                        } catch (err) {
-                            // Ignore if already gone
-                        }
+                        } catch (err) { /* Ignore if already gone */ }
                     }
                     if (active.containerId) {
                         cleanupContainerBandwidthHistory(active.containerId);
                     }
                     if (active.port) releasePort(active.port);
                     delete activeDeployments[deployment.repoUrl];
+                }
+
+                // FALLBACK: Stop + remove by constructed name if not tracked
+                if (!containerStopped && containerName) {
+                    try { await execPromise(`docker stop ${containerName}`); } catch (e) { /* already stopped */ }
+                }
+                if (containerName) {
+                    try { await execPromise(`docker rm -f ${containerName}`); } catch (e) { /* doesn't exist */ }
                 }
 
                 // 2. Filesystem Cleanup
