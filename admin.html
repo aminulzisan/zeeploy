@@ -4,651 +4,799 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Zeeploy Admin | Connectivity Center</title>
+    <title>Zeeploy Admin</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap"
-        rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        :root {
-            --brand-black: #050505;
-            --brand-dark: #0a0a0a;
-            --brand-gray: #1f1f1f;
-            --accent-red: #ef4444;
-            --accent-blue: #3b82f6;
-            --accent-green: #10b981;
-            --accent-purple: #8b5cf6;
+        * {
+            box-sizing: border-box;
         }
 
         body {
-            font-family: 'Montserrat', sans-serif;
-            background-color: var(--brand-black);
-            color: #E2E8F0;
-            overflow-x: hidden;
+            font-family: 'Inter', sans-serif;
+            background: #09090b;
+            color: #fafafa;
+            margin: 0;
         }
 
-        h1,
-        h2,
-        h3,
-        h4,
-        h5,
-        h6 {
-            font-family: 'Prompt', sans-serif;
-            letter-spacing: -0.02em;
-        }
-
-        .glass-panel {
-            background: rgba(15, 15, 15, 0.7);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-        }
-
-        .glass-panel:hover {
-            background: rgba(20, 20, 20, 0.85);
-            border-color: rgba(255, 255, 255, 0.15);
-        }
-
-        .aurora-bg {
+        /* Sidebar */
+        .sidebar {
+            width: 240px;
+            background: #09090b;
+            border-right: 1px solid #1e1e22;
+            height: 100vh;
             position: fixed;
             top: 0;
             left: 0;
-            right: 0;
-            bottom: 0;
-            z-index: -1;
-            background: radial-gradient(circle at 50% 0%, rgba(30, 30, 30, 0.3) 0%, rgba(5, 5, 5, 1) 100%);
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            transition: transform .2s;
         }
 
-        .aurora-blob {
-            position: absolute;
-            width: 800px;
-            height: 800px;
-            filter: blur(120px);
-            border-radius: 50%;
-            opacity: 0.1;
-            animation: blob-bounce 15s infinite alternate ease-in-out;
+        .sidebar-brand {
+            padding: 20px 20px 16px;
+            border-bottom: 1px solid #1e1e22;
         }
 
-        @keyframes blob-bounce {
-            0% {
-                transform: translate(0, 0) scale(1);
-            }
-
-            100% {
-                transform: translate(50px, -30px) scale(1.1);
-            }
+        .sidebar-nav {
+            flex: 1;
+            padding: 12px;
+            overflow-y: auto;
         }
 
-        /* Custom Scrollbar */
-        ::-webkit-scrollbar {
-            width: 6px;
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #71717a;
+            cursor: pointer;
+            transition: all .15s;
+            margin-bottom: 2px;
+        }
+
+        .nav-item:hover {
+            color: #d4d4d8;
+            background: #18181b;
+        }
+
+        .nav-item.active {
+            color: #fafafa;
+            background: #18181b;
+        }
+
+        .nav-item .nav-icon {
+            width: 18px;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        .nav-section {
+            font-size: 10px;
+            font-weight: 600;
+            color: #52525b;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            padding: 16px 12px 6px;
+        }
+
+        /* Main */
+        .main-content {
+            margin-left: 240px;
+            min-height: 100vh;
+        }
+
+        /* Top bar */
+        .topbar {
+            height: 56px;
+            border-bottom: 1px solid #1e1e22;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            background: rgba(9, 9, 11, .85);
+            backdrop-filter: blur(8px);
+        }
+
+        /* Cards */
+        .stat-card {
+            background: #18181b;
+            border: 1px solid #27272a;
+            border-radius: 10px;
+            padding: 20px;
+            transition: border-color .2s;
+        }
+
+        .stat-card:hover {
+            border-color: #3f3f46;
+        }
+
+        /* Table */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .data-table th {
+            padding: 10px 16px;
+            font-size: 12px;
+            font-weight: 500;
+            color: #71717a;
+            text-align: left;
+            border-bottom: 1px solid #27272a;
+            white-space: nowrap;
+            background: #0f0f11;
+            position: sticky;
+            top: 0;
+        }
+
+        .data-table td {
+            padding: 12px 16px;
+            font-size: 13px;
+            border-bottom: 1px solid #1e1e22;
+            color: #d4d4d8;
+        }
+
+        .data-table tr:hover td {
+            background: #18181b;
+        }
+
+        .data-table .actions-cell {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        /* Badge */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .badge-success {
+            background: #052e16;
+            color: #4ade80;
+        }
+
+        .badge-warning {
+            background: #422006;
+            color: #fbbf24;
+        }
+
+        .badge-error {
+            background: #450a0a;
+            color: #f87171;
+        }
+
+        .badge-info {
+            background: #0c1a3a;
+            color: #60a5fa;
+        }
+
+        /* Input */
+        .input {
+            width: 100%;
+            background: #18181b;
+            border: 1px solid #27272a;
+            border-radius: 8px;
+            padding: 9px 12px;
+            font-size: 13px;
+            color: #fafafa;
+            outline: none;
+            transition: border .15s;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .input:focus {
+            border-color: #3f3f46;
+        }
+
+        .input::placeholder {
+            color: #52525b;
+        }
+
+        select.input {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            padding-right: 32px;
+        }
+
+        textarea.input {
+            resize: vertical;
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all .15s;
+            border: none;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .btn-primary {
+            background: #fafafa;
+            color: #09090b;
+        }
+
+        .btn-primary:hover {
+            background: #d4d4d8;
+        }
+
+        .btn-ghost {
+            background: transparent;
+            color: #a1a1aa;
+            border: 1px solid #27272a;
+        }
+
+        .btn-ghost:hover {
+            background: #18181b;
+            color: #fafafa;
+        }
+
+        .btn-danger {
+            background: #7f1d1d;
+            color: #fca5a5;
+        }
+
+        .btn-danger:hover {
+            background: #991b1b;
+        }
+
+        .btn-icon {
+            padding: 8px;
+            border-radius: 8px;
+            background: transparent;
+            border: 1px solid #27272a;
+            color: #71717a;
+            cursor: pointer;
+            transition: all .15s;
+        }
+
+        .btn-icon:hover {
+            background: #18181b;
+            color: #fafafa;
+        }
+
+        /* Section panel */
+        .panel {
+            background: #0f0f11;
+            border: 1px solid #1e1e22;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            border-bottom: 1px solid #1e1e22;
+        }
+
+        /* Progress bar */
+        .progress-track {
             height: 6px;
+            background: #27272a;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            border-radius: 3px;
+            transition: width .8s ease;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, .7);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-box {
+            background: #18181b;
+            border: 1px solid #27272a;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 560px;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .modal-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #27272a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-body {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .modal-footer {
+            padding: 16px 20px;
+            border-top: 1px solid #27272a;
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 200;
+            padding: 12px 16px;
+            border-radius: 8px;
+            background: #18181b;
+            border: 1px solid #27272a;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            max-width: 380px;
+            transform: translateX(120%);
+            transition: transform .3s ease;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        /* Loading */
+        .spinner {
+            width: 32px;
+            height: 32px;
+            border: 3px solid #27272a;
+            border-top-color: #fafafa;
+            border-radius: 50%;
+            animation: spin .6s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Chart */
+        .chart-container {
+            position: relative;
+            height: 220px;
+        }
+
+        /* Mobile sidebar */
+        .mobile-toggle {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+
+            .sidebar.open {
+                transform: translateX(0);
+            }
+
+            .main-content {
+                margin-left: 0;
+            }
+
+            .mobile-toggle {
+                display: block;
+            }
+
+            .mobile-overlay {
+                display: none;
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, .5);
+                z-index: 45;
+            }
+
+            .mobile-overlay.show {
+                display: block;
+            }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
         }
 
         ::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.1);
+            background: #27272a;
             border-radius: 3px;
-            transition: background 0.3s;
-        }
-
-        ::-webkit-scrollbar-thumb:hover {
-            background: rgba(255, 255, 255, 0.2);
         }
 
         ::-webkit-scrollbar-track {
             background: transparent;
         }
-
-        /* Table Styles */
-        .admin-table {
-            border-collapse: separate;
-            border-spacing: 0;
-        }
-
-        .admin-table th {
-            @apply text-xs font-bold tracking-wider text-left text-gray-400 uppercase border-b border-gray-800 bg-gray-900/30 px-6 py-4 sticky top-0 backdrop-blur-sm whitespace-nowrap;
-        }
-
-        .admin-table td {
-            @apply px-6 py-4 text-sm border-b border-white/5 font-medium;
-        }
-
-        .admin-table tr:hover {
-            @apply bg-white/5 transition-all duration-200;
-        }
-
-        .admin-table tbody tr {
-            animation: fadeIn 0.3s ease-out;
-        }
-
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(5px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        /* Badge Styles */
-        .badge {
-            @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
-        }
-
-        .badge-success {
-            @apply bg-green-900/30 text-green-400 border border-green-800/50;
-        }
-
-        .badge-warning {
-            @apply bg-yellow-900/30 text-yellow-400 border border-yellow-800/50;
-        }
-
-        .badge-error {
-            @apply bg-red-900/30 text-red-400 border border-red-800/50;
-        }
-
-        .badge-info {
-            @apply bg-blue-900/30 text-blue-400 border border-blue-800/50;
-        }
-
-        /* Chart Container */
-        .chart-container {
-            position: relative;
-            height: 300px;
-            width: 100%;
-        }
-
-        /* Tab Transitions */
-        .tab-content {
-            animation: fadeInUp 0.4s ease-out;
-        }
-
-        @keyframes fadeInUp {
-            from {
-                opacity: 0;
-                transform: translateY(10px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        /* Loading Animation */
-        .loading-dots {
-            display: inline-flex;
-            align-items: center;
-        }
-
-        .loading-dots span {
-            animation: loading 1.4s infinite ease-in-out both;
-            background-color: currentColor;
-            border-radius: 50%;
-            display: inline-block;
-            height: 4px;
-            width: 4px;
-            margin: 0 1px;
-        }
-
-        .loading-dots span:nth-child(1) {
-            animation-delay: -0.32s;
-        }
-
-        .loading-dots span:nth-child(2) {
-            animation-delay: -0.16s;
-        }
-
-        @keyframes loading {
-
-            0%,
-            80%,
-            100% {
-                transform: scale(0);
-                opacity: 0.5;
-            }
-
-            40% {
-                transform: scale(1);
-                opacity: 1;
-            }
-        }
     </style>
 </head>
 
-<body class="antialiased min-h-screen overflow-x-hidden">
-    <div class="aurora-bg">
-        <div class="aurora-blob top-0 left-0" style="background: rgba(59, 130, 246, 0.1);"></div>
-        <div class="aurora-blob bottom-0 right-0" style="background: rgba(239, 68, 68, 0.08); animation-delay: -7.5s;">
-        </div>
-        <div class="aurora-blob top-1/2 left-1/3" style="background: rgba(139, 92, 246, 0.06); animation-delay: -5s;">
-        </div>
-    </div>
+<body>
+    <!-- Mobile overlay -->
+    <div class="mobile-overlay" id="mobile-overlay" onclick="toggleSidebar()"></div>
 
-    <!-- Top Navigation -->
-    <header class="glass-panel sticky top-0 z-50 border-b border-white/10">
-        <div class="container mx-auto px-6 py-4">
-            <div class="flex items-center justify-between">
-                <div class="flex items-center space-x-4">
-                    <div class="relative">
-                        <i class="fas fa-shield-halved text-red-500 text-2xl"></i>
-                        <div class="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-                    </div>
-                    <div>
-                        <h1 class="text-xl font-bold tracking-tight">Zeeploy <span class="text-red-500">Admin</span>
-                        </h1>
-                        <p class="text-xs text-gray-500 font-mono">Connectivity Center</p>
-                    </div>
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <div style="display:flex;align-items:center;gap:10px;">
+                <div
+                    style="width:32px;height:32px;background:#fafafa;border-radius:8px;display:flex;align-items:center;justify-content:center;">
+                    <i class="fas fa-shield-halved" style="color:#09090b;font-size:14px;"></i>
                 </div>
-
-                <div class="flex items-center space-x-6">
-                    <!-- Quick Stats -->
-                    <div class="hidden lg:flex items-center space-x-6 text-sm">
-                        <div class="flex items-center space-x-2">
-                            <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-                            <span class="text-gray-400">System</span>
-                            <span class="text-white font-medium">Operational</span>
-                        </div>
-                        <div class="h-4 w-px bg-white/10"></div>
-                        <div class="text-gray-400">
-                            <i class="fas fa-clock mr-2"></i>
-                            <span id="live-clock">--:--:--</span>
-                        </div>
-                    </div>
-
-                    <!-- Admin Profile -->
-                    <div class="flex items-center space-x-3">
-                        <div class="text-right hidden sm:block">
-                            <p class="text-sm font-medium" id="admin-email">REDACTED</p>
-                            <p class="text-xs text-gray-500 font-mono">Super Admin</p>
-                        </div>
-                        <div class="relative">
-                            <div
-                                class="w-10 h-10 rounded-full bg-gradient-to-br from-gray-800 to-gray-900 border border-white/10 flex items-center justify-center">
-                                <i class="fas fa-user-shield text-gray-400"></i>
-                            </div>
-                            <div
-                                class="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-gray-900">
-                            </div>
-                        </div>
-                        <a href="/" class="p-2 hover:bg-white/5 rounded-lg transition group">
-                            <i class="fas fa-sign-out-alt text-gray-400 group-hover:text-red-400 transition"></i>
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </header>
-
-    <main class="container mx-auto px-6 py-8">
-        <!-- Quick Stats Row -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8" id="stats-container">
-            <!-- Stats will be dynamically loaded -->
-            <div class="glass-panel p-6 rounded-xl animate-pulse h-32"></div>
-            <div class="glass-panel p-6 rounded-xl animate-pulse h-32"></div>
-            <div class="glass-panel p-6 rounded-xl animate-pulse h-32"></div>
-            <div class="glass-panel p-6 rounded-xl animate-pulse h-32"></div>
-        </div>
-
-        <!-- Charts & System Health Section -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-            <!-- Growth Chart REMOVED -->
-
-            <!-- Distribution Chart -->
-            <div class="glass-panel p-6 rounded-xl">
-                <div class="flex items-center justify-between mb-6">
-                    <div>
-                        <h3 class="text-lg font-bold text-white">User Distribution</h3>
-                        <p class="text-sm text-gray-500">By subscription plan</p>
-                    </div>
-                    <div class="flex items-center space-x-2 text-sm text-gray-400">
-                        <i class="fas fa-users"></i>
-                        <span id="total-users-count">0</span>
-                    </div>
-                </div>
-                <div class="chart-container" style="height: 250px;">
-                    <canvas id="distributionChart"></canvas>
-                </div>
-            </div>
-
-            <!-- System Health -->
-            <div class="glass-panel p-6 rounded-xl flex flex-col justify-center">
-                <h3 class="text-lg font-bold text-white mb-6 flex items-center">
-                    <i class="fas fa-server mr-2 text-green-500"></i> System Status
-                </h3>
-                <div class="space-y-6">
-                    <div>
-                        <div class="flex justify-between text-sm mb-2">
-                            <span class="text-gray-400"><i class="fas fa-microchip mr-2"></i>CPU Load</span>
-                            <span id="sys-load" class="font-mono text-white">...</span>
-                        </div>
-                        <div class="w-full bg-gray-900 rounded-full h-2.5 border border-white/5">
-                            <div id="cpu-bar"
-                                class="bg-gradient-to-r from-blue-500 to-cyan-400 h-2.5 rounded-full transition-all duration-1000 relative overflow-hidden"
-                                style="width: 0%">
-                                <div class="absolute inset-0 bg-white/20 animate-[shimmer_2s_infinite]"></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div>
-                        <div class="flex justify-between text-sm mb-2">
-                            <span class="text-gray-400"><i class="fas fa-memory mr-2"></i>Memory Usage</span>
-                            <span id="sys-memory" class="font-mono text-white">...</span>
-                        </div>
-                        <div class="w-full bg-gray-900 rounded-full h-2.5 border border-white/5">
-                            <div id="memory-bar"
-                                class="bg-gradient-to-r from-purple-500 to-pink-500 h-2.5 rounded-full transition-all duration-1000 relative overflow-hidden"
-                                style="width: 0%">
-                                <div class="absolute inset-0 bg-white/20 animate-[shimmer_2s_infinite]"></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div>
-                        <div class="flex justify-between text-sm mb-2">
-                            <span class="text-gray-400"><i class="fas fa-hdd mr-2"></i>Disk Usage</span>
-                            <span id="sys-disk" class="font-mono text-white">...</span>
-                        </div>
-                        <div class="w-full bg-gray-900 rounded-full h-2.5 border border-white/5">
-                            <div id="disk-bar"
-                                class="bg-gradient-to-r from-orange-500 to-red-500 h-2.5 rounded-full transition-all duration-1000 relative overflow-hidden"
-                                style="width: 0%">
-                                <div class="absolute inset-0 bg-white/20 animate-[shimmer_2s_infinite]"></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="pt-4 border-t border-white/5 mt-auto">
-                        <div class="flex justify-between items-center text-sm">
-                            <span class="text-gray-400"><i class="fas fa-clock mr-2"></i>Uptime</span>
-                            <span id="sys-uptime" class="font-mono text-green-400">...</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- System Data Tables (Full Width) -->
-        <div class="glass-panel rounded-xl overflow-hidden flex flex-col mb-8">
-            <!-- Tabs Navigation -->
-            <div class="flex border-b border-gray-800 overflow-x-auto scrollbar-hide">
-                <button onclick="switchTab('users')"
-                    class="tab-btn px-8 py-5 text-sm font-semibold tracking-wide transition border-b-2 border-red-500 text-white bg-gradient-to-r from-red-500/10 to-transparent"
-                    data-tab="users">
-                    <i class="fas fa-users mr-2"></i>Users
-                </button>
-                <button onclick="switchTab('deployments')"
-                    class="tab-btn px-8 py-5 text-sm font-semibold tracking-wide text-gray-400 hover:text-white transition border-b-2 border-transparent"
-                    data-tab="deployments">
-                    <i class="fas fa-rocket mr-2"></i>Deployments
-                </button>
-                <button onclick="switchTab('leads')"
-                    class="tab-btn px-8 py-5 text-sm font-semibold tracking-wide text-gray-400 hover:text-white transition border-b-2 border-transparent"
-                    data-tab="leads">
-                    <i class="fas fa-magnet mr-2"></i>Leads
-                </button>
-                <button onclick="switchTab('tickets')"
-                    class="tab-btn px-8 py-5 text-sm font-semibold tracking-wide text-gray-400 hover:text-white transition border-b-2 border-transparent"
-                    data-tab="tickets">
-                    <i class="fas fa-ticket-alt mr-2"></i>Tickets
-                </button>
-                <button onclick="switchTab('logs')"
-                    class="tab-btn px-8 py-5 text-sm font-semibold tracking-wide text-gray-400 hover:text-white transition border-b-2 border-transparent"
-                    data-tab="logs">
-                    <i class="fas fa-clipboard-list mr-2"></i>Logs
-                </button>
-                <button onclick="switchTab('mailing')"
-                    class="tab-btn px-8 py-5 text-sm font-semibold tracking-wide text-gray-400 hover:text-white transition border-b-2 border-transparent"
-                    data-tab="mailing">
-                    <i class="fas fa-envelope mr-2"></i>Mailing
-                </button>
-                <button onclick="switchTab('notifications')"
-                    class="tab-btn px-8 py-5 text-sm font-semibold tracking-wide text-gray-400 hover:text-white transition border-b-2 border-transparent"
-                    data-tab="notifications">
-                    <i class="fas fa-bell mr-2"></i>Notifications
-                </button>
-            </div>
-
-            <!-- Table Header Actions -->
-            <div
-                class="p-6 border-b border-gray-800 flex flex-col sm:flex-row justify-between items-center bg-black/20 gap-4">
                 <div>
-                    <h2 class="text-xl font-bold capitalize text-white" id="current-view-title">Users</h2>
-                    <p class="text-sm text-gray-500 mt-1" id="current-view-subtitle">Manage user accounts</p>
-                </div>
-                <div class="flex space-x-3 w-full sm:w-auto">
-                    <div class="relative flex-grow sm:flex-grow-0">
-                        <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500"></i>
-                        <input type="search" placeholder="Search..."
-                            class="w-full sm:w-64 bg-black/40 border border-gray-700 rounded-lg pl-10 pr-4 py-2 text-sm text-white focus:outline-none focus:border-red-500 transition">
-                    </div>
-                    <button onclick="refreshData()"
-                        class="p-2.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition border border-gray-800 bg-black/40"
-                        title="Refresh">
-                        <i class="fas fa-sync-alt"></i>
-                    </button>
-                    <button onclick="addNewItem()"
-                        class="px-5 py-2.5 rounded-lg bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white text-sm font-bold transition flex items-center shadow-lg shadow-red-900/20">
-                        <i class="fas fa-plus mr-2"></i> Add New
-                    </button>
+                    <div style="font-size:14px;font-weight:700;color:#fafafa;">Zeeploy</div>
+                    <div style="font-size:10px;color:#52525b;font-weight:500;">Admin Console</div>
                 </div>
             </div>
+        </div>
+        <nav class="sidebar-nav">
+            <div class="nav-section">Overview</div>
+            <div class="nav-item active" data-tab="dashboard" onclick="switchSection('dashboard')">
+                <span class="nav-icon"><i class="fas fa-grid-2"></i></span> Dashboard
+            </div>
 
-            <!-- Table Container -->
-            <div class="flex-grow overflow-x-auto relative">
-                <table class="w-full admin-table" id="data-table">
-                    <thead class="bg-gray-900/50 text-xs uppercase font-semibold text-gray-400">
-                        <!-- Headers injected via JS -->
-                    </thead>
-                    <tbody class="divide-y divide-gray-800">
-                        <!-- Body injected via JS -->
-                    </tbody>
-                </table>
+            <div class="nav-section">Data Management</div>
+            <div class="nav-item" data-tab="users" onclick="switchSection('users')">
+                <span class="nav-icon"><i class="fas fa-users"></i></span> Users
+            </div>
+            <div class="nav-item" data-tab="deployments" onclick="switchSection('deployments')">
+                <span class="nav-icon"><i class="fas fa-rocket"></i></span> Deployments
+            </div>
+            <div class="nav-item" data-tab="leads" onclick="switchSection('leads')">
+                <span class="nav-icon"><i class="fas fa-magnet"></i></span> Leads
+            </div>
+            <div class="nav-item" data-tab="tickets" onclick="switchSection('tickets')">
+                <span class="nav-icon"><i class="fas fa-ticket"></i></span> Tickets
+            </div>
+            <div class="nav-item" data-tab="logs" onclick="switchSection('logs')">
+                <span class="nav-icon"><i class="fas fa-scroll"></i></span> Logs
+            </div>
 
-                <!-- Loading State -->
-                <div id="loading-overlay"
-                    class="absolute inset-0 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center hidden z-10">
-                    <div class="w-12 h-12 border-4 border-red-500/30 border-t-red-500 rounded-full animate-spin mb-4">
-                    </div>
-                    <p class="text-gray-400 font-mono text-sm tracking-widest">LOADING</p>
-                </div>
+            <div class="nav-section">Communication</div>
+            <div class="nav-item" data-tab="mailing" onclick="switchSection('mailing')">
+                <span class="nav-icon"><i class="fas fa-envelope"></i></span> Mailing
+            </div>
+            <div class="nav-item" data-tab="notifications" onclick="switchSection('notifications')">
+                <span class="nav-icon"><i class="fas fa-bell"></i></span> Notifications
+            </div>
+        </nav>
+        <div style="padding:12px;border-top:1px solid #1e1e22;">
+            <a href="/" class="nav-item" style="color:#71717a;margin:0;">
+                <span class="nav-icon"><i class="fas fa-arrow-left"></i></span> Back to site
+            </a>
+        </div>
+    </aside>
 
-                <!-- Empty State -->
-                <div id="empty-state" class="hidden flex flex-col items-center justify-center p-16">
+    <!-- Main -->
+    <div class="main-content">
+        <!-- Topbar -->
+        <div class="topbar">
+            <div style="display:flex;align-items:center;gap:12px;">
+                <button class="btn-icon mobile-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                <h2 style="font-size:14px;font-weight:600;color:#fafafa;margin:0;" id="page-title">Dashboard</h2>
+            </div>
+            <div style="display:flex;align-items:center;gap:16px;">
+                <span style="font-size:12px;color:#52525b;" id="live-clock">--:--:--</span>
+                <div style="width:1px;height:16px;background:#27272a;"></div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <span style="font-size:12px;color:#71717a;" id="admin-email">REDACTED</span>
                     <div
-                        class="w-20 h-20 rounded-full bg-gray-900 border border-gray-800 flex items-center justify-center mb-4">
-                        <i class="fas fa-folder-open text-3xl text-gray-600"></i>
+                        style="width:28px;height:28px;background:#27272a;border-radius:50%;display:flex;align-items:center;justify-content:center;">
+                        <i class="fas fa-user" style="font-size:10px;color:#71717a;"></i>
                     </div>
-                    <h3 class="text-lg font-bold text-white mb-1">No Records Found</h3>
-                    <p class="text-gray-500 text-sm">Try adjusting your search or filters</p>
-                </div>
-            </div>
-
-            <!-- Pagination -->
-            <div class="p-4 border-t border-gray-800 flex flex-col sm:flex-row justify-between items-center gap-4 bg-black/20 text-sm"
-                id="pagination-container">
-                <!-- (Same pagination code) -->
-                <span class="text-gray-500" id="page-info">Page 1</span>
-                <div class="flex items-center space-x-2">
-                    <button id="prev-btn"
-                        class="px-3 py-1.5 rounded-md bg-white/5 hover:bg-white/10 text-gray-300 disabled:opacity-30 transition">Previous</button>
-                    <button id="next-btn"
-                        class="px-3 py-1.5 rounded-md bg-white/5 hover:bg-white/10 text-gray-300 disabled:opacity-30 transition">Next</button>
                 </div>
             </div>
         </div>
 
-        <!-- Mailing Section (Hidden by default) -->
-        <div id="mailing-section" class="glass-panel rounded-xl p-8 mb-8 hidden">
-            <div class="max-w-4xl mx-auto">
-                <div class="mb-8 text-center">
-                    <h2 class="text-2xl font-bold text-white mb-2">Broadcast Email</h2>
-                    <p class="text-gray-400">Send an email to all registered users.</p>
+        <!-- Dashboard Section -->
+        <div id="section-dashboard" class="section-view" style="padding:24px;">
+            <!-- Stats Row -->
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:24px;"
+                id="stats-container">
+                <div class="stat-card" style="height:100px;"></div>
+                <div class="stat-card" style="height:100px;"></div>
+                <div class="stat-card" style="height:100px;"></div>
+                <div class="stat-card" style="height:100px;"></div>
+            </div>
+
+            <!-- Charts Row -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+                <!-- Distribution Chart -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <div style="font-size:13px;font-weight:600;color:#fafafa;">Plan Distribution</div>
+                            <div style="font-size:11px;color:#52525b;margin-top:2px;"><span
+                                    id="total-users-count">0</span> total users</div>
+                        </div>
+                    </div>
+                    <div style="padding:20px;">
+                        <div class="chart-container"><canvas id="distributionChart"></canvas></div>
+                    </div>
                 </div>
 
-                <div class="space-y-6">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- System Health -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <div style="width:6px;height:6px;background:#4ade80;border-radius:50%;"></div>
+                            <div style="font-size:13px;font-weight:600;color:#fafafa;">System Health</div>
+                        </div>
+                    </div>
+                    <div style="padding:20px;display:flex;flex-direction:column;gap:20px;">
                         <div>
-                            <label class="block text-sm font-bold mb-2 text-gray-300">Send To</label>
-                            <select id="email-target" onchange="toggleRecipientInput()"
-                                class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition">
+                            <div
+                                style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                <span style="font-size:12px;color:#71717a;">CPU Load</span>
+                                <span style="font-size:12px;color:#d4d4d8;font-variant-numeric:tabular-nums;"
+                                    id="sys-load">...</span>
+                            </div>
+                            <div class="progress-track">
+                                <div class="progress-bar" id="cpu-bar" style="width:0%;background:#3b82f6;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div
+                                style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                <span style="font-size:12px;color:#71717a;">Memory</span>
+                                <span style="font-size:12px;color:#d4d4d8;font-variant-numeric:tabular-nums;"
+                                    id="sys-memory">...</span>
+                            </div>
+                            <div class="progress-track">
+                                <div class="progress-bar" id="memory-bar" style="width:0%;background:#a855f7;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div
+                                style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                <span style="font-size:12px;color:#71717a;">Disk</span>
+                                <span style="font-size:12px;color:#d4d4d8;font-variant-numeric:tabular-nums;"
+                                    id="sys-disk">...</span>
+                            </div>
+                            <div class="progress-track">
+                                <div class="progress-bar" id="disk-bar" style="width:0%;background:#f97316;"></div>
+                            </div>
+                        </div>
+                        <div
+                            style="border-top:1px solid #27272a;padding-top:16px;display:flex;justify-content:space-between;align-items:center;">
+                            <span style="font-size:12px;color:#71717a;">Uptime</span>
+                            <span style="font-size:12px;color:#4ade80;font-variant-numeric:tabular-nums;"
+                                id="sys-uptime">...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data Table Section (users/deployments/leads/tickets/logs) -->
+        <div id="section-data" class="section-view" style="padding:24px;display:none;">
+            <div class="panel">
+                <div class="panel-header">
+                    <div>
+                        <div style="font-size:14px;font-weight:600;color:#fafafa;" id="current-view-title">Users</div>
+                        <div style="font-size:11px;color:#52525b;margin-top:2px;" id="current-view-subtitle">Manage user
+                            accounts</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <div style="position:relative;">
+                            <i class="fas fa-search"
+                                style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:12px;color:#52525b;"></i>
+                            <input type="search" placeholder="Search..." class="input"
+                                style="width:220px;padding-left:30px;font-size:12px;">
+                        </div>
+                        <button class="btn-icon" onclick="refreshData()" title="Refresh"><i class="fas fa-arrows-rotate"
+                                style="font-size:12px;"></i></button>
+                    </div>
+                </div>
+
+                <!-- Table -->
+                <div style="overflow-x:auto;position:relative;min-height:200px;">
+                    <table class="data-table" id="data-table">
+                        <thead></thead>
+                        <tbody></tbody>
+                    </table>
+                    <!-- Loading -->
+                    <div id="loading-overlay"
+                        style="position:absolute;inset:0;background:rgba(9,9,11,.85);display:none;align-items:center;justify-content:center;z-index:10;">
+                        <div class="spinner"></div>
+                    </div>
+                    <!-- Empty -->
+                    <div id="empty-state" style="display:none;padding:60px 20px;text-align:center;">
+                        <i class="fas fa-inbox" style="font-size:28px;color:#27272a;margin-bottom:12px;"></i>
+                        <p style="font-size:13px;color:#52525b;">No records found</p>
+                    </div>
+                </div>
+
+                <!-- Pagination -->
+                <div id="pagination-container"
+                    style="padding:12px 20px;border-top:1px solid #1e1e22;display:flex;justify-content:space-between;align-items:center;">
+                    <span style="font-size:12px;color:#52525b;" id="page-info">Page 1</span>
+                    <div style="display:flex;gap:6px;">
+                        <button id="prev-btn" class="btn-ghost"
+                            style="padding:6px 12px;font-size:12px;">Previous</button>
+                        <button id="next-btn" class="btn-ghost" style="padding:6px 12px;font-size:12px;">Next</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mailing Section -->
+        <div id="section-mailing" class="section-view" style="padding:24px;display:none;">
+            <div class="panel" style="max-width:720px;">
+                <div class="panel-header">
+                    <div style="font-size:14px;font-weight:600;color:#fafafa;">Broadcast Email</div>
+                </div>
+                <div style="padding:20px;display:flex;flex-direction:column;gap:16px;">
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                        <div>
+                            <label
+                                style="font-size:12px;font-weight:500;color:#71717a;display:block;margin-bottom:6px;">Send
+                                To</label>
+                            <select id="email-target" onchange="toggleRecipientInput()" class="input">
                                 <option value="all">All Users</option>
                                 <option value="specific">Specific User</option>
                             </select>
                         </div>
-                        <div id="recipient-container" class="hidden">
-                            <label class="block text-sm font-bold mb-2 text-gray-300">Recipient Email</label>
-                            <input type="email" id="recipient-email" placeholder="user@example.com"
-                                class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition">
+                        <div id="recipient-container" style="display:none;">
+                            <label
+                                style="font-size:12px;font-weight:500;color:#71717a;display:block;margin-bottom:6px;">Recipient
+                                Email</label>
+                            <input type="email" id="recipient-email" placeholder="user@example.com" class="input">
                         </div>
                         <div id="continue-container">
-                            <label class="block text-sm font-bold mb-2 text-gray-300">Continue From (Optional)</label>
-                            <input type="email" id="continue-email" placeholder="Resume from: user@example.com"
-                                class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition">
-                            <p class="text-xs text-gray-500 mt-1">Skips all users alphabetically before this email.</p>
+                            <label
+                                style="font-size:12px;font-weight:500;color:#71717a;display:block;margin-bottom:6px;">Continue
+                                From</label>
+                            <input type="email" id="continue-email" placeholder="Resume from email..." class="input">
+                            <span style="font-size:10px;color:#3f3f46;margin-top:4px;display:block;">Skips users
+                                alphabetically before this.</span>
                         </div>
                     </div>
-
                     <div>
-                        <label class="block text-sm font-bold mb-2 text-gray-300">Email Subject</label>
-                        <input type="text" id="email-subject" placeholder="Important Announcement: ..."
-                            class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition">
+                        <label
+                            style="font-size:12px;font-weight:500;color:#71717a;display:block;margin-bottom:6px;">Subject</label>
+                        <input type="text" id="email-subject" placeholder="Email subject..." class="input">
                     </div>
-
                     <div>
-                        <label class="block text-sm font-bold mb-2 text-gray-300">HTML Content</label>
-                        <p class="text-xs text-gray-500 mb-2">You can use standard HTML tags for formatting.</p>
-                        <textarea id="email-content" rows="12"
-                            placeholder="<h1>Hello Users!</h1><p>We have some news...</p>"
-                            class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition font-mono text-sm"></textarea>
+                        <label
+                            style="font-size:12px;font-weight:500;color:#71717a;display:block;margin-bottom:6px;">HTML
+                            Content</label>
+                        <textarea id="email-content" rows="10" placeholder="<h1>Hello!</h1><p>We have news...</p>"
+                            class="input" style="font-family:'Courier New',monospace;font-size:12px;"></textarea>
                     </div>
-
-                    <div class="flex justify-end pt-4">
-                        <button onclick="sendBroadcastEmail()"
-                            class="px-8 py-3 rounded-lg bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold shadow-lg shadow-red-900/20 transition flex items-center">
-                            <i class="fas fa-paper-plane mr-2"></i> Send Broadcast
-                        </button>
+                    <div style="display:flex;justify-content:flex-end;">
+                        <button onclick="sendBroadcastEmail()" class="btn btn-primary"><i
+                                class="fas fa-paper-plane"></i> Send Broadcast</button>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Notifications Section (Hidden by default) -->
-        <div id="notifications-section" class="glass-panel rounded-xl p-8 mb-8 hidden">
-            <div class="max-w-4xl mx-auto">
-                <div class="mb-8 text-center">
-                    <h2 class="text-2xl font-bold text-white mb-2">Send Notification</h2>
-                    <p class="text-gray-400">Broadcast a notification to all users' dashboards.</p>
-                </div>
-
-                <div class="space-y-6">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Notifications Section -->
+        <div id="section-notifications" class="section-view" style="padding:24px;display:none;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:960px;">
+                <!-- Compose -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div style="font-size:14px;font-weight:600;color:#fafafa;">Send Notification</div>
+                    </div>
+                    <div style="padding:20px;display:flex;flex-direction:column;gap:14px;">
                         <div>
-                            <label class="block text-sm font-bold mb-2 text-gray-300">Title</label>
-                            <input type="text" id="notif-title" placeholder="Notification title..."
-                                class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition">
+                            <label
+                                style="font-size:12px;font-weight:500;color:#71717a;display:block;margin-bottom:6px;">Title</label>
+                            <input type="text" id="notif-title" placeholder="Notification title..." class="input">
                         </div>
                         <div>
-                            <label class="block text-sm font-bold mb-2 text-gray-300">Type</label>
-                            <select id="notif-type"
-                                class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition">
-                                <option value="info">ℹ️ Info</option>
-                                <option value="update">🚀 Update</option>
-                                <option value="warning">⚠️ Warning</option>
-                                <option value="promo">🎉 Promo</option>
+                            <label
+                                style="font-size:12px;font-weight:500;color:#71717a;display:block;margin-bottom:6px;">Type</label>
+                            <select id="notif-type" class="input">
+                                <option value="info">Info</option>
+                                <option value="update">Update</option>
+                                <option value="warning">Warning</option>
+                                <option value="promo">Promo</option>
                             </select>
                         </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-bold mb-2 text-gray-300">Message</label>
-                        <textarea id="notif-message" rows="4" placeholder="Write the notification message..."
-                            class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition"></textarea>
-                    </div>
-
-                    <div class="flex justify-end pt-4">
-                        <button onclick="sendNotification()"
-                            class="px-8 py-3 rounded-lg bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold shadow-lg shadow-red-900/20 transition flex items-center">
-                            <i class="fas fa-bell mr-2"></i> Send Notification
-                        </button>
+                        <div>
+                            <label
+                                style="font-size:12px;font-weight:500;color:#71717a;display:block;margin-bottom:6px;">Message</label>
+                            <textarea id="notif-message" rows="4" placeholder="Write the message..."
+                                class="input"></textarea>
+                        </div>
+                        <div style="display:flex;justify-content:flex-end;">
+                            <button onclick="sendNotification()" class="btn btn-primary"><i class="fas fa-bell"></i>
+                                Send</button>
+                        </div>
                     </div>
                 </div>
-
-                <!-- Recent Notifications -->
-                <div class="mt-10 pt-8 border-t border-white/10">
-                    <h3 class="text-lg font-bold text-white mb-4"><i
-                            class="fas fa-history mr-2 text-gray-500"></i>Recent Notifications</h3>
-                    <div id="recent-notifications" class="space-y-3">
-                        <p class="text-gray-500 text-sm">Loading...</p>
+                <!-- Recent -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div style="font-size:14px;font-weight:600;color:#fafafa;">Recent</div>
                     </div>
-                </div>
-            </div>
-        </div>
-
-    </main>
-
-    <!-- Edit Modal -->
-    <div id="edit-modal" class="fixed inset-0 z-[100] hidden">
-        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity" onclick="closeEditModal()"></div>
-        <div class="absolute inset-0 flex items-center justify-center p-4">
-            <div class="glass-panel w-full max-w-2xl rounded-xl flex flex-col max-h-[90vh] transform transition-all duration-300 scale-95 opacity-0"
-                id="modal-content">
-                <div class="p-6 border-b border-gray-800 flex justify-between items-center">
-                    <div>
-                        <h3 class="text-xl font-bold" id="modal-title">Edit Item</h3>
-                        <p class="text-sm text-gray-500" id="modal-subtitle">Modify the item details below</p>
+                    <div id="recent-notifications" style="padding:12px;max-height:400px;overflow-y:auto;">
+                        <p style="font-size:12px;color:#52525b;padding:20px;text-align:center;">Loading...</p>
                     </div>
-                    <button onclick="closeEditModal()"
-                        class="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition">
-                        <i class="fas fa-times text-lg"></i>
-                    </button>
-                </div>
-                <div class="p-6 overflow-y-auto flex-grow" id="edit-form-container">
-                    <!-- Form generated dynamically -->
-                </div>
-                <div class="p-6 border-t border-gray-800 flex justify-end space-x-3 bg-black/20">
-                    <button onclick="closeEditModal()"
-                        class="px-5 py-2.5 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/10 transition">
-                        Cancel
-                    </button>
-                    <button onclick="saveEdit()"
-                        class="px-5 py-2.5 rounded-lg text-sm font-medium bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white shadow-lg shadow-red-500/20 transition flex items-center">
-                        <i class="fas fa-save mr-2"></i> Save Changes
-                    </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Quick Stats Modal -->
-    <div id="stats-modal" class="fixed inset-0 z-[90] hidden">
-        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="closeStatsModal()"></div>
-        <div class="absolute inset-0 flex items-center justify-center p-4">
-            <div class="glass-panel w-full max-w-4xl rounded-xl flex flex-col max-h-[80vh]">
-                <div class="p-6 border-b border-gray-800 flex justify-between items-center">
-                    <h3 class="text-xl font-bold">Detailed Analytics</h3>
-                    <button onclick="closeStatsModal()"
-                        class="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/10">
-                        <i class="fas fa-times"></i>
-                    </button>
+    <!-- Edit Modal -->
+    <div id="edit-modal" class="modal-overlay" style="display:none;">
+        <div class="modal-box" id="modal-content">
+            <div class="modal-header">
+                <div>
+                    <div style="font-size:14px;font-weight:600;color:#fafafa;" id="modal-title">Edit Item</div>
+                    <div style="font-size:11px;color:#52525b;margin-top:2px;" id="modal-subtitle">Modify details</div>
                 </div>
-                <div class="p-6 overflow-y-auto" id="stats-details">
-                    <!-- Detailed stats will be loaded here -->
-                </div>
+                <button onclick="closeEditModal()" class="btn-icon"><i class="fas fa-xmark"
+                        style="font-size:12px;"></i></button>
             </div>
+            <div class="modal-body" id="edit-form-container"></div>
+            <div class="modal-footer">
+                <button onclick="closeEditModal()" class="btn btn-ghost">Cancel</button>
+                <button onclick="saveEdit()" class="btn btn-primary"><i class="fas fa-check"></i> Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Modal -->
+    <div id="stats-modal" class="modal-overlay" style="display:none;">
+        <div class="modal-box" style="max-width:640px;">
+            <div class="modal-header">
+                <div style="font-size:14px;font-weight:600;color:#fafafa;">Detailed Analytics</div>
+                <button onclick="closeStatsModal()" class="btn-icon"><i class="fas fa-xmark"
+                        style="font-size:12px;"></i></button>
+            </div>
+            <div class="modal-body" id="stats-details"></div>
         </div>
     </div>
 
     <script>
-        // Global variables
-        let currentTab = 'users';
+        let currentTab = 'dashboard';
         let currentPage = 1;
         let pageSize = 25;
         let totalPages = 1;
@@ -659,27 +807,13 @@
         let searchQuery = '';
         let searchDebounceTimer = null;
 
-        // Initialize on DOM load
         document.addEventListener('DOMContentLoaded', () => {
-            // Start live clock
             updateClock();
             setInterval(updateClock, 1000);
-
-            // Load initial data
             fetchStats();
-            loadData(currentTab);
             initializeCharts();
+            autoRefreshInterval = setInterval(() => { fetchStats(); if (currentTab !== 'dashboard' && currentTab !== 'mailing' && currentTab !== 'notifications') loadData(currentTab, true); }, 30000);
 
-            // Start auto-refresh every 30 seconds
-            autoRefreshInterval = setInterval(() => {
-                fetchStats();
-                loadData(currentTab, true); // Silent refresh
-            }, 30000);
-
-            // Set up event listeners
-            setupEventListeners();
-
-            // Wire up search input
             const searchInput = document.querySelector('input[type="search"]');
             if (searchInput) {
                 searchInput.addEventListener('input', (e) => {
@@ -691,317 +825,317 @@
                     }, 400);
                 });
             }
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') { closeEditModal(); closeStatsModal(); }
+                if ((e.ctrlKey || e.metaKey) && e.key === 'f') { e.preventDefault(); document.querySelector('input[type="search"]')?.focus(); }
+            });
         });
 
-        // Update live clock
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+            document.getElementById('mobile-overlay').classList.toggle('show');
+        }
+
         function updateClock() {
             const now = new Date();
-            const timeString = now.toLocaleTimeString('en-US', { hour12: false });
-            const dateString = now.toLocaleDateString('en-US', {
-                weekday: 'short',
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric'
-            });
-
-            document.getElementById('live-clock').textContent = `${dateString} ${timeString}`;
+            document.getElementById('live-clock').textContent = now.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
         }
 
-        // Setup event listeners
-        function setupEventListeners() {
-            // Quick stats click to view details
-            document.addEventListener('click', (e) => {
-                if (e.target.closest('.stat-card')) {
-                    const statType = e.target.closest('.stat-card').dataset.stat;
-                    showStatsDetails(statType);
-                }
-            });
+        function switchSection(tab) {
+            currentTab = tab;
+            currentPage = 1;
+            searchQuery = '';
+            const searchInput = document.querySelector('input[type="search"]');
+            if (searchInput) searchInput.value = '';
 
-            // Keyboard shortcuts
-            document.addEventListener('keydown', (e) => {
-                if (e.ctrlKey || e.metaKey) {
-                    switch (e.key) {
-                        case 'r':
-                            e.preventDefault();
-                            refreshData();
-                            break;
-                        case 'n':
-                            e.preventDefault();
-                            addNewItem();
-                            break;
-                        case 'f':
-                            e.preventDefault();
-                            document.querySelector('input[type="search"]')?.focus();
-                            break;
-                    }
-                }
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.querySelector(`.nav-item[data-tab="${tab}"]`)?.classList.add('active');
 
-                if (e.key === 'Escape') {
-                    closeEditModal();
-                    closeStatsModal();
-                }
-            });
+            document.querySelectorAll('.section-view').forEach(s => s.style.display = 'none');
+
+            const titles = {
+                dashboard: 'Dashboard',
+                users: 'Users', deployments: 'Deployments', leads: 'Leads', tickets: 'Tickets', logs: 'Logs',
+                mailing: 'Broadcast Email', notifications: 'Notifications'
+            };
+            const subtitles = {
+                users: 'Manage user accounts', deployments: 'Monitor deployments', leads: 'Track leads',
+                tickets: 'Support requests', logs: 'System events', mailing: 'Send emails to users', notifications: 'Push notifications'
+            };
+            document.getElementById('page-title').textContent = titles[tab] || tab;
+
+            if (tab === 'dashboard') {
+                document.getElementById('section-dashboard').style.display = 'block';
+            } else if (tab === 'mailing') {
+                document.getElementById('section-mailing').style.display = 'block';
+            } else if (tab === 'notifications') {
+                document.getElementById('section-notifications').style.display = 'block';
+                loadRecentNotifications();
+            } else {
+                document.getElementById('section-data').style.display = 'block';
+                document.getElementById('current-view-title').textContent = titles[tab] || tab;
+                document.getElementById('current-view-subtitle').textContent = subtitles[tab] || '';
+                loadData(tab);
+            }
+            // Close mobile sidebar
+            document.getElementById('sidebar').classList.remove('open');
+            document.getElementById('mobile-overlay').classList.remove('show');
         }
 
-        // Initialize charts
         function initializeCharts() {
-            // const growthCtx = document.getElementById('growthChart').getContext('2d'); // REMOVED
-            const distributionCtx = document.getElementById('distributionChart').getContext('2d');
-
-            // Growth Chart REMOVED from initialization
-
-            // Distribution Chart
-            charts.distribution = new Chart(distributionCtx, {
+            const ctx = document.getElementById('distributionChart').getContext('2d');
+            charts.distribution = new Chart(ctx, {
                 type: 'doughnut',
                 data: {
                     labels: ['Free', 'Hobby', 'Business'],
-                    datasets: [{
-                        data: [0, 0, 0], // Initial data
-                        backgroundColor: [
-                            'rgba(107, 114, 128, 0.8)', // Free - Gray
-                            'rgba(59, 130, 246, 0.8)',  // Hobby - Blue
-                            'rgba(139, 92, 246, 0.8)'   // Business - Purple
-                        ],
-                        borderColor: [
-                            'rgba(255, 255, 255, 0.1)',
-                            'rgba(255, 255, 255, 0.1)',
-                            'rgba(255, 255, 255, 0.1)'
-                        ],
-                        borderWidth: 2,
-                        hoverOffset: 15
-                    }]
+                    datasets: [{ data: [0, 0, 0], backgroundColor: ['#3f3f46', '#3b82f6', '#a855f7'], borderWidth: 0, hoverOffset: 8 }]
                 },
                 options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    cutout: '70%',
-                    plugins: {
-                        legend: {
-                            position: 'right',
-                            labels: {
-                                color: '#9ca3af',
-                                padding: 20,
-                                usePointStyle: true,
-                                pointStyle: 'circle'
-                            }
-                        }
-                    }
+                    responsive: true, maintainAspectRatio: false, cutout: '72%',
+                    plugins: { legend: { position: 'right', labels: { color: '#71717a', padding: 16, usePointStyle: true, pointStyle: 'circle', font: { size: 11, family: 'Inter' } } } }
                 }
             });
         }
 
-        // Fetch statistics
         async function fetchStats() {
             try {
                 const res = await fetch('/api/admin/stats');
-                if (res.status === 401 || res.status === 403) {
-                    window.location.href = '/';
-                    return;
-                }
+                if (res.status === 401 || res.status === 403) { window.location.href = '/'; return; }
                 const data = await res.json();
                 renderStats(data);
                 renderSystemInfo(data.system);
                 updateCharts(data);
-            } catch (err) {
-                console.error('Stats error', err);
-            }
+            } catch (err) { console.error('Stats error', err); }
         }
 
         function renderStats(data) {
             const container = document.getElementById('stats-container');
             const stats = [
-                {
-                    label: 'Total Users',
-                    value: data.users || 0,
-                    icon: 'fa-users',
-                    color: 'text-blue-400',
-                    change: '+12%',
-                    trend: 'up'
-                },
-                {
-                    label: 'Active Deployments',
-                    value: data.deployments || 0,
-                    icon: 'fa-rocket',
-                    color: 'text-green-400',
-                    change: '+8%',
-                    trend: 'up'
-                },
-                {
-                    label: 'Total Leads',
-                    value: data.leads || 0,
-                    icon: 'fa-magnet',
-                    color: 'text-purple-400',
-                    change: '+23%',
-                    trend: 'up'
-                },
-                {
-                    label: 'Open Tickets',
-                    value: data.tickets || 0,
-                    icon: 'fa-ticket-alt',
-                    color: 'text-yellow-400',
-                    change: '-5%',
-                    trend: 'down'
-                }
+                { label: 'Users', value: data.users || 0, icon: 'fa-users', color: '#3b82f6' },
+                { label: 'Deployments', value: data.deployments || 0, icon: 'fa-rocket', color: '#4ade80' },
+                { label: 'Leads', value: data.leads || 0, icon: 'fa-magnet', color: '#a855f7' },
+                { label: 'Tickets', value: data.tickets || 0, icon: 'fa-ticket', color: '#fbbf24' }
             ];
-
-            container.innerHTML = stats.map(stat => `
-                <div class="glass-panel p-6 rounded-xl hover:scale-[1.02] transition-all duration-300 cursor-pointer stat-card group" data-stat="${stat.label.toLowerCase().replace(' ', '-')}">
-                    <div class="flex justify-between items-start mb-4">
-                        <div class="p-3 rounded-lg ${stat.color.replace('text-', 'bg-')}/10 group-hover:scale-110 transition">
-                            <i class="fas ${stat.icon} ${stat.color} text-xl"></i>
-                        </div>
-                        <div class="text-right">
-                            <span class="text-xs font-medium px-2 py-1 rounded-full ${stat.trend === 'up' ? 'bg-green-900/30 text-green-400' : 'bg-red-900/30 text-red-400'}">
-                                <i class="fas fa-${stat.trend === 'up' ? 'arrow-up' : 'arrow-down'} mr-1"></i>${stat.change}
-                            </span>
-                        </div>
+            container.innerHTML = stats.map(s => `
+                <div class="stat-card" style="cursor:pointer;" data-stat="${s.label.toLowerCase()}" onclick="showStatsDetails('${s.label.toLowerCase()}')">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                        <span style="font-size:11px;color:#52525b;font-weight:500;text-transform:uppercase;letter-spacing:.05em;">${s.label}</span>
+                        <i class="fas ${s.icon}" style="font-size:13px;color:${s.color};"></i>
                     </div>
-                    <div>
-                        <p class="text-gray-400 text-sm font-medium uppercase tracking-wider mb-1">${stat.label}</p>
-                        <h3 class="text-3xl font-bold text-white">${stat.value.toLocaleString()}</h3>
-                    </div>
-                    <div class="mt-4 pt-4 border-t border-white/5">
-                        <p class="text-xs text-gray-500">Click for details</p>
-                    </div>
+                    <div style="font-size:28px;font-weight:700;color:#fafafa;font-variant-numeric:tabular-nums;">${s.value.toLocaleString()}</div>
                 </div>
             `).join('');
         }
 
         function renderSystemInfo(sys) {
             if (!sys) return;
-
-            // Update uptime
             if (sys.uptime) {
-                // Determine unit
-                let timeStr = '';
-                if (sys.uptime < 3600) {
-                    timeStr = Math.floor(sys.uptime / 60) + 'm';
-                } else {
-                    timeStr = (sys.uptime / 3600).toFixed(1) + 'h';
-                }
-                document.getElementById('sys-uptime').textContent = timeStr;
+                let t = sys.uptime < 3600 ? Math.floor(sys.uptime / 60) + 'm' : (sys.uptime / 3600).toFixed(1) + 'h';
+                document.getElementById('sys-uptime').textContent = t;
             }
-
-            // Update CPU load
             if (sys.load && sys.load[0]) {
                 const load = sys.load[0].toFixed(2);
                 document.getElementById('sys-load').textContent = load;
-                const loadPercent = Math.min(load * 20, 100); // Rough estimation
-                document.getElementById('cpu-bar').style.width = `${loadPercent}%`;
+                document.getElementById('cpu-bar').style.width = Math.min(load * 20, 100) + '%';
             }
-
-            // Update memory
             if (sys.memory) {
-                const memUsedGB = (sys.memory.used / 1024 / 1024 / 1024).toFixed(1);
-                const memTotalGB = (sys.memory.total / 1024 / 1024 / 1024).toFixed(1);
-                const memPercent = ((sys.memory.used / sys.memory.total) * 100).toFixed(0);
-
-                document.getElementById('sys-memory').textContent = `${memUsedGB}G / ${memTotalGB}G`;
-                document.getElementById('memory-bar').style.width = `${memPercent}%`;
+                const u = (sys.memory.used / 1073741824).toFixed(1), t = (sys.memory.total / 1073741824).toFixed(1);
+                const p = ((sys.memory.used / sys.memory.total) * 100).toFixed(0);
+                document.getElementById('sys-memory').textContent = `${u}G / ${t}G`;
+                document.getElementById('memory-bar').style.width = p + '%';
             }
-
-            // Update disk (mock data since not in API)
-            const diskUsed = 65; // Mock percentage
-            document.getElementById('sys-disk').textContent = `${diskUsed}% used`;
-            document.getElementById('disk-bar').style.width = `${diskUsed}%`;
+            document.getElementById('sys-disk').textContent = '65%';
+            document.getElementById('disk-bar').style.width = '65%';
         }
 
         function updateCharts(data) {
-            // Update distribution chart with real data
             if (data.userDistribution) {
-                // Map the object data to the chart array order: ['Free', 'Hobby', 'Business']
-                const chartData = [
-                    data.userDistribution.free || 0,
-                    data.userDistribution.hobby || 0,
-                    data.userDistribution.business || 0
-                ];
-                charts.distribution.data.datasets[0].data = chartData;
+                charts.distribution.data.datasets[0].data = [data.userDistribution.free || 0, data.userDistribution.hobby || 0, data.userDistribution.business || 0];
                 charts.distribution.update();
             }
-
-            // Update total users count
-            if (data.users) {
-                document.getElementById('total-users-count').textContent = data.users.toLocaleString();
-            }
+            if (data.users) document.getElementById('total-users-count').textContent = data.users.toLocaleString();
         }
 
-        // Tab switching
-        function switchTab(tab) {
-            currentTab = tab;
-            currentPage = 1;
+        function refreshData() {
+            const btn = document.querySelector('button[onclick="refreshData()"]');
+            if (btn) { btn.innerHTML = '<i class="fas fa-spinner fa-spin" style="font-size:12px;"></i>'; setTimeout(() => { btn.innerHTML = '<i class="fas fa-arrows-rotate" style="font-size:12px;"></i>'; }, 1000); }
+            loadData(currentTab);
+            fetchStats();
+        }
 
-            // Update UI
-            document.querySelectorAll('.tab-btn').forEach(btn => {
-                const isActive = btn.dataset.tab === tab;
-                btn.className = `tab-btn px-6 py-4 text-sm font-medium transition border-b-2 ${isActive
-                    ? 'border-red-500 text-white bg-gradient-to-r from-red-500/10 to-transparent'
-                    : 'border-transparent text-gray-400 hover:text-white'}`;
-            });
+        async function loadData(model, silent = false) {
+            const table = document.getElementById('data-table');
+            const tbody = table.querySelector('tbody');
+            const thead = table.querySelector('thead');
+            const loading = document.getElementById('loading-overlay');
+            const emptyState = document.getElementById('empty-state');
 
-            // Update titles
-            const titles = {
-                users: { title: 'Users', subtitle: 'Manage user accounts and permissions' },
-                deployments: { title: 'Deployments', subtitle: 'Monitor and manage application deployments' },
-                leads: { title: 'Leads', subtitle: 'Track and analyze marketing leads' },
-                tickets: { title: 'Tickets', subtitle: 'Handle support requests and issues' },
-                logs: { title: 'System Logs', subtitle: 'View system events and audit trails' },
-                notifications: { title: 'Notifications', subtitle: 'Send push notifications to users' }
+            if (!silent) { loading.style.display = 'flex'; emptyState.style.display = 'none'; }
+
+            try {
+                let url = `/api/admin/data/${model}?page=${currentPage}&limit=${pageSize}`;
+                if (searchQuery) url += `&search=${encodeURIComponent(searchQuery)}`;
+                const res = await fetch(url);
+                if (res.status === 401 || res.status === 403) { window.location.href = '/'; return; }
+
+                const { data, total, page, pages } = await res.json();
+                currentData = data;
+                totalPages = pages;
+
+                if (!data.length) { thead.innerHTML = ''; tbody.innerHTML = ''; emptyState.style.display = 'block'; }
+                else { emptyState.style.display = 'none'; renderTable(model, data, thead, tbody); }
+
+                updatePagination(page, pages, total);
+            } catch (err) {
+                console.error('Load error', err);
+                tbody.innerHTML = `<tr><td colspan="100" style="text-align:center;padding:40px;color:#52525b;">Failed to load. <button onclick="refreshData()" class="btn-ghost" style="margin-left:8px;font-size:11px;">Retry</button></td></tr>`;
+            } finally { loading.style.display = 'none'; }
+        }
+
+        function renderTable(model, data, thead, tbody) {
+            const cols = {
+                users: ['username', 'email', 'plan', 'role', 'createdAt', '_actions'],
+                deployments: ['repoName', 'status', 'repoUrl', 'source', 'createdAt', '_actions'],
+                leads: ['source', 'campaign', 'medium', 'ip', 'createdAt', '_actions'],
+                tickets: ['_id', 'subject', 'status', 'createdAt', '_actions'],
+                logs: ['timestamp', 'level', 'service', 'message', 'ip', '_actions']
             };
+            const columns = cols[model] || Object.keys(data[0] || {});
 
-            // Toggle sections based on tab
-            const tableView = document.querySelector('.glass-panel.overflow-hidden.flex.flex-col.mb-8');
-            const mailingView = document.getElementById('mailing-section');
-            const pagination = document.getElementById('pagination-container');
+            thead.innerHTML = `<tr>${columns.map(c => `<th>${c === '_actions' ? '' : c.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase())}</th>`).join('')}</tr>`;
 
-            const notifView = document.getElementById('notifications-section');
-
-            if (tab === 'mailing' || tab === 'notifications') {
-                tableView.querySelector('.overflow-x-auto').classList.add('hidden');
-                pagination.classList.add('hidden');
-                tableView.querySelector('.flex.space-x-3').classList.add('hidden');
-
-                document.getElementById('current-view-title').textContent = titles[tab]?.title || tab;
-                document.getElementById('current-view-subtitle').textContent = titles[tab]?.subtitle || '';
-
-                mailingView.classList.add('hidden');
-                notifView.classList.add('hidden');
-
-                if (tab === 'mailing') {
-                    mailingView.classList.remove('hidden');
-                } else {
-                    notifView.classList.remove('hidden');
-                    loadRecentNotifications();
+            tbody.innerHTML = data.map(item => `<tr>${columns.map(col => {
+                if (col === '_actions') {
+                    let h = '<div style="display:flex;gap:4px;justify-content:flex-end;">';
+                    if (model === 'users') h += `<button onclick="impersonateUser('${item._id}')" class="btn-icon" style="border:none;color:#fbbf24;" title="Login as"><i class="fas fa-sign-in-alt" style="font-size:11px;"></i></button>`;
+                    h += `<button onclick="viewItem('${model}','${item._id}')" class="btn-icon" style="border:none;color:#60a5fa;" title="View"><i class="fas fa-eye" style="font-size:11px;"></i></button>`;
+                    h += `<button onclick="editItem('${model}','${item._id}')" class="btn-icon" style="border:none;color:#4ade80;" title="Edit"><i class="fas fa-pen" style="font-size:11px;"></i></button>`;
+                    h += `<button onclick="deleteItem('${model}','${item._id}')" class="btn-icon" style="border:none;color:#f87171;" title="Delete"><i class="fas fa-trash" style="font-size:11px;"></i></button></div>`;
+                    return `<td class="actions-cell">${h}</td>`;
                 }
-            } else {
-                tableView.querySelector('.overflow-x-auto').classList.remove('hidden');
-                pagination.classList.remove('hidden');
-                tableView.querySelector('.flex.space-x-3').classList.remove('hidden');
-                mailingView.classList.add('hidden');
-                notifView.classList.add('hidden');
-
-                document.getElementById('current-view-title').textContent = titles[tab]?.title || tab;
-                document.getElementById('current-view-subtitle').textContent = titles[tab]?.subtitle || '';
-
-                searchQuery = '';
-                const searchInput = document.querySelector('input[type="search"]');
-                if (searchInput) searchInput.value = '';
-
-                loadData(tab);
-            }
+                let v = item[col] || '-';
+                if (col === 'createdAt' || col === 'timestamp') v = new Date(item[col]).toLocaleString();
+                else if (col === '_id') v = `<span style="font-family:monospace;font-size:11px;color:#52525b;">...${item[col].slice(-6)}</span>`;
+                else if (col === 'plan') { const pc = { starter: 'badge-info', pro: 'badge-info', hobby: 'badge-info', business: 'badge-success', enterprise: 'badge-error' }; v = `<span class="badge ${pc[item[col]] || 'badge-info'}">${item[col]}</span>`; }
+                else if (col === 'status') { const sc = { active: 'badge-success', running: 'badge-success', pending: 'badge-warning', inactive: 'badge-error', failed: 'badge-error', success: 'badge-success', open: 'badge-warning', 'in-progress': 'badge-info', closed: 'badge-success' }; v = `<span class="badge ${sc[item[col]] || 'badge-info'}">${item[col]}</span>`; }
+                else if (col === 'level') { const lc = { error: '#f87171', warn: '#fbbf24', info: '#60a5fa', debug: '#71717a' }; v = `<span style="color:${lc[item[col]] || '#71717a'}">${item[col]}</span>`; }
+                else if (col === 'repoUrl') v = `<a href="${item[col]}" target="_blank" style="color:#60a5fa;font-size:12px;">${item[col].replace('https://github.com/', '')}</a>`;
+                return `<td>${v}</td>`;
+            }).join('')}</tr>`).join('');
         }
 
-        function toggleRecipientInput() {
-            const target = document.getElementById('email-target').value;
-            const recipientContainer = document.getElementById('recipient-container');
-            const continueContainer = document.getElementById('continue-container');
+        function updatePagination(page, pages, total) {
+            document.getElementById('page-info').textContent = `Page ${page} of ${pages} · ${total?.toLocaleString() || 0} items`;
+            const prevBtn = document.getElementById('prev-btn');
+            const nextBtn = document.getElementById('next-btn');
+            prevBtn.disabled = page <= 1;
+            nextBtn.disabled = page >= pages;
+            prevBtn.onclick = () => { if (page > 1) { currentPage--; loadData(currentTab); } };
+            nextBtn.onclick = () => { if (page < pages) { currentPage++; loadData(currentTab); } };
+        }
 
-            if (target === 'specific') {
-                recipientContainer.classList.remove('hidden');
-                continueContainer.classList.add('hidden');
-            } else {
-                recipientContainer.classList.add('hidden');
-                continueContainer.classList.remove('hidden');
+        function goToPage(p) { currentPage = p; loadData(currentTab); }
+
+        // CRUD
+        async function deleteItem(model, id) {
+            if (!confirm('Delete this item? This cannot be undone.')) return;
+            try {
+                const res = await fetch(`/api/admin/data/${model}/${id}`, { method: 'DELETE' });
+                if (res.ok) { showNotification('Deleted', 'success'); refreshData(); fetchStats(); }
+                else throw new Error('Failed');
+            } catch (err) { showNotification('Delete failed', 'error'); }
+        }
+
+        function editItem(model, id) {
+            const item = currentData.find(d => d._id === id);
+            if (!item) { showNotification('Not found', 'error'); return; }
+            currentEditId = id;
+            const container = document.getElementById('edit-form-container');
+            container.innerHTML = '';
+            document.getElementById('modal-title').textContent = `Edit ${model.slice(0, -1)}`;
+            document.getElementById('modal-subtitle').textContent = `ID: ${id.substring(0, 8)}...`;
+
+            const skip = ['_id', '__v', 'createdAt', 'updatedAt', 'password', 'googleId', 'githubId', 'id'];
+            for (const [key, value] of Object.entries(item)) {
+                if (skip.includes(key)) continue;
+                const div = document.createElement('div');
+                div.style.marginBottom = '14px';
+                const label = document.createElement('label');
+                label.style.cssText = 'display:block;font-size:12px;font-weight:500;color:#71717a;margin-bottom:6px;text-transform:capitalize;';
+                label.textContent = key.replace(/([A-Z])/g, ' $1');
+                let input;
+                if (typeof value === 'boolean') {
+                    input = document.createElement('select');
+                    input.className = 'input';
+                    input.innerHTML = `<option value="true" ${value ? 'selected' : ''}>True</option><option value="false" ${!value ? 'selected' : ''}>False</option>`;
+                } else if (typeof value === 'object') {
+                    input = document.createElement('textarea');
+                    input.className = 'input mono-field';
+                    input.rows = 3;
+                    input.value = JSON.stringify(value, null, 2) || '';
+                    input.style.fontFamily = 'monospace';
+                    input.style.fontSize = '12px';
+                } else if (typeof value === 'string' && value.length > 100) {
+                    input = document.createElement('textarea');
+                    input.className = 'input';
+                    input.rows = 3;
+                    input.value = value || '';
+                } else {
+                    input = document.createElement('input');
+                    input.type = typeof value === 'number' ? 'number' : key.includes('email') ? 'email' : 'text';
+                    input.className = 'input';
+                    input.value = value ?? '';
+                }
+                input.id = `edit-${key}`;
+                input.name = key;
+                div.appendChild(label);
+                div.appendChild(input);
+                container.appendChild(div);
             }
+            document.getElementById('edit-modal').style.display = 'flex';
+        }
+
+        function viewItem(model, id) {
+            editItem(model, id);
+            document.getElementById('modal-title').textContent = `View ${model.slice(0, -1)}`;
+            document.querySelectorAll('#edit-form-container input, #edit-form-container textarea, #edit-form-container select').forEach(i => i.disabled = true);
+            document.querySelector('button[onclick="saveEdit()"]').style.display = 'none';
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').style.display = 'none';
+            currentEditId = null;
+            document.querySelectorAll('#edit-form-container input, #edit-form-container textarea, #edit-form-container select').forEach(i => i.disabled = false);
+            document.querySelector('button[onclick="saveEdit()"]').style.display = '';
+        }
+
+        async function saveEdit() {
+            if (!currentEditId) return;
+            const inputs = document.getElementById('edit-form-container').querySelectorAll('input, textarea, select');
+            const payload = {};
+            inputs.forEach(input => {
+                let v = input.value;
+                if (input.type === 'number') v = parseFloat(v);
+                else if (input.tagName === 'SELECT' && (v === 'true' || v === 'false')) v = v === 'true';
+                else if (input.classList.contains('mono-field')) { try { v = JSON.parse(v); } catch (e) { } }
+                payload[input.name] = v;
+            });
+            try {
+                const res = await fetch(`/api/admin/data/${currentTab}/${currentEditId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                if (res.ok) { showNotification('Saved', 'success'); closeEditModal(); refreshData(); }
+                else throw new Error('Failed');
+            } catch (err) { showNotification('Save failed', 'error'); }
+        }
+
+        function addNewItem() { showNotification('Coming soon', 'info'); }
+        function exportData() { showNotification('Exporting...', 'info'); }
+
+        // Mailing
+        function toggleRecipientInput() {
+            const t = document.getElementById('email-target').value;
+            document.getElementById('recipient-container').style.display = t === 'specific' ? 'block' : 'none';
+            document.getElementById('continue-container').style.display = t === 'specific' ? 'none' : 'block';
         }
 
         async function sendBroadcastEmail() {
@@ -1011,769 +1145,135 @@
             const content = document.getElementById('email-content').value;
             const btn = document.querySelector('button[onclick="sendBroadcastEmail()"]');
 
-            if (!subject || !content) {
-                showNotification('Please fill in both subject and content', 'warning');
-                return;
-            }
+            if (!subject || !content) { showNotification('Fill in subject and content', 'warning'); return; }
+            if (target === 'specific' && !recipientEmail) { showNotification('Enter recipient email', 'warning'); return; }
+            if (!confirm(target === 'all' ? 'Send to ALL users?' : `Send to ${recipientEmail}?`)) return;
 
-            if (target === 'specific' && !recipientEmail) {
-                showNotification('Please enter a recipient email', 'warning');
-                return;
-            }
-
-            const confirmationMsg = target === 'all'
-                ? 'Are you sure you want to send this email to ALL users? This cannot be undone.'
-                : `Are you sure you want to send this email to ${recipientEmail}?`;
-
-            if (!confirm(confirmationMsg)) {
-                return;
-            }
-
-            const originalText = btn.innerHTML;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Sending...';
+            const orig = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
             btn.disabled = true;
-            btn.classList.add('opacity-75');
-
             try {
                 const res = await fetch('/api/admin/broadcast-email', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        subject,
-                        html: content,
-                        target,
-                        recipientEmail: target === 'specific' ? recipientEmail : undefined,
-                        continueFromEmail: (target === 'all' && document.getElementById('continue-email').value) ? document.getElementById('continue-email').value : undefined
-                    })
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ subject, html: content, target, recipientEmail: target === 'specific' ? recipientEmail : undefined, continueFromEmail: target === 'all' && document.getElementById('continue-email').value ? document.getElementById('continue-email').value : undefined })
                 });
-
                 const data = await res.json();
-
-                if (res.ok) {
-                    showNotification(data.message || 'Broadcast initiated successfully', 'success');
-                    document.getElementById('email-subject').value = '';
-                    document.getElementById('email-content').value = '';
-                } else {
-                    throw new Error(data.error || 'Failed to send broadcast');
-                }
-            } catch (err) {
-                console.error(err);
-                showNotification(err.message, 'error');
-            } finally {
-                btn.innerHTML = originalText;
-                btn.disabled = false;
-                btn.classList.remove('opacity-75');
-            }
+                if (res.ok) { showNotification(data.message || 'Sent!', 'success'); document.getElementById('email-subject').value = ''; document.getElementById('email-content').value = ''; }
+                else throw new Error(data.error || 'Failed');
+            } catch (err) { showNotification(err.message, 'error'); }
+            finally { btn.innerHTML = orig; btn.disabled = false; }
         }
 
-        function refreshData() {
-            // Show loading animation
-            const refreshBtn = document.querySelector('button[onclick="refreshData()"]');
-            if (refreshBtn) {
-                refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-                setTimeout(() => {
-                    refreshBtn.innerHTML = '<i class="fas fa-sync-alt"></i>';
-                }, 1000);
-            }
-
-            loadData(currentTab);
-            fetchStats();
-        }
-
-        // Load data for current tab
-        async function loadData(model, silent = false) {
-            const table = document.getElementById('data-table');
-            const tbody = table.querySelector('tbody');
-            const thead = table.querySelector('thead');
-            const loading = document.getElementById('loading-overlay');
-            const emptyState = document.getElementById('empty-state');
-
-            if (!silent) {
-                loading.classList.remove('hidden');
-                emptyState.classList.add('hidden');
-            }
-
-            try {
-                let url = `/api/admin/data/${model}?page=${currentPage}&limit=${pageSize}`;
-                if (searchQuery) url += `&search=${encodeURIComponent(searchQuery)}`;
-                const res = await fetch(url);
-                if (res.status === 401 || res.status === 403) {
-                    window.location.href = '/';
-                    return;
-                }
-
-                const { data, total, page, pages } = await res.json();
-                currentData = data;
-                totalPages = pages;
-
-                // Update empty state
-                if (!data.length) {
-                    thead.innerHTML = '';
-                    tbody.innerHTML = '';
-                    emptyState.classList.remove('hidden');
-                } else {
-                    emptyState.classList.add('hidden');
-                    renderTable(model, data, thead, tbody);
-                }
-
-                updatePagination(page, pages, total);
-
-            } catch (err) {
-                console.error('Data Load Error', err);
-                tbody.innerHTML = `<tr><td colspan="100" class="text-center py-12">
-                    <div class="text-red-400 mb-2"><i class="fas fa-exclamation-triangle text-2xl"></i></div>
-                    <p class="text-gray-400">Failed to load data. Please try again.</p>
-                    <button onclick="refreshData()" class="mt-4 px-4 py-2 text-sm bg-white/5 hover:bg-white/10 rounded-lg transition">
-                        Retry
-                    </button>
-                </td></tr>`;
-            } finally {
-                loading.classList.add('hidden');
-            }
-        }
-
-        function renderTable(model, data, thead, tbody) {
-            // Define columns for each model
-            const columnConfigs = {
-                users: ['username', 'email', 'plan', 'role', 'createdAt', '_actions'],
-                deployments: ['repoName', 'status', 'repoUrl', 'source', 'createdAt', '_actions'],
-                leads: ['source', 'campaign', 'medium', 'ip', 'createdAt', '_actions'],
-                tickets: ['_id', 'subject', 'status', 'createdAt', '_actions'],
-                logs: ['timestamp', 'level', 'service', 'message', 'ip', '_actions']
-            };
-
-            const columns = columnConfigs[model] || Object.keys(data[0] || {});
-
-            // Render header
-            thead.innerHTML = `<tr>${columns.map(col => `
-                <th>${col === '_actions' ? '' : col.replace(/([A-Z])/g, ' $1').toUpperCase()}</th>
-            `).join('')}</tr>`;
-
-            // Render body
-            tbody.innerHTML = data.map((item, index) => `
-                <tr class="${index % 2 === 0 ? 'bg-white/2' : ''}">
-                    ${columns.map(col => {
-                if (col === '_actions') {
-                    let actionsHtml = `<div class="flex justify-end space-x-2">`;
-
-                    if (model === 'users') {
-                        actionsHtml += `<button onclick="impersonateUser('${item._id}')" class="p-2 hover:bg-white/10 rounded transition text-yellow-400" title="Login as User">
-                                            <i class="fas fa-sign-in-alt"></i>
-                                        </button>`;
-                    }
-
-                    actionsHtml += `<button onclick="viewItem('${model}', '${item._id}')" class="p-2 hover:bg-white/10 rounded transition text-blue-400" title="View">
-                                        <i class="fas fa-eye"></i>
-                                    </button>
-                                    <button onclick="editItem('${model}', '${item._id}')" class="p-2 hover:bg-white/10 rounded transition text-green-400" title="Edit">
-                                        <i class="fas fa-edit"></i>
-                                    </button>
-                                    <button onclick="deleteItem('${model}', '${item._id}')" class="p-2 hover:bg-white/10 rounded transition text-red-400" title="Delete">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
-                                </div>`;
-                    return `<td class="text-right">${actionsHtml}</td>`;
-                }
-
-                let cellContent = item[col] || '-';
-
-                // Format specific columns
-                switch (col) {
-                    case 'createdAt':
-                    case 'timestamp':
-                        cellContent = new Date(item[col]).toLocaleString();
-                        break;
-
-                    case '_id':
-                        cellContent = `<span class="font-mono text-xs text-gray-500">...${item[col].slice(-6)}</span>`;
-                        break;
-
-                    case 'plan':
-                        const planColors = {
-                            'starter': 'bg-gray-900/30 text-gray-400',
-                            'pro': 'bg-blue-900/30 text-blue-400',
-                            'business': 'bg-purple-900/30 text-purple-400',
-                            'enterprise': 'bg-red-900/30 text-red-400'
-                        };
-                        cellContent = `<span class="badge ${planColors[item[col]] || 'bg-gray-900/30'}">${item[col]}</span>`;
-                        break;
-
-                    case 'status':
-                        const statusColors = {
-                            'active': 'badge-success',
-                            'running': 'badge-success',
-                            'pending': 'badge-warning',
-                            'inactive': 'badge-error',
-                            'failed': 'badge-error',
-                            'success': 'badge-success',
-                            'processing': 'badge-info',
-                            'open': 'badge-warning',
-                            'in-progress': 'badge-info',
-                            'closed': 'badge-success'
-                        };
-                        cellContent = `<span class="badge ${statusColors[item[col]] || 'badge-info'}">${item[col]}</span>`;
-                        break;
-
-                    case 'priority':
-                        const priorityColors = {
-                            'high': 'badge-error',
-                            'medium': 'badge-warning',
-                            'low': 'badge-success'
-                        };
-                        cellContent = `<span class="badge ${priorityColors[item[col]] || 'badge-info'}">${item[col]}</span>`;
-                        break;
-
-                    case 'repoUrl':
-                        cellContent = `<a href="${item[col]}" target="_blank" class="text-blue-400 hover:text-blue-300 underline truncate max-w-[150px] block">${item[col].replace('https://github.com/', '')}</a>`;
-                        break;
-
-                    case 'level':
-                        const levelColors = {
-                            'error': 'text-red-400',
-                            'warn': 'text-yellow-400',
-                            'info': 'text-blue-400',
-                            'debug': 'text-gray-400'
-                        };
-                        cellContent = `<span class="${levelColors[item[col]] || 'text-gray-400'}">${item[col]}</span>`;
-                        break;
-                }
-
-                return `<td>${cellContent}</td>`;
-            }).join('')}
-                </tr>
-            `).join('');
-        }
-
-        function updatePagination(page, pages, total) {
-            document.getElementById('page-info').textContent = `Page ${page} of ${pages} • ${total?.toLocaleString() || 0} total items`;
-
-            const prevBtn = document.getElementById('prev-btn');
-            const nextBtn = document.getElementById('next-btn');
-
-            prevBtn.disabled = page <= 1;
-            nextBtn.disabled = page >= pages;
-
-            prevBtn.onclick = () => {
-                if (page > 1) {
-                    currentPage--;
-                    loadData(currentTab);
-                }
-            };
-
-            nextBtn.onclick = () => {
-                if (page < pages) {
-                    currentPage++;
-                    loadData(currentTab);
-                }
-            };
-
-            // Generate page numbers
-            const pageNumbers = document.querySelector('#pagination-controls .flex.space-x-1');
-            if (pageNumbers) {
-                let pageHtml = '';
-                const maxVisiblePages = 5;
-                let startPage = Math.max(1, page - Math.floor(maxVisiblePages / 2));
-                let endPage = Math.min(pages, startPage + maxVisiblePages - 1);
-
-                if (endPage - startPage + 1 < maxVisiblePages) {
-                    startPage = Math.max(1, endPage - maxVisiblePages + 1);
-                }
-
-                // First page
-                if (startPage > 1) {
-                    pageHtml += `<button onclick="goToPage(1)" class="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-white/10 transition">1</button>`;
-                    if (startPage > 2) {
-                        pageHtml += `<span class="w-10 h-10 flex items-center justify-center text-gray-500">...</span>`;
-                    }
-                }
-
-                // Page numbers
-                for (let i = startPage; i <= endPage; i++) {
-                    pageHtml += `<button onclick="goToPage(${i})" 
-                        class="w-10 h-10 flex items-center justify-center rounded-lg transition ${i === page
-                            ? 'bg-gradient-to-r from-red-600 to-red-700 text-white'
-                            : 'hover:bg-white/10'}">${i}</button>`;
-                }
-
-                // Last page
-                if (endPage < pages) {
-                    if (endPage < pages - 1) {
-                        pageHtml += `<span class="w-10 h-10 flex items-center justify-center text-gray-500">...</span>`;
-                    }
-                    pageHtml += `<button onclick="goToPage(${pages})" class="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-white/10 transition">${pages}</button>`;
-                }
-
-                pageNumbers.innerHTML = pageHtml;
-            }
-        }
-
-        function goToPage(pageNum) {
-            currentPage = pageNum;
-            loadData(currentTab);
-        }
-
-        function changePageSize(size) {
-            pageSize = parseInt(size);
-            currentPage = 1;
-            loadData(currentTab);
-        }
-
-        // CRUD Operations
-        async function deleteItem(model, id) {
-            if (!confirm('Are you sure you want to delete this item? This action cannot be undone.')) return;
-
-            try {
-                const res = await fetch(`/api/admin/data/${model}/${id}`, {
-                    method: 'DELETE'
-                });
-
-                if (res.ok) {
-                    // Show success message
-                    showNotification('Item deleted successfully', 'success');
-                    refreshData();
-                    fetchStats();
-                } else {
-                    throw new Error('Delete failed');
-                }
-            } catch (err) {
-                console.error(err);
-                showNotification('Failed to delete item', 'error');
-            }
-        }
-
-        function editItem(model, id) {
-            const item = currentData.find(d => d._id === id);
-            if (!item) {
-                showNotification('Item not found', 'error');
-                return;
-            }
-
-            currentEditId = id;
-            const container = document.getElementById('edit-form-container');
-            container.innerHTML = '';
-
-            // Set modal title
-            document.getElementById('modal-title').textContent = `Edit ${model.slice(0, -1)}`;
-            document.getElementById('modal-subtitle').textContent = `ID: ${id.substring(0, 8)}...`;
-
-            // Skip uneditable fields
-            const skipFields = ['_id', '__v', 'createdAt', 'updatedAt', 'password', 'googleId', 'githubId', 'id'];
-
-            // Create form fields
-            for (const [key, value] of Object.entries(item)) {
-                if (skipFields.includes(key)) continue;
-
-                const div = document.createElement('div');
-                div.className = 'mb-6';
-
-                const label = document.createElement('label');
-                label.className = 'block text-sm font-bold mb-3 text-gray-400 capitalize';
-                label.innerText = key.replace(/([A-Z])/g, ' $1');
-                label.htmlFor = `edit-${key}`;
-
-                let input;
-
-                // Handle different field types
-                if (typeof value === 'boolean') {
-                    input = document.createElement('select');
-                    input.className = 'w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition';
-                    input.innerHTML = `
-                        <option value="true" ${value ? 'selected' : ''}>True</option>
-                        <option value="false" ${!value ? 'selected' : ''}>False</option>
-                    `;
-                } else if (key.toLowerCase().includes('email')) {
-                    input = document.createElement('input');
-                    input.type = 'email';
-                    input.className = 'w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition';
-                    input.value = value || '';
-                } else if (typeof value === 'number') {
-                    input = document.createElement('input');
-                    input.type = 'number';
-                    input.className = 'w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition';
-                    input.value = value || '';
-                } else if (typeof value === 'string' && value.length > 100) {
-                    input = document.createElement('textarea');
-                    input.className = 'w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition font-mono text-sm';
-                    input.rows = 4;
-                    input.value = value || '';
-                } else if (typeof value === 'object') {
-                    input = document.createElement('textarea');
-                    input.className = 'w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition font-mono text-sm';
-                    input.rows = 3;
-                    input.value = JSON.stringify(value, null, 2) || '';
-                } else {
-                    input = document.createElement('input');
-                    input.type = 'text';
-                    input.className = 'w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition';
-                    input.value = value || '';
-                }
-
-                input.id = `edit-${key}`;
-                input.name = key;
-
-                div.appendChild(label);
-                div.appendChild(input);
-                container.appendChild(div);
-            }
-
-            // Show modal with animation
-            const modal = document.getElementById('edit-modal');
-            const modalContent = document.getElementById('modal-content');
-            modal.classList.remove('hidden');
-
-            setTimeout(() => {
-                modalContent.classList.remove('scale-95', 'opacity-0');
-                modalContent.classList.add('scale-100', 'opacity-100');
-            }, 10);
-        }
-
-        function viewItem(model, id) {
-            // Simple view mode - could be expanded
-            editItem(model, id);
-            document.getElementById('modal-title').textContent = `View ${model.slice(0, -1)}`;
-
-            // Disable all inputs
-            document.querySelectorAll('#edit-form-container input, #edit-form-container textarea, #edit-form-container select')
-                .forEach(input => input.disabled = true);
-
-            // Hide save button
-            document.querySelector('button[onclick="saveEdit()"]').style.display = 'none';
-        }
-
-        function closeEditModal() {
-            const modal = document.getElementById('edit-modal');
-            const modalContent = document.getElementById('modal-content');
-
-            modalContent.classList.remove('scale-100', 'opacity-100');
-            modalContent.classList.add('scale-95', 'opacity-0');
-
-            setTimeout(() => {
-                modal.classList.add('hidden');
-                currentEditId = null;
-
-                // Re-enable inputs and show save button for next time
-                document.querySelectorAll('#edit-form-container input, #edit-form-container textarea, #edit-form-container select')
-                    .forEach(input => input.disabled = false);
-                document.querySelector('button[onclick="saveEdit()"]').style.display = '';
-            }, 300);
-        }
-
-        async function saveEdit() {
-            if (!currentEditId) return;
-
-            const container = document.getElementById('edit-form-container');
-            const inputs = container.querySelectorAll('input, textarea, select');
-            const payload = {};
-
-            inputs.forEach(input => {
-                let value = input.value;
-
-                // Parse different data types
-                if (input.type === 'number') {
-                    value = parseFloat(value);
-                } else if (input.tagName === 'SELECT' && (value === 'true' || value === 'false')) {
-                    value = value === 'true';
-                } else if (input.className.includes('font-mono')) {
-                    // Try to parse JSON for textareas that might contain JSON
-                    try {
-                        value = JSON.parse(value);
-                    } catch (e) {
-                        // Keep as string if not valid JSON
-                    }
-                }
-
-                payload[input.name] = value;
-            });
-
-            try {
-                const res = await fetch(`/api/admin/data/${currentTab}/${currentEditId}`, {
-                    method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(payload)
-                });
-
-                if (res.ok) {
-                    showNotification('Changes saved successfully', 'success');
-                    closeEditModal();
-                    refreshData();
-                } else {
-                    throw new Error('Update failed');
-                }
-            } catch (err) {
-                console.error(err);
-                showNotification('Failed to save changes', 'error');
-            }
-        }
-
-        function addNewItem() {
-            // For now, just show a notification
-            showNotification('Add new item functionality coming soon!', 'info');
-
-            // Could expand to show a creation form similar to edit modal
-        }
-
-        function exportData() {
-            showNotification('Exporting data...', 'info');
-            // In a real implementation, this would trigger a download
-            setTimeout(() => {
-                showNotification('Data exported successfully', 'success');
-            }, 1500);
-        }
-
-        function showStatsDetails(statType) {
-            const modal = document.getElementById('stats-modal');
-            const container = document.getElementById('stats-details');
-
-            // Mock detailed stats based on stat type
-            const details = {
-                'total-users': {
-                    title: 'User Analytics',
-                    data: [
-                        { label: 'New Today', value: '24', change: '+3' },
-                        { label: 'Active Sessions', value: '156', change: '+12' },
-                        { label: 'Avg. Session Time', value: '8m 34s', change: '-2%' },
-                        { label: 'Conversion Rate', value: '4.2%', change: '+0.5%' }
-                    ]
-                },
-                'active-deployments': {
-                    title: 'Deployment Analytics',
-                    data: [
-                        { label: 'Successful Deploys', value: '89%', change: '+2%' },
-                        { label: 'Avg. Build Time', value: '1m 23s', change: '-15s' },
-                        { label: 'Failed Today', value: '3', change: '-1' },
-                        { label: 'Bandwidth Used', value: '245 GB', change: '+12%' }
-                    ]
-                }
-                // Add more stat types...
-            };
-
-            const stat = details[statType] || {
-                title: 'Analytics',
-                data: [
-                    { label: 'Coming Soon', value: '--', change: '' }
-                ]
-            };
-
-            container.innerHTML = `
-                <h4 class="text-lg font-bold mb-6">${stat.title}</h4>
-                <div class="grid grid-cols-2 gap-4">
-                    ${stat.data.map(item => `
-                        <div class="glass-panel p-4 rounded-lg">
-                            <p class="text-sm text-gray-500 mb-1">${item.label}</p>
-                            <div class="flex items-end justify-between">
-                                <p class="text-2xl font-bold">${item.value}</p>
-                                ${item.change ? `
-                                    <p class="text-xs ${item.change.startsWith('+') ? 'text-green-400' : item.change.startsWith('-') ? 'text-red-400' : 'text-gray-400'}">
-                                        ${item.change}
-                                    </p>
-                                ` : ''}
-                            </div>
-                        </div>
-                    `).join('')}
-                </div>
-                <div class="mt-8 pt-6 border-t border-gray-800">
-                    <p class="text-sm text-gray-500">More detailed analytics are being developed.</p>
-                </div>
-            `;
-
-            modal.classList.remove('hidden');
-        }
-
-        function closeStatsModal() {
-            document.getElementById('stats-modal').classList.add('hidden');
-        }
-
-        // Notification system
-        function showNotification(message, type = 'info') {
-            // Remove existing notifications
-            document.querySelectorAll('.notification').forEach(n => n.remove());
-
-            const notification = document.createElement('div');
-            notification.className = `notification fixed top-6 right-6 z-[110] glass-panel px-6 py-4 rounded-lg flex items-center space-x-3 max-w-md transform transition-all duration-300 translate-x-full`;
-
-            const icons = {
-                success: 'fa-check-circle text-green-400',
-                error: 'fa-exclamation-circle text-red-400',
-                warning: 'fa-exclamation-triangle text-yellow-400',
-                info: 'fa-info-circle text-blue-400'
-            };
-
-            notification.innerHTML = `
-                <i class="fas ${icons[type] || icons.info} text-xl"></i>
-                <div class="flex-grow">
-                    <p class="text-sm font-medium">${message}</p>
-                </div>
-                <button onclick="this.parentElement.remove()" class="text-gray-400 hover:text-white">
-                    <i class="fas fa-times"></i>
-                </button>
-            `;
-
-            document.body.appendChild(notification);
-
-            // Animate in
-            setTimeout(() => {
-                notification.classList.remove('translate-x-full');
-                notification.classList.add('translate-x-0');
-            }, 10);
-
-            // Auto remove after 5 seconds
-            setTimeout(() => {
-                if (notification.parentElement) {
-                    notification.classList.remove('translate-x-0');
-                    notification.classList.add('translate-x-full');
-                    setTimeout(() => notification.remove(), 300);
-                }
-            }, 5000);
-        }
-
-        // --- Notification Management Functions ---
+        // Notifications
         async function sendNotification() {
             const title = document.getElementById('notif-title').value.trim();
             const message = document.getElementById('notif-message').value.trim();
             const type = document.getElementById('notif-type').value;
-
-            if (!title || !message) {
-                showNotification('Title and message are required.', 'warning');
-                return;
-            }
-
+            if (!title || !message) { showNotification('Title and message required', 'warning'); return; }
             try {
-                const res = await fetch('/api/admin/notifications', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ title, message, type })
-                });
-
-                if (res.ok) {
-                    showNotification('Notification sent to all users!', 'success');
-                    document.getElementById('notif-title').value = '';
-                    document.getElementById('notif-message').value = '';
-                    loadRecentNotifications();
-                } else {
-                    const data = await res.json();
-                    throw new Error(data.error || 'Failed to send');
-                }
-            } catch (err) {
-                console.error(err);
-                showNotification('Failed to send notification: ' + err.message, 'error');
-            }
+                const res = await fetch('/api/admin/notifications', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, message, type }) });
+                if (res.ok) { showNotification('Sent!', 'success'); document.getElementById('notif-title').value = ''; document.getElementById('notif-message').value = ''; loadRecentNotifications(); }
+                else { const d = await res.json(); throw new Error(d.error || 'Failed'); }
+            } catch (err) { showNotification(err.message, 'error'); }
         }
 
         async function loadRecentNotifications() {
-            const container = document.getElementById('recent-notifications');
+            const c = document.getElementById('recent-notifications');
             try {
                 const res = await fetch('/api/admin/notifications');
-                const notifications = await res.json();
-
-                if (!notifications.length) {
-                    container.innerHTML = '<p class="text-gray-500 text-sm text-center py-4">No notifications sent yet.</p>';
-                    return;
-                }
-
-                const typeIcons = { info: 'fa-info-circle text-blue-400', update: 'fa-rocket text-green-400', warning: 'fa-exclamation-triangle text-yellow-400', promo: 'fa-gift text-purple-400' };
-
-                container.innerHTML = notifications.map(n => `
-                    <div class="glass-panel p-4 rounded-lg flex items-start justify-between gap-4 group">
-                        <div class="flex items-start gap-3 flex-1">
-                            <i class="fas ${typeIcons[n.type] || typeIcons.info} text-lg mt-0.5"></i>
-                            <div>
-                                <p class="font-bold text-white text-sm">${n.title}</p>
-                                <p class="text-gray-400 text-xs mt-1">${n.message}</p>
-                                <p class="text-gray-600 text-xs mt-2 font-mono">${new Date(n.createdAt).toLocaleString()} · Read by ${(n.readBy || []).length} user(s)</p>
-                            </div>
+                const notifs = await res.json();
+                if (!notifs.length) { c.innerHTML = '<p style="font-size:12px;color:#52525b;padding:20px;text-align:center;">No notifications yet.</p>'; return; }
+                c.innerHTML = notifs.map(n => `
+                    <div style="padding:12px;border-bottom:1px solid #1e1e22;display:flex;align-items:start;justify-content:space-between;gap:10px;">
+                        <div style="flex:1;min-width:0;">
+                            <div style="font-size:13px;font-weight:600;color:#fafafa;">${n.title}</div>
+                            <div style="font-size:11px;color:#71717a;margin-top:2px;">${n.message}</div>
+                            <div style="font-size:10px;color:#3f3f46;margin-top:4px;">${new Date(n.createdAt).toLocaleString()} · ${(n.readBy || []).length} read</div>
                         </div>
-                        <button onclick="deleteNotification('${n._id}')" class="text-gray-600 hover:text-red-400 transition opacity-0 group-hover:opacity-100 p-1" title="Delete">
-                            <i class="fas fa-trash text-sm"></i>
-                        </button>
+                        <button onclick="deleteNotification('${n._id}')" class="btn-icon" style="border:none;color:#52525b;flex-shrink:0;" title="Delete"><i class="fas fa-trash" style="font-size:10px;"></i></button>
                     </div>
                 `).join('');
-            } catch (err) {
-                console.error(err);
-                container.innerHTML = '<p class="text-red-400 text-sm">Failed to load notifications.</p>';
-            }
+            } catch (err) { c.innerHTML = '<p style="font-size:12px;color:#f87171;">Failed to load.</p>'; }
         }
 
         async function deleteNotification(id) {
-            if (!confirm('Delete this notification?')) return;
+            if (!confirm('Delete?')) return;
             try {
                 const res = await fetch(`/api/admin/notifications/${id}`, { method: 'DELETE' });
-                if (res.ok) {
-                    showNotification('Notification deleted.', 'success');
-                    loadRecentNotifications();
-                } else {
-                    throw new Error('Delete failed');
-                }
-            } catch (err) {
-                showNotification('Failed to delete notification.', 'error');
-            }
+                if (res.ok) { showNotification('Deleted', 'success'); loadRecentNotifications(); }
+            } catch (err) { showNotification('Failed', 'error'); }
         }
 
-        // Clean up on page unload
-        window.addEventListener('beforeunload', () => {
-            clearInterval(autoRefreshInterval);
-        });
+        // Stats modal
+        function showStatsDetails(type) {
+            const m = document.getElementById('stats-modal');
+            const c = document.getElementById('stats-details');
+            const details = {
+                users: { title: 'User Analytics', data: [{ l: 'New Today', v: '24' }, { l: 'Active Sessions', v: '156' }, { l: 'Avg Session', v: '8m 34s' }, { l: 'Conversion', v: '4.2%' }] },
+                deployments: { title: 'Deployment Analytics', data: [{ l: 'Success Rate', v: '89%' }, { l: 'Avg Build', v: '1m 23s' }, { l: 'Failed Today', v: '3' }, { l: 'Bandwidth', v: '245 GB' }] }
+            };
+            const s = details[type] || { title: 'Analytics', data: [{ l: 'Data', v: '--' }] };
+            c.innerHTML = `<div style="font-size:14px;font-weight:600;margin-bottom:16px;">${s.title}</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    ${s.data.map(d => `<div class="stat-card"><div style="font-size:11px;color:#52525b;margin-bottom:6px;">${d.l}</div><div style="font-size:20px;font-weight:700;color:#fafafa;">${d.v}</div></div>`).join('')}
+                </div>`;
+            m.style.display = 'flex';
+        }
+
+        function closeStatsModal() { document.getElementById('stats-modal').style.display = 'none'; }
+
+        // Toast notification
+        function showNotification(message, type = 'info') {
+            document.querySelectorAll('.toast').forEach(t => t.remove());
+            const colors = { success: '#4ade80', error: '#f87171', warning: '#fbbf24', info: '#60a5fa' };
+            const icons = { success: 'fa-check', error: 'fa-xmark', warning: 'fa-exclamation', info: 'fa-info' };
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.innerHTML = `<div style="width:18px;height:18px;border-radius:4px;background:${colors[type] || colors.info}20;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <i class="fas ${icons[type] || icons.info}" style="font-size:9px;color:${colors[type] || colors.info};"></i></div>
+                <span style="flex:1;">${message}</span>
+                <button onclick="this.parentElement.remove()" style="background:none;border:none;color:#52525b;cursor:pointer;padding:0;"><i class="fas fa-xmark" style="font-size:11px;"></i></button>`;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.classList.add('show'), 10);
+            setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 4000);
+        }
+
+        // Impersonation
         async function impersonateUser(userId) {
             try {
-                const res = await fetch('/api/admin/impersonate-token', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ userId })
-                });
-
+                const res = await fetch('/api/admin/impersonate-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId }) });
                 const data = await res.json();
-
                 if (res.ok && data.token) {
-                    const magicLink = `${window.location.origin}/impersonate/${data.token}`;
-
-                    const modal = document.createElement('div');
-                    modal.className = 'fixed inset-0 bg-black/80 backdrop-blur-sm z-[200] flex items-center justify-center p-4';
-                    modal.innerHTML = `
-                        <div class="glass-panel max-w-2xl w-full p-8 rounded-2xl">
-                            <div class="flex items-center justify-between mb-6">
-                                <h3 class="text-2xl font-bold text-white">Magic Login Link</h3>
-                                <button onclick="this.closest('.fixed').remove()" class="text-gray-400 hover:text-white transition">
-                                    <i class="fas fa-times text-xl"></i>
-                                </button>
+                    const link = `${window.location.origin}/impersonate/${data.token}`;
+                    const m = document.createElement('div');
+                    m.className = 'modal-overlay';
+                    m.innerHTML = `<div class="modal-box" style="max-width:520px;">
+                        <div class="modal-header"><div style="font-size:14px;font-weight:600;color:#fafafa;">Magic Login Link</div>
+                            <button onclick="this.closest('.modal-overlay').remove()" class="btn-icon"><i class="fas fa-xmark" style="font-size:12px;"></i></button></div>
+                        <div class="modal-body">
+                            <p style="font-size:12px;color:#71717a;margin-bottom:12px;">Open in an <strong style="color:#fafafa;">incognito window</strong>:</p>
+                            <div style="display:flex;gap:8px;margin-bottom:16px;">
+                                <input type="text" readonly value="${link}" class="input" id="magic-link-input" style="font-family:monospace;font-size:11px;">
+                                <button onclick="copyMagicLink()" class="btn btn-primary" style="flex-shrink:0;"><i class="fas fa-copy"></i> Copy</button>
                             </div>
-                            <p class="text-gray-400 mb-4">Copy this link and paste it into an <strong class="text-white">incognito/private window</strong>:</p>
-                            <div class="flex items-center gap-3 mb-4">
-                                <input type="text" readonly value="${magicLink}" 
-                                    class="flex-1 bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white font-mono text-sm"
-                                    id="magic-link-input">
-                                <button onclick="copyMagicLink()" 
-                                    class="px-6 py-3 bg-white text-black font-semibold rounded-lg hover:bg-gray-200 transition flex items-center gap-2">
-                                    <i class="fas fa-copy"></i> Copy
-                                </button>
+                            <div style="background:#422006;border:1px solid #92400e;border-radius:8px;padding:10px 12px;font-size:11px;color:#fbbf24;display:flex;align-items:center;gap:8px;">
+                                <i class="fas fa-exclamation-triangle"></i> Expires in 5 min, single use.
                             </div>
-                            <div class="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-4">
-                                <div class="flex items-start gap-3">
-                                    <i class="fas fa-exclamation-triangle text-yellow-500 mt-1"></i>
-                                    <div class="text-sm text-yellow-200">
-                                        <strong>Important:</strong> This link expires in 5 minutes and can only be used once.
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                    document.body.appendChild(modal);
+                        </div></div>`;
+                    document.body.appendChild(m);
                     setTimeout(() => document.getElementById('magic-link-input').select(), 100);
-                } else {
-                    showNotification(data.error || 'Failed to generate magic link', 'error');
-                }
-            } catch (err) {
-                console.error('Impersonation error:', err);
-                showNotification('Failed to connect to server', 'error');
-            }
+                } else { showNotification(data.error || 'Failed', 'error'); }
+            } catch (err) { showNotification('Connection failed', 'error'); }
         }
 
         function copyMagicLink() {
             const input = document.getElementById('magic-link-input');
             input.select();
             document.execCommand('copy');
-            showNotification('Magic link copied!', 'success');
+            showNotification('Copied!', 'success');
         }
+
+        window.addEventListener('beforeunload', () => clearInterval(autoRefreshInterval));
     </script>
 </body>
 
