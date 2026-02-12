@@ -557,6 +557,7 @@ const UsageHistory = require('./models/UsageHistory');
 const Lead = require('./models/Lead');
 const Log = require('./models/Log');
 const PlatformStats = require('./models/PlatformStats');
+const Notification = require('./models/Notification');
 
 // --- Polar Webhook Endpoint ---
 // MUST be placed before body parsers to verify signature using raw body
@@ -4692,9 +4693,26 @@ app.get('/api/admin/data/:model', ensureApiAuthenticated, ensureAdmin, async (re
             default: return res.status(400).json({ error: 'Invalid model' });
         }
 
+        // Build search filter
+        let filter = {};
+        const search = req.query.search;
+        if (search && search.trim()) {
+            const regex = new RegExp(search.trim(), 'i');
+            const searchFields = {
+                users: [{ username: regex }, { email: regex }],
+                deployments: [{ repoName: regex }, { repoUrl: regex }],
+                tickets: [{ subject: regex }],
+                leads: [{ source: regex }, { campaign: regex }],
+                logs: [{ message: regex }]
+            };
+            if (searchFields[model]) {
+                filter = { $or: searchFields[model] };
+            }
+        }
+
         const [data, total] = await Promise.all([
-            Model.find().sort({ createdAt: -1 }).skip(skip).limit(limit).populate(populate).lean(),
-            Model.countDocuments()
+            Model.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).populate(populate).lean(),
+            Model.countDocuments(filter)
         ]);
 
         res.json({ data, total, page, pages: Math.ceil(total / limit) });
@@ -4835,6 +4853,85 @@ app.post('/api/admin/broadcast-email', ensureApiAuthenticated, ensureAdmin, asyn
         if (!res.headersSent) {
             res.status(500).json({ error: 'Failed to initiate broadcast.' });
         }
+    }
+});
+
+// --- Admin Notification API ---
+app.post('/api/admin/notifications', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        const { title, message, type } = req.body;
+        if (!title || !message) {
+            return res.status(400).json({ error: 'Title and message are required.' });
+        }
+        const notification = await Notification.create({
+            title,
+            message,
+            type: type || 'info'
+        });
+        logger.info(`[Admin] Notification created: "${title}"`);
+        res.status(201).json(notification);
+    } catch (error) {
+        logger.error('[Admin] Create notification error:', error);
+        res.status(500).json({ error: 'Failed to create notification.' });
+    }
+});
+
+app.get('/api/admin/notifications', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        const notifications = await Notification.find().sort({ createdAt: -1 }).limit(50).lean();
+        res.json(notifications);
+    } catch (error) {
+        logger.error('[Admin] Fetch notifications error:', error);
+        res.status(500).json({ error: 'Failed to fetch notifications.' });
+    }
+});
+
+app.delete('/api/admin/notifications/:id', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        await Notification.findByIdAndDelete(req.params.id);
+        logger.info(`[Admin] Notification deleted: ${req.params.id}`);
+        res.json({ success: true });
+    } catch (error) {
+        logger.error('[Admin] Delete notification error:', error);
+        res.status(500).json({ error: 'Failed to delete notification.' });
+    }
+});
+
+// --- User Notification APIs ---
+app.get('/api/notifications', ensureApiAuthenticated, async (req, res) => {
+    try {
+        const notifications = await Notification.find({
+            readBy: { $ne: req.user._id }
+        }).sort({ createdAt: -1 }).limit(20).lean();
+        res.json(notifications);
+    } catch (error) {
+        logger.error('[Notifications] Fetch error:', error);
+        res.status(500).json({ error: 'Failed to fetch notifications.' });
+    }
+});
+
+app.post('/api/notifications/:id/read', ensureApiAuthenticated, async (req, res) => {
+    try {
+        await Notification.findByIdAndUpdate(req.params.id, {
+            $addToSet: { readBy: req.user._id }
+        });
+        res.json({ success: true });
+    } catch (error) {
+        logger.error('[Notifications] Mark read error:', error);
+        res.status(500).json({ error: 'Failed to mark notification as read.' });
+    }
+});
+
+app.post('/api/notifications/read-all', ensureApiAuthenticated, async (req, res) => {
+    try {
+        await Notification.updateMany(
+            { readBy: { $ne: req.user._id } },
+            { $addToSet: { readBy: req.user._id } }
+        );
+        res.json({ success: true });
+    } catch (error) {
+        logger.error('[Notifications] Mark all read error:', error);
+        res.status(500).json({ error: 'Failed to mark all as read.' });
     }
 });
 

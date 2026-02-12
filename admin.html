@@ -409,6 +409,11 @@
                     data-tab="mailing">
                     <i class="fas fa-envelope mr-2"></i>Mailing
                 </button>
+                <button onclick="switchTab('notifications')"
+                    class="tab-btn px-8 py-5 text-sm font-semibold tracking-wide text-gray-400 hover:text-white transition border-b-2 border-transparent"
+                    data-tab="notifications">
+                    <i class="fas fa-bell mr-2"></i>Notifications
+                </button>
             </div>
 
             <!-- Table Header Actions -->
@@ -535,7 +540,58 @@
             </div>
         </div>
 
-    </main>
+        <!-- Notifications Section (Hidden by default) -->
+        <div id="notifications-section" class="glass-panel rounded-xl p-8 mb-8 hidden">
+            <div class="max-w-4xl mx-auto">
+                <div class="mb-8 text-center">
+                    <h2 class="text-2xl font-bold text-white mb-2">Send Notification</h2>
+                    <p class="text-gray-400">Broadcast a notification to all users' dashboards.</p>
+                </div>
+
+                <div class="space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-bold mb-2 text-gray-300">Title</label>
+                            <input type="text" id="notif-title" placeholder="Notification title..."
+                                class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold mb-2 text-gray-300">Type</label>
+                            <select id="notif-type"
+                                class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition">
+                                <option value="info">ℹ️ Info</option>
+                                <option value="update">🚀 Update</option>
+                                <option value="warning">⚠️ Warning</option>
+                                <option value="promo">🎉 Promo</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold mb-2 text-gray-300">Message</label>
+                        <textarea id="notif-message" rows="4" placeholder="Write the notification message..."
+                            class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500 transition"></textarea>
+                    </div>
+
+                    <div class="flex justify-end pt-4">
+                        <button onclick="sendNotification()"
+                            class="px-8 py-3 rounded-lg bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold shadow-lg shadow-red-900/20 transition flex items-center">
+                            <i class="fas fa-bell mr-2"></i> Send Notification
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Recent Notifications -->
+                <div class="mt-10 pt-8 border-t border-white/10">
+                    <h3 class="text-lg font-bold text-white mb-4"><i
+                            class="fas fa-history mr-2 text-gray-500"></i>Recent Notifications</h3>
+                    <div id="recent-notifications" class="space-y-3">
+                        <p class="text-gray-500 text-sm">Loading...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
     </main>
 
     <!-- Edit Modal -->
@@ -600,6 +656,8 @@
         let currentEditId = null;
         let charts = {};
         let autoRefreshInterval;
+        let searchQuery = '';
+        let searchDebounceTimer = null;
 
         // Initialize on DOM load
         document.addEventListener('DOMContentLoaded', () => {
@@ -620,6 +678,19 @@
 
             // Set up event listeners
             setupEventListeners();
+
+            // Wire up search input
+            const searchInput = document.querySelector('input[type="search"]');
+            if (searchInput) {
+                searchInput.addEventListener('input', (e) => {
+                    clearTimeout(searchDebounceTimer);
+                    searchDebounceTimer = setTimeout(() => {
+                        searchQuery = e.target.value.trim();
+                        currentPage = 1;
+                        loadData(currentTab);
+                    }, 400);
+                });
+            }
         });
 
         // Update live clock
@@ -873,7 +944,8 @@
                 deployments: { title: 'Deployments', subtitle: 'Monitor and manage application deployments' },
                 leads: { title: 'Leads', subtitle: 'Track and analyze marketing leads' },
                 tickets: { title: 'Tickets', subtitle: 'Handle support requests and issues' },
-                logs: { title: 'System Logs', subtitle: 'View system events and audit trails' }
+                logs: { title: 'System Logs', subtitle: 'View system events and audit trails' },
+                notifications: { title: 'Notifications', subtitle: 'Send push notifications to users' }
             };
 
             // Toggle sections based on tab
@@ -881,27 +953,39 @@
             const mailingView = document.getElementById('mailing-section');
             const pagination = document.getElementById('pagination-container');
 
-            if (tab === 'mailing') {
-                tableView.querySelector('.overflow-x-auto').classList.add('hidden'); // Hide table
-                // Hide pagination and filters
-                pagination.classList.add('hidden');
-                document.getElementById('current-view-title').textContent = 'Broadcast Email';
-                document.getElementById('current-view-subtitle').textContent = 'Send emails to all users';
+            const notifView = document.getElementById('notifications-section');
 
-                // Hide search/actions in header
+            if (tab === 'mailing' || tab === 'notifications') {
+                tableView.querySelector('.overflow-x-auto').classList.add('hidden');
+                pagination.classList.add('hidden');
                 tableView.querySelector('.flex.space-x-3').classList.add('hidden');
 
-                mailingView.classList.remove('hidden');
+                document.getElementById('current-view-title').textContent = titles[tab]?.title || tab;
+                document.getElementById('current-view-subtitle').textContent = titles[tab]?.subtitle || '';
+
+                mailingView.classList.add('hidden');
+                notifView.classList.add('hidden');
+
+                if (tab === 'mailing') {
+                    mailingView.classList.remove('hidden');
+                } else {
+                    notifView.classList.remove('hidden');
+                    loadRecentNotifications();
+                }
             } else {
                 tableView.querySelector('.overflow-x-auto').classList.remove('hidden');
                 pagination.classList.remove('hidden');
                 tableView.querySelector('.flex.space-x-3').classList.remove('hidden');
                 mailingView.classList.add('hidden');
+                notifView.classList.add('hidden');
 
                 document.getElementById('current-view-title').textContent = titles[tab]?.title || tab;
                 document.getElementById('current-view-subtitle').textContent = titles[tab]?.subtitle || '';
 
-                // Load data
+                searchQuery = '';
+                const searchInput = document.querySelector('input[type="search"]');
+                if (searchInput) searchInput.value = '';
+
                 loadData(tab);
             }
         }
@@ -1010,7 +1094,9 @@
             }
 
             try {
-                const res = await fetch(`/api/admin/data/${model}?page=${currentPage}&limit=${pageSize}`);
+                let url = `/api/admin/data/${model}?page=${currentPage}&limit=${pageSize}`;
+                if (searchQuery) url += `&search=${encodeURIComponent(searchQuery)}`;
+                const res = await fetch(url);
                 if (res.status === 401 || res.status === 403) {
                     window.location.href = '/';
                     return;
@@ -1368,7 +1454,7 @@
                 // Re-enable inputs and show save button for next time
                 document.querySelectorAll('#edit-form-container input, #edit-form-container textarea, #edit-form-container select')
                     .forEach(input => input.disabled = false);
-                document.querySelector('button[onclick="saveEdit()"]').style.display = 'block';
+                document.querySelector('button[onclick="saveEdit()"]').style.display = '';
             }, 300);
         }
 
@@ -1540,6 +1626,88 @@
                     setTimeout(() => notification.remove(), 300);
                 }
             }, 5000);
+        }
+
+        // --- Notification Management Functions ---
+        async function sendNotification() {
+            const title = document.getElementById('notif-title').value.trim();
+            const message = document.getElementById('notif-message').value.trim();
+            const type = document.getElementById('notif-type').value;
+
+            if (!title || !message) {
+                showNotification('Title and message are required.', 'warning');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/admin/notifications', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title, message, type })
+                });
+
+                if (res.ok) {
+                    showNotification('Notification sent to all users!', 'success');
+                    document.getElementById('notif-title').value = '';
+                    document.getElementById('notif-message').value = '';
+                    loadRecentNotifications();
+                } else {
+                    const data = await res.json();
+                    throw new Error(data.error || 'Failed to send');
+                }
+            } catch (err) {
+                console.error(err);
+                showNotification('Failed to send notification: ' + err.message, 'error');
+            }
+        }
+
+        async function loadRecentNotifications() {
+            const container = document.getElementById('recent-notifications');
+            try {
+                const res = await fetch('/api/admin/notifications');
+                const notifications = await res.json();
+
+                if (!notifications.length) {
+                    container.innerHTML = '<p class="text-gray-500 text-sm text-center py-4">No notifications sent yet.</p>';
+                    return;
+                }
+
+                const typeIcons = { info: 'fa-info-circle text-blue-400', update: 'fa-rocket text-green-400', warning: 'fa-exclamation-triangle text-yellow-400', promo: 'fa-gift text-purple-400' };
+
+                container.innerHTML = notifications.map(n => `
+                    <div class="glass-panel p-4 rounded-lg flex items-start justify-between gap-4 group">
+                        <div class="flex items-start gap-3 flex-1">
+                            <i class="fas ${typeIcons[n.type] || typeIcons.info} text-lg mt-0.5"></i>
+                            <div>
+                                <p class="font-bold text-white text-sm">${n.title}</p>
+                                <p class="text-gray-400 text-xs mt-1">${n.message}</p>
+                                <p class="text-gray-600 text-xs mt-2 font-mono">${new Date(n.createdAt).toLocaleString()} · Read by ${(n.readBy || []).length} user(s)</p>
+                            </div>
+                        </div>
+                        <button onclick="deleteNotification('${n._id}')" class="text-gray-600 hover:text-red-400 transition opacity-0 group-hover:opacity-100 p-1" title="Delete">
+                            <i class="fas fa-trash text-sm"></i>
+                        </button>
+                    </div>
+                `).join('');
+            } catch (err) {
+                console.error(err);
+                container.innerHTML = '<p class="text-red-400 text-sm">Failed to load notifications.</p>';
+            }
+        }
+
+        async function deleteNotification(id) {
+            if (!confirm('Delete this notification?')) return;
+            try {
+                const res = await fetch(`/api/admin/notifications/${id}`, { method: 'DELETE' });
+                if (res.ok) {
+                    showNotification('Notification deleted.', 'success');
+                    loadRecentNotifications();
+                } else {
+                    throw new Error('Delete failed');
+                }
+            } catch (err) {
+                showNotification('Failed to delete notification.', 'error');
+            }
         }
 
         // Clean up on page unload

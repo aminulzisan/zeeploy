@@ -352,6 +352,94 @@
             border-left: 3px solid #facc15;
         }
 
+        /* --- Notification Bell --- */
+        .notif-bell {
+            position: relative;
+            cursor: pointer;
+            padding: 0.5rem;
+            border-radius: 50%;
+            transition: background 0.2s;
+        }
+
+        .notif-bell:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .notif-badge {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            min-width: 16px;
+            height: 16px;
+            padding: 0 4px;
+            border-radius: 999px;
+            background: #ef4444;
+            color: white;
+            font-size: 10px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            animation: badge-pulse 2s infinite;
+        }
+
+        @keyframes badge-pulse {
+
+            0%,
+            100% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+            }
+
+            50% {
+                box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+            }
+        }
+
+        .notif-dropdown {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            width: 360px;
+            max-height: 420px;
+            overflow-y: auto;
+            background: rgba(15, 15, 15, 0.95);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            z-index: 100;
+            transform: translateY(-8px);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.2s ease;
+        }
+
+        .notif-dropdown.open {
+            transform: translateY(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .notif-item {
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            transition: background 0.15s;
+            cursor: pointer;
+        }
+
+        .notif-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .notif-item:last-child {
+            border-bottom: none;
+        }
+
         /* --- Tabs --- */
         .tabs button {
             border-bottom: 2px solid transparent;
@@ -913,6 +1001,24 @@
                             class="fas fa-rocket"></i><span class="hidden sm:inline">Upgrade Plan</span></button>
                     <div id="user-plan-badge"
                         class="text-xs font-bold uppercase px-3 py-1 rounded-full border border-white/20 cursor-pointer transition-all hover:bg-white/10">
+                    </div>
+                    <!-- Notification Bell -->
+                    <div class="relative" id="notif-bell-container">
+                        <button class="notif-bell text-slate-400 hover:text-white transition-colors" id="notif-bell-btn"
+                            onclick="toggleNotifDropdown()">
+                            <i class="fas fa-bell text-lg"></i>
+                            <span class="notif-badge hidden" id="notif-badge">0</span>
+                        </button>
+                        <div class="notif-dropdown" id="notif-dropdown">
+                            <div class="p-4 border-b border-white/10 flex items-center justify-between">
+                                <span class="text-sm font-bold text-white">Notifications</span>
+                                <button onclick="markAllNotifRead()"
+                                    class="text-xs text-blue-400 hover:text-blue-300 transition">Mark all read</button>
+                            </div>
+                            <div id="notif-list">
+                                <div class="p-8 text-center text-gray-500 text-sm">No new notifications</div>
+                            </div>
+                        </div>
                     </div>
                     <div id="user-info"
                         class="flex items-center space-x-2 text-slate-300 hover:text-white cursor-pointer transition-colors">
@@ -4057,6 +4163,108 @@
             // Attach terminal button listeners
             document.getElementById('terminal-connect-btn')?.addEventListener('click', connectTerminal);
             document.getElementById('terminal-disconnect-btn')?.addEventListener('click', disconnectTerminal);
+
+            // --- Notification Bell Logic ---
+            let notifData = [];
+
+            async function fetchNotifications() {
+                try {
+                    const res = await apiFetch('/api/notifications');
+                    if (!res) return;
+                    notifData = res;
+                    const badge = document.getElementById('notif-badge');
+                    if (notifData.length > 0) {
+                        badge.textContent = notifData.length > 9 ? '9+' : notifData.length;
+                        badge.classList.remove('hidden');
+                    } else {
+                        badge.classList.add('hidden');
+                    }
+                    renderNotifList();
+                } catch (e) { /* silent fail on poll */ }
+            }
+
+            function renderNotifList() {
+                const list = document.getElementById('notif-list');
+                if (!notifData.length) {
+                    list.innerHTML = '<div class="p-8 text-center text-gray-500 text-sm">You\'re all caught up!</div>';
+                    return;
+                }
+                const typeIcons = {
+                    info: 'fa-info-circle text-blue-400',
+                    update: 'fa-rocket text-green-400',
+                    warning: 'fa-exclamation-triangle text-yellow-400',
+                    promo: 'fa-gift text-purple-400'
+                };
+                list.innerHTML = notifData.map(n => {
+                    const ago = timeAgo(new Date(n.createdAt));
+                    return `<div class="notif-item" onclick="markNotifRead('${n._id}')">
+                        <i class="fas ${typeIcons[n.type] || typeIcons.info} text-base mt-0.5"></i>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-semibold text-white truncate">${escapeHtml(n.title)}</p>
+                            <p class="text-xs text-gray-400 mt-0.5 line-clamp-2">${escapeHtml(n.message)}</p>
+                            <p class="text-xs text-gray-600 mt-1">${ago}</p>
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+
+            function timeAgo(date) {
+                const s = Math.floor((Date.now() - date.getTime()) / 1000);
+                if (s < 60) return 'Just now';
+                if (s < 3600) return Math.floor(s / 60) + 'm ago';
+                if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+                return Math.floor(s / 86400) + 'd ago';
+            }
+
+            function escapeHtml(str) {
+                const div = document.createElement('div');
+                div.textContent = str;
+                return div.innerHTML;
+            }
+
+            function toggleNotifDropdown() {
+                const dd = document.getElementById('notif-dropdown');
+                dd.classList.toggle('open');
+            }
+
+            window.markNotifRead = async function (id) {
+                try {
+                    await apiFetch('/api/notifications/' + id + '/read', { method: 'POST' });
+                    notifData = notifData.filter(n => n._id !== id);
+                    const badge = document.getElementById('notif-badge');
+                    if (notifData.length > 0) {
+                        badge.textContent = notifData.length > 9 ? '9+' : notifData.length;
+                    } else {
+                        badge.classList.add('hidden');
+                    }
+                    renderNotifList();
+                } catch (e) { /* silent */ }
+            };
+
+            window.markAllNotifRead = async function () {
+                try {
+                    await apiFetch('/api/notifications/read-all', { method: 'POST' });
+                    notifData = [];
+                    document.getElementById('notif-badge').classList.add('hidden');
+                    renderNotifList();
+                    document.getElementById('notif-dropdown').classList.remove('open');
+                } catch (e) { /* silent */ }
+            };
+
+            window.toggleNotifDropdown = toggleNotifDropdown;
+
+            // Close dropdown on click outside
+            document.addEventListener('click', (e) => {
+                const container = document.getElementById('notif-bell-container');
+                const dropdown = document.getElementById('notif-dropdown');
+                if (container && dropdown && !container.contains(e.target)) {
+                    dropdown.classList.remove('open');
+                }
+            });
+
+            // Fetch on load + poll every 60s
+            fetchNotifications();
+            setInterval(fetchNotifications, 60000);
 
             init();
         });
