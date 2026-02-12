@@ -4879,7 +4879,11 @@ app.post('/api/admin/notifications', ensureApiAuthenticated, ensureAdmin, async 
 app.get('/api/admin/notifications', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
     try {
         const notifications = await Notification.find().sort({ createdAt: -1 }).limit(50).lean();
-        res.json(notifications);
+        const result = notifications.map(n => ({
+            ...n,
+            readCount: n.readBy ? n.readBy.length : 0
+        }));
+        res.json(result);
     } catch (error) {
         logger.error('[Admin] Fetch notifications error:', error);
         res.status(500).json({ error: 'Failed to fetch notifications.' });

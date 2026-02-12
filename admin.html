@@ -1275,9 +1275,14 @@
                 c.innerHTML = notifs.map(n => `
                     <div style="padding:12px;border-bottom:1px solid #1e1e22;display:flex;align-items:start;justify-content:space-between;gap:10px;">
                         <div style="flex:1;min-width:0;">
-                            <div style="font-size:13px;font-weight:600;color:#fafafa;">${n.title}</div>
-                            <div style="font-size:11px;color:#71717a;margin-top:2px;">${n.message}</div>
-                            <div style="font-size:10px;color:#3f3f46;margin-top:4px;">${new Date(n.createdAt).toLocaleString()} · ${(n.readBy || []).length} read</div>
+                            <div style="font-size:13px;font-weight:600;color:#e4e4e7;margin-bottom:3px;">${n.title}</div>
+                            <div style="font-size:12px;color:#8b8ba0;line-height:1.4;">${n.message}</div>
+                            <div style="display:flex;align-items:center;gap:12px;margin-top:8px;">
+                                <span style="font-size:11px;color:#5a5a70;font-family:'JetBrains Mono',monospace;">${new Date(n.createdAt).toLocaleString()}</span>
+                                <div style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:#818cf8;background:rgba(99,102,241,.1);padding:3px 9px;border-radius:20px;border:1px solid rgba(99,102,241,.15);">
+                                    <i class="fas fa-eye" style="font-size:10px;"></i> ${n.readCount || 0} read
+                                </div>
+                            </div>
                         </div>
                         <button onclick="deleteNotification('${n._id}')" class="btn-icon" style="border:none;color:#52525b;flex-shrink:0;" title="Delete"><i class="fas fa-trash" style="font-size:10px;"></i></button>
                     </div>
