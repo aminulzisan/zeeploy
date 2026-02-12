@@ -428,12 +428,21 @@
             display: flex;
             gap: 10px;
             align-items: flex-start;
-            transition: background 0.15s;
+            transition: background 0.15s, opacity 0.2s;
             cursor: pointer;
         }
 
         .notif-item:hover {
             background: rgba(255, 255, 255, 0.05);
+        }
+
+        .notif-item.read {
+            opacity: 0.45;
+            cursor: default;
+        }
+
+        .notif-item.read:hover {
+            opacity: 0.55;
         }
 
         .notif-item:last-child {
@@ -4172,9 +4181,10 @@
                     const res = await apiFetch('/api/notifications');
                     if (!res) return;
                     notifData = res;
+                    const unreadCount = notifData.filter(n => !n.isRead).length;
                     const badge = document.getElementById('notif-badge');
-                    if (notifData.length > 0) {
-                        badge.textContent = notifData.length > 9 ? '9+' : notifData.length;
+                    if (unreadCount > 0) {
+                        badge.textContent = unreadCount > 9 ? '9+' : unreadCount;
                         badge.classList.remove('hidden');
                     } else {
                         badge.classList.add('hidden');
@@ -4186,7 +4196,7 @@
             function renderNotifList() {
                 const list = document.getElementById('notif-list');
                 if (!notifData.length) {
-                    list.innerHTML = '<div class="p-8 text-center text-gray-500 text-sm">You\'re all caught up!</div>';
+                    list.innerHTML = '<div class="p-8 text-center text-gray-500 text-sm">No notifications yet.</div>';
                     return;
                 }
                 const typeIcons = {
@@ -4197,12 +4207,14 @@
                 };
                 list.innerHTML = notifData.map(n => {
                     const ago = timeAgo(new Date(n.createdAt));
-                    return `<div class="notif-item" onclick="markNotifRead('${n._id}')">
+                    const readClass = n.isRead ? ' read' : '';
+                    const clickAction = n.isRead ? '' : ` onclick="markNotifRead('${n._id}')"`;
+                    return `<div class="notif-item${readClass}"${clickAction}>
                         <i class="fas ${typeIcons[n.type] || typeIcons.info} text-base mt-0.5"></i>
                         <div class="flex-1 min-w-0">
                             <p class="text-sm font-semibold text-white truncate">${escapeHtml(n.title)}</p>
                             <p class="text-xs text-gray-400 mt-0.5 line-clamp-2">${escapeHtml(n.message)}</p>
-                            <p class="text-xs text-gray-600 mt-1">${ago}</p>
+                            <p class="text-xs text-gray-600 mt-1">${ago}${n.isRead ? ' · Read' : ''}</p>
                         </div>
                     </div>`;
                 }).join('');
@@ -4230,10 +4242,13 @@
             window.markNotifRead = async function (id) {
                 try {
                     await apiFetch('/api/notifications/' + id + '/read', { method: 'POST' });
-                    notifData = notifData.filter(n => n._id !== id);
+                    const notif = notifData.find(n => n._id === id);
+                    if (notif) notif.isRead = true;
+                    const unreadCount = notifData.filter(n => !n.isRead).length;
                     const badge = document.getElementById('notif-badge');
-                    if (notifData.length > 0) {
-                        badge.textContent = notifData.length > 9 ? '9+' : notifData.length;
+                    if (unreadCount > 0) {
+                        badge.textContent = unreadCount > 9 ? '9+' : unreadCount;
+                        badge.classList.remove('hidden');
                     } else {
                         badge.classList.add('hidden');
                     }
@@ -4244,10 +4259,9 @@
             window.markAllNotifRead = async function () {
                 try {
                     await apiFetch('/api/notifications/read-all', { method: 'POST' });
-                    notifData = [];
+                    notifData.forEach(n => n.isRead = true);
                     document.getElementById('notif-badge').classList.add('hidden');
                     renderNotifList();
-                    document.getElementById('notif-dropdown').classList.remove('open');
                 } catch (e) { /* silent */ }
             };
 

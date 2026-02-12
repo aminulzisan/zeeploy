@@ -4900,10 +4900,13 @@ app.delete('/api/admin/notifications/:id', ensureApiAuthenticated, ensureAdmin, 
 // --- User Notification APIs ---
 app.get('/api/notifications', ensureApiAuthenticated, async (req, res) => {
     try {
-        const notifications = await Notification.find({
-            readBy: { $ne: req.user._id }
-        }).sort({ createdAt: -1 }).limit(20).lean();
-        res.json(notifications);
+        const notifications = await Notification.find({}).sort({ createdAt: -1 }).limit(20).lean();
+        const userId = req.user._id.toString();
+        const result = notifications.map(n => ({
+            ...n,
+            isRead: (n.readBy || []).map(id => id.toString()).includes(userId)
+        }));
+        res.json(result);
     } catch (error) {
         logger.error('[Notifications] Fetch error:', error);
         res.status(500).json({ error: 'Failed to fetch notifications.' });
