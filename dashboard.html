@@ -815,6 +815,33 @@
             </div>
         </div>
 
+        <div id="update-source-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+            <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
+            <div class="theme-card rounded-2xl p-4 sm:p-6 max-w-[90vw] sm:max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
+                id="update-source-modal-content">
+                <h2 class="text-xl sm:text-2xl font-bold mb-2 sm:mb-3 text-center text-white">Update Source Code</h2>
+                <p class="text-slate-300 mb-4 sm:mb-6 text-center text-sm sm:text-base">Upload a new .zip file to
+                    replace the existing code.</p>
+                <form id="update-source-form">
+                    <div class="mb-6">
+                        <label for="update-zip-file-input" class="block text-sm font-medium text-slate-300 mb-2">New
+                            Project .zip File</label>
+                        <input type="file" id="update-zip-file-input" accept=".zip" required
+                            class="input-field w-full file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-white/10 file:text-white hover:file:bg-white/20">
+                    </div>
+                    <p id="update-source-error-message" class="text-red-400 text-sm text-center mb-4 h-5"></p>
+                    <div class="flex items-center space-x-4">
+                        <button type="button" id="update-source-cancel-btn"
+                            class="btn-secondary text-white w-full py-3 rounded-lg font-semibold">Cancel</button>
+                        <button type="submit" id="update-source-submit-btn"
+                            class="btn-primary w-full py-3 rounded-lg font-semibold text-lg">
+                            Update & Redeploy
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
         <div id="profile-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" id="profile-modal-overlay"></div>
             <div class="theme-card rounded-2xl p-0 max-w-[95vw] sm:max-w-3xl w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0 max-h-[90vh] overflow-hidden flex flex-col"
@@ -1132,8 +1159,14 @@
                                         class="text-2xl md:text-3xl font-bold text-white tracking-tight"></h2>
                                     <div id="deploy-status-indicator" class="flex items-center text-sm mt-1"></div>
                                 </div>
-                                <button id="deploy-redeploy-btn"
-                                    class="btn-primary px-6 py-3 rounded-lg font-semibold flex items-center space-x-2 group"></button>
+                                <div class="flex items-center gap-3">
+                                    <button id="update-source-btn"
+                                        class="hidden btn-secondary px-4 py-3 rounded-lg font-semibold flex items-center space-x-2 text-white border border-white/20 hover:bg-white/10 transition-colors">
+                                        <i class="fas fa-upload"></i><span>Update Source</span>
+                                    </button>
+                                    <button id="deploy-redeploy-btn"
+                                        class="btn-primary px-6 py-3 rounded-lg font-semibold flex items-center space-x-2 group"></button>
+                                </div>
                             </div>
                             <div class="theme-card rounded-xl p-1">
                                 <div class="tabs flex overflow-x-auto flex-nowrap scrollbar-none"><button
@@ -2288,6 +2321,16 @@
 
                 // Code Editor Logic
                 const editorTabBtn = document.getElementById('editor-tab-btn');
+                const updateSourceBtn = document.getElementById('update-source-btn');
+
+                if (updateSourceBtn) {
+                    if (currentRepo.source === 'manual') {
+                        updateSourceBtn.classList.remove('hidden');
+                    } else {
+                        updateSourceBtn.classList.add('hidden');
+                    }
+                }
+
                 if (currentRepo.source === 'manual') {
                     editorTabBtn.classList.remove('hidden');
                     // Initialize editor logic when tab is clicked
@@ -3467,6 +3510,81 @@
                     }
                 },
                 { id: 'create-project-cancel-btn', event: 'click', handler: () => hideModal(createProjectModal) },
+
+                // UPDATE SOURCE HANDLERS
+                {
+                    id: 'update-source-btn', event: 'click', handler: () => {
+                        const modal = document.getElementById('update-source-modal');
+                        const content = document.getElementById('update-source-modal-content');
+                        if (modal && content) {
+                            modal.classList.remove('hidden');
+                            requestAnimationFrame(() => {
+                                content.classList.remove('scale-95', 'opacity-0');
+                                content.classList.add('scale-100', 'opacity-100');
+                            });
+                        }
+                    }
+                },
+                {
+                    id: 'update-source-cancel-btn', event: 'click', handler: () => {
+                        const modal = document.getElementById('update-source-modal');
+                        hideModal(modal);
+                    }
+                },
+                {
+                    id: 'update-source-form', event: 'submit', handler: async (e) => {
+                        e.preventDefault();
+                        const submitBtn = document.getElementById('update-source-submit-btn');
+                        const errorMsg = document.getElementById('update-source-error-message');
+                        const zipFile = document.getElementById('update-zip-file-input').files[0];
+
+                        if (!currentRepo || !zipFile) return;
+
+                        submitBtn.disabled = true;
+                        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Updating...';
+                        errorMsg.textContent = '';
+
+                        const formData = new FormData();
+                        formData.append('projectZip', zipFile);
+
+                        try {
+                            const response = await fetch(`/api/upload/update/${currentRepo.repoName}`, {
+                                method: 'POST',
+                                body: formData
+                            });
+
+                            const contentType = response.headers.get('content-type');
+                            if (!contentType || !contentType.includes('application/json')) {
+                                const text = await response.text();
+                                throw new Error(`Server returned non-JSON response: ${text.substring(0, 100)}`);
+                            }
+
+                            if (!response.ok) {
+                                let errorResult;
+                                try { errorResult = await response.json(); } catch (e) { }
+                                throw new Error(errorResult?.error || 'Update failed');
+                            }
+                            const result = await response.json();
+                            showNotification('Source updated! Redeploying...', 'success');
+
+                            const modal = document.getElementById('update-source-modal');
+                            hideModal(modal);
+
+                            if (result.deployment) {
+                                currentRepo = { ...currentRepo, ...result.deployment };
+                                // Refresh details to show new status
+                                updateStatusUI(currentRepo.status);
+                                // If redeploy triggered, status should be 'deploying'
+                                // The backend triggers redeploy, so frontend should reflect that
+                            }
+                        } catch (error) {
+                            errorMsg.textContent = error.message;
+                        } finally {
+                            submitBtn.disabled = false;
+                            submitBtn.textContent = 'Update & Redeploy';
+                        }
+                    }
+                },
 
                 {
                     id: 'fab-main-btn', event: 'click', handler: () => {

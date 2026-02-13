@@ -2405,6 +2405,125 @@ app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip
     }
 });
 
+// --- NEW ENDPOINT: Update Manual Project from Zip ---
+app.post('/api/upload/update/:repoName', ensureApiAuthenticated, upload.single('projectZip'), validateRepoName, async (req, res) => {
+    const { repoName } = req.params;
+    const user = req.user;
+
+    if (!req.file) {
+        return res.status(400).json({ error: 'Project zip file is required.' });
+    }
+
+    try {
+        const deployment = await Deployment.findOne({
+            userId: user._id,
+            repoName
+        });
+
+        if (!deployment) {
+            // Clean up uploaded file if deployment not found
+            if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+            return res.status(404).json({ error: 'Deployment not found.' });
+        }
+
+        if (deployment.source !== 'manual') {
+            if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+            return res.status(400).json({ error: 'Only manually uploaded projects can be updated via zip upload.' });
+        }
+
+        const cloneDir = getSafePath(user.id, repoName);
+
+        // Security check for ZIP (same as manual upload)
+        const fileBuffer = await fs.promises.readFile(req.file.path);
+        const isValidZip = fileBuffer.length >= 4 &&
+            fileBuffer[0] === 0x50 &&
+            fileBuffer[1] === 0x4B &&
+            (fileBuffer[2] === 0x03 || fileBuffer[2] === 0x05 || fileBuffer[2] === 0x07);
+
+        if (!isValidZip) {
+            if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+            return res.status(400).json({ error: 'Invalid ZIP file.' });
+        }
+
+        const zip = new AdmZip(req.file.path);
+        const zipEntries = zip.getEntries();
+        zipEntries.forEach((entry) => {
+            const entryName = entry.entryName;
+            const targetPath = path.resolve(cloneDir, entryName);
+            if (!targetPath.startsWith(cloneDir)) {
+                throw new Error(`Malicious ZIP entry detected: ${entryName}`);
+            }
+        });
+
+        // 1. Clear existing directory to ensure clean update
+        if (fs.existsSync(cloneDir)) {
+            await fs.promises.rm(cloneDir, { recursive: true, force: true });
+        }
+        await fs.promises.mkdir(cloneDir, { recursive: true });
+
+        // 2. Extract
+        zip.extractAllTo(cloneDir, true);
+
+        if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+
+        // 3. Flatten if single directory (same logic as create)
+        try {
+            const items = await fs.promises.readdir(cloneDir);
+            const effectiveItems = items.filter(item => item !== '__MACOSX' && item !== '.DS_Store');
+            if (effectiveItems.length === 1) {
+                const singleDir = effectiveItems[0];
+                const singleDirPath = path.join(cloneDir, singleDir);
+                const stats = await fs.promises.stat(singleDirPath);
+                if (stats.isDirectory()) {
+                    logger.info(`[Manual Update] Flattening single top-level directory: ${singleDir}`);
+                    const innerItems = await fs.promises.readdir(singleDirPath);
+                    for (const item of innerItems) {
+                        const oldPath = path.join(singleDirPath, item);
+                        const newPath = path.join(cloneDir, item);
+                        await fs.promises.rename(oldPath, newPath);
+                    }
+                    await fs.promises.rmdir(singleDirPath);
+                }
+            }
+        } catch (flattenErr) {
+            logger.warn('[Manual Update] Flattening error (ignoring):', flattenErr);
+        }
+
+        // 4. Trigger Redeployment
+        deployment.status = 'deploying';
+        await deployment.save();
+
+        res.json({ message: 'Project files updated. Redeployment started.', repoName });
+
+        // Trigger in background
+        setImmediate(async () => {
+            const userSpecificRoom = `${user.id}-${repoName}`;
+            io.to(userSpecificRoom).emit('log', { log: 'Received updated source files. Starting redeployment...', timestamp: Date.now() });
+
+            try {
+                await triggerDirectExecutionDeployment(
+                    user,
+                    deployment.repoUrl,
+                    deployment.buildCommand,
+                    deployment.startCommand,
+                    deployment.customDomain,
+                    deployment.buildType || 'auto'
+                );
+            } catch (err) {
+                logger.error(`[Manual Update] Redeploy failed for ${repoName}:`, err);
+                io.to(userSpecificRoom).emit('deployment-failed', { log: `Redeployment failed: ${err.message}`, error: err.message });
+                deployment.status = 'failed';
+                await deployment.save();
+            }
+        });
+
+    } catch (error) {
+        logger.error('Manual update error:', error);
+        if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+        res.status(500).json({ error: 'Failed to update project files.' });
+    }
+});
+
 
 app.get('/api/user', async (req, res) => {
     try {
