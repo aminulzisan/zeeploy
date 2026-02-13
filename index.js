@@ -1133,7 +1133,7 @@ app.post('/api/payment/initiate', async (req, res) => {
 
         // TESTING: Override for Hobby Plan
         if (planName === 'hobby') {
-            amountBDT = 10;
+            amountBDT = 11;
         }
 
         // Create Payment Record
