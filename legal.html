@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" class="scroll-smooth">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,12 +10,13 @@
     <!-- FIX 1: Allow indexing for trust and verification -->
     <meta name="robots" content="index, follow">
 
-    <link rel="icon" href="https://iili.io/fOTA5iP.md.png" type="image/png">
-    
+    <link rel="icon" href="/zeeploy.png" type="image/png">
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-    
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap">
+
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
@@ -39,7 +41,8 @@
             --background-end-rgb: 10, 10, 10;
         }
 
-        html, body {
+        html,
+        body {
             height: 100%;
         }
 
@@ -49,8 +52,13 @@
             background-image: radial-gradient(circle at center, #111 0%, #000 100%);
             color: #E2E8F0;
         }
-        
-        h1, h2, h3, h4, h5, h6 {
+
+        h1,
+        h2,
+        h3,
+        h4,
+        h5,
+        h6 {
             font-family: 'Prompt', sans-serif;
             letter-spacing: -0.02em;
         }
@@ -108,8 +116,15 @@
         }
 
         @keyframes pulse-glow {
-            0% { opacity: 0.05; transform: translateX(-50%) scale(1); }
-            100% { opacity: 0.10; transform: translateX(-50%) scale(1.1); }
+            0% {
+                opacity: 0.05;
+                transform: translateX(-50%) scale(1);
+            }
+
+            100% {
+                opacity: 0.10;
+                transform: translateX(-50%) scale(1.1);
+            }
         }
 
         .glass-card {
@@ -138,7 +153,7 @@
             color: #000000;
             border: 1px solid #FFFFFF;
         }
-        
+
         .btn-primary:hover {
             background: #CCCCCC;
             border-color: #CCCCCC;
@@ -146,7 +161,11 @@
             transform: translateY(-1px);
         }
 
-        .btn-sm { padding: 0.5rem 1rem; font-size: 0.875rem; border-radius: 0.25rem; }
+        .btn-sm {
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+            border-radius: 0.25rem;
+        }
 
         .fade-in-up {
             opacity: 0;
@@ -166,7 +185,7 @@
             margin-top: 2rem;
             margin-bottom: 1rem;
             padding-bottom: 0.5rem;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         }
 
         .legal-content h3 {
@@ -203,10 +222,11 @@
             font-size: 0.9rem;
         }
 
-        .sidebar-link:hover, .sidebar-link.active {
+        .sidebar-link:hover,
+        .sidebar-link.active {
             color: #fff;
             border-left-color: #fff;
-            background: rgba(255,255,255,0.05);
+            background: rgba(255, 255, 255, 0.05);
         }
 
         /* Smooth scroll margin for sticky header */
@@ -215,6 +235,7 @@
         }
     </style>
 </head>
+
 <body class="antialiased min-h-screen flex flex-col selection:bg-white selection:text-black">
     <div class="aurora-background">
         <div class="aurora-shape shape1"></div>
@@ -223,16 +244,20 @@
     <header id="header" class="fixed top-0 left-0 right-0 z-50 bg-black/80 backdrop-blur-md border-b border-white/10">
         <div class="container mx-auto px-4 sm:px-6 py-4">
             <div class="flex items-center justify-between">
-                <a href="index.html" class="flex items-center space-x-2 flex-shrink-0 hover:opacity-80 transition group">
+                <a href="index.html"
+                    class="flex items-center space-x-2 flex-shrink-0 hover:opacity-80 transition group">
                     <div class="relative">
-                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-8 w-auto filter grayscale group-hover:grayscale-0 transition duration-300">
+                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo"
+                            class="h-8 w-auto filter grayscale group-hover:grayscale-0 transition duration-300">
                     </div>
                     <span class="text-xl sm:text-2xl font-bold text-white tracking-tight">Zeeploy</span>
                 </a>
 
                 <nav class="hidden lg:flex items-center space-x-8 absolute left-1/2 -translate-x-1/2">
-                    <a href="index.html#features" class="text-slate-400 hover:text-white transition text-sm font-medium tracking-wide">Features</a>
-                    <a href="index.html#pricing" class="text-slate-400 hover:text-white transition text-sm font-medium tracking-wide">Pricing</a>
+                    <a href="index.html#features"
+                        class="text-slate-400 hover:text-white transition text-sm font-medium tracking-wide">Features</a>
+                    <a href="index.html#pricing"
+                        class="text-slate-400 hover:text-white transition text-sm font-medium tracking-wide">Pricing</a>
                     <a href="#" class="text-white text-sm font-medium tracking-wide">Legal</a>
                 </nav>
 
@@ -254,18 +279,29 @@
                     </a>
                 </div>
 
-                <button id="mobile-menu-button" aria-label="Open mobile menu" class="lg:hidden text-white p-2 hover:bg-white/10 rounded transition">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+                <button id="mobile-menu-button" aria-label="Open mobile menu"
+                    class="lg:hidden text-white p-2 hover:bg-white/10 rounded transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6h16M4 12h16m-7 6h7"></path>
+                    </svg>
                 </button>
             </div>
         </div>
         <!-- Mobile Menu -->
         <div id="mobile-menu" class="hidden lg:hidden bg-black/95 backdrop-blur-xl border-b border-white/10">
-            <a href="index.html" class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Home</a>
-            <a href="#terms" class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Terms of Service</a>
-            <a href="#privacy" class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Privacy Policy</a>
-            <a href="#refund" class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Refund Policy</a>
-             <div class="p-4 flex flex-col space-y-3">
+            <a href="index.html"
+                class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Home</a>
+            <a href="#terms"
+                class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Terms of
+                Service</a>
+            <a href="#privacy"
+                class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Privacy
+                Policy</a>
+            <a href="#refund"
+                class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Refund
+                Policy</a>
+            <div class="p-4 flex flex-col space-y-3">
                 <div class="login-buttons flex flex-col space-y-3">
                     <a href="/auth/google" class="btn-base btn-primary btn-sm w-full">
                         <i class="fab fa-google"></i>
@@ -275,21 +311,22 @@
                 <a href="/dashboard" class="btn-base btn-primary btn-sm w-full hidden" id="dashboard-btn-mobile">
                     <span>Dashboard</span>
                 </a>
-             </div>
+            </div>
         </div>
     </header>
 
     <main class="flex-grow pt-32 pb-20">
         <div class="container mx-auto px-4 sm:px-6">
-            
+
             <div class="text-center mb-16 fade-in-up visible">
                 <h1 class="text-4xl sm:text-5xl font-bold text-white mb-4">Legal Center</h1>
-                <p class="text-slate-400 max-w-2xl mx-auto text-lg">Transparency is our core value. Here you'll find everything about how we operate, how we handle your data, and what you can expect from us.</p>
+                <p class="text-slate-400 max-w-2xl mx-auto text-lg">Transparency is our core value. Here you'll find
+                    everything about how we operate, how we handle your data, and what you can expect from us.</p>
                 <div class="text-xs text-slate-600 font-mono mt-4">Last Updated: January 8, 2026</div>
             </div>
 
             <div class="flex flex-col lg:flex-row gap-12 max-w-6xl mx-auto">
-                
+
                 <!-- Sidebar Navigation (Sticky) -->
                 <aside class="lg:w-1/4 fade-in-up visible" style="transition-delay: 0.1s;">
                     <div class="sticky top-28 glass-card rounded-xl p-4 border border-white/10">
@@ -305,67 +342,89 @@
 
                 <!-- Content Area -->
                 <div class="lg:w-3/4 space-y-12">
-                    
+
                     <!-- Terms of Service -->
-                    <section id="terms" class="glass-card rounded-xl p-8 sm:p-10 fade-in-up visible" style="transition-delay: 0.2s;">
+                    <section id="terms" class="glass-card rounded-xl p-8 sm:p-10 fade-in-up visible"
+                        style="transition-delay: 0.2s;">
                         <div class="flex items-center mb-6">
                             <div class="w-10 h-10 rounded bg-white/10 flex items-center justify-center mr-4">
                                 <i class="fas fa-file-contract text-white"></i>
                             </div>
-                            <h2 class="text-2xl sm:text-3xl font-bold text-white !mt-0 !mb-0 !border-0">Terms of Service</h2>
+                            <h2 class="text-2xl sm:text-3xl font-bold text-white !mt-0 !mb-0 !border-0">Terms of Service
+                            </h2>
                         </div>
                         <div class="legal-content">
-                            <p>Welcome to Zeeploy. By accessing our website and using our cloud hosting and deployment services, you agree to be bound by the following terms and conditions.</p>
-                            
+                            <p>Welcome to Zeeploy. By accessing our website and using our cloud hosting and deployment
+                                services, you agree to be bound by the following terms and conditions.</p>
+
                             <h2>1. Account Terms</h2>
                             <ul>
-                                <li>You must be a human. Accounts registered by "bots" or other automated methods are not permitted.</li>
-                                <li>You are responsible for maintaining the security of your account and password. Zeeploy cannot and will not be liable for any loss or damage from your failure to comply with this security obligation.</li>
-                                <li>You are responsible for all content posted and activity that occurs under your account.</li>
+                                <li>You must be a human. Accounts registered by "bots" or other automated methods are
+                                    not permitted.</li>
+                                <li>You are responsible for maintaining the security of your account and password.
+                                    Zeeploy cannot and will not be liable for any loss or damage from your failure to
+                                    comply with this security obligation.</li>
+                                <li>You are responsible for all content posted and activity that occurs under your
+                                    account.</li>
                             </ul>
 
                             <h2>2. Service Usage & Restrictions</h2>
                             <p>You agree not to use the Service for:</p>
                             <ul>
-                                <li>Mining cryptocurrency or any compute-intensive tasks not related to serving web applications.</li>
+                                <li>Mining cryptocurrency or any compute-intensive tasks not related to serving web
+                                    applications.</li>
                                 <li>Hosting content that infringes on intellectual property rights.</li>
                                 <li>Hosting malicious content, malware, phishing sites, or any illegal material.</li>
-                                <li>Attempting to probe, scan, or test the vulnerability of the Zeeploy system or breach security measures.</li>
+                                <li>Attempting to probe, scan, or test the vulnerability of the Zeeploy system or breach
+                                    security measures.</li>
                             </ul>
-                            <p>We reserve the right to remove any content or terminate any account that we determine, in our sole discretion, violates these usage guidelines.</p>
+                            <p>We reserve the right to remove any content or terminate any account that we determine, in
+                                our sole discretion, violates these usage guidelines.</p>
 
                             <h2>3. Intellectual Property</h2>
-                            <p>We claim no intellectual property rights over the material you provide to the Service. Your profile and materials uploaded remain yours. However, by setting your pages to be viewed publicly, you agree to allow others to view your Content.</p>
+                            <p>We claim no intellectual property rights over the material you provide to the Service.
+                                Your profile and materials uploaded remain yours. However, by setting your pages to be
+                                viewed publicly, you agree to allow others to view your Content.</p>
 
                             <h2>4. Termination</h2>
-                            <p>Zeeploy, in its sole discretion, has the right to suspend or terminate your account and refuse any and all current or future use of the Service, for any reason at any time.</p>
+                            <p>Zeeploy, in its sole discretion, has the right to suspend or terminate your account and
+                                refuse any and all current or future use of the Service, for any reason at any time.</p>
 
                             <!-- FIX 2: Added Governing Law section for legal protection -->
                             <h2>5. Governing Law</h2>
-                            <p>These Terms shall be governed and interpreted in accordance with the laws of the jurisdiction in which Zeeploy operates, without regard to conflict of law provisions.</p>
+                            <p>These Terms shall be governed and interpreted in accordance with the laws of the
+                                jurisdiction in which Zeeploy operates, without regard to conflict of law provisions.
+                            </p>
                         </div>
                     </section>
 
                     <!-- Privacy Policy -->
-                    <section id="privacy" class="glass-card rounded-xl p-8 sm:p-10 fade-in-up visible" style="transition-delay: 0.3s;">
+                    <section id="privacy" class="glass-card rounded-xl p-8 sm:p-10 fade-in-up visible"
+                        style="transition-delay: 0.3s;">
                         <div class="flex items-center mb-6">
                             <div class="w-10 h-10 rounded bg-white/10 flex items-center justify-center mr-4">
                                 <i class="fas fa-user-shield text-white"></i>
                             </div>
-                            <h2 class="text-2xl sm:text-3xl font-bold text-white !mt-0 !mb-0 !border-0">Privacy Policy</h2>
+                            <h2 class="text-2xl sm:text-3xl font-bold text-white !mt-0 !mb-0 !border-0">Privacy Policy
+                            </h2>
                         </div>
                         <div class="legal-content">
                             <p>Your privacy is critical to us. At Zeeploy, we have a few fundamental principles:</p>
-                            
+
                             <h2>1. Information We Collect</h2>
                             <h3>Account Information</h3>
-                            <p>When you sign up via GitHub or Google, we collect your email address, username, and profile picture. We do not store your passwords as authentication is handled via OAuth.</p>
-                            
+                            <p>When you sign up via GitHub or Google, we collect your email address, username, and
+                                profile picture. We do not store your passwords as authentication is handled via OAuth.
+                            </p>
+
                             <h3>Deployment Data</h3>
-                            <p>We store the code repositories you explicitly connect to Zeeploy for the purpose of building and deploying your applications. We access this data strictly to provide the Service.</p>
+                            <p>We store the code repositories you explicitly connect to Zeeploy for the purpose of
+                                building and deploying your applications. We access this data strictly to provide the
+                                Service.</p>
 
                             <h3>Usage Logs</h3>
-                            <p>We collect server logs which may include IP addresses, browser types, and timestamps to diagnose issues and prevent abuse.</p>
+                            <p>We collect server logs which may include IP addresses, browser types, and timestamps to
+                                diagnose issues and prevent abuse.</p>
 
                             <h2>2. How We Use Your Data</h2>
                             <p>We use the information we collect to:</p>
@@ -377,54 +436,75 @@
                             </ul>
 
                             <h2>3. Data Storage & Security</h2>
-                            <p>We use industry-standard encryption to protect your data in transit and at rest. Your deployment secrets and environment variables are encrypted before being stored in our database.</p>
+                            <p>We use industry-standard encryption to protect your data in transit and at rest. Your
+                                deployment secrets and environment variables are encrypted before being stored in our
+                                database.</p>
 
                             <h2>4. Cookies</h2>
-                            <p>We use cookies solely for authentication and session management. We do not use third-party tracking cookies for advertising purposes.</p>
+                            <p>We use cookies solely for authentication and session management. We do not use
+                                third-party tracking cookies for advertising purposes.</p>
 
                             <!-- FIX 4: Added Data Rights section -->
                             <h2>5. Your Data Rights</h2>
-                            <p>You have the right to request access, correction, or deletion of your personal data. Requests can be made via support and will be processed within a reasonable timeframe.</p>
+                            <p>You have the right to request access, correction, or deletion of your personal data.
+                                Requests can be made via support and will be processed within a reasonable timeframe.
+                            </p>
                         </div>
                     </section>
 
                     <!-- Refund Policy -->
-                    <section id="refund" class="glass-card rounded-xl p-8 sm:p-10 fade-in-up visible" style="transition-delay: 0.4s;">
-                         <div class="flex items-center mb-6">
+                    <section id="refund" class="glass-card rounded-xl p-8 sm:p-10 fade-in-up visible"
+                        style="transition-delay: 0.4s;">
+                        <div class="flex items-center mb-6">
                             <div class="w-10 h-10 rounded bg-white/10 flex items-center justify-center mr-4">
                                 <i class="fas fa-receipt text-white"></i>
                             </div>
-                            <h2 class="text-2xl sm:text-3xl font-bold text-white !mt-0 !mb-0 !border-0">Refund Policy</h2>
+                            <h2 class="text-2xl sm:text-3xl font-bold text-white !mt-0 !mb-0 !border-0">Refund Policy
+                            </h2>
                         </div>
                         <div class="legal-content">
-                            <p>We strive to keep our customers happy. If you are unsatisfied with Zeeploy, here is how our refund policy works.</p>
+                            <p>We strive to keep our customers happy. If you are unsatisfied with Zeeploy, here is how
+                                our refund policy works.</p>
 
                             <h2>1. Subscription Cancellations</h2>
-                            <p>You may cancel your Pro or Business subscription at any time from your dashboard. Upon cancellation, you will continue to have access to paid features until the end of your current billing cycle.</p>
+                            <p>You may cancel your Pro or Business subscription at any time from your dashboard. Upon
+                                cancellation, you will continue to have access to paid features until the end of your
+                                current billing cycle.</p>
 
                             <h2>2. 14-Day Money Back Guarantee</h2>
-                            <p>If you are a new customer and are not satisfied with our service, you can request a full refund within 14 days of your initial purchase. This applies to the first month of service only.</p>
+                            <p>If you are a new customer and are not satisfied with our service, you can request a full
+                                refund within 14 days of your initial purchase. This applies to the first month of
+                                service only.</p>
 
                             <h2>3. Exceptions</h2>
                             <p>Refunds are not available for:</p>
                             <ul>
-                                <li>Accounts terminated due to violation of our Terms of Service (e.g., crypto mining, phishing).</li>
-                                <li>Domain name registrations, as these are paid to third-party registrars immediately.</li>
+                                <li>Accounts terminated due to violation of our Terms of Service (e.g., crypto mining,
+                                    phishing).</li>
+                                <li>Domain name registrations, as these are paid to third-party registrars immediately.
+                                </li>
                                 <!-- FIX 3: Clarified finality of payments -->
-                                <li>Partial months after the 14-day window. Once the 14-day refund period has passed, all payments are considered final.</li>
+                                <li>Partial months after the 14-day window. Once the 14-day refund period has passed,
+                                    all payments are considered final.</li>
                             </ul>
 
                             <h2>4. How to Request a Refund</h2>
-                            <p>To request a refund, please contact our support team at <a href="mailto:support@zeeploy.xyz" class="text-white hover:underline">support@zeeploy.xyz</a> or via Telegram. Please include your account email and the reason for the request.</p>
+                            <p>To request a refund, please contact our support team at <a
+                                    href="mailto:support@zeeploy.xyz"
+                                    class="text-white hover:underline">support@zeeploy.xyz</a> or via Telegram. Please
+                                include your account email and the reason for the request.</p>
                         </div>
                     </section>
 
-                     <!-- Contact -->
-                     <section id="contact" class="glass-card rounded-xl p-8 sm:p-10 fade-in-up visible" style="transition-delay: 0.5s;">
+                    <!-- Contact -->
+                    <section id="contact" class="glass-card rounded-xl p-8 sm:p-10 fade-in-up visible"
+                        style="transition-delay: 0.5s;">
                         <div class="text-center">
                             <h2 class="text-2xl font-bold text-white mb-4">Still have questions?</h2>
-                            <p class="text-slate-400 mb-6">Our support team is available to clarify any of these documents.</p>
-                            <a href="https://t.me/aminulzisan" class="btn-base btn-primary btn-md rounded">Contact Support</a>
+                            <p class="text-slate-400 mb-6">Our support team is available to clarify any of these
+                                documents.</p>
+                            <a href="https://t.me/aminulzisan" class="btn-base btn-primary btn-md rounded">Contact
+                                Support</a>
                         </div>
                     </section>
 
@@ -437,33 +517,41 @@
         <div class="container mx-auto px-4 sm:px-6">
             <div class="grid sm:grid-cols-2 md:grid-cols-4 gap-12 mb-16">
                 <div class="col-span-full sm:col-span-1">
-                     <a href="index.html" class="flex items-center space-x-2 mb-6 hover:opacity-80 transition group">
-                         <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo" class="h-6 w-auto filter grayscale group-hover:grayscale-0">
-                         <span class="text-xl font-bold text-white tracking-tighter">Zeeploy</span>
-                     </a>
-                     <p class="text-slate-500 text-sm leading-relaxed">The easiest way to go from code to cloud. Built for developers, by developers.</p>
+                    <a href="index.html" class="flex items-center space-x-2 mb-6 hover:opacity-80 transition group">
+                        <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo"
+                            class="h-6 w-auto filter grayscale group-hover:grayscale-0">
+                        <span class="text-xl font-bold text-white tracking-tighter">Zeeploy</span>
+                    </a>
+                    <p class="text-slate-500 text-sm leading-relaxed">The easiest way to go from code to cloud. Built
+                        for developers, by developers.</p>
                 </div>
                 <div>
                     <h3 class="font-bold text-white mb-6 text-sm uppercase tracking-wider">Product</h3>
                     <ul class="space-y-4">
-                        <li><a href="index.html#features" class="text-slate-500 hover:text-white transition text-sm">Features</a></li>
-                        <li><a href="index.html#pricing" class="text-slate-500 hover:text-white transition text-sm">Pricing</a></li>
+                        <li><a href="index.html#features"
+                                class="text-slate-500 hover:text-white transition text-sm">Features</a></li>
+                        <li><a href="index.html#pricing"
+                                class="text-slate-500 hover:text-white transition text-sm">Pricing</a></li>
                         <li><a href="#" class="text-slate-500 hover:text-white transition text-sm">Changelog</a></li>
                     </ul>
                 </div>
                 <div>
                     <h3 class="font-bold text-white mb-6 text-sm uppercase tracking-wider">Support</h3>
                     <ul class="space-y-4">
-                        <li><a href="/dashboard" class="text-slate-500 hover:text-white transition text-sm">Documentation</a></li>
-                        <li><a href="/dashboard" class="text-slate-500 hover:text-white transition text-sm">Status</a></li>
+                        <li><a href="/dashboard"
+                                class="text-slate-500 hover:text-white transition text-sm">Documentation</a></li>
+                        <li><a href="/dashboard" class="text-slate-500 hover:text-white transition text-sm">Status</a>
+                        </li>
                     </ul>
                 </div>
                 <div>
                     <h3 class="font-bold text-white mb-6 text-sm uppercase tracking-wider">Legal</h3>
                     <ul class="space-y-4">
-                        <li><a href="#privacy" class="text-slate-500 hover:text-white transition text-sm">Privacy</a></li>
+                        <li><a href="#privacy" class="text-slate-500 hover:text-white transition text-sm">Privacy</a>
+                        </li>
                         <li><a href="#terms" class="text-slate-500 hover:text-white transition text-sm">Terms</a></li>
-                        <li><a href="https://t.me/aminulzisan" class="text-slate-500 hover:text-white transition text-sm">Contact</a></li>
+                        <li><a href="https://t.me/aminulzisan"
+                                class="text-slate-500 hover:text-white transition text-sm">Contact</a></li>
                     </ul>
                 </div>
             </div>
@@ -496,8 +584,8 @@
                     header.classList.add('bg-black/80', 'border-white/10');
                     header.classList.remove('bg-transparent', 'border-transparent');
                 } else {
-                     // Intentionally left blank to keep transparent at very top if needed, 
-                     // though bg-black/80 is default in HTML class for consistent look on legal page
+                    // Intentionally left blank to keep transparent at very top if needed, 
+                    // though bg-black/80 is default in HTML class for consistent look on legal page
                 }
             });
 
@@ -562,9 +650,10 @@
                 document.getElementById('dashboard-btn-header')?.classList.remove('hidden');
                 document.getElementById('dashboard-btn-mobile')?.classList.remove('hidden');
             };
-            
+
             checkAuthStatus();
         });
     </script>
 </body>
+
 </html>

@@ -1,22 +1,26 @@
 <!DOCTYPE html>
 <html lang="en" class="scroll-smooth">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Subscription Confirmed | Zeeploy</title>
-    <meta name="description" content="Your subscription to Zeeploy Pro has been successfully confirmed. Welcome aboard!">
+    <meta name="description"
+        content="Your subscription to Zeeploy Pro has been successfully confirmed. Welcome aboard!">
     <meta name="robots" content="noindex, nofollow">
 
-    <link rel="icon" href="https://i.postimg.cc/XvvmSmQY/20250822-164412.png" type="image/png">
+    <link rel="icon" href="/zeeploy.png" type="image/png">
 
     <script src="https://cdn.tailwindcss.com"></script>
-    
+
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap"
+        rel="stylesheet">
 
     <style>
         :root {
@@ -27,7 +31,8 @@
             --border-color: rgba(255, 255, 255, 0.1);
         }
 
-        html, body {
+        html,
+        body {
             height: 100%;
         }
 
@@ -37,8 +42,13 @@
             background-image: linear-gradient(180deg, rgb(var(--background-start-rgb)) 0%, rgb(var(--background-end-rgb)) 100%);
             color: #E2E8F0;
         }
-        
-        h1, h2, h3, h4, h5, h6 {
+
+        h1,
+        h2,
+        h3,
+        h4,
+        h5,
+        h6 {
             font-family: 'Prompt', sans-serif;
         }
 
@@ -82,10 +92,15 @@
             right: -15%;
             animation: move-aurora 25s infinite alternate-reverse;
         }
-        
+
         @keyframes move-aurora {
-            0% { transform: translate(0, 0) rotate(0deg); }
-            100% { transform: translate(100px, 150px) rotate(30deg); }
+            0% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+
+            100% {
+                transform: translate(100px, 150px) rotate(30deg);
+            }
         }
 
         .glass-card {
@@ -101,7 +116,7 @@
             position: relative;
             overflow: hidden;
         }
-        
+
         .btn-primary .shine {
             position: absolute;
             top: -50%;
@@ -113,7 +128,7 @@
             transition: all 0.5s ease;
             opacity: 0;
         }
-        
+
         .btn-primary:hover .shine {
             left: 100%;
             opacity: 1;
@@ -138,6 +153,7 @@
         }
     </style>
 </head>
+
 <body class="antialiased min-h-screen flex flex-col items-center justify-center p-6">
     <div class="aurora-background">
         <div class="aurora-shape shape1"></div>
@@ -147,18 +163,22 @@
     <main class="text-center relative z-10">
         <div class="glass-card p-8 md:p-12 rounded-2xl max-w-2xl mx-auto">
             <div class="fade-in-up">
-                <div class="w-24 h-24 mx-auto mb-6 rounded-full bg-emerald-500/10 flex items-center justify-center border-2 border-emerald-500">
+                <div
+                    class="w-24 h-24 mx-auto mb-6 rounded-full bg-emerald-500/10 flex items-center justify-center border-2 border-emerald-500">
                     <i class="fas fa-check text-5xl text-emerald-400"></i>
                 </div>
             </div>
-            <h1 class="text-3xl md:text-5xl font-extrabold text-white leading-tight mb-4 fade-in-up" style="animation-delay: 0.2s;">
+            <h1 class="text-3xl md:text-5xl font-extrabold text-white leading-tight mb-4 fade-in-up"
+                style="animation-delay: 0.2s;">
                 <span class="gradient-text">Payment Successful!</span>
             </h1>
-            <p class="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto mb-8 fade-in-up" style="animation-delay: 0.4s;">
+            <p class="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto mb-8 fade-in-up"
+                style="animation-delay: 0.4s;">
                 Welcome to Zeeploy Pro! Your subscription is now active. You can now access all the premium features.
             </p>
             <div class="fade-in-up" style="animation-delay: 0.6s;">
-                <a href="/dashboard" class="btn-primary text-white font-bold px-8 py-4 rounded-xl text-lg inline-flex items-center justify-center">
+                <a href="/dashboard"
+                    class="btn-primary text-white font-bold px-8 py-4 rounded-xl text-lg inline-flex items-center justify-center">
                     <span>Go to Your Dashboard</span>
                     <i class="fas fa-arrow-right ml-3"></i>
                     <span class="shine"></span>
@@ -171,4 +191,5 @@
     </main>
 
 </body>
+
 </html>
