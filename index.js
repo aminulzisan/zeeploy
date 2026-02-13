@@ -3204,8 +3204,8 @@ app.get('/api/resource-usage', ensureApiAuthenticated, async (req, res) => {
         const user = req.user;
         const plan = PLANS[user.plan] || PLANS.free;
 
-        // Get all running deployments for this user
-        const deployments = await Deployment.find({ userId: user._id, status: 'running' });
+        // Get all deployments for this user (running or not)
+        const deployments = await Deployment.find({ userId: user._id });
 
         logger.info(`[Resource Usage] User: ${user.email} (${user._id}), Plan: ${user.plan}, Running Deployments: ${deployments.length}`); // DEBUG
 
