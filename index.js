@@ -3218,46 +3218,43 @@ app.get('/api/resource-usage', ensureApiAuthenticated, async (req, res) => {
         let totalRamUsed = 0;
 
         // Resource Usage - Robust Implementation
-        // 1. Get all running containers for this user
-        // We filter by name prefix to be safe and robust against casing issues
-        const prefix = `zeeploy-app-${user._id}-`;
-        const { stdout: containerNamesOutput } = await execPromise(`docker ps --format "{{.Names}}" --filter "name=${prefix}"`);
-        // Note: --filter name=... is a substring match, so we verify exact prefix in JS if needed
-        const allContainers = containerNamesOutput.trim().split('\n').map(n => n.trim()).filter(n => n);
+        // Docker commands are wrapped in their own try-catch so failures don't break the entire response
+        try {
+            // 1. Get all running containers for this user
+            const prefix = `zeeploy-app-${user._id}-`;
+            const { stdout: containerNamesOutput } = await execPromise(`docker ps --format "{{.Names}}" --filter "name=${prefix}"`);
+            const allContainers = containerNamesOutput.trim().split('\n').map(n => n.trim()).filter(n => n);
+            const userContainers = allContainers.filter(name => name.toLowerCase().includes(prefix.toLowerCase()));
 
-        // Filter containers explicitly to ensure they belong to this user
-        // We use startsWith to be sure. docker filter name is a regex/substring match.
-        const userContainers = allContainers.filter(name => name.toLowerCase().includes(prefix.toLowerCase()));
+            logger.info(`[Resource Usage] User: ${user.email}, Prefix: ${prefix}, Found Containers: ${userContainers.length} (${userContainers.join(', ')})`);
 
-        logger.info(`[Resource Usage] User: ${user.email}, Prefix: ${prefix}, Found Containers: ${userContainers.length} (${userContainers.join(', ')})`);
+            // 2. Query stats for discovered containers
+            for (const containerName of userContainers) {
+                try {
+                    const { stdout } = await execPromise(
+                        `docker stats ${containerName} --no-stream --format "{{.CPUPerc}}|{{.MemUsage}}"`
+                    );
+                    logger.info(`[Resource Usage] Raw output for ${containerName}: ${JSON.stringify(stdout)}`);
 
+                    const parts = stdout.trim().split('|');
+                    if (parts.length === 2) {
+                        const cpuStr = parts[0].replace('%', '').trim();
+                        totalCpuPercent += parseFloat(cpuStr) || 0;
 
-        // 2. Query stats for discovered containers
-        for (const containerName of userContainers) {
-            try {
-                // logger.info(`[Resource Usage] Fetching stats for: ${containerName}`);
-                const { stdout } = await execPromise(
-                    `docker stats ${containerName} --no-stream --format "{{.CPUPerc}}|{{.MemUsage}}"`
-                );
-                logger.info(`[Resource Usage] Raw output for ${containerName}: ${JSON.stringify(stdout)}`);
-
-                const parts = stdout.trim().split('|');
-                if (parts.length === 2) {
-                    // Parse CPU (e.g. "0.50%")
-                    const cpuStr = parts[0].replace('%', '').trim();
-                    totalCpuPercent += parseFloat(cpuStr) || 0;
-
-                    // Parse RAM (e.g. "45.2MiB / 256MiB")
-                    const memParts = parts[1].split('/');
-                    if (memParts.length === 2) {
-                        const ramVal = parseNetworkValue(memParts[0].trim());
-                        totalRamUsed += ramVal;
-                        logger.info(`[Resource Usage] Parsed: CPU=${parseFloat(cpuStr)}%, RAM=${ramVal}`);
+                        const memParts = parts[1].split('/');
+                        if (memParts.length === 2) {
+                            const ramVal = parseNetworkValue(memParts[0].trim());
+                            totalRamUsed += ramVal;
+                            logger.info(`[Resource Usage] Parsed: CPU=${parseFloat(cpuStr)}%, RAM=${ramVal}`);
+                        }
                     }
+                } catch (e) {
+                    logger.warn(`[Resource Usage] Failed to get stats for ${containerName}: ${e.message}`);
                 }
-            } catch (e) {
-                logger.warn(`[Resource Usage] Failed to get stats for ${containerName}: ${e.message}`);
             }
+        } catch (dockerErr) {
+            logger.warn(`[Resource Usage] Docker discovery failed (non-fatal): ${dockerErr.message}`);
+            // Continue — we still return project count, plan info, and bandwidth below
         }
 
         // Parse plan RAM limit (e.g. '256m', '2g', '5g')

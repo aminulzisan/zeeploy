@@ -4482,6 +4482,7 @@
             async function fetchResourceUsage() {
                 try {
                     const data = await apiFetch('/api/resource-usage');
+                    console.log('[Resource Usage] API response:', JSON.stringify(data));
                     if (!data) return;
 
                     // CPU
