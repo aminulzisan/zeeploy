@@ -4208,21 +4208,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         });
     }
 
-    releasePort(newPort);
 
-    if (deployment) {
-        await Deployment.findByIdAndUpdate(deployment._id, {
-            status: 'failed'
-        });
-    }
-    delete activeDeployments[repoUrl];
-
-    io.to(`${user.id}-${repoName}`).emit('deployment-failed', {
-        log: `Deployment failed: ${error.message}`,
-        error: error.message,
-        repoName: repoName
-    });
-}
+    // End of triggerDirectExecutionDeployment function
 }
 
 
