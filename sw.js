@@ -2,14 +2,7 @@ const CACHE_NAME = 'zeeploy-cache-v2';
 const OFFLINE_URL = '/offline.html';
 const ASSETS_TO_CACHE = [
     OFFLINE_URL,
-    '/manifest.json',
-    'https://cdn.tailwindcss.com',
-    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
-    'https://iili.io/fOTA5iP.md.png',
-    'https://cdn.jsdelivr.net/npm/ansi-to-html/bundle.js',
-    'https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css',
-    'https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js',
-    'https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js'
+    '/manifest.json'
 ];
 
 self.addEventListener('install', (event) => {

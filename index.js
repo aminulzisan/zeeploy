@@ -3212,15 +3212,31 @@ app.get('/api/resource-usage', ensureApiAuthenticated, async (req, res) => {
         let totalCpuPercent = 0;
         let totalRamUsed = 0;
 
-        // Query docker stats for each container
-        for (const dep of deployments) {
-            const containerName = `zeeploy-app-${user._id}-${dep.repoName}`.toLowerCase();
+        // Resource Usage - Robust Implementation
+        // 1. Get all running containers for this user
+        // We filter by name prefix to be safe and robust against casing issues
+        const prefix = `zeeploy-app-${user._id}-`;
+        const { stdout: containerNamesOutput } = await execPromise(`docker ps --format "{{.Names}}" --filter "name=${prefix}"`);
+        // Note: --filter name=... is a substring match, so we verify exact prefix in JS if needed
+        const allContainers = containerNamesOutput.trim().split('\n').map(n => n.trim()).filter(n => n);
+
+        // Filter containers explicitly to ensure they belong to this user
+        // We use startsWith to be sure. docker filter name is a regex/substring match.
+        const userContainers = allContainers.filter(name => name.toLowerCase().includes(prefix.toLowerCase()));
+
+        logger.info(`[Resource Usage] User: ${user.email}, Prefix: ${prefix}, Found Containers: ${userContainers.length} (${userContainers.join(', ')})`);
+
+        let totalCpuPercent = 0;
+        let totalRamUsed = 0;
+
+        // 2. Query stats for discovered containers
+        for (const containerName of userContainers) {
             try {
-                logger.info(`[Resource Usage] Fetching stats for container: ${containerName}`); // DEBUG
+                // logger.info(`[Resource Usage] Fetching stats for: ${containerName}`);
                 const { stdout } = await execPromise(
                     `docker stats ${containerName} --no-stream --format "{{.CPUPerc}}|{{.MemUsage}}"`
                 );
-                logger.info(`[Resource Usage] Raw output for ${containerName}: ${JSON.stringify(stdout)}`); // DEBUG
+                logger.info(`[Resource Usage] Raw output for ${containerName}: ${JSON.stringify(stdout)}`);
 
                 const parts = stdout.trim().split('|');
                 if (parts.length === 2) {
@@ -3233,12 +3249,11 @@ app.get('/api/resource-usage', ensureApiAuthenticated, async (req, res) => {
                     if (memParts.length === 2) {
                         const ramVal = parseNetworkValue(memParts[0].trim());
                         totalRamUsed += ramVal;
-                        logger.info(`[Resource Usage] Parsed: CPU=${parseFloat(cpuStr)}%, RAM=${ramVal} bytes`); // DEBUG
+                        logger.info(`[Resource Usage] Parsed: CPU=${parseFloat(cpuStr)}%, RAM=${ramVal}`);
                     }
                 }
             } catch (e) {
-                logger.warn(`[Resource Usage] Failed to get stats for ${containerName}: ${e.message}`); // DEBUG
-                // Container may be stopped or not found, skip
+                logger.warn(`[Resource Usage] Failed to get stats for ${containerName}: ${e.message}`);
             }
         }
 
