@@ -80,6 +80,13 @@ const DeploymentSchema = new mongoose.Schema({
         unique: true,
         sparse: true
     },
+    // NEW: Persistent Volumes
+    volumes: [{
+        containerPath: {
+            type: String,
+            required: true
+        }
+    }],
 }, {
     timestamps: true,
     indexes: [{

@@ -2520,6 +2520,98 @@
                 }
             };
 
+            // NEW: Volume Management Logic
+            const renderVolumes = (volumes) => {
+                const listBody = document.getElementById('volumes-list-body');
+                if (!listBody) return;
+                listBody.innerHTML = '';
+
+                if (!volumes || volumes.length === 0) {
+                    listBody.innerHTML = `<tr><td colspan="2" class="p-8 text-center text-gray-500 italic">No persistent volumes configured.</td></tr>`;
+                    return;
+                }
+
+                volumes.forEach((vol, index) => {
+                    const row = document.createElement('tr');
+                    row.className = 'border-b border-gray-800 hover:bg-white/5 transition-colors';
+                    row.innerHTML = `
+                        <td class="p-3 text-sm text-gray-300 font-mono">${vol.containerPath}</td>
+                        <td class="p-3 text-right">
+                            <button class="text-red-400 hover:text-red-300 transition-colors delete-volume-btn" data-index="${index}">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </td>
+                    `;
+                    listBody.appendChild(row);
+                });
+
+                // Attach delete handlers
+                document.querySelectorAll('.delete-volume-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const index = parseInt(e.currentTarget.dataset.index);
+                        const updatedVolumes = [...currentRepo.volumes];
+                        updatedVolumes.splice(index, 1);
+                        updateVolumes(updatedVolumes);
+                    });
+                });
+            };
+
+            const updateVolumes = async (newVolumes) => {
+                if (!currentRepo) return;
+                try {
+                    // Optimistic update
+                    const oldVolumes = currentRepo.volumes;
+                    currentRepo.volumes = newVolumes;
+                    renderVolumes(newVolumes);
+
+                    // We need a specific endpoint or use the deploy endpoint.
+                    // For now, let's assuming re-deploying is needed to "save" effectively,
+                    // BUT for UX we want to save key/values.
+                    // Actually, the plan implies these are deploy-time configs.
+                    // Let's create a helper to just update the DB record without redeploying immediately if possible,
+                    // OR just store it in local state until "Save & Redeploy" is clicked.
+
+                    // DECISION: Store in currentRepo (client-side) and saving happens on "Save & Redeploy".
+                    // Show a notification that it's unsaved?
+                    // Better: Let's trigger a background save similar to domains? 
+                    // No, `triggerDirectExecutionDeployment` expects volumes in the body.
+                    // So we just keep `currentRepo.volumes` updated in memory, and `handleMainSaveAndRedeploy` sends it.
+
+                    showNotification('Volume configuration updated. Redeploy to apply.', 'info');
+
+                } catch (error) {
+                    console.error(error);
+                    showNotification('Failed to update volumes.', 'error');
+                }
+            };
+
+            const initVolumeUI = () => {
+                const form = document.getElementById('add-volume-form');
+                if (form) {
+                    // Remove old listener to prevent duplicates (simple way)
+                    const newForm = form.cloneNode(true);
+                    form.parentNode.replaceChild(newForm, form);
+
+                    newForm.addEventListener('submit', (e) => {
+                        e.preventDefault();
+                        const input = document.getElementById('volume-path-input');
+                        const pathVal = input.value.trim();
+                        if (!pathVal) return;
+
+                        const currentVolumes = currentRepo.volumes || [];
+                        // Check duplicates
+                        if (currentVolumes.some(v => v.containerPath === pathVal)) {
+                            showNotification('Volume path already exists.', 'warning');
+                            return;
+                        }
+
+                        const newVolumes = [...currentVolumes, { containerPath: pathVal }];
+                        updateVolumes(newVolumes);
+                        input.value = '';
+                    });
+                }
+            };
+
             const showDetailsView = async (deployment) => {
                 currentRepo = deployment;
                 joinLogRoom(currentRepo.repoName);
@@ -2573,6 +2665,10 @@
 
                 renderLiveUrls();
                 renderDomainUI();
+
+                // NEW: Initialize Volume UI
+                renderVolumes(currentRepo.volumes || []);
+                initVolumeUI();
 
                 // Code Editor Logic
                 const editorTabBtn = document.getElementById('editor-tab-btn');
@@ -3004,6 +3100,11 @@
                 }
             };
 
+            // NEW: Template Handler
+            const useTemplate = (repoUrl, repoName, language) => {
+                showDeployConfigView(repoUrl, repoName, language);
+            };
+
             const displayFilteredRepos = (searchTerm) => {
                 const list = document.getElementById('repos-list');
                 list.innerHTML = '';
@@ -3030,7 +3131,8 @@
                     customDomainStatus: 'pending',
                     subdomain: null,
                     buildCommand: null,
-                    startCommand: null
+                    startCommand: null,
+                    volumes: [] // NEW: Init volumes
                 };
 
                 joinLogRoom(currentRepo.repoName);
@@ -3038,6 +3140,10 @@
                 navigateTo('details');
                 document.getElementById('details-repo-name').textContent = repoName;
                 document.getElementById('service-card-container').innerHTML = `<h3 class="font-semibold text-white">${repoName}</h3><p class="text-sm text-slate-400">New Deployment</p>`;
+
+                // NEW: Init Volume UI for new deployment
+                renderVolumes([]);
+                initVolumeUI();
 
                 const buildInput = document.getElementById('build-command-input');
                 const startInput = document.getElementById('start-command-input');
@@ -3557,18 +3663,19 @@
                 const containerPort = document.getElementById('container-port-input').value.trim() || "8080";
                 const savedCustomDomain = currentRepo.customDomain || null;
                 const buildType = document.getElementById('build-type-input')?.value || 'auto';
+                const volumes = currentRepo.volumes || []; // NEW: Get volumes
 
                 const isExistingDeployment = currentRepo._id;
 
                 if (isExistingDeployment) {
-                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain, buildType, containerPort);
+                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain, buildType, containerPort, volumes);
                 } else {
                     if (currentUser.plan === 'free' && savedCustomDomain) {
                         showNotification('Upgrade to add domains.', 'warning');
                         showPricingModal();
                         return;
                     }
-                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain, buildType, containerPort);
+                    startDeployment(currentRepo.repoUrl, currentRepo.repoName, buildCommand, startCommand, savedCustomDomain, buildType, containerPort, volumes);
                 }
             };
 
