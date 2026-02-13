@@ -53,6 +53,11 @@ const DeploymentSchema = new mongoose.Schema({
     port: {
         type: Number
     },
+    // The internal port the application listens on (default 8080)
+    containerPort: {
+        type: Number,
+        default: 8080
+    },
     subdomain: {
         type: String,
         unique: true,

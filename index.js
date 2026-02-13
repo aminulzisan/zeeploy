@@ -3238,7 +3238,8 @@ app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res)
         buildCommand,
         startCommand,
         customDomain,
-        buildType  // 'auto' (default) or 'dockerfile' to use project's Dockerfile
+        buildType,  // 'auto' (default) or 'dockerfile' to use project's Dockerfile
+        containerPort
     } = req.body;
 
     logger.info(`[${new Date().toISOString()}] Received deployment request for: ${repoUrl}`);
@@ -3284,7 +3285,8 @@ app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res)
         timestamp: Date.now()
     });
 
-    triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType)
+    // Pass containerPort (defaulting to 8080 if not provided)
+    triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType, true, containerPort || 8080)
         .catch(err => {
             logger.error(`[FATAL] Unhandled error in deployment trigger for ${repoUrl}:`, err);
             io.to(userSpecificRoom).emit('deployment-failed', {
@@ -3294,7 +3296,7 @@ app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res)
         });
 });
 
-function generateDockerfileContent(language, buildCommand, startCommand, envVars, repoName) {
+function generateDockerfileContent(language, buildCommand, startCommand, envVars, repoName, containerPort = 8080) {
     const envLines = envVars.map(v => `ENV ${v.key}="${v.value}"`).join('\n');
 
     switch (language) {
@@ -3328,7 +3330,7 @@ COPY . .
 # 3. Run the custom build command if provided (e.g., "npm run build" for Next.js/React)
 ${buildCommand ? `RUN ${buildCommand}` : ''}
 
-ENV PORT=8080
+ENV PORT=${containerPort}
 ${envLines}
 
 # 4. Start the application using the user-defined start command
@@ -3342,7 +3344,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-ENV PORT=8080
+ENV PORT=${containerPort}
 ${envLines}
 CMD ["/bin/sh", "-c", "${startCommand}"]
 `;
@@ -3359,7 +3361,7 @@ RUN ${buildCommand}
 FROM alpine:latest
 WORKDIR /app
 COPY --from=builder /app/main .
-ENV PORT=8080
+ENV PORT=${containerPort}
 ${envLines}
 CMD ["./main"]
 `;
@@ -3370,7 +3372,7 @@ WORKDIR /app
 COPY Gemfile Gemfile.lock ./
 RUN apk add --update build-base && bundle install
 COPY . .
-ENV PORT=8080
+ENV PORT=${containerPort}
 ${envLines}
 CMD ["/bin/sh", "-c", "${startCommand}"]
 `;
@@ -3385,7 +3387,7 @@ FROM debian:buster-slim
 RUN apt-get update && apt-get install -y openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /usr/src/app/target/release/${repoName} /usr/local/bin/app
 ENV ROCKET_ADDRESS=0.0.0.0
-ENV PORT=8080
+ENV PORT=${containerPort}
 ${envLines}
 CMD ["app"]
 `;
@@ -3399,7 +3401,7 @@ RUN ${buildCommand}
 FROM openjdk:17-alpine
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
-ENV PORT=8080
+ENV PORT=${containerPort}
 ${envLines}
 CMD ["java", "-jar", "app.jar"]
 `;
@@ -3414,7 +3416,10 @@ RUN if [ -f composer.json ]; then \\
         composer install --no-dev --optimize-autoloader; \\
     fi
 ${envLines}
-# Apache runs on port 80 by default in the container. No CMD needed.
+# Apache runs on port 80 by default in the container, but we can override Listen for custom ports if needed.
+# For simplicity, we assume Apache config handles PORT or defaults to 80.
+# If containerPort != 80, we might need to sed apache config.
+RUN sed -i 's/80/${containerPort}/g' /etc/apache2/ports.conf /etc/apache2/sites-available/*.conf
 `;
 
         case 'static':
@@ -3423,9 +3428,9 @@ FROM node:20-alpine
 WORKDIR /app
 COPY . .
 RUN npm install -g serve
-ENV PORT=8080
+ENV PORT=${containerPort}
 ${envLines}
-CMD ["serve", "-s", ".", "-l", "8080"]
+CMD ["serve", "-s", ".", "-l", "${containerPort}"]
 `;
 
         default:
@@ -3435,7 +3440,7 @@ RUN apk add --no-cache build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev py
 WORKDIR /app
 COPY . .
 ${buildCommand ? `RUN ${buildCommand}` : ''}
-ENV PORT=8080
+ENV PORT=${containerPort}
 ${envLines}
 CMD ["/bin/sh", "-c", "${startCommand}"]
 `;
@@ -3443,7 +3448,7 @@ CMD ["/bin/sh", "-c", "${startCommand}"]
 }
 
 
-async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType = 'auto', sendSuccessEmail = true) {
+async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType = 'auto', sendSuccessEmail = true, containerPort = 8080) {
     const isManualUpload = repoUrl.startsWith('manual:');
     const repoName = isManualUpload ? repoUrl.split(':')[2] : repoUrl.split('/').pop().replace('.git', '');
 
@@ -3537,7 +3542,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog(`No old container found. Ready to proceed.`);
         }
 
-        appendToLog(`Starting deployment for ${repoName} on port ${newPort}...`);
+        appendToLog(`Starting deployment for ${repoName} on port ${newPort} (Targeting internal port ${containerPort})...`);
 
         activeDeployments[repoUrl] = {
             status: 'deploying',
@@ -3580,6 +3585,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 buildType: buildType || 'auto',
                 status: 'deploying',
                 port: newPort,
+                containerPort: containerPort || 8080,
                 source: 'github'
             };
 
@@ -3632,6 +3638,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             deployment.buildType = buildType || deployment.buildType || 'auto';
             deployment.status = 'deploying';
             deployment.port = newPort;
+            if (containerPort) deployment.containerPort = containerPort;
 
             await deployment.save();
             appendToLog('Deployment record updated.');
@@ -3723,7 +3730,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             finalStartCommand = startCommand || '';
         } else if (detectedLanguage === 'ruby') {
             finalBuildCommand = buildCommand || 'bundle install';
-            finalStartCommand = startCommand || 'bundle exec rackup -p 8080';
+            finalStartCommand = startCommand || 'bundle exec rackup -p ' + containerPort;
         } else if (detectedLanguage === 'rust') {
             finalBuildCommand = buildCommand || 'cargo build --release';
             finalStartCommand = startCommand || `./target/release/${repoName}`;
@@ -3733,7 +3740,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         } else if (detectedLanguage === 'static') {
             isStatic = true;
             finalBuildCommand = buildCommand || '';
-            finalStartCommand = startCommand || `serve -s . -l 8080`;
+            finalStartCommand = startCommand || `serve -s . -l ${containerPort}`;
         } else if (!finalStartCommand) {
             throw new Error("Could not determine a start command. Please provide one.");
         }
@@ -3757,7 +3764,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 finalBuildCommand,
                 finalStartCommand,
                 envVars,
-                repoName
+                repoName,
+                containerPort
             );
             fs.writeFileSync(dockerfilePath, dockerfileContent);
             appendToLog('Generated optimized Dockerfile (fallback from missing user Dockerfile).');
@@ -3771,7 +3779,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 finalBuildCommand,
                 finalStartCommand,
                 envVars,
-                repoName
+                repoName,
+                containerPort
             );
             fs.writeFileSync(dockerfilePath, dockerfileContent);
             appendToLog('Generated optimized Dockerfile (no existing Dockerfile found).');
@@ -3821,7 +3830,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             const escapedValue = v.value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$');
             return `-e ${v.key}="${escapedValue}"`;
         }).join(' ');
-        const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" --pids-limit=256 --cap-drop=ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=64m ${envFlags} -p ${newPort}:8080 ${imageName}`;
+        const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" --pids-limit=256 --cap-drop=ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=64m ${envFlags} -p ${newPort}:${containerPort} ${imageName}`;
         const {
             stdout: containerIdStdout
         } = await execPromise(dockerRunCommand);
@@ -4292,7 +4301,8 @@ app.post('/api/deployments/:repoName/resume', ensureApiAuthenticated, ensureEmai
                 deployment.startCommand,
                 deployment.customDomain,
                 deployment.buildType || 'auto',
-                true // sendSuccessEmail
+                true, // sendSuccessEmail
+                deployment.containerPort || 8080 // Pass containerPort
             ).catch(err => {
                 logger.error(`[RESUME] Unhandled error in deployment trigger for ${repoName}:`, err);
                 io.to(userSpecificRoom).emit('deployment-failed', {
@@ -5513,7 +5523,8 @@ async function enforcePlanLimits(userId, shouldResume = false) {
                     deployment.startCommand,
                     deployment.customDomain,
                     deployment.buildType || 'auto',
-                    false
+                    false,
+                    deployment.containerPort || 8080
                 ).catch(err => logger.error(`[Limits] Failed to resume ${deployment.repoName}: ${err.message}`));
             }
         }
