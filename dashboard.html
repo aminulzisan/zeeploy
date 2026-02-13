@@ -3420,26 +3420,28 @@
                             const uddoktaBtn = document.getElementById('pay-uddoktapay-btn');
 
                             if (polarBtn) {
+                                const polarLabel = polarBtn.querySelector('.text-left .font-bold');
                                 if (!platformSettings.polarEnabled) {
                                     polarBtn.style.opacity = '0.5';
                                     polarBtn.style.pointerEvents = 'none';
-                                    polarBtn.querySelector('.font-bold').textContent += ' (Unavailable)';
+                                    if (polarLabel) polarLabel.innerHTML = 'International (USD) <span class="text-xs text-red-400 bg-red-400/10 px-2 py-0.5 rounded ml-2">Unavailable</span>';
                                 } else {
                                     polarBtn.style.opacity = '1';
                                     polarBtn.style.pointerEvents = 'auto';
-                                    polarBtn.querySelector('.font-bold').textContent = 'International (USD)';
+                                    if (polarLabel) polarLabel.textContent = 'International (USD)';
                                 }
                             }
 
                             if (uddoktaBtn) {
+                                const uddoktaLabel = uddoktaBtn.querySelector('.text-left .font-bold');
                                 if (!platformSettings.uddoktaPayEnabled) {
                                     uddoktaBtn.style.opacity = '0.5';
                                     uddoktaBtn.style.pointerEvents = 'none';
-                                    uddoktaBtn.querySelector('.font-bold').innerHTML = 'Local (BDT) <span class="text-xs text-red-400 bg-red-400/10 px-2 py-0.5 rounded ml-2">Unavailable</span>';
+                                    if (uddoktaLabel) uddoktaLabel.innerHTML = 'Local (BDT) <span class="text-xs text-red-400 bg-red-400/10 px-2 py-0.5 rounded ml-2">Unavailable</span>';
                                 } else {
                                     uddoktaBtn.style.opacity = '1';
                                     uddoktaBtn.style.pointerEvents = 'auto';
-                                    uddoktaBtn.querySelector('.font-bold').textContent = 'Local (BDT)';
+                                    if (uddoktaLabel) uddoktaLabel.textContent = 'Local (BDT)';
                                 }
                             }
 
