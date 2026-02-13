@@ -596,6 +596,11 @@
             <div class="nav-item" data-tab="notifications" onclick="switchSection('notifications')">
                 <span class="nav-icon"><i class="fas fa-bell"></i></span> Notifications
             </div>
+
+            <div class="nav-section">System</div>
+            <div class="nav-item" data-tab="settings" onclick="switchSection('settings')">
+                <span class="nav-icon"><i class="fas fa-cog"></i></span> Settings
+            </div>
         </nav>
         <div style="padding:14px;border-top:1px solid rgba(255,255,255,.06);">
             <a href="/" class="nav-item" style="color:#5a5a70;margin:0;">
@@ -852,6 +857,81 @@
         </div>
     </div>
 
+    <!-- Settings Section -->
+    <div id="section-settings" class="section-view" style="padding:24px;display:none;">
+        <div class="panel" style="max-width:720px;">
+            <div class="panel-header">
+                <div class="heading" style="font-size:15px;font-weight:700;color:#fff;">Platform Settings</div>
+            </div>
+            <div style="padding:20px;display:flex;flex-direction:column;gap:20px;">
+
+                <!-- Payment Gateways -->
+                <div>
+                    <h3
+                        style="font-size:13px;font-weight:600;color:#e4e4e7;margin-bottom:12px;text-transform:uppercase;letter-spacing:0.05em;">
+                        Payment Gateways</h3>
+                    <div
+                        style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:16px;">
+
+                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+                            <div>
+                                <div style="font-size:14px;font-weight:600;color:#fff;">UddoktaPay</div>
+                                <div style="font-size:12px;color:#8b8ba0;">Enable specific payment methods for
+                                    Bangladesh region.</div>
+                            </div>
+                            <label class="switch"
+                                style="position:relative;display:inline-block;width:40px;height:22px;">
+                                <input type="checkbox" id="setting-uddoktapay" onchange="updateSettings()">
+                                <span
+                                    style="position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background-color:#27272a;transition:.4s;border-radius:34px;"></span>
+                                <span
+                                    style="position:absolute;content:'';height:16px;width:16px;left:3px;bottom:3px;background-color:white;transition:.4s;border-radius:50%;"
+                                    id="slider-uddoktapay"></span>
+                            </label>
+                        </div>
+
+                        <div style="height:1px;background:rgba(255,255,255,0.06);margin-bottom:16px;"></div>
+
+                        <div style="display:flex;align-items:center;justify-content:space-between;">
+                            <div>
+                                <div style="font-size:14px;font-weight:600;color:#fff;">Polar.sh</div>
+                                <div style="font-size:12px;color:#8b8ba0;">Enable international payments and
+                                    subscriptions.</div>
+                            </div>
+                            <label class="switch"
+                                style="position:relative;display:inline-block;width:40px;height:22px;">
+                                <input type="checkbox" id="setting-polar" onchange="updateSettings()">
+                                <span
+                                    style="position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background-color:#27272a;transition:.4s;border-radius:34px;"></span>
+                                <span
+                                    style="position:absolute;content:'';height:16px;width:16px;left:3px;bottom:3px;background-color:white;transition:.4s;border-radius:50%;"
+                                    id="slider-polar"></span>
+                            </label>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <style>
+            /* Switch Styles */
+            input:checked+span {
+                background-color: #6366f1 !important;
+            }
+
+            input:focus+span {
+                box-shadow: 0 0 1px #6366f1;
+            }
+
+            input:checked+span+span {
+                transform: translateX(18px);
+            }
+        </style>
+    </div>
+    </div>
+
     <!-- Edit Modal -->
     <div id="edit-modal" class="modal-overlay" style="display:none;">
         <div class="modal-box" id="modal-content">
@@ -901,7 +981,10 @@
             setInterval(updateClock, 1000);
             fetchStats();
             initializeCharts();
-            autoRefreshInterval = setInterval(() => { fetchStats(); if (currentTab !== 'dashboard' && currentTab !== 'mailing' && currentTab !== 'notifications') loadData(currentTab, true); }, 30000);
+            fetchStats();
+            initializeCharts();
+            loadSettings(); // Load settings on startup
+            autoRefreshInterval = setInterval(() => { fetchStats(); if (currentTab !== 'dashboard' && currentTab !== 'mailing' && currentTab !== 'notifications' && currentTab !== 'settings') loadData(currentTab, true); }, 30000);
 
             const searchInput = document.querySelector('input[type="search"]');
             if (searchInput) {
@@ -946,11 +1029,9 @@
             const titles = {
                 dashboard: 'Dashboard',
                 users: 'Users', deployments: 'Deployments', leads: 'Leads', tickets: 'Tickets', logs: 'Logs',
-                mailing: 'Broadcast Email', notifications: 'Notifications'
-            };
-            const subtitles = {
                 users: 'Manage user accounts', deployments: 'Monitor deployments', leads: 'Track leads',
-                tickets: 'Support requests', logs: 'System events', mailing: 'Send emails to users', notifications: 'Push notifications'
+                tickets: 'Support requests', logs: 'System events', mailing: 'Send emails to users', notifications: 'Push notifications',
+                settings: 'Platform configuration'
             };
             document.getElementById('page-title').textContent = titles[tab] || tab;
 
@@ -961,6 +1042,9 @@
             } else if (tab === 'notifications') {
                 document.getElementById('section-notifications').style.display = 'block';
                 loadRecentNotifications();
+            } else if (tab === 'settings') {
+                document.getElementById('section-settings').style.display = 'block';
+                loadSettings();
             } else {
                 document.getElementById('section-data').style.display = 'block';
                 document.getElementById('current-view-title').textContent = titles[tab] || tab;
@@ -1296,6 +1380,40 @@
                 const res = await fetch(`/api/admin/notifications/${id}`, { method: 'DELETE' });
                 if (res.ok) { showNotification('Deleted', 'success'); loadRecentNotifications(); }
             } catch (err) { showNotification('Failed', 'error'); }
+        }
+
+        async function deleteNotification(id) {
+            if (!confirm('Delete?')) return;
+            try {
+                const res = await fetch(`/api/admin/notifications/${id}`, { method: 'DELETE' });
+                if (res.ok) { showNotification('Deleted', 'success'); loadRecentNotifications(); }
+            } catch (err) { showNotification('Failed', 'error'); }
+        }
+
+        // Settings Logic
+        async function loadSettings() {
+            try {
+                const res = await fetch('/api/admin/settings');
+                if (res.ok) {
+                    const settings = await res.json();
+                    document.getElementById('setting-uddoktapay').checked = settings.uddoktaPayEnabled;
+                    document.getElementById('setting-polar').checked = settings.polarEnabled;
+                }
+            } catch (error) { console.error('Failed to load settings', error); }
+        }
+
+        async function updateSettings() {
+            const uddoktaPayEnabled = document.getElementById('setting-uddoktapay').checked;
+            const polarEnabled = document.getElementById('setting-polar').checked;
+            try {
+                const res = await fetch('/api/admin/settings', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ uddoktaPayEnabled, polarEnabled })
+                });
+                if (res.ok) showNotification('Settings saved', 'success');
+                else showNotification('Failed to save', 'error');
+            } catch (error) { showNotification('Error saving settings', 'error'); }
         }
 
         // Stats modal

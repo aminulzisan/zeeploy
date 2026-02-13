@@ -559,6 +559,18 @@ const Log = require('./models/Log');
 const PlatformStats = require('./models/PlatformStats');
 const Notification = require('./models/Notification');
 const Payment = require('./models/Payment');
+const PlatformSettings = require('./models/PlatformSettings');
+
+// --- Helper: Get Platform Settings ---
+async function getPlatformSettings() {
+    let settings = await PlatformSettings.findById('platform-settings');
+    if (!settings) {
+        settings = new PlatformSettings({ _id: 'platform-settings' });
+        await settings.save();
+    }
+    return settings;
+}
+
 
 // --- UddoktaPay Configuration ---
 const UDDOKTAPAY_API_KEY = process.env.UDDOKTAPAY_API_KEY;
@@ -862,7 +874,36 @@ app.get('/admin', isAdmin, (req, res) => {
     res.sendFile(path.join(__dirname, 'admin.html'));
 });
 
+// --- Admin Settings Routes ---
+app.get('/api/admin/settings', isAdmin, async (req, res) => {
+    try {
+        const settings = await getPlatformSettings();
+        res.json(settings);
+    } catch (error) {
+        logger.error('Failed to fetch settings:', error);
+        res.status(500).json({ error: 'Internal Error' });
+    }
+});
+
+app.put('/api/admin/settings', isAdmin, async (req, res) => {
+    try {
+        const { uddoktaPayEnabled, polarEnabled } = req.body;
+        const settings = await getPlatformSettings();
+
+        if (typeof uddoktaPayEnabled === 'boolean') settings.uddoktaPayEnabled = uddoktaPayEnabled;
+        if (typeof polarEnabled === 'boolean') settings.polarEnabled = polarEnabled;
+
+        await settings.save();
+        logger.info(`[Admin] Updated platform settings: UddoktaPay=${settings.uddoktaPayEnabled}, Polar=${settings.polarEnabled}`);
+        res.json(settings);
+    } catch (error) {
+        logger.error('Failed to update settings:', error);
+        res.status(500).json({ error: 'Internal Error' });
+    }
+});
+
 // --- Admin API Routes ---
+
 app.get('/api/admin/stats', isAdmin, async (req, res) => {
     try {
         const [userCount, deploymentCount, ticketCount, leadCount] = await Promise.all([
@@ -1107,6 +1148,10 @@ app.post('/api/payment/initiate', async (req, res) => {
     }
 
     try {
+        const settings = await getPlatformSettings();
+        if (!settings.uddoktaPayEnabled) {
+            return res.status(403).json({ error: 'UddoktaPay payments are currently disabled.' });
+        }
         const { planName, period } = req.body;
         const user = req.user;
 
