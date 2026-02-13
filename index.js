@@ -1098,6 +1098,10 @@ app.post('/api/payment/initiate', async (req, res) => {
         await payment.save();
 
         // Call UddoktaPay API
+        logger.info(`[UddoktaPay] Initiating payment for ${user.username} - Plan: ${planName}`);
+        logger.info(`[UddoktaPay] Base URL: ${UDDOKTAPAY_BASE_URL}`);
+        logger.info(`[UddoktaPay] API Key (masked): ${UDDOKTAPAY_API_KEY ? UDDOKTAPAY_API_KEY.substring(0, 8) + '...' : 'MISSING'}`);
+
         const response = await axios.post(`${UDDOKTAPAY_BASE_URL}/api/checkout-v2`, {
             full_name: user.username, // Using username as full name isn't ideal but works
             email: user.email || `${user.username}@zeeploy.xyz`, // Fallback email
