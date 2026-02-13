@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zeeploy-cache-v2';
+const CACHE_NAME = 'zeeploy-cache-v3';
 const OFFLINE_URL = '/offline.html';
 const ASSETS_TO_CACHE = [
     OFFLINE_URL,
@@ -30,6 +30,25 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+    const url = new URL(event.request.url);
+
+    // Only handle same-origin requests — skip ALL external/cross-origin fetches
+    // This prevents CSP violations when the SW tries to fetch external resources
+    if (url.origin !== self.location.origin) {
+        return; // Let the browser handle it natively
+    }
+
+    // Skip API calls — they should never be cached
+    if (url.pathname.startsWith('/api/')) {
+        return; // Let the browser handle it natively
+    }
+
+    // Skip WebSocket upgrade requests
+    if (event.request.headers.get('upgrade') === 'websocket') {
+        return;
+    }
+
+    // For navigation requests, try network first, fall back to offline page
     if (event.request.mode === 'navigate') {
         event.respondWith(
             fetch(event.request).catch(() => {
@@ -39,11 +58,11 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
+    // For same-origin static assets, use cache-first strategy
     event.respondWith(
         caches.match(event.request).then((response) => {
             return response || fetch(event.request).catch(() => {
-                // Return a fallback response to prevent "Uncaught (in promise)" errors
-                return new Response('Network error', { status: 408, statusText: 'Network error' });
+                return new Response('', { status: 408, statusText: 'Offline' });
             });
         })
     );
