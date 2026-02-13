@@ -3191,6 +3191,93 @@ app.get('/api/github-webhook/config', ensureApiAuthenticated, async (req, res) =
 });
 
 
+// --- Resource Usage API ---
+app.get('/api/resource-usage', ensureApiAuthenticated, async (req, res) => {
+    try {
+        const user = req.user;
+        const plan = PLANS[user.plan] || PLANS.free;
+
+        // Get all running deployments for this user
+        const deployments = await Deployment.find({ userId: user._id, status: 'running' });
+
+        let totalCpuPercent = 0;
+        let totalRamUsed = 0;
+
+        // Query docker stats for each container
+        for (const dep of deployments) {
+            const containerName = `zeeploy-app-${user._id}-${dep.repoName}`.toLowerCase();
+            try {
+                const { stdout } = await execPromise(
+                    `docker stats ${containerName} --no-stream --format "{{.CPUPerc}}|{{.MemUsage}}"`
+                );
+                const parts = stdout.trim().split('|');
+                if (parts.length === 2) {
+                    // Parse CPU (e.g. "0.50%")
+                    const cpuStr = parts[0].replace('%', '').trim();
+                    totalCpuPercent += parseFloat(cpuStr) || 0;
+
+                    // Parse RAM (e.g. "45.2MiB / 256MiB")
+                    const memParts = parts[1].split('/');
+                    if (memParts.length === 2) {
+                        totalRamUsed += parseNetworkValue(memParts[0].trim());
+                    }
+                }
+            } catch (e) {
+                // Container may be stopped or not found, skip
+            }
+        }
+
+        // Parse plan RAM limit (e.g. '256m', '2g', '5g')
+        let ramLimitBytes = 0;
+        const ramStr = plan.ram.toLowerCase();
+        if (ramStr.endsWith('g')) {
+            ramLimitBytes = parseFloat(ramStr) * 1024 * 1024 * 1024;
+        } else if (ramStr.endsWith('m')) {
+            ramLimitBytes = parseFloat(ramStr) * 1024 * 1024;
+        }
+
+        // Parse plan CPU limit
+        const cpuLimit = parseFloat(plan.cpu) * 100; // Convert to percentage (e.g. 1.0 -> 100%)
+
+        // Storage: sum of deployment disk usage or use storageBytes from plan
+        const storageLimitBytes = plan.storageBytes || 0;
+
+        // Bandwidth
+        const bandwidthLimitGB = plan.bandwidthGB === Infinity ? -1 : plan.bandwidthGB;
+        let bandwidthUsedGB = 0;
+        if (user.bandwidthUsed) {
+            bandwidthUsedGB = parseFloat((user.bandwidthUsed / (1024 * 1024 * 1024)).toFixed(2));
+        }
+
+        res.json({
+            cpu: {
+                used: Math.round(totalCpuPercent * 100) / 100,
+                limit: cpuLimit
+            },
+            ram: {
+                used: totalRamUsed,
+                limit: ramLimitBytes
+            },
+            storage: {
+                used: 0, // Could be calculated from disk usage later
+                limit: storageLimitBytes
+            },
+            projects: {
+                used: deployments.length,
+                limit: plan.apps
+            },
+            bandwidth: {
+                usedGB: bandwidthUsedGB,
+                limitGB: bandwidthLimitGB
+            },
+            plan: user.plan
+        });
+    } catch (error) {
+        logger.error('Resource usage error:', error);
+        res.status(500).json({ error: 'Failed to fetch resource usage' });
+    }
+});
+
 app.get('/api/deployments/:repoName/status', ensureApiAuthenticated, validateRepoName, async (req, res) => {
     try {
         const {

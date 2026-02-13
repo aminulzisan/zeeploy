@@ -28,6 +28,127 @@
             --background-end-rgb: 10, 10, 10;
         }
 
+        /* --- Resource Usage Cards --- */
+        .resource-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        .resource-card:hover {
+            border-color: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.08);
+        }
+
+        .resource-card-inner {
+            padding: 16px;
+        }
+
+        .resource-label {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #94a3b8;
+        }
+
+        .resource-value {
+            font-size: 13px;
+            font-weight: 700;
+            color: #fff;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .resource-sub {
+            font-size: 11px;
+            color: #64748b;
+            text-align: center;
+            margin-top: 10px;
+        }
+
+        /* SVG ring */
+        .resource-ring-wrap {
+            position: relative;
+            width: 70px;
+            height: 70px;
+        }
+
+        .resource-ring {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+
+        .resource-ring-bg {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.06);
+            stroke-width: 3.5;
+        }
+
+        .resource-ring-fill {
+            fill: none;
+            stroke-width: 3.5;
+            stroke-linecap: round;
+            transition: stroke-dasharray 0.8s ease, stroke 0.5s ease;
+        }
+
+        .resource-ring-label {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 14px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        /* Progress bars */
+        .resource-bar-wrap {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .resource-bar {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.8s ease, background 0.5s ease;
+            min-width: 0;
+        }
+
+        @media (max-width: 640px) {
+            .resource-card-inner {
+                padding: 12px;
+            }
+
+            .resource-ring-wrap {
+                width: 56px;
+                height: 56px;
+            }
+
+            .resource-ring-label {
+                font-size: 12px;
+            }
+
+            .resource-label {
+                font-size: 10px;
+            }
+
+            .resource-value {
+                font-size: 12px;
+            }
+
+            .resource-sub {
+                font-size: 10px;
+                margin-top: 8px;
+            }
+        }
+
         body {
             font-family: 'Montserrat', sans-serif;
             background-color: #000;
@@ -1121,6 +1242,77 @@
             <main class="flex-1 p-4 sm:p-6 md:p-8">
                 <!-- DASHBOARD VIEW -->
                 <div id="dashboard-view" class="max-w-7xl mx-auto hidden">
+
+                    <!-- RESOURCE USAGE SECTION -->
+                    <div id="resource-usage-section" class="mb-8 fade-in-up">
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                            <!-- CPU Card -->
+                            <div class="resource-card">
+                                <div class="resource-card-inner">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <span class="resource-label">CPU</span>
+                                        <span class="resource-value" id="ru-cpu-text">0%</span>
+                                    </div>
+                                    <div class="flex items-center justify-center">
+                                        <div class="resource-ring-wrap">
+                                            <svg viewBox="0 0 36 36" class="resource-ring">
+                                                <path class="resource-ring-bg"
+                                                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                                <path class="resource-ring-fill" id="ru-cpu-ring" stroke="#6366f1"
+                                                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                                    stroke-dasharray="0, 100" />
+                                            </svg>
+                                            <span class="resource-ring-label" id="ru-cpu-percent">0%</span>
+                                        </div>
+                                    </div>
+                                    <p class="resource-sub" id="ru-cpu-sub">of 10% limit</p>
+                                </div>
+                            </div>
+                            <!-- RAM Card -->
+                            <div class="resource-card">
+                                <div class="resource-card-inner">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <span class="resource-label">Memory</span>
+                                        <span class="resource-value" id="ru-ram-text">0 MB</span>
+                                    </div>
+                                    <div class="resource-bar-wrap">
+                                        <div class="resource-bar" id="ru-ram-bar"
+                                            style="width:0%;background:linear-gradient(90deg,#8b5cf6,#a78bfa);"></div>
+                                    </div>
+                                    <p class="resource-sub" id="ru-ram-sub">0 MB / 256 MB</p>
+                                </div>
+                            </div>
+                            <!-- Projects Card -->
+                            <div class="resource-card">
+                                <div class="resource-card-inner">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <span class="resource-label">Projects</span>
+                                        <span class="resource-value" id="ru-proj-text">0 / 1</span>
+                                    </div>
+                                    <div class="resource-bar-wrap">
+                                        <div class="resource-bar" id="ru-proj-bar"
+                                            style="width:0%;background:linear-gradient(90deg,#22d3ee,#06b6d4);"></div>
+                                    </div>
+                                    <p class="resource-sub" id="ru-proj-sub">0 of 1 used</p>
+                                </div>
+                            </div>
+                            <!-- Bandwidth Card -->
+                            <div class="resource-card">
+                                <div class="resource-card-inner">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <span class="resource-label">Bandwidth</span>
+                                        <span class="resource-value" id="ru-bw-text">0 GB</span>
+                                    </div>
+                                    <div class="resource-bar-wrap">
+                                        <div class="resource-bar" id="ru-bw-bar"
+                                            style="width:0%;background:linear-gradient(90deg,#f97316,#fb923c);"></div>
+                                    </div>
+                                    <p class="resource-sub" id="ru-bw-sub">0 / 1 GB</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="mb-8 fade-in-up">
                         <h1 class="text-3xl md:text-4xl font-bold text-white mb-2 tracking-tight">Your Deployments</h1>
                         <p class="text-slate-400">Manage and monitor all your deployed applications</p>
@@ -4281,6 +4473,78 @@
                 } catch (e) { console.error('Failed to fetch settings', e); }
             }
 
+            // --- Resource Usage ---
+            let resourceUsageInterval = null;
+
+            function formatBytes(bytes) {
+                if (bytes === 0) return '0 B';
+                const k = 1024;
+                const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+            }
+
+            function getUsageColor(percent) {
+                if (percent >= 90) return '#ef4444';
+                if (percent >= 70) return '#f59e0b';
+                return null; // Use default gradient
+            }
+
+            async function fetchResourceUsage() {
+                try {
+                    const data = await apiFetch('/api/resource-usage');
+                    if (!data) return;
+
+                    // CPU
+                    const cpuPercent = data.cpu.limit > 0 ? Math.min((data.cpu.used / data.cpu.limit) * 100, 100) : 0;
+                    document.getElementById('ru-cpu-ring').setAttribute('stroke-dasharray', `${cpuPercent}, 100`);
+                    document.getElementById('ru-cpu-percent').textContent = cpuPercent.toFixed(0) + '%';
+                    document.getElementById('ru-cpu-text').textContent = data.cpu.used.toFixed(1) + '%';
+                    document.getElementById('ru-cpu-sub').textContent = `of ${data.cpu.limit}% limit`;
+                    const cpuColor = getUsageColor(cpuPercent);
+                    if (cpuColor) document.getElementById('ru-cpu-ring').setAttribute('stroke', cpuColor);
+                    else document.getElementById('ru-cpu-ring').setAttribute('stroke', '#6366f1');
+
+                    // RAM
+                    const ramPercent = data.ram.limit > 0 ? Math.min((data.ram.used / data.ram.limit) * 100, 100) : 0;
+                    document.getElementById('ru-ram-bar').style.width = ramPercent + '%';
+                    document.getElementById('ru-ram-text').textContent = formatBytes(data.ram.used);
+                    document.getElementById('ru-ram-sub').textContent = `${formatBytes(data.ram.used)} / ${formatBytes(data.ram.limit)}`;
+                    const ramColor = getUsageColor(ramPercent);
+                    if (ramColor) document.getElementById('ru-ram-bar').style.background = ramColor;
+                    else document.getElementById('ru-ram-bar').style.background = 'linear-gradient(90deg,#8b5cf6,#a78bfa)';
+
+                    // Projects
+                    const projPercent = data.projects.limit > 0 ? Math.min((data.projects.used / data.projects.limit) * 100, 100) : 0;
+                    document.getElementById('ru-proj-bar').style.width = projPercent + '%';
+                    document.getElementById('ru-proj-text').textContent = `${data.projects.used} / ${data.projects.limit}`;
+                    document.getElementById('ru-proj-sub').textContent = `${data.projects.used} of ${data.projects.limit} used`;
+
+                    // Bandwidth
+                    if (data.bandwidth.limitGB === -1) {
+                        document.getElementById('ru-bw-bar').style.width = '5%';
+                        document.getElementById('ru-bw-text').textContent = data.bandwidth.usedGB + ' GB';
+                        document.getElementById('ru-bw-sub').textContent = `${data.bandwidth.usedGB} GB / Unlimited`;
+                    } else {
+                        const bwPercent = data.bandwidth.limitGB > 0 ? Math.min((data.bandwidth.usedGB / data.bandwidth.limitGB) * 100, 100) : 0;
+                        document.getElementById('ru-bw-bar').style.width = bwPercent + '%';
+                        document.getElementById('ru-bw-text').textContent = data.bandwidth.usedGB + ' GB';
+                        document.getElementById('ru-bw-sub').textContent = `${data.bandwidth.usedGB} / ${data.bandwidth.limitGB} GB`;
+                        const bwColor = getUsageColor(bwPercent);
+                        if (bwColor) document.getElementById('ru-bw-bar').style.background = bwColor;
+                        else document.getElementById('ru-bw-bar').style.background = 'linear-gradient(90deg,#f97316,#fb923c)';
+                    }
+                } catch (e) {
+                    console.error('Resource usage fetch error:', e);
+                }
+            }
+
+            function startResourceUsagePolling() {
+                fetchResourceUsage();
+                if (resourceUsageInterval) clearInterval(resourceUsageInterval);
+                resourceUsageInterval = setInterval(fetchResourceUsage, 10000);
+            }
+
             function initTerminalUI() {
                 if (terminalInstance) {
                     // Already initialized, just re-fit
@@ -4596,6 +4860,7 @@
             // Fetch on load + poll every 60s
             fetchNotifications();
             fetchSettings(); // Fetch settings on load
+            startResourceUsagePolling(); // Start live resource usage
             setInterval(fetchNotifications, 60000);
 
             init();
