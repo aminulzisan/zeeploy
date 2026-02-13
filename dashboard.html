@@ -1791,6 +1791,79 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- TEMPLATES VIEW -->
+                <div id="templates-view" class="hidden max-w-7xl mx-auto fade-in-up">
+                    <div class="mb-8">
+                        <h2 class="text-3xl font-bold text-white mb-2">Template Marketplace</h2>
+                        <p class="text-slate-400">Jumpstart your project with our pre-configured templates.</p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- Node.js Express -->
+                        <div class="theme-card rounded-xl p-6 hover:border-white/20 transition-all cursor-pointer group"
+                            onclick="useTemplate('https://github.com/aminulzisan/express-starter', 'express-starter', 'nodejs')">
+                            <div
+                                class="w-12 h-12 rounded-lg bg-green-500/20 flex items-center justify-center text-green-400 mb-4 group-hover:scale-110 transition-transform">
+                                <i class="fab fa-node-js text-2xl"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">Node.js Express</h3>
+                            <p class="text-slate-400 text-sm mb-4">A simple Express.js server setup with basic routing
+                                and middleware.</p>
+                            <div class="flex items-center text-xs text-slate-500 space-x-3">
+                                <span><i class="fas fa-star mr-1"></i> Popular</span>
+                                <span><i class="fas fa-code-branch mr-1"></i> v1.0.0</span>
+                            </div>
+                        </div>
+                        <!-- Python Flask -->
+                        <div class="theme-card rounded-xl p-6 hover:border-white/20 transition-all cursor-pointer group"
+                            onclick="useTemplate('https://github.com/aminulzisan/flask-starter', 'flask-starter', 'python')">
+                            <div
+                                class="w-12 h-12 rounded-lg bg-yellow-500/20 flex items-center justify-center text-yellow-400 mb-4 group-hover:scale-110 transition-transform">
+                                <i class="fab fa-python text-2xl"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">Python Flask</h3>
+                            <p class="text-slate-400 text-sm mb-4">Lightweight WSGI web application framework.</p>
+                            <div class="flex items-center text-xs text-slate-500 space-x-3">
+                                <span><i class="fas fa-bolt mr-1"></i> Fast</span>
+                                <span><i class="fas fa-code-branch mr-1"></i> v1.0.0</span>
+                            </div>
+                        </div>
+                        <!-- React App -->
+                        <div class="theme-card rounded-xl p-6 hover:border-white/20 transition-all cursor-pointer group"
+                            onclick="useTemplate('https://github.com/aminulzisan/react-starter', 'react-starter', 'static')">
+                            <div
+                                class="w-12 h-12 rounded-lg bg-blue-500/20 flex items-center justify-center text-blue-400 mb-4 group-hover:scale-110 transition-transform">
+                                <i class="fab fa-react text-2xl"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">React App</h3>
+                            <p class="text-slate-400 text-sm mb-4">Standard Create React App template for building UIs.
+                            </p>
+                            <div class="flex items-center text-xs text-slate-500 space-x-3">
+                                <span><i class="fas fa-layer-group mr-1"></i> Frontend</span>
+                                <span><i class="fas fa-code-branch mr-1"></i> v18.2.0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DOMAINS VIEW -->
+                <div id="domains-view" class="hidden max-w-7xl mx-auto fade-in-up">
+                    <div class="mb-8">
+                        <h2 class="text-3xl font-bold text-white mb-2">Domain Management</h2>
+                        <p class="text-slate-400">Manage your custom domains across all projects.</p>
+                    </div>
+                    <div class="theme-card rounded-xl p-8 text-center">
+                        <div
+                            class="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center text-slate-500 mx-auto mb-4">
+                            <i class="fas fa-globe text-2xl"></i>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2">No Domains Configured</h3>
+                        <p class="text-slate-400 text-sm mb-6">You haven't connected any custom domains yet. Go to a
+                            project to add one.</p>
+                        <button onclick="showTab('dashboard')" class="btn-primary px-6 py-2 rounded-lg font-semibold">Go
+                            to Dashboard</button>
+                    </div>
+                </div>
             </main>
         </div>
     </div>
@@ -4124,6 +4197,48 @@
                     document.getElementById('fab-menu-container').classList.remove('open');
                 }
             });
+
+
+            // --- MAIN NAVIGATION TABS LOGIC ---
+            window.showTab = (tabName) => {
+                // Update button states
+                document.querySelectorAll('.tab-button').forEach(btn => {
+                    // Check if this is a main nav button (has matching data-tab)
+                    if (['dashboard', 'templates', 'domains'].includes(btn.dataset.tab)) {
+                        if (btn.dataset.tab === tabName) {
+                            btn.classList.add('active', 'text-white');
+                            btn.classList.remove('text-slate-300');
+                        } else {
+                            btn.classList.remove('active', 'text-white');
+                            btn.classList.add('text-slate-300');
+                        }
+                    }
+                });
+
+                // Hide all main views
+                const mainViews = ['dashboard-view', 'details-view', 'templates-view', 'domains-view', 'repoSelection-view'];
+                mainViews.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.classList.add('hidden');
+                });
+
+                // Show selected view
+                const viewId = tabName === 'dashboard' ? 'dashboard-view' : `${tabName}-view`;
+                const viewEl = document.getElementById(viewId);
+                if (viewEl) viewEl.classList.remove('hidden');
+
+                // Hide FAB if not dashboard
+                const fabMenu = document.getElementById('fab-menu-container');
+                if (fabMenu) {
+                    if (tabName === 'dashboard') fabMenu.classList.remove('hidden');
+                    else fabMenu.classList.add('hidden');
+                }
+            };
+
+            // Expose globally for onclick
+            window.useTemplate = (repoUrl, repoName, language) => {
+                showDeployConfigView(repoUrl, repoName, language);
+            };
 
             window.addEventListener('popstate', (e) => {
                 const view = e.state?.view || (window.location.hash.substring(1)) || 'dashboard';
