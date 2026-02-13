@@ -1100,6 +1100,20 @@ app.put('/api/admin/settings', isAdmin, async (req, res) => {
     }
 });
 
+// --- Public Settings Endpoint ---
+app.get('/api/settings', async (req, res) => {
+    try {
+        const settings = await getPlatformSettings();
+        res.json({
+            uddoktaPayEnabled: settings.uddoktaPayEnabled,
+            polarEnabled: settings.polarEnabled
+        });
+    } catch (error) {
+        logger.error('Failed to fetch public settings:', error);
+        res.status(500).json({ error: 'Internal Error' });
+    }
+});
+
 // --- UddoktaPay Logic ---
 
 

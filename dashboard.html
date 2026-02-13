@@ -3415,6 +3415,34 @@
                             window.selectedPlanForPayment = plan;
                             window.selectedBillingForPayment = billing;
 
+                            // Update Payment Modal UI based on Settings
+                            const polarBtn = document.getElementById('pay-polar-btn');
+                            const uddoktaBtn = document.getElementById('pay-uddoktapay-btn');
+
+                            if (polarBtn) {
+                                if (!platformSettings.polarEnabled) {
+                                    polarBtn.style.opacity = '0.5';
+                                    polarBtn.style.pointerEvents = 'none';
+                                    polarBtn.querySelector('.font-bold').textContent += ' (Unavailable)';
+                                } else {
+                                    polarBtn.style.opacity = '1';
+                                    polarBtn.style.pointerEvents = 'auto';
+                                    polarBtn.querySelector('.font-bold').textContent = 'International (USD)';
+                                }
+                            }
+
+                            if (uddoktaBtn) {
+                                if (!platformSettings.uddoktaPayEnabled) {
+                                    uddoktaBtn.style.opacity = '0.5';
+                                    uddoktaBtn.style.pointerEvents = 'none';
+                                    uddoktaBtn.querySelector('.font-bold').innerHTML = 'Local (BDT) <span class="text-xs text-red-400 bg-red-400/10 px-2 py-0.5 rounded ml-2">Unavailable</span>';
+                                } else {
+                                    uddoktaBtn.style.opacity = '1';
+                                    uddoktaBtn.style.pointerEvents = 'auto';
+                                    uddoktaBtn.querySelector('.font-bold').textContent = 'Local (BDT)';
+                                }
+                            }
+
                             // Show payment method modal
                             hideModal(subscriptionModal);
                             setTimeout(() => {
@@ -4239,6 +4267,18 @@
             let terminalDataDisposable = null; // Track onData listener for cleanup
             const TERMINAL_MAX_SESSION_MS = 15 * 60 * 1000; // 15 minutes
 
+            // --- Platform Settings ---
+            let platformSettings = { uddoktaPayEnabled: true, polarEnabled: true };
+
+            async function fetchSettings() {
+                try {
+                    const res = await apiFetch('/api/settings');
+                    if (res) {
+                        platformSettings = res;
+                    }
+                } catch (e) { console.error('Failed to fetch settings', e); }
+            }
+
             function initTerminalUI() {
                 if (terminalInstance) {
                     // Already initialized, just re-fit
@@ -4553,6 +4593,7 @@
 
             // Fetch on load + poll every 60s
             fetchNotifications();
+            fetchSettings(); // Fetch settings on load
             setInterval(fetchNotifications, 60000);
 
             init();
