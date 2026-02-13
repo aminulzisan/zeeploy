@@ -724,6 +724,55 @@
             </div>
         </div>
 
+        <div id="payment-method-modal" class="fixed inset-0 z-60 flex items-center justify-center p-4 hidden">
+            <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
+            <div class="theme-card rounded-2xl p-6 sm:p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
+                id="payment-method-modal-content">
+                <h2 class="text-xl sm:text-2xl font-bold mb-2 sm:mb-4 text-center text-white">Select Payment Method</h2>
+                <p class="text-slate-300 mb-6 sm:mb-8 text-center text-sm sm:text-base">Choose how you would like to
+                    pay.</p>
+
+                <div class="space-y-3 sm:space-y-4">
+                    <!-- International -->
+                    <button id="pay-polar-btn"
+                        class="w-full flex items-center justify-between p-3 sm:p-4 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/30 transition-all group">
+                        <div class="flex items-center gap-3 sm:gap-4">
+                            <div
+                                class="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-400 group-hover:text-blue-300 group-hover:bg-blue-500/30 transition-colors">
+                                <i class="fas fa-globe text-sm sm:text-base"></i>
+                            </div>
+                            <div class="text-left">
+                                <div class="font-bold text-white text-sm sm:text-base">International (USD)</div>
+                                <div class="text-xs text-slate-400">Cards, Apple Pay, Google Pay</div>
+                            </div>
+                        </div>
+                        <i class="fas fa-chevron-right text-slate-500 group-hover:text-white transition-colors"></i>
+                    </button>
+
+                    <!-- Local (BDT) -->
+                    <button id="pay-uddoktapay-btn"
+                        class="w-full flex items-center justify-between p-3 sm:p-4 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/30 transition-all group">
+                        <div class="flex items-center gap-3 sm:gap-4">
+                            <div
+                                class="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-green-500/20 flex items-center justify-center text-green-400 group-hover:text-green-300 group-hover:bg-green-500/30 transition-colors">
+                                <span class="font-bold text-sm sm:text-base">৳</span>
+                            </div>
+                            <div class="text-left">
+                                <div class="font-bold text-white text-sm sm:text-base">Local (BDT)</div>
+                                <div class="text-xs text-slate-400">Bkash, Nagad, Rocket</div>
+                            </div>
+                        </div>
+                        <i class="fas fa-chevron-right text-slate-500 group-hover:text-white transition-colors"></i>
+                    </button>
+                </div>
+
+                <div class="text-center mt-6">
+                    <button id="payment-method-cancel-btn"
+                        class="text-slate-400 hover:text-white transition-colors text-sm">Cancel</button>
+                </div>
+            </div>
+        </div>
+
         <div id="subscription-modal" class="fixed inset-0 z-60 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
             <div class="theme-card rounded-2xl p-4 sm:p-6 max-w-[95vw] sm:max-w-5xl w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0 max-h-[90vh] overflow-y-auto"
@@ -3329,6 +3378,7 @@
                     }
                 },
                 {
+
                     id: 'subscription-modal', event: 'click', handler: async (e) => {
                         const btn = e.target.closest('.upgrade-plan-btn');
                         if (btn) {
@@ -3341,20 +3391,92 @@
                                 return;
                             }
 
-                            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-                            btn.disabled = true;
-                            try {
-                                const res = await api.subscribe(plan, billing);
-                                if (res.checkoutUrl) {
-                                    window.location.href = res.checkoutUrl;
-                                } else if (res.url) {
-                                    window.location.href = res.url;
+                            // Store selected plan/billing for payment method modal
+                            window.selectedPlanForPayment = plan;
+                            window.selectedBillingForPayment = billing;
+
+                            // Show payment method modal
+                            hideModal(subscriptionModal);
+                            setTimeout(() => {
+                                const modal = document.getElementById('payment-method-modal');
+                                const content = document.getElementById('payment-method-modal-content');
+                                if (modal && content) {
+                                    modal.classList.remove('hidden');
+                                    requestAnimationFrame(() => {
+                                        content.classList.remove('scale-95', 'opacity-0');
+                                        content.classList.add('scale-100', 'opacity-100');
+                                    });
                                 }
-                            } catch (error) {
-                                showNotification(`Could not initiate subscription: ${error.message}`, 'error');
-                                btn.innerHTML = `Select ${PLANS[plan].name}`;
-                                btn.disabled = false;
+                            }, 300);
+                        }
+                    }
+                },
+                {
+                    id: 'payment-method-cancel-btn', event: 'click', handler: () => {
+                        const modal = document.getElementById('payment-method-modal');
+                        const content = document.getElementById('payment-method-modal-content');
+                        // Animate out
+                        content.classList.add('scale-95', 'opacity-0');
+                        content.classList.remove('scale-100', 'opacity-100');
+                        setTimeout(() => modal.classList.add('hidden'), 300);
+                        // Re-open pricing
+                        setTimeout(() => showPricingModal(window.selectedBillingForPayment), 300);
+                    }
+                },
+                {
+                    id: 'pay-polar-btn', event: 'click', handler: async () => {
+                        const plan = window.selectedPlanForPayment;
+                        const billing = window.selectedBillingForPayment;
+                        const btn = document.getElementById('pay-polar-btn');
+
+                        // Show loading state on button
+                        const originalContent = btn.innerHTML;
+                        btn.innerHTML = '<i class="fas fa-spinner fa-spin mx-auto text-white"></i>';
+                        btn.disabled = true;
+
+                        try {
+                            const res = await api.subscribe(plan, billing);
+                            if (res.checkoutUrl) {
+                                window.location.href = res.checkoutUrl;
+                            } else if (res.url) {
+                                window.location.href = res.url;
                             }
+                        } catch (error) {
+                            showNotification(`Could not initiate subscription: ${error.message}`, 'error');
+                            btn.innerHTML = originalContent; // Reset
+                            btn.disabled = false;
+                        }
+                    }
+                },
+                {
+                    id: 'pay-uddoktapay-btn', event: 'click', handler: async () => {
+                        const plan = window.selectedPlanForPayment;
+                        const billing = window.selectedBillingForPayment;
+                        const btn = document.getElementById('pay-uddoktapay-btn');
+
+                        // Show loading state
+                        const originalContent = btn.innerHTML;
+                        btn.innerHTML = '<i class="fas fa-spinner fa-spin mx-auto text-white"></i>';
+                        btn.disabled = true;
+
+                        try {
+                            const response = await fetch('/api/payment/initiate', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ planName: plan, period: billing })
+                            });
+
+                            const data = await response.json();
+
+                            if (response.ok && data.payment_url) {
+                                window.location.href = data.payment_url;
+                            } else {
+                                throw new Error(data.error || 'Payment initiation failed');
+                            }
+                        } catch (error) {
+                            showNotification(`Payment Error: ${error.message}`, 'error');
+                            btn.innerHTML = originalContent;
+                            btn.disabled = false;
                         }
                     }
                 },

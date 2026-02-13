@@ -558,6 +558,12 @@ const Lead = require('./models/Lead');
 const Log = require('./models/Log');
 const PlatformStats = require('./models/PlatformStats');
 const Notification = require('./models/Notification');
+const Payment = require('./models/Payment');
+
+// --- UddoktaPay Configuration ---
+const UDDOKTAPAY_API_KEY = process.env.UDDOKTAPAY_API_KEY;
+const UDDOKTAPAY_BASE_URL = process.env.UDDOKTAPAY_BASE_URL || 'https://pay.uddoktapay.com';
+const EXCHANGE_RATE = 125; // 1 USD = 125 BDT
 
 // --- Polar Webhook Endpoint ---
 // MUST be placed before body parsers to verify signature using raw body
@@ -1047,6 +1053,264 @@ app.use(express.urlencoded({
 
 
 
+
+
+// --- UddoktaPay Routes ---
+app.post('/api/payment/initiate', async (req, res) => {
+    if (!req.isAuthenticated()) {
+        return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    try {
+        const { planName, period } = req.body;
+        const user = req.user;
+
+        if (!PLANS[planName] || planName === 'free') {
+            return res.status(400).json({ error: 'Invalid plan selected' });
+        }
+
+        if (!UDDOKTAPAY_API_KEY) {
+            logger.error('UDDOKTAPAY_API_KEY is not configured');
+            return res.status(500).json({ error: 'Payment gateway configuration error' });
+        }
+
+        // Calculate Amount
+        let amountUSD = 0;
+        if (period === 'monthly') {
+            amountUSD = PLANS[planName].price;
+        } else if (period === 'yearly') {
+            amountUSD = PLANS[planName].yearlyPrice;
+        } else {
+            return res.status(400).json({ error: 'Invalid period' });
+        }
+
+        const amountBDT = Math.ceil(amountUSD * EXCHANGE_RATE);
+
+        // Create Payment Record
+        const payment = new Payment({
+            user: user._id,
+            planName,
+            period,
+            amountUSD,
+            amountBDT,
+            status: 'pending'
+        });
+        await payment.save();
+
+        // Call UddoktaPay API
+        const response = await axios.post(`${UDDOKTAPAY_BASE_URL}/api/checkout-v2`, {
+            full_name: user.username, // Using username as full name isn't ideal but works
+            email: user.email || `${user.username}@zeeploy.xyz`, // Fallback email
+            amount: amountBDT.toString(),
+            metadata: {
+                userId: user._id.toString(),
+                planName,
+                period,
+                paymentId: payment._id.toString()
+            },
+            redirect_url: `https://${MAIN_APP_DOMAIN}/api/payment/verify?payment_id=${payment._id}`,
+            cancel_url: `https://${MAIN_APP_DOMAIN}/dashboard?payment=cancelled`,
+            webhook_url: `https://${MAIN_APP_DOMAIN}/api/payment/webhook` // Optional, ensuring verification
+        }, {
+            headers: {
+                'RT-UDDOKTAPAY-API-KEY': UDDOKTAPAY_API_KEY
+            }
+        });
+
+        if (response.data && response.data.status && response.data.payment_url) {
+            // Update payment with invoice ID if available (though usually returned in webhook)
+            if (response.data.invoice_id) {
+                payment.invoiceId = response.data.invoice_id;
+                await payment.save();
+            }
+            res.json({ payment_url: response.data.payment_url });
+        } else {
+            logger.error('UddoktaPay Error:', response.data);
+            payment.status = 'failed';
+            await payment.save();
+            res.status(500).json({ error: 'Failed to initiate payment' });
+        }
+
+    } catch (error) {
+        logger.error('Payment Initiation Error:', error);
+        res.status(500).json({ error: 'Internal Server Error' });
+    }
+});
+
+app.get('/api/payment/verify', async (req, res) => {
+    const { payment_id, invoice_id } = req.query;
+
+    if (!payment_id) {
+        return res.redirect('/dashboard?payment=error&message=missing_id');
+    }
+
+    try {
+        const payment = await Payment.findById(payment_id).populate('user');
+        if (!payment) {
+            return res.redirect('/dashboard?payment=error&message=not_found');
+        }
+
+        if (payment.status === 'completed') {
+            return res.redirect('/dashboard?payment=success');
+        }
+
+        // Verify with UddoktaPay
+        // If invoice_id is present in query, use it. Otherwise try to use payment.invoiceId if we saved it.
+        // NOTE: UddoktaPay verify API typically requires invoice_id.
+        // In checkout-v2 response, we might get invoice_id?
+        // Let's rely on the POST webhook for robust verification, but this GET route is for user redirect.
+        // We will TRY to verify here immediately for better UX.
+
+        // Per docs: POST /api/verify-payment
+        // input: { invoice_id: "..." }
+
+        const targetInvoiceId = invoice_id || payment.invoiceId;
+
+        if (!targetInvoiceId) {
+            // If we don't have an invoice ID yet, we can't verify via API easily unless we stored it.
+            // We'll trust the webhook to handle it or show "Processing".
+            return res.redirect('/dashboard?payment=processing');
+        }
+
+        const verifyResponse = await axios.post(`${UDDOKTAPAY_BASE_URL}/api/verify-payment`, {
+            invoice_id: targetInvoiceId
+        }, {
+            headers: {
+                'RT-UDDOKTAPAY-API-KEY': UDDOKTAPAY_API_KEY
+            }
+        });
+
+        const data = verifyResponse.data;
+
+        if (data && data.status === 'COMPLETED') {
+            // SUCCESS
+            if (payment.status !== 'completed') {
+                payment.status = 'completed';
+                payment.invoiceId = targetInvoiceId;
+                payment.transactionId = data.transaction_id || data.trx_id; // Adjust based on actual response
+                payment.completedAt = new Date();
+                await payment.save();
+
+                // Update User
+                const user = payment.user;
+                user.plan = payment.planName;
+                user.subscriptionStatus = 'active';
+                user.paymentMethod = 'uddoktapay';
+
+                // Set Expiry
+                const durationDays = payment.period === 'yearly' ? 365 : 30;
+                user.planExpiresAt = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
+
+                // Reset Billing Cycle Date
+                user.bandwidthResetDate = user.planExpiresAt;
+
+                // Reset Bandwidth if it's a new sub/upgrade (simplified logic)
+                // user.bandwidthUsed = 0; // Optional: reset usage on upgrade
+
+                await user.save();
+
+                // Enforce Limits (Restore paused apps)
+                await enforcePlanLimits(user._id, true);
+
+                // Send Notification
+                try {
+                    await sendEmail({
+                        to: user.email,
+                        subject: 'Payment Successful - Zeeploy',
+                        html: `<p>Thank you for your payment! Your plan has been upgraded to <strong>${payment.planName}</strong>.</p>`
+                    });
+                } catch (e) { logger.error('Failed to send payment email', e); }
+            }
+            return res.redirect('/dashboard?payment=success');
+        } else {
+            return res.redirect('/dashboard?payment=failed');
+        }
+
+    } catch (error) {
+        logger.error('Payment Verification Error:', error);
+        return res.redirect('/dashboard?payment=error');
+    }
+});
+
+// Use raw body for webhook if needed, but UddoktaPay sends JSON. 
+// Standard json parser is fine as long as we don't verify signature with raw body (UddoktaPay sends API key in header usually).
+app.post('/api/payment/webhook', async (req, res) => {
+    // Verify API Key from header to ensure it matches
+    const receivedKey = req.headers['rt-uddoktapay-api-key'];
+    // Or verify using a secret if they provide one (docs say verify via API call usually)
+    // For simplicity and security, we will take the invoice_id from body and CALL Verify API again.
+    // Don't trust the body data blindly.
+
+    try {
+        const { invoice_id, metadata } = req.body;
+
+        if (!invoice_id) {
+            return res.status(400).send('Missing invoice_id');
+        }
+
+        // Verify with UddoktaPay
+        const verifyResponse = await axios.post(`${UDDOKTAPAY_BASE_URL}/api/verify-payment`, {
+            invoice_id: invoice_id
+        }, {
+            headers: {
+                'RT-UDDOKTAPAY-API-KEY': UDDOKTAPAY_API_KEY
+            }
+        });
+
+        const data = verifyResponse.data;
+
+        if (data && data.status === 'COMPLETED') {
+            // Find payment
+            // metadata might be passed back if we sent it
+            let payment;
+            if (data.metadata && data.metadata.paymentId) {
+                payment = await Payment.findById(data.metadata.paymentId).populate('user');
+            } else if (metadata && metadata.paymentId) {
+                payment = await Payment.findById(metadata.paymentId).populate('user');
+            }
+
+            // If checking by metadata failed, try to find by invoiceId if we saved it (initiate step might not have saved it though)
+            // So relying on metadata is best.
+
+            if (!payment) {
+                // Try finding by invoiceId if we have it
+                payment = await Payment.findOne({ invoiceId: invoice_id }).populate('user');
+            }
+
+            if (payment) {
+                if (payment.status !== 'completed') {
+                    payment.status = 'completed';
+                    payment.invoiceId = invoice_id;
+                    payment.transactionId = data.transaction_id || data.trx_id;
+                    payment.completedAt = new Date();
+                    await payment.save();
+
+                    // Update User
+                    const user = payment.user;
+                    user.plan = payment.planName;
+                    user.subscriptionStatus = 'active';
+                    user.paymentMethod = 'uddoktapay';
+
+                    const durationDays = payment.period === 'yearly' ? 365 : 30;
+                    user.planExpiresAt = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
+                    user.bandwidthResetDate = user.planExpiresAt;
+
+                    await user.save();
+
+                    await enforcePlanLimits(user._id, true);
+                    logger.info(`[Payment Webhook] Success for user ${user.username}, Plan: ${payment.planName}`);
+                }
+            } else {
+                logger.warn(`[Payment Webhook] Payment record not found for invoice ${invoice_id}`);
+            }
+        }
+        res.send('OK');
+
+    } catch (error) {
+        logger.error('[Payment Webhook] Error:', error);
+        res.status(500).send('Error');
+    }
+});
 
 
 // --- Lead Tracking ---
