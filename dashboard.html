@@ -4537,6 +4537,43 @@
 
             init();
         });
+        // Payment Polling Logic
+        const urlParams = new URLSearchParams(window.location.search);
+        const paymentStatus = urlParams.get('payment');
+        const paymentId = urlParams.get('payment_id');
+
+        if (paymentStatus === 'processing' && paymentId) {
+            // Show simple processing modal (using alert for now or existing modal structure if available)
+            // For better UX, let's inject a simple overlay
+            const overlay = document.createElement('div');
+            overlay.className = 'fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50';
+            overlay.innerHTML = `
+                    <div class="bg-gray-800 p-8 rounded-xl shadow-2xl text-center max-w-md w-full border border-gray-700">
+                        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-500 mx-auto mb-4"></div>
+                        <h2 class="text-2xl font-bold mb-2">Processing Payment</h2>
+                        <p class="text-gray-400 mb-6">We are verifying your payment with the gateway. This may take a moment...</p>
+                        <p class="text-sm text-gray-500">Please do not close this tab.</p>
+                    </div>
+                `;
+            document.body.appendChild(overlay);
+
+            // Poll every 5 seconds
+            const pollInterval = setInterval(async () => {
+                try {
+                    const res = await apiFetch(`/api/payment/status/${paymentId}`);
+                    if (res.status === 'completed') {
+                        clearInterval(pollInterval);
+                        window.location.href = '/dashboard?payment=success';
+                    } else if (res.status === 'failed') {
+                        clearInterval(pollInterval);
+                        window.location.href = '/dashboard?payment=failed';
+                    }
+                } catch (e) {
+                    console.error('Polling error', e);
+                }
+            }, 5000);
+        }
+
     </script>
 
     <script>

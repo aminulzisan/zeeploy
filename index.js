@@ -1238,6 +1238,8 @@ app.get('/api/payment/verify', async (req, res) => {
         if (status === 'COMPLETED') {
             await activatePayment(payment, data);
             return res.redirect('/dashboard?payment=success');
+        } else if (status === 'PENDING') {
+            return res.redirect(`/dashboard?payment=processing&payment_id=${payment._id}`);
         } else {
             return res.redirect('/dashboard?payment=failed');
         }
@@ -1245,6 +1247,49 @@ app.get('/api/payment/verify', async (req, res) => {
     } catch (error) {
         logger.error('Payment Verification Error:', error);
         return res.redirect('/dashboard?payment=error');
+    }
+});
+
+// Check Payment Status (Polling)
+app.get('/api/payment/status/:id', async (req, res) => {
+    try {
+        const payment = await Payment.findById(req.params.id);
+        if (!payment) return res.status(404).json({ error: 'Not found' });
+
+        if (payment.status === 'completed') {
+            return res.json({ status: 'completed' });
+        }
+
+        // If pending, try to verify with gateway
+        const invoiceId = payment.invoiceId;
+        if (invoiceId) {
+            try {
+                const verifyResponse = await axios.post(`${UDDOKTAPAY_BASE_URL}/api/verify-payment`, {
+                    invoice_id: invoiceId
+                }, {
+                    headers: {
+                        'RT-UDDOKTAPAY-API-KEY': UDDOKTAPAY_API_KEY,
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    }
+                });
+
+                const data = verifyResponse.data;
+                const status = data.status ? data.status.toUpperCase() : '';
+
+                if (status === 'COMPLETED') {
+                    await activatePayment(payment, data);
+                    return res.json({ status: 'completed' });
+                }
+            } catch (e) {
+                logger.error('Polling verification failed', e.message);
+            }
+        }
+
+        res.json({ status: payment.status });
+    } catch (e) {
+        logger.error('Status Check Error', e);
+        res.status(500).json({ error: 'Internal Error' });
     }
 });
 
