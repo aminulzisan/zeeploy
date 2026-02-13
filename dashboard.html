@@ -1170,6 +1170,10 @@
                                             <span
                                                 class="text-xs font-mono text-slate-500 ml-2">system@zeeploy:~/logs</span>
                                         </div>
+                                        <button id="copy-logs-btn" class="text-slate-500 hover:text-white p-1 mr-2"
+                                            title="Copy logs">
+                                            <i class="fas fa-copy text-xs"></i>
+                                        </button>
                                         <button id="clear-logs-btn" class="text-slate-500 hover:text-white p-1"
                                             title="Clear logs">
                                             <i class="fas fa-trash-alt text-xs"></i>
@@ -2002,7 +2006,7 @@
                     reconnection: true,
                     reconnectionAttempts: 10000,
                     reconnectionDelay: 1000,
-                    transports: ['polling']
+                    transports: ['websocket', 'polling']
                 });
 
                 socket.on("connect", () => {
@@ -3360,6 +3364,17 @@
                     }
                 },
                 { id: 'delete-btn', event: 'click', handler: handleDelete },
+                {
+                    id: 'copy-logs-btn', event: 'click', handler: () => {
+                        const logsBody = document.getElementById('logs-body');
+                        if (logsBody) {
+                            // Get text content but preserve line breaks
+                            const text = logsBody.innerText || logsBody.textContent;
+                            copyToClipboard(text, document.getElementById('copy-logs-btn'));
+                            showNotification('Logs copied to clipboard', 'success');
+                        }
+                    }
+                },
                 {
                     id: 'clear-logs-btn', event: 'click', handler: () => {
                         const logsBody = document.getElementById('logs-body');
