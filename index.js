@@ -787,6 +787,11 @@ const cspDirectives = {
             "https://cdn.jsdelivr.net", // xterm.js source maps
             "https://cdn.tailwindcss.com", // Tailwind
             "https://iili.io", // Images
+            "https://fonts.googleapis.com", // Fonts
+            "https://fonts.gstatic.com", // Fonts
+            "https://lh3.googleusercontent.com", // Google profile pics
+            "https://avatars.githubusercontent.com", // GitHub profile pics
+            "https://www.google.com", // Google
             "data:",
             "blob:",
             // Allow WebSocket connections to our own domain

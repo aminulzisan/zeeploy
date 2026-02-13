@@ -1812,7 +1812,7 @@
 
     <!-- Core libraries -->
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/ansi-to-html/bundle.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/ansi_up@5.1.0/ansi_up.min.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css">
     <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
@@ -1821,10 +1821,7 @@
         document.addEventListener('DOMContentLoaded', () => {
 
             // --- MAIN APPLICATION LOGIC ---
-            const ansiConverter = typeof AnsiToHtml !== 'undefined' ? new AnsiToHtml({
-                fg: '#E2E8F0',
-                bg: '#000000'
-            }) : null;
+            const ansiConverter = typeof AnsiUp !== 'undefined' ? new AnsiUp() : null;
             const BASE_DOMAIN = 'zeeploy.xyz';
             const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
 
@@ -2025,7 +2022,7 @@
                 logsToProcess.forEach(log => {
                     const row = document.createElement('div');
                     let type = log.type;
-                    const formattedMessage = ansiConverter ? ansiConverter.toHtml(log.message) : log.message;
+                    const formattedMessage = ansiConverter ? ansiConverter.ansi_to_html(log.message) : log.message;
 
                     if (type === 'info') {
                         if (log.message.includes('Redeploy triggered')) type = 'redeploy';
