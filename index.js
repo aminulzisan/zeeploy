@@ -1263,6 +1263,7 @@ app.get('/api/payment/status/:id', async (req, res) => {
         // If pending, try to verify with gateway
         const invoiceId = payment.invoiceId;
         if (invoiceId) {
+            logger.info(`[Payment Status Check] Polling gateway for payment ${payment._id} (Invoice: ${invoiceId})`);
             try {
                 const verifyResponse = await axios.post(`${UDDOKTAPAY_BASE_URL}/api/verify-payment`, {
                     invoice_id: invoiceId
