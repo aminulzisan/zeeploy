@@ -1131,10 +1131,7 @@ app.post('/api/payment/initiate', async (req, res) => {
 
         let amountBDT = Math.ceil(amountUSD * EXCHANGE_RATE);
 
-        // TESTING: Override for Hobby Plan
-        if (planName === 'hobby') {
-            amountBDT = 11;
-        }
+
 
         // Create Payment Record
         const payment = new Payment({
