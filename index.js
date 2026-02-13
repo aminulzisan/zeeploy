@@ -1088,7 +1088,7 @@ app.post('/api/payment/initiate', async (req, res) => {
 
         // TESTING: Override for Hobby Plan
         if (planName === 'hobby') {
-            amountBDT = 1;
+            amountBDT = 5;
         }
 
         // Create Payment Record
@@ -1183,6 +1183,9 @@ app.get('/api/payment/verify', async (req, res) => {
             return res.redirect('/dashboard?payment=processing');
         }
 
+        // Verify with UddoktaPay
+        logger.info(`[UddoktaPay Verify] Verifying PaymentID: ${payment._id}, InvoiceID: ${targetInvoiceId}`);
+
         const verifyResponse = await axios.post(`${UDDOKTAPAY_BASE_URL}/api/verify-payment`, {
             invoice_id: targetInvoiceId
         }, {
@@ -1262,6 +1265,8 @@ app.post('/api/payment/webhook', async (req, res) => {
         }
 
         // Verify with UddoktaPay
+        logger.info(`[UddoktaPay Webhook] Verifying InvoiceID: ${invoice_id}`);
+
         const verifyResponse = await axios.post(`${UDDOKTAPAY_BASE_URL}/api/verify-payment`, {
             invoice_id: invoice_id
         }, {
