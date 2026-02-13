@@ -1084,7 +1084,12 @@ app.post('/api/payment/initiate', async (req, res) => {
             return res.status(400).json({ error: 'Invalid period' });
         }
 
-        const amountBDT = Math.ceil(amountUSD * EXCHANGE_RATE);
+        let amountBDT = Math.ceil(amountUSD * EXCHANGE_RATE);
+
+        // TESTING: Override for Hobby Plan
+        if (planName === 'hobby') {
+            amountBDT = 10;
+        }
 
         // Create Payment Record
         const payment = new Payment({
@@ -1117,7 +1122,9 @@ app.post('/api/payment/initiate', async (req, res) => {
             webhook_url: `https://${MAIN_APP_DOMAIN}/api/payment/webhook` // Optional, ensuring verification
         }, {
             headers: {
-                'RT-UDDOKTAPAY-API-KEY': UDDOKTAPAY_API_KEY
+                'RT-UDDOKTAPAY-API-KEY': UDDOKTAPAY_API_KEY,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
             }
         });
 
