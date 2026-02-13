@@ -3226,8 +3226,6 @@ app.get('/api/resource-usage', ensureApiAuthenticated, async (req, res) => {
 
         logger.info(`[Resource Usage] User: ${user.email}, Prefix: ${prefix}, Found Containers: ${userContainers.length} (${userContainers.join(', ')})`);
 
-        let totalCpuPercent = 0;
-        let totalRamUsed = 0;
 
         // 2. Query stats for discovered containers
         for (const containerName of userContainers) {
