@@ -4537,42 +4537,70 @@
 
             init();
         });
-        // Payment Polling Logic
+        // Payment Polling Logic (Runs at end of body)
         const urlParams = new URLSearchParams(window.location.search);
         const paymentStatus = urlParams.get('payment');
         const paymentId = urlParams.get('payment_id');
 
-        if (paymentStatus === 'processing' && paymentId) {
-            // Show simple processing modal (using alert for now or existing modal structure if available)
-            // For better UX, let's inject a simple overlay
+        if (paymentStatus === 'pending' && paymentId) {
+            // Show Non-Blocking Toast
+            const toast = document.createElement('div');
+            toast.className = 'fixed top-20 right-5 bg-yellow-600 text-white px-6 py-4 rounded-lg shadow-xl z-50 flex items-center animate-bounce';
+            toast.innerHTML = `
+                 <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                 <div>
+                     <h4 class="font-bold">Payment Pending</h4>
+                     <p class="text-sm">Waiting for admin approval. Page will refresh when active.</p>
+                 </div>
+             `;
+            document.body.appendChild(toast);
+
+            // Poll silently every 10 seconds
+            const pollInterval = setInterval(async () => {
+                try {
+                    const res = await apiFetch(`/api/payment/status/${paymentId}`);
+                    if (res.status === 'completed') {
+                        clearInterval(pollInterval);
+                        // Show Success Toast
+                        toast.className = 'fixed top-20 right-5 bg-green-600 text-white px-6 py-4 rounded-lg shadow-xl z-50 flex items-center';
+                        toast.innerHTML = `
+                             <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                             <div><h4 class="font-bold">Payment Approved!</h4><p class="text-sm">Refreshing...</p></div>
+                         `;
+                        setTimeout(() => window.location.href = '/dashboard?payment=success', 2000);
+                    } else if (res.status === 'failed') {
+                        clearInterval(pollInterval);
+                        toast.className = 'fixed top-20 right-5 bg-red-600 text-white px-6 py-4 rounded-lg shadow-xl z-50 flex items-center';
+                        toast.innerHTML = `<div><h4 class="font-bold">Payment Failed</h4></div>`;
+                    }
+                } catch (e) { console.error('Polling error', e); }
+            }, 10000);
+
+        } else if (paymentStatus === 'processing' && paymentId) {
+            // Processing Overlay (Brief Check)
             const overlay = document.createElement('div');
             overlay.className = 'fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50';
             overlay.innerHTML = `
                     <div class="bg-gray-800 p-8 rounded-xl shadow-2xl text-center max-w-md w-full border border-gray-700">
                         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-500 mx-auto mb-4"></div>
                         <h2 class="text-2xl font-bold mb-2">Processing Payment</h2>
-                        <p class="text-gray-400 mb-6">We are verifying your payment with the gateway. This may take a moment...</p>
-                        <p class="text-sm text-gray-500">Please do not close this tab.</p>
+                        <p class="text-gray-400 mb-6">We are verifying your payment...</p>
                     </div>
                 `;
             document.body.appendChild(overlay);
 
-            // Poll every 5 seconds
+            // Poll every 3s
             const pollInterval = setInterval(async () => {
                 try {
                     const res = await apiFetch(`/api/payment/status/${paymentId}`);
-                    if (res.status === 'completed') {
-                        clearInterval(pollInterval);
-                        window.location.href = '/dashboard?payment=success';
-                    } else if (res.status === 'failed') {
-                        clearInterval(pollInterval);
-                        window.location.href = '/dashboard?payment=failed';
-                    }
-                } catch (e) {
-                    console.error('Polling error', e);
-                }
-            }, 5000);
+                    if (res.status === 'completed') window.location.href = '/dashboard?payment=success';
+                    else if (res.status === 'failed') window.location.href = '/dashboard?payment=failed';
+                    // If still pending, keep waiting or switch to pending UI? 
+                    // For now, keep waiting or user can refresh.
+                } catch (e) { }
+            }, 3000);
         }
+
 
     </script>
 

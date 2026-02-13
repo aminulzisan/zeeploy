@@ -1216,6 +1216,12 @@ app.get('/api/payment/verify', async (req, res) => {
             return res.redirect('/dashboard?payment=processing');
         }
 
+        // Save Invoice ID immediately if not saved (Crucial for Polling)
+        if (targetInvoiceId && !payment.invoiceId) {
+            payment.invoiceId = targetInvoiceId;
+            await payment.save();
+        }
+
         // Verify with UddoktaPay
         logger.info(`[UddoktaPay Verify] Verifying PaymentID: ${payment._id}, InvoiceID: ${targetInvoiceId}`);
 
@@ -1239,7 +1245,7 @@ app.get('/api/payment/verify', async (req, res) => {
             await activatePayment(payment, data);
             return res.redirect('/dashboard?payment=success');
         } else if (status === 'PENDING') {
-            return res.redirect(`/dashboard?payment=processing&payment_id=${payment._id}`);
+            return res.redirect(`/dashboard?payment=pending&payment_id=${payment._id}`);
         } else {
             return res.redirect('/dashboard?payment=failed');
         }
