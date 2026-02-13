@@ -1088,7 +1088,7 @@ app.post('/api/payment/initiate', async (req, res) => {
 
         // TESTING: Override for Hobby Plan
         if (planName === 'hobby') {
-            amountBDT = 10;
+            amountBDT = 1;
         }
 
         // Create Payment Record
@@ -1187,7 +1187,9 @@ app.get('/api/payment/verify', async (req, res) => {
             invoice_id: targetInvoiceId
         }, {
             headers: {
-                'RT-UDDOKTAPAY-API-KEY': UDDOKTAPAY_API_KEY
+                'RT-UDDOKTAPAY-API-KEY': UDDOKTAPAY_API_KEY,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
             }
         });
 
@@ -1264,7 +1266,9 @@ app.post('/api/payment/webhook', async (req, res) => {
             invoice_id: invoice_id
         }, {
             headers: {
-                'RT-UDDOKTAPAY-API-KEY': UDDOKTAPAY_API_KEY
+                'RT-UDDOKTAPAY-API-KEY': UDDOKTAPAY_API_KEY,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
             }
         });
 
