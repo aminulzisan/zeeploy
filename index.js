@@ -875,32 +875,8 @@ app.get('/admin', isAdmin, (req, res) => {
 });
 
 // --- Admin Settings Routes ---
-app.get('/api/admin/settings', isAdmin, async (req, res) => {
-    try {
-        const settings = await getPlatformSettings();
-        res.json(settings);
-    } catch (error) {
-        logger.error('Failed to fetch settings:', error);
-        res.status(500).json({ error: 'Internal Error' });
-    }
-});
+// (Moved below middleware to ensure req.body is parsed)
 
-app.put('/api/admin/settings', isAdmin, async (req, res) => {
-    try {
-        const { uddoktaPayEnabled, polarEnabled } = req.body;
-        const settings = await getPlatformSettings();
-
-        if (typeof uddoktaPayEnabled === 'boolean') settings.uddoktaPayEnabled = uddoktaPayEnabled;
-        if (typeof polarEnabled === 'boolean') settings.polarEnabled = polarEnabled;
-
-        await settings.save();
-        logger.info(`[Admin] Updated platform settings: UddoktaPay=${settings.uddoktaPayEnabled}, Polar=${settings.polarEnabled}`);
-        res.json(settings);
-    } catch (error) {
-        logger.error('Failed to update settings:', error);
-        res.status(500).json({ error: 'Internal Error' });
-    }
-});
 
 // --- Admin API Routes ---
 
@@ -1096,7 +1072,36 @@ app.use(express.urlencoded({
 
 
 
+// --- Admin Settings Routes (Moved here) ---
+app.get('/api/admin/settings', isAdmin, async (req, res) => {
+    try {
+        const settings = await getPlatformSettings();
+        res.json(settings);
+    } catch (error) {
+        logger.error('Failed to fetch settings:', error);
+        res.status(500).json({ error: 'Internal Error' });
+    }
+});
+
+app.put('/api/admin/settings', isAdmin, async (req, res) => {
+    try {
+        const { uddoktaPayEnabled, polarEnabled } = req.body;
+        const settings = await getPlatformSettings();
+
+        if (typeof uddoktaPayEnabled === 'boolean') settings.uddoktaPayEnabled = uddoktaPayEnabled;
+        if (typeof polarEnabled === 'boolean') settings.polarEnabled = polarEnabled;
+
+        await settings.save();
+        logger.info(`[Admin] Updated platform settings: UddoktaPay=${settings.uddoktaPayEnabled}, Polar=${settings.polarEnabled}`);
+        res.json(settings);
+    } catch (error) {
+        logger.error('Failed to update settings:', error);
+        res.status(500).json({ error: 'Internal Error' });
+    }
+});
+
 // --- UddoktaPay Logic ---
+
 
 async function activatePayment(payment, verifyData) {
     if (payment.status === 'completed') return; // Prevent double activation
