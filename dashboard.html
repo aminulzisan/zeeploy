@@ -2488,14 +2488,42 @@
                     joinedRoom = null;
                 }
 
-                Object.keys(views).forEach(key => {
-                    if (key !== 'app' && views[key]) views[key].classList.add('hidden');
+                // Hide all views including new ones
+                const allViews = ['dashboard', 'details', 'repoSelection', 'templates', 'domains'];
+                allViews.forEach(v => {
+                    const elId = v === 'dashboard' ? 'dashboard-view' :
+                        v === 'repoSelection' ? 'repo-selection-view' :
+                            v + '-view';
+                    const el = document.getElementById(elId);
+                    if (el) el.classList.add('hidden');
                 });
-                if (views[viewName]) {
+
+                // Show selected view
+                const targetId = viewName === 'dashboard' ? 'dashboard-view' :
+                    viewName === 'repoSelection' ? 'repo-selection-view' :
+                        viewName + '-view';
+                const targetEl = document.getElementById(targetId);
+                if (targetEl) {
+                    targetEl.classList.remove('hidden');
+                } else if (views && views[viewName]) {
+                    // Fallback to original views object if used
                     views[viewName].classList.remove('hidden');
-                } else {
-                    views.dashboard.classList.remove('hidden');
                 }
+
+                // Update tab buttons if applicable
+                if (window.showTab) {
+                    // Sync tab state without recursive calling if showTab handles logic
+                    document.querySelectorAll('.tab-button').forEach(btn => {
+                        if (btn.dataset.tab === viewName) {
+                            btn.classList.add('active', 'text-white');
+                            btn.classList.remove('text-slate-300');
+                        } else if (['dashboard', 'templates', 'domains'].includes(btn.dataset.tab)) {
+                            btn.classList.remove('active', 'text-white');
+                            btn.classList.add('text-slate-300');
+                        }
+                    });
+                }
+
                 const fabMenu = document.getElementById('fab-menu-container');
                 if (fabMenu) {
                     if (viewName === 'dashboard') {
@@ -2507,6 +2535,9 @@
                 }
                 currentView = viewName;
                 loadingIndicator.classList.add('hidden');
+
+                // Trigger specific renderers
+                if (viewName === 'domains' && window.renderDomains) window.renderDomains();
             };
 
             const navigateTo = (viewName, replace = false) => {
@@ -4300,15 +4331,14 @@
                         if (deploymentToLoad) {
                             showDetailsView(deploymentToLoad);
                         } else {
-                            fetchAndRenderDashboard();
+                            navigateTo('dashboard', true);
                         }
                     } else {
-                        fetchAndRenderDashboard();
+                        navigateTo('dashboard', true);
                     }
-                } else if (view === 'repoSelection') {
-                    renderRepoSelection();
                 } else {
-                    fetchAndRenderDashboard();
+                    // Use navigateTo for all other views to ensure proper visibility
+                    navigateTo(view, true);
                 }
             });
 
