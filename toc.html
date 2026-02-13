@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zeeploy | Terms & Conditions</title>
+    <meta name="description" content="Terms and Conditions for using the Zeeploy platform.">
+    <link rel="icon" href="https://iili.io/KdjCfMN.md.png" type="image/png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap"
+        rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #000;
+            background-image: radial-gradient(circle at center, #111 0%, #000 100%);
+            color: #E2E8F0;
+        }
+
+        h1,
+        h2,
+        h3,
+        h4 {
+            font-family: 'Prompt', sans-serif;
+            letter-spacing: -0.02em;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #000;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        .prose {
+            color: #94a3b8;
+            max-width: 65ch;
+        }
+
+        .prose h1 {
+            color: #FFFFFF;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+        }
+
+        .prose h2 {
+            color: #FFFFFF;
+            font-size: 1.875rem;
+            padding-bottom: 0.75rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            scroll-margin-top: 100px;
+        }
+
+        .prose h3 {
+            color: #f1f5f9;
+            font-size: 1.25rem;
+            margin-top: 2.5rem;
+            scroll-margin-top: 100px;
+        }
+
+        .prose p,
+        .prose ol,
+        .prose ul {
+            font-size: 1rem;
+            line-height: 1.8;
+        }
+
+        .prose a {
+            color: #FFFFFF;
+            text-decoration: underline;
+            text-decoration-color: rgba(255, 255, 255, 0.3);
+            text-underline-offset: 4px;
+            transition: all 0.2s ease;
+        }
+
+        .prose a:hover {
+            color: #FFFFFF;
+            text-decoration-color: #FFFFFF;
+        }
+
+        .prose strong {
+            color: #F1F5F9;
+        }
+
+        .prose code {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: #e2e8f0;
+            padding: 0.2em 0.4em;
+            font-size: 0.85em;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-weight: 500;
+        }
+
+        .prose blockquote {
+            border-left: 2px solid #fff;
+            padding-left: 1.25rem;
+            color: #cbd5e1;
+            font-style: italic;
+        }
+
+        .prose ul>li::marker,
+        .prose ol>li::marker {
+            color: #555;
+        }
+
+        .sidebar-link {
+            display: block;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.375rem;
+            color: #64748b;
+            transition: all 0.2s ease;
+            font-size: 0.95rem;
+            border-left: 1px solid transparent;
+        }
+
+        .sidebar-link:hover {
+            color: #cbd5e1;
+            background-color: rgba(255, 255, 255, 0.03);
+        }
+
+        .sidebar-link.active {
+            color: #FFFFFF;
+            font-weight: 600;
+            border-left-color: #FFFFFF;
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+
+        .aurora-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            overflow: hidden;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .aurora-shape {
+            position: absolute;
+            width: 800px;
+            height: 800px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 50%;
+            filter: blur(100px);
+            top: -20%;
+            right: -10%;
+        }
+
+        .section-divider {
+            margin: 3rem 0;
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        header {
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .btn-primary {
+            background: #FFFFFF;
+            color: #000;
+            border: 1px solid #fff;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .btn-primary:hover {
+            background: #ccc;
+            border-color: #ccc;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen">
+    <div class="aurora-background">
+        <div class="aurora-shape"></div>
+    </div>
+
+    <!-- Header -->
+    <header class="px-4 sm:px-6 py-4 flex justify-between items-center sticky top-0 z-40">
+        <a href="/" class="flex items-center space-x-2 group">
+            <img src="https://iili.io/fOTA5iP.md.png" alt="Zeeploy"
+                class="h-6 w-auto filter grayscale group-hover:grayscale-0 transition duration-300">
+            <span class="text-xl font-bold text-white tracking-tight">Zeeploy</span>
+        </a>
+        <div class="flex items-center space-x-4">
+            <a href="/docs"
+                class="text-xs font-bold uppercase tracking-wide text-slate-400 hover:text-white transition-colors">
+                Docs
+            </a>
+            <a href="/"
+                class="text-xs font-bold uppercase tracking-wide bg-white text-black px-4 py-2 rounded hover:bg-gray-200 transition-colors">
+                Home <i class="fas fa-arrow-right ml-1"></i>
+            </a>
+        </div>
+    </header>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-col md:flex-row gap-8 lg:gap-16 py-12">
+            <!-- Sidebar -->
+            <aside class="md:w-64 flex-shrink-0 md:sticky md:top-28 h-fit">
+                <nav id="sidebar-nav" class="space-y-1">
+                    <h4 class="px-3 text-xs font-bold uppercase text-slate-500 mb-4 tracking-widest">Terms & Conditions
+                    </h4>
+                    <a href="#acceptance" class="sidebar-link">Acceptance of Terms</a>
+                    <a href="#accounts" class="sidebar-link">Account Responsibilities</a>
+                    <a href="#acceptable-use" class="sidebar-link">Acceptable Use Policy</a>
+                    <a href="#prohibited" class="sidebar-link">Prohibited Activities</a>
+                    <a href="#service" class="sidebar-link">Service Availability</a>
+                    <a href="#data" class="sidebar-link">Data & Privacy</a>
+                    <a href="#ip" class="sidebar-link">Intellectual Property</a>
+                    <a href="#liability" class="sidebar-link">Limitation of Liability</a>
+                    <a href="#termination" class="sidebar-link">Termination</a>
+                    <a href="#modifications" class="sidebar-link">Modifications</a>
+                    <a href="#contact" class="sidebar-link">Contact</a>
+                </nav>
+            </aside>
+
+            <!-- Main Content -->
+            <main class="flex-1 min-w-0">
+                <article class="prose prose-invert max-w-none">
+                    <header class="mb-12 border-b border-white/10 pb-8">
+                        <h1 class="text-4xl md:text-5xl font-bold text-white mb-4">Terms & Conditions</h1>
+                        <p class="text-slate-400 text-lg font-light">Last updated: February 14, 2026</p>
+                    </header>
+
+                    <section id="acceptance">
+                        <h2>1. Acceptance of Terms</h2>
+                        <p>By accessing or using the Zeeploy platform ("Service"), you agree to be bound by these Terms
+                            and Conditions ("Terms"). If you do not agree to these Terms, you must not access or use the
+                            Service.</p>
+                        <p>These Terms apply to all users, including free-tier and paid-plan subscribers. By creating an
+                            account or deploying any application, you acknowledge that you have read, understood, and
+                            agree to these Terms in their entirety.</p>
+                    </section>
+
+                    <hr class="section-divider">
+
+                    <section id="accounts">
+                        <h2>2. Account Responsibilities</h2>
+                        <ul>
+                            <li><strong>Account Security:</strong> You are solely responsible for maintaining the
+                                confidentiality of your account credentials and for all activities that occur under your
+                                account.</li>
+                            <li><strong>Accurate Information:</strong> You agree to provide accurate, current, and
+                                complete information during registration and to keep your account information updated.
+                            </li>
+                            <li><strong>One Account Policy:</strong> Each user may maintain only one account. Creating
+                                multiple accounts to circumvent plan limits or abuse free-tier resources is strictly
+                                prohibited.</li>
+                            <li><strong>Age Requirement:</strong> You must be at least 13 years old to use this Service.
+                                If you are under 18, you must have parental or guardian consent.</li>
+                        </ul>
+                    </section>
+
+                    <hr class="section-divider">
+
+                    <section id="acceptable-use">
+                        <h2>3. Acceptable Use Policy</h2>
+                        <p>You agree to use the Service only for lawful purposes and in accordance with these Terms. You
+                            are responsible for ensuring that all content you deploy, the code you execute, and any data
+                            you process through the Service complies with all applicable local, national, and
+                            international laws and regulations.</p>
+                        <p>Your deployed applications must:</p>
+                        <ul>
+                            <li>Respect the resource limits of your plan (CPU, RAM, bandwidth, storage).</li>
+                            <li>Not attempt to circumvent platform security or resource isolation mechanisms.</li>
+                            <li>Not interfere with other users' deployments or platform infrastructure.</li>
+                            <li>Listen on the designated <code>PORT</code> environment variable (8080).</li>
+                        </ul>
+                    </section>
+
+                    <hr class="section-divider">
+
+                    <section id="prohibited">
+                        <h2>4. Prohibited Activities</h2>
+                        <p>The following activities are <strong>strictly prohibited</strong> on the Zeeploy platform.
+                            Violation may result in <strong>immediate account suspension or termination</strong> without
+                            prior notice:</p>
+
+                        <h3><i class="fas fa-ban text-red-400 mr-2"></i>Cryptocurrency & Mining</h3>
+                        <ul>
+                            <li>Running cryptocurrency miners or any form of proof-of-work computations.</li>
+                            <li>Hosting blockchain nodes for the purpose of mining or staking.</li>
+                        </ul>
+
+                        <h3><i class="fas fa-ban text-red-400 mr-2"></i>Illegal & Harmful Content</h3>
+                        <ul>
+                            <li>Hosting, distributing, or linking to illegal content of any kind.</li>
+                            <li>Deploying phishing pages, scam sites, or impersonation services.</li>
+                            <li>Distributing malware, viruses, trojans, or any malicious software.</li>
+                            <li>Content that promotes violence, hate speech, or discrimination.</li>
+                        </ul>
+
+                        <h3><i class="fas fa-ban text-red-400 mr-2"></i>Spam & Abuse</h3>
+                        <ul>
+                            <li>Sending unsolicited emails, messages, or notifications (spam).</li>
+                            <li>Running bots designed to scrape, crawl, or attack other services without authorization.
+                            </li>
+                            <li>Conducting denial-of-service (DoS/DDoS) attacks from or against the platform.</li>
+                        </ul>
+
+                        <h3><i class="fas fa-ban text-red-400 mr-2"></i>Resource Abuse</h3>
+                        <ul>
+                            <li>Deliberately consuming excessive CPU, RAM, or bandwidth to degrade service for other
+                                users.</li>
+                            <li>Using the platform as a proxy, VPN, or tunnel service.</li>
+                            <li>Running background tasks unrelated to your application's primary function.</li>
+                            <li>Attempting to escape Docker container isolation or access host systems.</li>
+                        </ul>
+
+                        <h3><i class="fas fa-ban text-red-400 mr-2"></i>Security Violations</h3>
+                        <ul>
+                            <li>Attempting to access, probe, or scan other users' containers or data.</li>
+                            <li>Exploiting vulnerabilities in the platform infrastructure.</li>
+                            <li>Reverse-engineering, decompiling, or disassembling the Service.</li>
+                        </ul>
+                    </section>
+
+                    <hr class="section-divider">
+
+                    <section id="service">
+                        <h2>5. Service Availability</h2>
+                        <p>Zeeploy provides the Service on an <strong>"as-is"</strong> and
+                            <strong>"as-available"</strong> basis. We do not guarantee:</p>
+                        <ul>
+                            <li><strong>100% Uptime:</strong> While we strive for high availability, scheduled
+                                maintenance, infrastructure failures, or force majeure events may cause downtime.</li>
+                            <li><strong>Performance:</strong> Response times and throughput may vary depending on server
+                                load, geographic location, and application complexity.</li>
+                            <li><strong>Data Persistence:</strong> Container file systems are
+                                <strong>ephemeral</strong>. Files written inside a container will be
+                                <strong>lost</strong> on redeployment or restart. Always use external databases or cloud
+                                storage for persistent data.</li>
+                        </ul>
+                        <p>Free-tier accounts have <strong>no service level agreement (SLA)</strong>. Paid plans include
+                            priority support but are not covered by a formal SLA unless explicitly stated in your
+                            subscription agreement.</p>
+                    </section>
+
+                    <hr class="section-divider">
+
+                    <section id="data">
+                        <h2>6. Data & Privacy</h2>
+                        <ul>
+                            <li><strong>Your Code:</strong> You retain full ownership of any code, applications, and
+                                content you deploy. Zeeploy does not claim any intellectual property rights over your
+                                deployments.</li>
+                            <li><strong>Backups:</strong> You are solely responsible for maintaining backups of your
+                                code and data. Zeeploy does <strong>not</strong> provide backup or disaster recovery
+                                services.</li>
+                            <li><strong>Encryption:</strong> Sensitive data such as API keys and access tokens are
+                                encrypted at rest using AES-256-GCM. Connections are secured via TLS/SSL.</li>
+                            <li><strong>Third-Party Auth:</strong> We use OAuth (GitHub, Google) for authentication.
+                                Your credentials are never stored on our servers. We only store the minimal profile
+                                information needed to operate your account.</li>
+                            <li><strong>Logging:</strong> We collect platform usage logs (deployment events, error logs)
+                                for operational purposes. Container application logs are accessible to you in real-time
+                                and are not retained indefinitely.</li>
+                            <li><strong>Data Deletion:</strong> Upon account deletion request, all associated
+                                deployments, containers, and stored data will be permanently removed within 30 days.
+                            </li>
+                        </ul>
+                    </section>
+
+                    <hr class="section-divider">
+
+                    <section id="ip">
+                        <h2>7. Intellectual Property</h2>
+                        <p>The Zeeploy platform, including its name, logo, UI design, documentation, and underlying
+                            technology, is the intellectual property of Zeeploy and is protected by applicable copyright
+                            and trademark laws.</p>
+                        <p>You may not reproduce, distribute, or create derivative works based on the Zeeploy platform
+                            or brand without explicit written permission.</p>
+                    </section>
+
+                    <hr class="section-divider">
+
+                    <section id="liability">
+                        <h2>8. Limitation of Liability</h2>
+                        <p>To the maximum extent permitted by applicable law:</p>
+                        <ul>
+                            <li>Zeeploy shall <strong>not</strong> be liable for any indirect, incidental, special,
+                                consequential, or punitive damages, including but not limited to loss of profits, data,
+                                business opportunities, or goodwill.</li>
+                            <li>Zeeploy shall <strong>not</strong> be liable for any damages arising from unauthorized
+                                access to or breaches of your deployed applications.</li>
+                            <li>Zeeploy shall <strong>not</strong> be responsible for the content, behavior, or legality
+                                of applications deployed by users.</li>
+                            <li>Our total aggregate liability for any claims related to the Service shall not exceed the
+                                amount you have paid to Zeeploy in the 12 months preceding the claim.</li>
+                        </ul>
+                        <blockquote>You deploy and operate applications at your own risk. It is your responsibility to
+                            implement appropriate security measures, authentication, and input validation in your
+                            applications.</blockquote>
+                    </section>
+
+                    <hr class="section-divider">
+
+                    <section id="termination">
+                        <h2>9. Termination & Suspension</h2>
+                        <p>Zeeploy reserves the right to:</p>
+                        <ul>
+                            <li><strong>Suspend</strong> your account or specific deployments immediately if we detect a
+                                violation of these Terms, particularly prohibited activities.</li>
+                            <li><strong>Terminate</strong> your account at our sole discretion with or without cause,
+                                with reasonable notice (except in cases of egregious violations).</li>
+                            <li><strong>Remove content</strong> that violates these Terms or applicable laws without
+                                prior notice.</li>
+                        </ul>
+                        <p>You may terminate your account at any time by contacting support. Upon termination, all your
+                            deployments will be stopped and associated data will be deleted.</p>
+                        <p>Paid subscriptions terminated mid-cycle are <strong>not</strong> eligible for prorated
+                            refunds unless otherwise required by applicable law.</p>
+                    </section>
+
+                    <hr class="section-divider">
+
+                    <section id="modifications">
+                        <h2>10. Modifications to Terms</h2>
+                        <p>We reserve the right to modify these Terms at any time. When we make material changes, we
+                            will notify users by updating the "Last updated" date at the top of this page and, for
+                            significant changes, by posting a notice on the dashboard.</p>
+                        <p>Your continued use of the Service after any modifications constitutes acceptance of the
+                            updated Terms. If you disagree with the changes, you must stop using the Service and delete
+                            your account.</p>
+                    </section>
+
+                    <hr class="section-divider">
+
+                    <section id="contact">
+                        <h2>11. Contact Us</h2>
+                        <p>If you have questions about these Terms & Conditions, please contact us:</p>
+                        <ul>
+                            <li><strong>Email:</strong> <a href="mailto:REDACTED">REDACTED</a></li>
+                            <li><strong>Dashboard:</strong> Open a support ticket from your <a
+                                    href="/dashboard">dashboard</a>.</li>
+                        </ul>
+                    </section>
+                </article>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const sidebarLinks = document.querySelectorAll('.sidebar-link');
+            const sections = document.querySelectorAll('section');
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        sidebarLinks.forEach(link => {
+                            link.classList.remove('active');
+                            if (link.getAttribute('href').substring(1) === entry.target.id) {
+                                link.classList.add('active');
+                            }
+                        });
+                    }
+                });
+            }, { rootMargin: "-20% 0px -60% 0px" });
+
+            sections.forEach(section => {
+                observer.observe(section);
+            });
+        });
+    </script>
+</body>
+
+</html>

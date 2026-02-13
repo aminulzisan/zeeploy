@@ -2121,8 +2121,11 @@ app.get('/legal', (req, res) => {
 app.get('/confirmation', ensureAuthenticated, (req, res) => {
     res.sendFile(path.join(__dirname, 'confirmation.html'));
 });
-app.get('/docs', ensureAuthenticated, (req, res) => {
+app.get('/docs', (req, res) => {
     res.sendFile(path.join(__dirname, 'docs.html'));
+});
+app.get('/terms', (req, res) => {
+    res.sendFile(path.join(__dirname, 'toc.html'));
 });
 app.get('/about', ensureAuthenticated, (req, res) => {
     res.sendFile(path.join(__dirname, 'about.html'));

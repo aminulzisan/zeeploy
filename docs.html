@@ -246,6 +246,10 @@
                     <a href="#deploying" class="sidebar-link">Deploying a Project</a>
                     <a href="#configuration" class="sidebar-link">Project Configuration</a>
                     <a href="#managing" class="sidebar-link">Managing Deployments</a>
+                    <a href="#resource-usage" class="sidebar-link">Resource Usage</a>
+                    <a href="#zip-reupload" class="sidebar-link">Zip Re-Upload</a>
+                    <a href="#web-ide" class="sidebar-link">Web IDE</a>
+                    <a href="#terminal" class="sidebar-link">Terminal Access</a>
                     <a href="#domains" class="sidebar-link">Domains & URLs</a>
                     <a href="#auto-deployment" class="sidebar-link">Auto-Deployment (CI/CD)</a>
                     <a href="#billing" class="sidebar-link">Plans & Billing</a>
@@ -289,7 +293,8 @@
                         <ul>
                             <li><strong>Containerization:</strong> Every deployment runs inside its own isolated
                                 <strong>Docker container</strong>. This ensures your application has its own file system
-                                and cannot interfere with other users.</li>
+                                and cannot interfere with other users.
+                            </li>
                             <li><strong>Reverse Proxy:</strong> We use a high-performance proxy to route traffic from
                                 your custom domain or subdomain (e.g., <code>app.zeeploy.xyz</code>) to your container's
                                 internal port.</li>
@@ -334,7 +339,10 @@
                             <li><strong>Size Limit:</strong> Maximum 100MB per upload.</li>
                             <li><strong>Structure:</strong> Ensure your entry file (e.g., <code>package.json</code>,
                                 <code>app.py</code>) is at the <strong>root</strong> of the zip archive, not inside a
-                                subfolder.</li>
+                                subfolder.
+                            </li>
+                            <li><strong>Updates:</strong> You can re-upload a new zip file to update an existing
+                                manually uploaded project. See <a href="#zip-reupload">Zip Re-Upload</a>.</li>
                         </ul>
 
                         <h3>Supported Languages</h3>
@@ -425,12 +433,89 @@ app.listen(PORT, () => console.log(`Listening on ${PORT}`));</code></pre>
                         <h2>Managing Deployments & Logs</h2>
                         <ul>
                             <li><strong>Real-time Logs:</strong> View the live output of your application
-                                (STDOUT/STDERR). This is critical for debugging startup errors.</li>
+                                (STDOUT/STDERR) with full ANSI color support. This is critical for debugging startup
+                                errors.</li>
                             <li><strong>Redeploy:</strong> Trigger a manual rebuild without pushing new code. Useful if
                                 environment variables change.</li>
                             <li><strong>Environment Variables:</strong> Securely inject secrets (API keys, DB URLs).
-                                These are available to your app at runtime.</li>
+                                These are available to your app at runtime. You can add, edit, or remove variables from
+                                the dashboard.</li>
+                            <li><strong>Resource Monitoring:</strong> View real-time CPU, RAM, and bandwidth usage from
+                                the dashboard. See <a href="#resource-usage">Resource Usage</a>.</li>
                         </ul>
+                    </section>
+
+                    <hr class="section-divider">
+
+                    <section id="resource-usage">
+                        <h2>Live Resource Usage</h2>
+                        <p>Your dashboard displays <strong>real-time resource usage</strong> for all your running
+                            containers, updated every 10 seconds.</p>
+                        <ul>
+                            <li><strong>CPU:</strong> Aggregated CPU percentage across all your running containers,
+                                shown relative to your plan's vCPU limit.</li>
+                            <li><strong>Memory (RAM):</strong> Total memory consumption vs. your plan's RAM allocation.
+                            </li>
+                            <li><strong>Projects:</strong> Number of deployed projects vs. your plan's app limit.</li>
+                            <li><strong>Bandwidth:</strong> Total network usage for the current billing period.</li>
+                        </ul>
+                        <p>Usage cards at the top of your dashboard change color based on consumption:</p>
+                        <ul>
+                            <li><strong class="text-indigo-400">Indigo/Purple</strong> — Normal (0–70%)</li>
+                            <li><strong class="text-amber-400">Amber</strong> — Warning (70–90%)</li>
+                            <li><strong class="text-red-400">Red</strong> — Critical (90%+)</li>
+                        </ul>
+                    </section>
+
+                    <hr class="section-divider">
+
+                    <section id="zip-reupload">
+                        <h2>Zip Re-Upload</h2>
+                        <p>For manually uploaded projects (not connected to GitHub), you can upload a new
+                            <code>.zip</code> file to update your deployment:</p>
+                        <ol>
+                            <li>Open your project from the dashboard.</li>
+                            <li>Navigate to the <strong>Settings</strong> tab.</li>
+                            <li>Click <strong>"Re-Upload Zip"</strong> and select your updated zip file.</li>
+                            <li>The platform will extract the new code, rebuild the container, and redeploy
+                                automatically.</li>
+                        </ol>
+                        <p>This is useful when you don't use Git but still want to push updates to your running
+                            applications.</p>
+                    </section>
+
+                    <hr class="section-divider">
+
+                    <section id="web-ide">
+                        <h2>Web IDE</h2>
+                        <p>Zeeploy includes a built-in <strong>code editor</strong> powered by Monaco Editor (the same
+                            engine behind VS Code). Access it from the <strong>"Code"</strong> tab in your project view.
+                        </p>
+                        <ul>
+                            <li><strong>Syntax Highlighting:</strong> Full support for JavaScript, Python, HTML, CSS,
+                                JSON, and more.</li>
+                            <li><strong>File Browser:</strong> Navigate your project's file tree and edit any file
+                                directly.</li>
+                            <li><strong>Save & Redeploy:</strong> Save your changes and trigger a redeploy — all from
+                                the browser.</li>
+                        </ul>
+                    </section>
+
+                    <hr class="section-divider">
+
+                    <section id="terminal">
+                        <h2>Terminal Access</h2>
+                        <p>Get direct <strong>shell access</strong> to your running containers using the built-in web
+                            terminal (powered by xterm.js).</p>
+                        <ul>
+                            <li><strong>Interactive Shell:</strong> Run commands directly inside your container —
+                                install packages, check logs, debug issues.</li>
+                            <li><strong>ANSI Color Support:</strong> Full terminal emulation with color support.</li>
+                            <li><strong>Access:</strong> Open the <strong>"Terminal"</strong> tab in your project view.
+                            </li>
+                        </ul>
+                        <p class="text-yellow-400"><strong>Note:</strong> Changes made via the terminal are ephemeral
+                            and will be lost on redeployment. Use the Web IDE or Git for persistent code changes.</p>
                     </section>
 
                     <hr class="section-divider">
@@ -528,7 +613,8 @@ app.listen(PORT, () => console.log(`Listening on ${PORT}`));</code></pre>
                                         class="fas fa-exclamation-circle mr-2"></i>App Crashes Immediately</h4>
                                 <p class="text-sm">Check the <strong>Logs</strong> tab. The most common cause is the app
                                     trying to bind to a hardcoded port (like 3000) instead of
-                                    <code>process.env.PORT</code>.</p>
+                                    <code>process.env.PORT</code>.
+                                </p>
                             </div>
                             <div class="bg-white/5 p-4 rounded-lg border border-yellow-500/20">
                                 <h4 class="text-yellow-400 font-bold mb-2"><i class="fas fa-clock mr-2"></i>Build
@@ -553,6 +639,8 @@ app.listen(PORT, () => console.log(`Listening on ${PORT}`));</code></pre>
                         <h2>Support</h2>
                         <p>Need help? Open a ticket on your dashboard or email <a
                                 href="mailto:REDACTED">REDACTED</a>.</p>
+                        <p>Please also review our <a href="/terms">Terms & Conditions</a> for information about
+                            acceptable use, data privacy, and platform policies.</p>
                     </section>
                 </article>
             </main>
