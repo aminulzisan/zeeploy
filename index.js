@@ -754,10 +754,12 @@ const cspDirectives = {
             "https://cdnjs.cloudflare.com",
             "https://fonts.googleapis.com",
             "https://cdn.jsdelivr.net", // xterm.js CSS
+            "https://cdn.tailwindcss.com", // Tailwind CSS
         ],
         imgSrc: [
             "'self'",
             "data:",
+            "blob:",
             "https://iili.io", // Logo
             "https://i.postimg.cc", // CNAME example
             "https://i.pravatar.cc", // Testimonials
@@ -771,7 +773,8 @@ const cspDirectives = {
         fontSrc: [
             "'self'",
             "https://cdnjs.cloudflare.com",
-            "https://fonts.gstatic.com"
+            "https://fonts.gstatic.com",
+            "data:"
         ],
         connectSrc: [
             "'self'",
@@ -782,6 +785,10 @@ const cspDirectives = {
             "https://cdn.socket.io", // Socket.io source maps
             "https://cdnjs.cloudflare.com", // Monaco Editor source maps
             "https://cdn.jsdelivr.net", // xterm.js source maps
+            "https://cdn.tailwindcss.com", // Tailwind
+            "https://iili.io", // Images
+            "data:",
+            "blob:",
             // Allow WebSocket connections to our own domain
             `wss://${MAIN_APP_DOMAIN}`,
             `wss://${BASE_DOMAIN}`,
@@ -3200,6 +3207,8 @@ app.get('/api/resource-usage', ensureApiAuthenticated, async (req, res) => {
         // Get all running deployments for this user
         const deployments = await Deployment.find({ userId: user._id, status: 'running' });
 
+        logger.info(`[Resource Usage] User: ${user.email} (${user._id}), Plan: ${user.plan}, Running Deployments: ${deployments.length}`); // DEBUG
+
         let totalCpuPercent = 0;
         let totalRamUsed = 0;
 
@@ -3207,9 +3216,12 @@ app.get('/api/resource-usage', ensureApiAuthenticated, async (req, res) => {
         for (const dep of deployments) {
             const containerName = `zeeploy-app-${user._id}-${dep.repoName}`.toLowerCase();
             try {
+                logger.info(`[Resource Usage] Fetching stats for container: ${containerName}`); // DEBUG
                 const { stdout } = await execPromise(
                     `docker stats ${containerName} --no-stream --format "{{.CPUPerc}}|{{.MemUsage}}"`
                 );
+                logger.info(`[Resource Usage] Raw output for ${containerName}: ${JSON.stringify(stdout)}`); // DEBUG
+
                 const parts = stdout.trim().split('|');
                 if (parts.length === 2) {
                     // Parse CPU (e.g. "0.50%")
@@ -3219,10 +3231,13 @@ app.get('/api/resource-usage', ensureApiAuthenticated, async (req, res) => {
                     // Parse RAM (e.g. "45.2MiB / 256MiB")
                     const memParts = parts[1].split('/');
                     if (memParts.length === 2) {
-                        totalRamUsed += parseNetworkValue(memParts[0].trim());
+                        const ramVal = parseNetworkValue(memParts[0].trim());
+                        totalRamUsed += ramVal;
+                        logger.info(`[Resource Usage] Parsed: CPU=${parseFloat(cpuStr)}%, RAM=${ramVal} bytes`); // DEBUG
                     }
                 }
             } catch (e) {
+                logger.warn(`[Resource Usage] Failed to get stats for ${containerName}: ${e.message}`); // DEBUG
                 // Container may be stopped or not found, skip
             }
         }
