@@ -3228,28 +3228,30 @@ app.get('/api/resource-usage', ensureApiAuthenticated, async (req, res) => {
 
             logger.info(`[Resource Usage] User: ${user.email}, Prefix: ${prefix}, Found Containers: ${userContainers.length} (${userContainers.join(', ')})`);
 
-            // 2. Query stats for discovered containers
-            for (const containerName of userContainers) {
+            // 2. Query stats for ALL containers in a single command (much faster than sequential)
+            if (userContainers.length > 0) {
                 try {
+                    const containerList = userContainers.join(' ');
                     const { stdout } = await execPromise(
-                        `docker stats ${containerName} --no-stream --format "{{.CPUPerc}}|{{.MemUsage}}"`
+                        `docker stats ${containerList} --no-stream --format "{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}"`
                     );
-                    logger.info(`[Resource Usage] Raw output for ${containerName}: ${JSON.stringify(stdout)}`);
+                    const lines = stdout.trim().split('\n').filter(l => l.trim());
+                    for (const line of lines) {
+                        const parts = line.trim().split('|');
+                        if (parts.length === 3) {
+                            const cpuStr = parts[1].replace('%', '').trim();
+                            totalCpuPercent += parseFloat(cpuStr) || 0;
 
-                    const parts = stdout.trim().split('|');
-                    if (parts.length === 2) {
-                        const cpuStr = parts[0].replace('%', '').trim();
-                        totalCpuPercent += parseFloat(cpuStr) || 0;
-
-                        const memParts = parts[1].split('/');
-                        if (memParts.length === 2) {
-                            const ramVal = parseNetworkValue(memParts[0].trim());
-                            totalRamUsed += ramVal;
-                            logger.info(`[Resource Usage] Parsed: CPU=${parseFloat(cpuStr)}%, RAM=${ramVal}`);
+                            const memParts = parts[2].split('/');
+                            if (memParts.length === 2) {
+                                const ramVal = parseNetworkValue(memParts[0].trim());
+                                totalRamUsed += ramVal;
+                            }
                         }
                     }
-                } catch (e) {
-                    logger.warn(`[Resource Usage] Failed to get stats for ${containerName}: ${e.message}`);
+                    logger.info(`[Resource Usage] Batch stats: CPU=${totalCpuPercent.toFixed(2)}%, RAM=${totalRamUsed} bytes from ${lines.length} containers`);
+                } catch (statsErr) {
+                    logger.warn(`[Resource Usage] Batch docker stats failed: ${statsErr.message}`);
                 }
             }
         } catch (dockerErr) {
