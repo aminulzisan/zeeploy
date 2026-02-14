@@ -3986,7 +3986,12 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
             } else {
                 // FALLBACK FOR TEMPLATES: If directory is missing but it is a template, copy it now
-                if (['express-starter', 'flask-starter', 'react-starter'].includes(repoUrl) || repoUrl.startsWith('template:')) {
+                // ROBUST FIX: Check repoName as well, since repoUrl might be inconsistent
+                const isTemplateRepo = ['express-starter', 'flask-starter', 'react-starter'].includes(repoUrl) ||
+                    repoUrl.startsWith('template:') ||
+                    ['express-starter', 'flask-starter', 'react-starter'].some(t => repoName.startsWith(t));
+
+                if (isTemplateRepo) {
                     appendToLog('Template directory missing. Copying template files...');
                     // Logic to map repoUrl or ID to folder
                     let templateId = repoUrl;
