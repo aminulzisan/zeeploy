@@ -4195,6 +4195,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         // Note: We removed the initial `docker rm -f` block from here.
 
+        // Define envFlags from envVars
+        const envFlags = envVars.map(v => `-e ${v.key}=${v.value}`).join(' ');
+        const volumeFlags = volumes.map(v => `-v ${v}`).join(' '); // volumes might need processing if they are objects
+
         const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" --pids-limit=256 --cap-drop=ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=64m ${envFlags} ${volumeFlags} -p ${newPort}:${containerPort} ${imageName}`;
         const {
             stdout: containerIdStdout
