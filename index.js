@@ -3758,9 +3758,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     const newPort = generateRandomPort();
     const imageName = `zeeploy-app-${user.id}-${repoName}`.toLowerCase();
     // UNIQUE CONTAINER NAME for Zero-Downtime
-    const containerName = `${imageName}-${deploymentAttemptId}`;
-
     const deploymentAttemptId = Date.now();
+    const containerName = `${imageName}-${deploymentAttemptId}`;
 
     const cloneRepo = async () => {
         const decryptedToken = decrypt(user.accessToken);
