@@ -5510,16 +5510,18 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
         // Load
         const load = os.loadavg(); // [1m, 5m, 15m]
 
-        // Disk (Linux/Unix only, assuming fallback for Windows/Dev)
+        // Disk usage via Node.js fs.statfs (no shell dependency)
         let diskUsage = '0%';
+        let diskTotal = 0;
+        let diskUsed = 0;
         try {
-            // Get disk usage for root
-            const { stdout } = await execPromise("df -h / | awk 'NR==2 {print $5}'");
-            if (stdout && stdout.trim().length > 0) {
-                diskUsage = stdout.trim();
-            }
+            const fsStats = await require('fs').promises.statfs('/');
+            diskTotal = fsStats.blocks * fsStats.bsize;
+            const diskFree = fsStats.bfree * fsStats.bsize;
+            diskUsed = diskTotal - diskFree;
+            diskUsage = ((diskUsed / diskTotal) * 100).toFixed(0) + '%';
         } catch (e) {
-            // Ignore if df fails (e.g. windows)
+            // Fallback if statfs not available
         }
 
         res.json({
@@ -5544,7 +5546,9 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
                     used: usedMem,
                     free: freeMem
                 },
-                disk: diskUsage
+                disk: diskUsage,
+                diskTotal,
+                diskUsed
             }
         });
 
