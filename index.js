@@ -5463,8 +5463,8 @@ app.post('/api/polar/cancel-subscription', ensureApiAuthenticated, async (req, r
     }
 });
 
-// --- TEMP: Disk Stats Test (remove after debugging) ---
-app.get('/api/test-disk', async (req, res) => {
+// --- Disk Stats API ---
+app.get('/api/system/disk', async (req, res) => {
     try {
         const s = await fs.promises.statfs('/');
         const total = s.blocks * s.bsize;

@@ -1128,6 +1128,18 @@
                 renderStats(data);
                 if (data.system) renderSystemInfo(data.system);
                 updateCharts(data);
+                // Fetch disk stats separately (more reliable)
+                try {
+                    const diskRes = await fetch('/api/system/disk');
+                    const diskData = await diskRes.json();
+                    if (diskData && diskData.disk) {
+                        const u = (diskData.used / 1073741824).toFixed(1);
+                        const t = (diskData.total / 1073741824).toFixed(1);
+                        document.getElementById('sys-disk').textContent = `${u}G / ${t}G`;
+                        const pct = parseFloat(diskData.disk.replace('%', '')) || 0;
+                        document.getElementById('disk-bar').style.width = Math.min(pct, 100) + '%';
+                    }
+                } catch (de) { console.warn('Disk fetch error:', de); }
             } catch (err) { console.error('Stats error', err); }
         }
 
