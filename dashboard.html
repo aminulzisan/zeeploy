@@ -3215,7 +3215,9 @@
 
             // NEW: Template Handler
             const useTemplate = (repoUrl, repoName, language) => {
-                showDeployConfigView(repoUrl, repoName, language);
+                // Generate unique name to prevent collisions
+                const uniqueName = `${repoName}-${Math.random().toString(36).substring(2, 7)}`;
+                showDeployConfigView(repoUrl, uniqueName, language);
             };
 
             const displayFilteredRepos = (searchTerm) => {

@@ -2486,7 +2486,11 @@ async function handleGitHubWebhook(req, res) {
                         deployment.buildCommand,
                         deployment.startCommand,
                         deployment.customDomain,
-                        deployment.buildType || 'auto'
+                        deployment.buildType || 'auto',
+                        true,
+                        deployment.containerPort || 8080,
+                        deployment.volumes || [],
+                        deployment.repoName // Explicit repoName
                     ).catch(err => {
                         logger.error(`[FATAL] Unhandled error in webhook-triggered deployment for ${repoUrl}:`, err);
                         Deployment.findByIdAndUpdate(deployment._id, {
@@ -3456,9 +3460,12 @@ app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res)
         });
     }
 
-    const repoName = repoUrl.startsWith('manual:') ?
-        repoUrl.split(':')[2] :
-        repoUrl.split('/').pop().replace('.git', '');
+    // Use provided repoName if valid, otherwise derive from URL
+    const repoName = (req.body.repoName && /^[a-zA-Z0-9-_]+$/.test(req.body.repoName)) ?
+        req.body.repoName :
+        (repoUrl.startsWith('manual:') ?
+            repoUrl.split(':')[2] :
+            repoUrl.split('/').pop().replace('.git', ''));
 
 
     res.status(202).json({
@@ -3472,8 +3479,8 @@ app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res)
         timestamp: Date.now()
     });
 
-    // Pass containerPort (defaulting to 8080 if not provided)
-    triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType, true, containerPort || 8080, volumes)
+    // Pass containerPort (defaulting to 8080 if not provided) and explicit repoName
+    triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType, true, containerPort || 8080, volumes, repoName)
         .catch(err => {
             logger.error(`[FATAL] Unhandled error in deployment trigger for ${repoUrl}:`, err);
             io.to(userSpecificRoom).emit('deployment-failed', {
@@ -3635,9 +3642,12 @@ CMD ["/bin/sh", "-c", "${startCommand}"]
 }
 
 
-async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType = 'auto', sendSuccessEmail = true, containerPort = 8080, volumes = []) {
-    const isManualUpload = repoUrl.startsWith('manual:');
-    const repoName = isManualUpload ? repoUrl.split(':')[2] : repoUrl.split('/').pop().replace('.git', '');
+async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType = 'auto', sendSuccessEmail = true, containerPort = 8080, volumes = [], explicitRepoName = null) {
+
+    // Use explicit name if provided, otherwise derive from URL
+    const repoName = explicitRepoName || (repoUrl.startsWith('manual:') ?
+        repoUrl.split(':')[2] :
+        repoUrl.split('/').pop().replace('.git', ''));
 
     const userLogDir = path.join(LOGS_DIR, user.id.toString());
     if (!fs.existsSync(userLogDir)) fs.mkdirSync(userLogDir, {
@@ -5776,7 +5786,9 @@ async function enforcePlanLimits(userId, shouldResume = false) {
                     deployment.customDomain,
                     deployment.buildType || 'auto',
                     false,
-                    deployment.containerPort || 8080
+                    deployment.containerPort || 8080,
+                    deployment.volumes || [],
+                    deployment.repoName // Explicit repoName
                 ).catch(err => logger.error(`[Limits] Failed to resume ${deployment.repoName}: ${err.message}`));
             }
         }
