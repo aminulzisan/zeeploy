@@ -4314,6 +4314,15 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 } catch (err) {
                     appendToLog(`Warning: Failed to remove old container: ${err.message}`);
                 }
+
+                // --- NEW: Prune old images immediately ---
+                appendToLog('Cleaning up old images...');
+                try {
+                    await execPromise('docker image prune -f');
+                    appendToLog('Cleanup complete: removed unused image layers.');
+                } catch (e) {
+                    // Ignore, not critical
+                }
             }
         }
 
@@ -5490,7 +5499,26 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
             .limit(5)
             .populate('userId', 'username');
 
+        // --- NEW: Real System Stats ---
         const activeProcesses = Object.keys(activeDeployments).length;
+
+        // Memory
+        const totalMem = os.totalmem();
+        const freeMem = os.freemem();
+        const usedMem = totalMem - freeMem;
+
+        // Load
+        const load = os.loadavg(); // [1m, 5m, 15m]
+
+        // Disk (Linux/Unix only, assuming fallback for Windows/Dev)
+        let diskUsage = '0%';
+        try {
+            // Get disk usage for root
+            const { stdout } = await execPromise("df -h / | awk 'NR==2 {print $5}'");
+            if (stdout) diskUsage = stdout.trim();
+        } catch (e) {
+            // Ignore if df fails (e.g. windows)
+        }
 
         res.json({
             totalUsers,
@@ -5506,6 +5534,16 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
             openTickets,
             activeProcesses,
             recentDeployments,
+            system: {
+                uptime: os.uptime(),
+                load,
+                memory: {
+                    total: totalMem,
+                    used: usedMem,
+                    free: freeMem
+                },
+                disk: diskUsage
+            }
         });
 
     } catch (error) {
