@@ -17,7 +17,7 @@ const DeploymentSchema = new mongoose.Schema({
     source: {
         type: String,
         default: 'github',
-        enum: ['github', 'manual']
+        enum: ['github', 'manual', 'template']
     },
     buildCommand: {
         type: String

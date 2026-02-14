@@ -2804,6 +2804,82 @@ app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip
     }
 });
 
+// --- NEW ENDPOINT: Deploy from Template ---
+app.post('/api/deploy-template', ensureApiAuthenticated, async (req, res) => {
+    const { templateId } = req.body;
+    const user = req.user;
+
+    // Map template IDs to local directory names
+    const templates = {
+        'express-starter': 'express-starter',
+        'flask-starter': 'flask-starter',
+        'react-starter': 'react-starter'
+    };
+
+    if (!templates[templateId]) {
+        return res.status(400).json({ error: 'Invalid template ID.' });
+    }
+
+    const templateDirName = templates[templateId];
+    const sourceTemplatePath = path.join(__dirname, 'templates', templateDirName);
+
+    if (!fs.existsSync(sourceTemplatePath)) {
+        logger.error(`Template files not found at ${sourceTemplatePath}`);
+        return res.status(500).json({ error: 'Template files are missing on the server.' });
+    }
+
+    // Check Plan Limits
+    const userWithPlan = await User.findById(user._id);
+    const planLimits = PLANS[userWithPlan.plan];
+    const currentAppCount = await Deployment.countDocuments({ userId: user._id });
+
+    if (currentAppCount >= planLimits.apps) {
+        return res.status(403).json({
+            error: `You have reached the limit of ${planLimits.apps} app(s) for the '${userWithPlan.plan}' plan. Please upgrade your plan.`
+        });
+    }
+
+    // Create unique repo name and path
+    const repoName = `${templateId}-${Math.random().toString(36).substring(2, 7)}`;
+    const repoUrl = `template:${user._id}:${repoName}`; // Pseudo-URL for templates
+    const targetDir = getSafePath(user.id, repoName);
+
+    try {
+        // Copy template files to user's project directory
+        await fs.promises.cp(sourceTemplatePath, targetDir, { recursive: true });
+
+        // Create Deployment Record
+        const subdomain = await generateUniqueSubdomain(repoName);
+        const newDeployment = await Deployment.create({
+            userId: user._id,
+            repoUrl,
+            repoName,
+            subdomain,
+            source: 'template',
+            status: 'deploying',
+            buildType: 'auto', // Templates usually rely on auto build
+            port: generateRandomPort(), // Will be updated in trigger function
+            containerPort: 8080 // Default for starters
+        });
+
+        res.status(202).json({
+            message: 'Template deployment started.',
+            deployment: newDeployment
+        });
+
+        // Trigger Deployment
+        // Note: buildCommand/startCommand are null, allowing auto-detection or defaults to kick in
+        triggerDirectExecutionDeployment(user, repoUrl, null, null, null, 'auto', true, 8080, [], repoName)
+            .catch(err => {
+                logger.error(`[Template Deploy] Background trigger failed: ${err.message}`);
+            });
+
+    } catch (error) {
+        logger.error('[Template Deploy] Error:', error);
+        res.status(500).json({ error: 'Failed to deploy template.' });
+    }
+});
+
 // --- NEW ENDPOINT: Update Manual Project from Zip ---
 app.post('/api/upload/update/:repoName', ensureApiAuthenticated, upload.single('projectZip'), validateRepoName, async (req, res) => {
     const { repoName } = req.params;
@@ -3645,9 +3721,13 @@ CMD ["/bin/sh", "-c", "${startCommand}"]
 async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType = 'auto', sendSuccessEmail = true, containerPort = 8080, volumes = [], explicitRepoName = null) {
 
     // Use explicit name if provided, otherwise derive from URL
-    const repoName = explicitRepoName || (repoUrl.startsWith('manual:') ?
+    const repoName = explicitRepoName || (repoUrl.startsWith('manual:') || repoUrl.startsWith('template:') ?
         repoUrl.split(':')[2] :
         repoUrl.split('/').pop().replace('.git', ''));
+
+    // FIX: Declare isManualUpload to prevent ReferenceError
+    // Templates also act like manual uploads (local files, no git clone needed)
+    const isManualUpload = repoUrl.startsWith('manual:') || repoUrl.startsWith('template:');
 
     const userLogDir = path.join(LOGS_DIR, user.id.toString());
     if (!fs.existsSync(userLogDir)) fs.mkdirSync(userLogDir, {
