@@ -3985,8 +3985,49 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 }
 
             } else {
-                appendToLog('Project directory not found. Cloning repository...');
-                await cloneRepo();
+                // FALLBACK FOR TEMPLATES: If directory is missing but it is a template, copy it now
+                if (['express-starter', 'flask-starter', 'react-starter'].includes(repoUrl) || repoUrl.startsWith('template:')) {
+                    appendToLog('Template directory missing. Copying template files...');
+                    // Logic to map repoUrl or ID to folder
+                    let templateId = repoUrl;
+                    if (repoUrl.startsWith('template:')) {
+                        // extract templateId from "template:userId:repoName" ?? No, repoUrl is unique.
+                        // Wait, repoUrl for template is usually "template:userId:repoName".
+                        // BUT the simple IDs "express-starter" are also possible as legacy/fallback.
+                        // We need to know WHICH template source to use.
+                        // If it's a simple ID, use it.
+                        // If it starts with template:, we assume the user intends to use a template, but "repoUrl" isn't the template ID.
+                        // Actually, for `template:userId:repoName`, we don't know the template type easily unless we parse it or store it.
+
+                        // Hack: If repoName starts with express-starter, flask-starter, etc.
+                        if (repoName.startsWith('express-starter')) templateId = 'express-starter';
+                        else if (repoName.startsWith('flask-starter')) templateId = 'flask-starter';
+                        else if (repoName.startsWith('react-starter')) templateId = 'react-starter';
+                    }
+
+                    const templates = {
+                        'express-starter': 'express-starter',
+                        'flask-starter': 'flask-starter',
+                        'react-starter': 'react-starter'
+                    };
+
+                    if (templates[templateId]) {
+                        const sourceTemplatePath = path.join(__dirname, 'templates', templates[templateId]);
+                        if (fs.existsSync(sourceTemplatePath)) {
+                            await fs.promises.cp(sourceTemplatePath, projectRoot, { recursive: true });
+                            appendToLog('Template files copied successfully.');
+                        } else {
+                            appendToLog(`ERROR: Source template not found at ${sourceTemplatePath}`);
+                        }
+                    } else {
+                        appendToLog(`Project directory not found and could not identify template source for ${repoUrl}.`);
+                        // Attempt clone as last resort if it looks like a URL? No, isManualUpload prevented that.
+                    }
+
+                } else {
+                    appendToLog('Project directory not found. Cloning repository...');
+                    await cloneRepo();
+                }
             }
         }
 
