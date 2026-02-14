@@ -910,6 +910,39 @@
                                 </label>
                             </div>
 
+
+                        </div>
+                    </div>
+
+                    <!-- System Maintenance -->
+                    <div>
+                        <h3
+                            style="font-size:13px;font-weight:600;color:#e4e4e7;margin-bottom:12px;text-transform:uppercase;letter-spacing:0.05em;">
+                            System Maintenance</h3>
+                        <div
+                            style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:16px;">
+
+                            <div style="display:flex;align-items:center;justify-content:space-between;">
+                                <div>
+                                    <div style="font-size:14px;font-weight:600;color:#fff;">Docker Resource Cleanup
+                                    </div>
+                                    <div style="font-size:12px;color:#8b8ba0;max-width:400px;margin-top:4px;">
+                                        Remove unused containers, images, and build cache to free up disk space.
+                                        Safe to run while apps are online.
+                                    </div>
+                                </div>
+                                <div style="display:flex;gap:8px;">
+                                    <button onclick="confirmCleanup(168)" class="btn btn-ghost"
+                                        title="Clean items older than 7 days">
+                                        <i class="fas fa-broom"></i> Standard (7d)
+                                    </button>
+                                    <button onclick="confirmCleanup(24)" class="btn btn-danger"
+                                        title="Clean items older than 24 hours">
+                                        <i class="fas fa-trash-alt"></i> Aggressive (24h)
+                                    </button>
+                                </div>
+                            </div>
+
                         </div>
                     </div>
 
