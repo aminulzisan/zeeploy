@@ -3738,9 +3738,54 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
     });
     const logFilePath = path.join(userLogDir, `${repoName}.log`);
 
-    let projectRoot;
     try {
         projectRoot = getSafePath(user.id, repoName);
+
+        // FORCE TEMPLATE CHECK: If repoName matches a starter, ensure files exist and set commands
+        const starterTemplates = {
+            'express-starter': {
+                path: 'express-starter',
+                build: 'npm install',
+                start: 'npm start'
+            },
+            'flask-starter': {
+                path: 'flask-starter',
+                build: 'pip install -r requirements.txt',
+                start: 'python main.py'
+            },
+            'react-starter': {
+                path: 'react-starter',
+                build: 'npm install && npm run build',
+                start: 'npm install -g serve && serve -s build -l 8080'
+            }
+        };
+
+        let matchedTemplate = null;
+        if (starterTemplates[repoName]) matchedTemplate = starterTemplates[repoName];
+        else if (repoName.startsWith('express-starter')) matchedTemplate = starterTemplates['express-starter'];
+        else if (repoName.startsWith('flask-starter')) matchedTemplate = starterTemplates['flask-starter'];
+        else if (repoName.startsWith('react-starter')) matchedTemplate = starterTemplates['react-starter'];
+
+        if (matchedTemplate) {
+            // Auto-set commands if missing
+            if (!buildCommand && !startCommand) {
+                buildCommand = matchedTemplate.build;
+                startCommand = matchedTemplate.start;
+                // Update arguments so they are used later
+                // Note: We can't update scalar args, but we can update the deployment object later
+            }
+
+            // Ensure files exist
+            if (!fs.existsSync(projectRoot) || fs.readdirSync(projectRoot).length === 0) {
+                const sourcePath = path.join(__dirname, 'templates', matchedTemplate.path);
+                if (fs.existsSync(sourcePath)) {
+                    if (!fs.existsSync(projectRoot)) fs.mkdirSync(projectRoot, { recursive: true });
+                    await fs.promises.cp(sourcePath, projectRoot, { recursive: true });
+                    // logger.info(`[Auto-Fix] Copied template files for ${repoName}`);
+                }
+            }
+        }
+
     } catch (e) {
         logger.error(`[SECURITY] Invalid path for deployment: ${e.message}`);
         return;
