@@ -7058,6 +7058,9 @@ async function startServer() {
         }
     }, 60000); // Run 1 minute after startup
 
-    startServer();
 
-    module.exports = app;
+}
+
+startServer();
+
+module.exports = app;
