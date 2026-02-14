@@ -3727,7 +3727,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
     // FIX: Declare isManualUpload to prevent ReferenceError
     // Templates also act like manual uploads (local files, no git clone needed)
-    const isManualUpload = repoUrl.startsWith('manual:') || repoUrl.startsWith('template:');
+    // Also check for raw template IDs (legacy/fallback)
+    const isManualUpload = repoUrl.startsWith('manual:') ||
+        repoUrl.startsWith('template:') ||
+        ['express-starter', 'flask-starter', 'react-starter'].includes(repoUrl);
 
     const userLogDir = path.join(LOGS_DIR, user.id.toString());
     if (!fs.existsSync(userLogDir)) fs.mkdirSync(userLogDir, {
