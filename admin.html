@@ -1103,7 +1103,9 @@
         }
 
         function initializeCharts() {
-            // ... (rest of stats logic)
+            if (charts.distribution) {
+                charts.distribution.destroy();
+            }
             const ctx = document.getElementById('distributionChart').getContext('2d');
             charts.distribution = new Chart(ctx, {
                 type: 'doughnut',
@@ -1129,7 +1131,24 @@
             } catch (err) { console.error('Stats error', err); }
         }
 
-        // ...
+        function renderStats(data) {
+            const container = document.getElementById('stats-container');
+            const stats = [
+                { label: 'Users', value: data.users || 0, icon: 'fa-users', color: '#3b82f6' },
+                { label: 'Deployments', value: data.deployments || 0, icon: 'fa-rocket', color: '#4ade80' },
+                { label: 'Leads', value: data.leads || 0, icon: 'fa-magnet', color: '#a855f7' },
+                { label: 'Tickets', value: data.tickets || 0, icon: 'fa-ticket', color: '#fbbf24' }
+            ];
+            container.innerHTML = stats.map(s => `
+                <div class="stat-card" style="cursor:pointer;" data-stat="${s.label.toLowerCase()}" onclick="showStatsDetails('${s.label.toLowerCase()}')">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                        <span style="font-size:11px;color:#52525b;font-weight:500;text-transform:uppercase;letter-spacing:.05em;">${s.label}</span>
+                        <i class="fas ${s.icon}" style="font-size:13px;color:${s.color};"></i>
+                    </div>
+                    <div style="font-size:28px;font-weight:700;color:#fafafa;font-variant-numeric:tabular-nums;">${s.value.toLocaleString()}</div>
+                </div>
+            `).join('');
+        }
 
         function renderSystemInfo(sys) {
             if (!sys) return;
