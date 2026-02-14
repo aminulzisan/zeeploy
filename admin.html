@@ -1424,6 +1424,37 @@
             } catch (error) { showNotification('Error saving settings', 'error'); }
         }
 
+        async function confirmCleanup(hours) {
+            const type = hours === 24 ? 'AGGRESSIVE (24h)' : 'STANDARD (7 days)';
+            const msg = `Are you sure you want to run ${type} cleanup?\n\nThis will remove unused Docker resources older than ${hours} hours.\nRunning containers are safe.`;
+
+            if (!confirm(msg)) return;
+
+            showNotification('Starting cleanup...', 'info');
+
+            try {
+                const res = await fetch('/api/admin/cleanup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ retentionHours: hours })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    showNotification('Cleanup complete!', 'success');
+                    console.log(data.details); // Log output to console for admin
+                    // Optional: Show detail modal
+                    alert(`Cleanup Result:\n${data.details}`);
+                } else {
+                    throw new Error(data.error || 'Cleanup failed');
+                }
+            } catch (error) {
+                console.error(error);
+                showNotification(error.message, 'error');
+            }
+        }
+
         // Stats modal
         function showStatsDetails(type) {
             const m = document.getElementById('stats-modal');

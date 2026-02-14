@@ -5826,6 +5826,40 @@ app.post('/api/notifications/read-all', ensureApiAuthenticated, async (req, res)
     }
 });
 
+// --- Admin Manual Cleanup API ---
+app.post('/api/admin/cleanup', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        const { retentionHours = 168 } = req.body; // Default 168h (7 days)
+        const hours = parseInt(retentionHours);
+
+        if (isNaN(hours) || hours < 0) {
+            return res.status(400).json({ error: 'Invalid retention hours.' });
+        }
+
+        logger.info(`[Manual Cleanup] Admin ${req.user.username} triggered cleanup (retention: ${hours}h)...`);
+
+        // Execute docker prune
+        // Using -f to force without prompt
+        // Using --filter "until=${hours}h"
+        const command = `docker system prune -a -f --filter "until=${hours}h"`;
+
+        const { stdout, stderr } = await execPromise(command);
+
+        logger.info(`[Manual Cleanup] Output:\n${stdout}`);
+        if (stderr) logger.warn(`[Manual Cleanup] Stderr:\n${stderr}`);
+
+        res.json({
+            success: true,
+            message: 'Cleanup executed successfully.',
+            details: stdout
+        });
+
+    } catch (error) {
+        logger.error('[Manual Cleanup] Error:', error);
+        res.status(500).json({ error: 'Failed to execute cleanup.' });
+    }
+});
+
 app.get('/impersonate/:token', async (req, res) => {
     try {
         const { token } = req.params;
