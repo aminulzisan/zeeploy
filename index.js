@@ -5510,18 +5510,33 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
         // Load
         const load = os.loadavg(); // [1m, 5m, 15m]
 
-        // Disk usage via Node.js fs.statfs (no shell dependency)
+        // Disk usage — multi-fallback approach
         let diskUsage = '0%';
         let diskTotal = 0;
         let diskUsed = 0;
         try {
+            // Approach 1: Node.js fs.statfs (Node 18.15+)
             const fsStats = await require('fs').promises.statfs('/');
             diskTotal = fsStats.blocks * fsStats.bsize;
             const diskFree = fsStats.bfree * fsStats.bsize;
             diskUsed = diskTotal - diskFree;
             diskUsage = ((diskUsed / diskTotal) * 100).toFixed(0) + '%';
-        } catch (e) {
-            // Fallback if statfs not available
+        } catch (e1) {
+            try {
+                // Approach 2: Parse df output directly (no awk)
+                const { stdout } = await execPromise('df /');
+                const lines = stdout.trim().split('\n');
+                if (lines.length >= 2) {
+                    const parts = lines[1].split(/\s+/);
+                    if (parts.length >= 5) {
+                        diskUsage = parts[4]; // Use% column
+                        diskTotal = parseInt(parts[1]) * 1024;
+                        diskUsed = parseInt(parts[2]) * 1024;
+                    }
+                }
+            } catch (e2) {
+                logger.warn('[Stats] Disk usage unavailable:', e1.message, '|', e2.message);
+            }
         }
 
         res.json({

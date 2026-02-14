@@ -1172,20 +1172,18 @@
                 document.getElementById('sys-memory').textContent = `${u}G / ${t}G`;
                 document.getElementById('memory-bar').style.width = p + '%';
             }
-            // Disk
-            if (sys.disk !== undefined && sys.disk !== null) {
-                const diskDisplay = (sys.disk && sys.disk.trim().length > 0) ? sys.disk : '0%';
-                // Show GB used/total if available
-                if (sys.diskTotal && sys.diskUsed) {
-                    const u = (sys.diskUsed / 1073741824).toFixed(1);
-                    const t = (sys.diskTotal / 1073741824).toFixed(1);
-                    document.getElementById('sys-disk').textContent = `${u}G / ${t}G`;
-                } else {
-                    document.getElementById('sys-disk').textContent = diskDisplay;
-                }
-                const diskPercent = parseFloat(diskDisplay.replace('%', '')) || 0;
-                document.getElementById('disk-bar').style.width = Math.min(diskPercent, 100) + '%';
+            // Disk — always try to update
+            console.log('[Admin Debug] System stats received:', JSON.stringify(sys));
+            const diskVal = sys.disk || '0%';
+            if (sys.diskTotal && sys.diskUsed) {
+                const u = (sys.diskUsed / 1073741824).toFixed(1);
+                const t = (sys.diskTotal / 1073741824).toFixed(1);
+                document.getElementById('sys-disk').textContent = `${u}G / ${t}G`;
+            } else {
+                document.getElementById('sys-disk').textContent = diskVal;
             }
+            const diskPercent = parseFloat(diskVal.replace('%', '')) || 0;
+            document.getElementById('disk-bar').style.width = Math.min(diskPercent, 100) + '%';
         }
 
         function updateCharts(data) {
