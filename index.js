@@ -3437,7 +3437,7 @@ app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res)
 
     const user = await User.findById(req.user.id);
     const isNewDeployment = !(await Deployment.findOne({
-        repoUrl: repoUrl,
+        repoName: repoName,
         userId: user._id
     }));
 
@@ -3723,13 +3723,13 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         // ZERO-DOWNTIME LOGIC: We do NOT kill the old deployment here.
         // We keep it running until the NEW one is healthy.
         // We just fetch the info to clean up LATER.
-        const oldDeployment = activeDeployments[repoUrl];
+        const oldDeployment = activeDeployments[repoName];
         if (oldDeployment) {
             appendToLog(`Found active deployment on port ${oldDeployment.port}. Will keep running until new version is healthy.`);
         }
 
         // Ensure we don't hold onto the old "active" reference in a way that blocks new deployment tracking
-        // actually `activeDeployments[repoUrl]` will be overwritten, which is fine, as long as we kept `oldDeployment` var.
+        // actually `activeDeployments[repoName]` will be overwritten, which is fine, as long as we kept `oldDeployment` var.
 
         try {
             // We still need to ensure the SPECIFIC container name we want to use is free.
@@ -3741,7 +3741,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         appendToLog(`Starting deployment for ${repoName} on port ${newPort} (Targeting internal port ${containerPort})...`);
 
-        activeDeployments[repoUrl] = {
+        activeDeployments[repoName] = {
             status: 'deploying',
             port: newPort,
             attemptId: deploymentAttemptId,
@@ -3750,7 +3750,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         };
 
         deployment = await Deployment.findOne({
-            repoUrl,
+            repoName,
             userId: user._id
         });
 
