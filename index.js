@@ -7014,27 +7014,40 @@ async function startServer() {
             incrementPlatformStats(); // Check platform stats on startup
         }, 5000);
 
-        server.listen(PORT, () => {
-            logger.info(`🚀 Server running on http://localhost:${PORT}`);
-            logger.info(`📱 Main app: https://${MAIN_APP_DOMAIN}`);
-            logger.info(`🌐 Subdomains: *.${BASE_DOMAIN}`);
-            logger.info('🔄 Starting deployment recovery...');
+    });
 
-            setTimeout(reconnectToRunningContainers, 2000);
-        });
-
-    } catch (err) {
-        logger.error('Failed to start server:', err);
-        process.exit(1);
-    }
+} catch (err) {
+    logger.error('Failed to start server:', err);
+    process.exit(1);
 }
+
+
+// --- NEW: Docker Cleanup Job (Weekly) ---
+// Prune unused Docker objects older than 7 days (168 hours)
+setInterval(async () => {
+    try {
+        logger.info('[Docker Cleanup] Starting weekly docker prune...');
+        const { stdout, stderr } = await execPromise('docker system prune -a -f --filter "until=168h"');
+        logger.info(`[Docker Cleanup] Output:\n${stdout}`);
+        if (stderr) logger.warn(`[Docker Cleanup] Stderr:\n${stderr}`);
+    } catch (error) {
+        logger.error('[Docker Cleanup] Failed to prune docker resources:', error);
+    }
+}, 7 * 24 * 60 * 60 * 1000); // Run every 7 days
+
+// Also run once on startup (with a slight delay to not block boot)
+setTimeout(async () => {
+    try {
+        logger.info('[Docker Cleanup] Starting startup docker prune check...');
+        // We use a shorter filter on startup to be safe, or just standard prune
+        // But let's stick to the 7-day policy to avoid deleting things the user might need immediately
+        const { stdout, stderr } = await execPromise('docker system prune -a -f --filter "until=168h"');
+        logger.info(`[Docker Cleanup] Startup Prune Output:\n${stdout}`);
+    } catch (error) {
+        logger.error('[Docker Cleanup] Failed to prune on startup:', error);
+    }
+}, 60000); // Run 1 minute after startup
 
 startServer();
 
 module.exports = app;
-
-
-
-
-
-
