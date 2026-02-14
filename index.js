@@ -5463,6 +5463,19 @@ app.post('/api/polar/cancel-subscription', ensureApiAuthenticated, async (req, r
     }
 });
 
+// --- TEMP: Disk Stats Test (remove after debugging) ---
+app.get('/api/test-disk', async (req, res) => {
+    try {
+        const s = await fs.promises.statfs('/');
+        const total = s.blocks * s.bsize;
+        const free = s.bfree * s.bsize;
+        const used = total - free;
+        res.json({ disk: Math.round(used / total * 100) + '%', total, used, free });
+    } catch (e) {
+        res.json({ error: e.message });
+    }
+});
+
 // --- Admin Analytics Route ---
 app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
     try {
@@ -5516,7 +5529,7 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
         let diskUsed = 0;
         try {
             // Approach 1: Node.js fs.statfs (Node 18.15+)
-            const fsStats = await require('fs').promises.statfs('/');
+            const fsStats = await fs.promises.statfs('/');
             diskTotal = fsStats.blocks * fsStats.bsize;
             const diskFree = fsStats.bfree * fsStats.bsize;
             diskUsed = diskTotal - diskFree;
