@@ -5515,7 +5515,9 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
         try {
             // Get disk usage for root
             const { stdout } = await execPromise("df -h / | awk 'NR==2 {print $5}'");
-            if (stdout) diskUsage = stdout.trim();
+            if (stdout && stdout.trim().length > 0) {
+                diskUsage = stdout.trim();
+            }
         } catch (e) {
             // Ignore if df fails (e.g. windows)
         }

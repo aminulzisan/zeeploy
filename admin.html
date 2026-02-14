@@ -1173,9 +1173,10 @@
                 document.getElementById('memory-bar').style.width = p + '%';
             }
             // Disk
-            if (sys.disk) {
-                document.getElementById('sys-disk').textContent = sys.disk; // Display value like '35%'
-                const diskPercent = parseFloat(sys.disk.replace('%', '')) || 0;
+            if (sys.disk !== undefined && sys.disk !== null) {
+                const diskDisplay = (sys.disk && sys.disk.trim().length > 0) ? sys.disk : '0%';
+                document.getElementById('sys-disk').textContent = diskDisplay; // Display value like '35%'
+                const diskPercent = parseFloat(diskDisplay.replace('%', '')) || 0;
                 document.getElementById('disk-bar').style.width = Math.min(diskPercent, 100) + '%';
             }
         }
