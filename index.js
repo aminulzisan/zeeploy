@@ -4266,8 +4266,26 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         if (buildType === 'dockerfile') {
             appendToLog('Using Dockerfile build type — skipping default command assignment.');
         } else if (detectedLanguage === 'nodejs') {
-            finalBuildCommand = buildCommand || '';
-            finalStartCommand = startCommand || 'npm start';
+            // Sub-detect framework type for smarter defaults
+            const hasViteConfig = fs.existsSync(path.join(projectRoot, 'vite.config.ts')) ||
+                fs.existsSync(path.join(projectRoot, 'vite.config.js')) ||
+                fs.existsSync(path.join(projectRoot, 'vite.config.mjs'));
+            const hasNextConfig = fs.existsSync(path.join(projectRoot, 'next.config.js')) ||
+                fs.existsSync(path.join(projectRoot, 'next.config.mjs')) ||
+                fs.existsSync(path.join(projectRoot, 'next.config.ts'));
+
+            if (hasViteConfig) {
+                appendToLog('🔍 Detected Vite project — setting build & serve defaults.');
+                finalBuildCommand = buildCommand || 'npm run build';
+                finalStartCommand = startCommand || `npx serve -s dist -l ${containerPort}`;
+            } else if (hasNextConfig) {
+                appendToLog('🔍 Detected Next.js project — setting build & start defaults.');
+                finalBuildCommand = buildCommand || 'npm run build';
+                finalStartCommand = startCommand || 'npm start';
+            } else {
+                finalBuildCommand = buildCommand || '';
+                finalStartCommand = startCommand || 'npm start';
+            }
         } else if (detectedLanguage === 'python') {
             finalBuildCommand = buildCommand || 'pip install -r requirements.txt';
             finalStartCommand = startCommand || 'python main.py';
