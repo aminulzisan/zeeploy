@@ -737,6 +737,8 @@ app.post('/api/polar-webhook', express.raw({ type: 'application/json' }), async 
 
 
 // --- Middleware ---
+app.use(express.static('public')); // Serve static files from public directory (e.g., style.css)
+app.use(express.static(__dirname)); // Fallback to root for older assets if needed (e.g. zeeploy.png)
 app.set('trust proxy', 1); // Trust Caddy as a proxy
 
 // --- NEW: HTTPS Redirect Middleware ---
