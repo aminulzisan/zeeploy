@@ -4316,6 +4316,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         } else if (userDockerfileExists) {
             // Auto mode but user has a Dockerfile - respect it
             appendToLog('✓ Found existing Dockerfile in project. Using it.');
+            if (startCommand) {
+                appendToLog(`ℹ User-provided start command will override Dockerfile CMD: ${finalStartCommand}`);
+            }
         } else {
             // No Dockerfile found - generate one
             const dockerfileContent = generateDockerfileContent(
@@ -4391,7 +4394,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 const envFlags = envVars.map(v => `-e ${v.key}=${v.value}`).join(' ');
                 const volumeFlags = volumes.map(v => `-v ${v}`).join(' ');
 
-                const runCmd = `docker run -d --name ${containerName} --restart unless-stopped ${envFlags} ${volumeFlags} -p ${newPort}:${containerPort} ${imageName}`;
+                // If user provided a custom start command and using their own Dockerfile, override CMD
+                const remoteCmdOverride = (userDockerfileExists && startCommand && finalStartCommand) ? ` /bin/sh -c "${finalStartCommand}"` : '';
+                const runCmd = `docker run -d --name ${containerName} --restart unless-stopped ${envFlags} ${volumeFlags} -p ${newPort}:${containerPort} ${imageName}${remoteCmdOverride}`;
                 const runRes = await execCommand(conn, runCmd);
                 const remoteContainerId = runRes.stdout.trim();
                 containerId = remoteContainerId;
@@ -4442,7 +4447,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             const envFlags = envVars.map(v => `-e ${v.key}=${v.value}`).join(' ');
             const volumeFlags = volumes.map(v => `-v ${v}`).join(' ');
 
-            const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" --pids-limit=256 --cap-drop=ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=64m ${envFlags} ${volumeFlags} -p ${newPort}:${containerPort} ${imageName}`;
+            // If user provided a custom start command and using their own Dockerfile, override CMD
+            const cmdOverride = (userDockerfileExists && startCommand && finalStartCommand) ? ` /bin/sh -c "${finalStartCommand}"` : '';
+            const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" --pids-limit=256 --cap-drop=ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=64m ${envFlags} ${volumeFlags} -p ${newPort}:${containerPort} ${imageName}${cmdOverride}`;
             const {
                 stdout: containerIdStdout
             } = await execPromise(dockerRunCommand);
