@@ -1668,7 +1668,7 @@ io.on('connection', (socket) => {
                 socket.leave(room);
             }
         });
-        const userSpecificRoom = `${socket.request.user.id}-${repoName}`;
+        const userSpecificRoom = `${socket.request.user.id.toString()}-${repoName}`;
         socket.join(userSpecificRoom);
         socket.emit('room-joined', {
             repoName
@@ -4005,12 +4005,15 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         // This works on both Windows and Unix systems
         const credFilePath = path.join(os.tmpdir(), `git-cred-${crypto.randomBytes(8).toString('hex')}.txt`);
         const githubHost = 'github.com';
-        const credContent = `https://${decryptedToken}@${githubHost}`;
+        const credContent = `https://${decryptedToken}:@${githubHost}`;
 
         try {
-            await fs.promises.writeFile(credFilePath, credContent, { mode: 0o600 });
+            await fs.promises.writeFile(credFilePath, credContent + '\n', { mode: 0o600 });
 
-            await execPromise(`git -c credential.helper="store --file=${credFilePath}" clone --depth 1 "${repoUrl}" "${projectRoot}"`);
+            // Remove trailing slash from repoUrl if present to avoid strict matching issues
+            const cleanRepoUrl = repoUrl.replace(/\/$/, '');
+
+            await execPromise(`git -c credential.helper="store --file=${credFilePath}" clone --depth 1 "${cleanRepoUrl}" "${projectRoot}"`);
 
             appendToLog('Repository cloned successfully.');
         } finally {
@@ -4179,7 +4182,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 try {
                     if (decryptedToken) {
                         credFilePath = path.join(os.tmpdir(), `git-cred-pull-${crypto.randomBytes(8).toString('hex')}.txt`);
-                        const credContent = `https://${decryptedToken}@github.com`;
+                        const credContent = `https://${decryptedToken}:@github.com`;
                         await fs.promises.writeFile(credFilePath, credContent, { mode: 0o600 });
                     }
 
@@ -5875,6 +5878,60 @@ app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res
 });
 
 
+
+// --- Admin Bulk Redeploy (for rerun.js) ---
+app.post('/api/admin/redeploy-all', async (req, res) => {
+    const adminSecret = req.headers['x-admin-secret'];
+    if (adminSecret !== process.env.ADMIN_SECRET) {
+        return res.status(403).json({ error: 'Unauthorized' });
+    }
+
+    try {
+        const deployments = await Deployment.find({ status: 'running' }).populate('userId');
+
+        // Respond immediately
+        res.json({
+            message: 'Bulk redeployment initiated.',
+            count: deployments.length
+        });
+
+        // Process in background with concurrency limit
+        let processed = 0;
+        for (const deployment of deployments) {
+            // Skip invalid users
+            if (!deployment.userId) continue;
+
+            const user = deployment.userId;
+            const repoName = deployment.repoName;
+
+            logger.info(`[Redeploy-All] Triggering deployment for ${user.username}/${repoName}`);
+
+            // Trigger deployment (fire and forget)
+            triggerDirectExecutionDeployment(
+                user,
+                deployment.repoUrl,
+                deployment.buildCommand,
+                deployment.startCommand,
+                deployment.customDomain,
+                deployment.buildType || 'auto',
+                false, // no email
+                deployment.containerPort
+            ).catch(err => {
+                logger.error(`[Redeploy-All] Failed for ${repoName}:`, err);
+            });
+
+            // Small delay to prevent crushing the CPU
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            processed++;
+        }
+
+    } catch (error) {
+        logger.error('Error in bulk redeploy:', error);
+        if (!res.headersSent) {
+            res.status(500).json({ error: 'Internal server error' });
+        }
+    }
+});
 
 // --- Admin Impersonation (Token-Based) ---
 // Store temporary impersonation tokens (in production, use Redis)
