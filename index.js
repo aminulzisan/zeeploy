@@ -560,7 +560,7 @@ const PlatformStats = require('./models/PlatformStats');
 const Notification = require('./models/Notification');
 const Payment = require('./models/Payment');
 const PlatformSettings = require('./models/PlatformSettings');
-const Server = require('./models/Server');
+const ServerModel = require('./models/Server');
 const { setupServer, connectSSH, execCommand, uploadFile, streamCommand } = require('./utils/remoteServer');
 
 // --- Helper: Get Platform Settings ---
@@ -951,7 +951,7 @@ app.get('/api/admin/stats', isAdmin, async (req, res) => {
 
 app.get('/api/servers', isAdmin, async (req, res) => {
     try {
-        const servers = await Server.find().select('-password -privateKey');
+        const servers = await ServerModel.find().select('-password -privateKey');
         res.json(servers);
     } catch (e) {
         res.status(500).json({ error: e.message });
@@ -979,7 +979,7 @@ app.post('/api/servers', isAdmin, async (req, res) => {
         const encryptedKey = privateKey ? encrypt(privateKey) : undefined;
 
         // 4. Save to DB
-        const server = new Server({
+        const server = new ServerModel({
             name, ip, username,
             password: encryptedPassword,
             privateKey: encryptedKey,
@@ -999,7 +999,7 @@ app.post('/api/servers', isAdmin, async (req, res) => {
 
 app.delete('/api/servers/:id', isAdmin, async (req, res) => {
     try {
-        const server = await Server.findById(req.params.id);
+        const server = await ServerModel.findById(req.params.id);
         if (!server) return res.status(404).json({ error: 'Server not found' });
 
         // Check for active deployments
@@ -1008,7 +1008,7 @@ app.delete('/api/servers/:id', isAdmin, async (req, res) => {
             return res.status(400).json({ error: `Cannot delete: ${activeDeps} active deployments. Migrate them first.` });
         }
 
-        await Server.findByIdAndDelete(req.params.id);
+        await ServerModel.findByIdAndDelete(req.params.id);
         res.json({ success: true });
     } catch (e) {
         res.status(500).json({ error: e.message });
