@@ -812,10 +812,11 @@ const cspDirectives = {
             "https://www.google.com", // Google
             "data:",
             "blob:",
-            // Allow WebSocket connections to our own domain
+            // Allow WebSocket connections to our own domain AND subdomains
             `wss://${MAIN_APP_DOMAIN}`,
             `wss://${BASE_DOMAIN}`,
-            "wss:", // Allow secure WebSockets for custom domains
+            `wss://*.${BASE_DOMAIN}`, // Allow all subdomains
+            "wss:", // Allow secure WebSockets generically if specific domains fail
         ],
         frameSrc: [
             "'self'",

@@ -4,7 +4,8 @@
   "description": "A Next-Gen PaaS cloud hosting and deployment platform.",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "build:css": "tailwindcss -i ./input.css -o ./public/style.css --watch"
   },
   "author": "aminulzisan",
   "license": "ISC",
@@ -31,5 +32,8 @@
     "socket.io": "^4.8.1",
     "ssh2": "^1.17.0",
     "winston": "^3.13.1"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.1"
   }
 }
