@@ -4298,11 +4298,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         const userDockerfileExists = fs.existsSync(dockerfilePath);
 
         if (buildType === 'dockerfile' && userDockerfileExists) {
-            // User wants to use their own Dockerfile and it exists
+            // User wants to use their own Dockerfile and it exists — use it completely as-is
             appendToLog('✓ Using project\'s existing Dockerfile (user-selected build type).');
-            if (startCommand) {
-                appendToLog(`ℹ User-provided start command will override Dockerfile CMD: ${finalStartCommand}`);
-            }
         } else if (buildType === 'dockerfile' && !userDockerfileExists) {
             // User selected dockerfile mode but no Dockerfile found - fall back to auto
             appendToLog('⚠ No Dockerfile found in project root. Falling back to auto-generation...');
@@ -4397,8 +4394,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 const envFlags = envVars.map(v => `-e ${v.key}=${v.value}`).join(' ');
                 const volumeFlags = volumes.map(v => `-v ${v}`).join(' ');
 
-                // If user provided a custom start command and using their own Dockerfile, override CMD
-                const remoteCmdOverride = (userDockerfileExists && startCommand && finalStartCommand) ? ` /bin/sh -c "${finalStartCommand}"` : '';
+                // Only override CMD in auto mode when user provided a custom start command
+                const remoteCmdOverride = (buildType !== 'dockerfile' && userDockerfileExists && startCommand && finalStartCommand) ? ` /bin/sh -c "${finalStartCommand}"` : '';
                 const runCmd = `docker run -d --name ${containerName} --restart unless-stopped ${envFlags} ${volumeFlags} -p ${newPort}:${containerPort} ${imageName}${remoteCmdOverride}`;
                 const runRes = await execCommand(conn, runCmd);
                 const remoteContainerId = runRes.stdout.trim();
@@ -4450,8 +4447,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             const envFlags = envVars.map(v => `-e ${v.key}=${v.value}`).join(' ');
             const volumeFlags = volumes.map(v => `-v ${v}`).join(' ');
 
-            // If user provided a custom start command and using their own Dockerfile, override CMD
-            const cmdOverride = (userDockerfileExists && startCommand && finalStartCommand) ? ` /bin/sh -c "${finalStartCommand}"` : '';
+            // Only override CMD in auto mode when user provided a custom start command
+            const cmdOverride = (buildType !== 'dockerfile' && userDockerfileExists && startCommand && finalStartCommand) ? ` /bin/sh -c "${finalStartCommand}"` : '';
             const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" --pids-limit=256 --cap-drop=ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=64m ${envFlags} ${volumeFlags} -p ${newPort}:${containerPort} ${imageName}${cmdOverride}`;
             const {
                 stdout: containerIdStdout
