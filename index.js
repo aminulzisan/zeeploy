@@ -4300,6 +4300,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         if (buildType === 'dockerfile' && userDockerfileExists) {
             // User wants to use their own Dockerfile and it exists
             appendToLog('✓ Using project\'s existing Dockerfile (user-selected build type).');
+            if (startCommand) {
+                appendToLog(`ℹ User-provided start command will override Dockerfile CMD: ${finalStartCommand}`);
+            }
         } else if (buildType === 'dockerfile' && !userDockerfileExists) {
             // User selected dockerfile mode but no Dockerfile found - fall back to auto
             appendToLog('⚠ No Dockerfile found in project root. Falling back to auto-generation...');
