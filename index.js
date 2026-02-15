@@ -2099,21 +2099,33 @@ passport.use(new GoogleStrategy({
         }
     }));
 
-passport.serializeUser((user, done) => done(null, user.id));
+passport.serializeUser((user, done) => {
+    logger.info(`[Auth] Serializing user: ${user.id}`);
+    done(null, user.id)
+});
+
 passport.deserializeUser(async (id, done) => {
     try {
+        logger.info(`[Auth] Deserializing user: ${id}`);
         const user = await User.findById(id);
+        if (!user) {
+            logger.warn(`[Auth] User not found during deserialization: ${id}`);
+            return done(null, false);
+        }
         done(null, user);
     } catch (err) {
+        logger.error(`[Auth] Deserialization error: ${err.message}`);
         done(err, null);
     }
 });
 
 // --- Authentication Middleware ---
+// --- Authentication Middleware ---
 function ensureAuthenticated(req, res, next) {
     if (req.isAuthenticated()) {
         return next();
     }
+    logger.warn(`[Auth] Unauthenticated access attempt to ${req.path}. SessionID: ${req.sessionID}`);
     res.redirect('/');
 }
 
@@ -2271,6 +2283,7 @@ app.get('/auth/github/callback', passport.authenticate('github', {
     failureRedirect: '/'
 }), (req, res) => {
     // Successful authentication
+    logger.info(`[Auth] GitHub login successful for user: ${req.user.username} (${req.user.id})`);
     const githubAppName = process.env.GITHUB_APP_NAME;
 
     // Only redirect to GitHub App installation for NEW users
@@ -2287,9 +2300,11 @@ app.get('/auth/google', passport.authenticate('google', {
 }));
 
 app.get('/auth/google/callback', passport.authenticate('google', {
-    successRedirect: '/dashboard',
     failureRedirect: '/'
-}));
+}), (req, res) => {
+    logger.info(`[Auth] Google login successful for user: ${req.user.username} (${req.user.id})`);
+    res.redirect('/dashboard');
+});
 
 // --- API Routes ---
 
