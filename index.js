@@ -4132,8 +4132,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             }
 
 
-            deployment.buildCommand = buildCommand || deployment.buildCommand;
-            deployment.startCommand = startCommand || deployment.startCommand;
+            // Allow user to explicitly clear commands by sending empty string
+            // Only keep old value if the new value is undefined (not provided at all)
+            deployment.buildCommand = (buildCommand !== undefined && buildCommand !== null) ? (buildCommand || null) : deployment.buildCommand;
+            deployment.startCommand = (startCommand !== undefined && startCommand !== null) ? (startCommand || null) : deployment.startCommand;
             deployment.buildType = buildType || deployment.buildType || 'auto';
             deployment.status = 'deploying';
             deployment.port = newPort;
@@ -4260,7 +4262,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         let finalBuildCommand = buildCommand;
         let isStatic = false;
 
-        if (detectedLanguage === 'nodejs') {
+        // When using user's Dockerfile, skip default command assignment — Dockerfile handles everything
+        if (buildType === 'dockerfile') {
+            appendToLog('Using Dockerfile build type — skipping default command assignment.');
+        } else if (detectedLanguage === 'nodejs') {
             finalBuildCommand = buildCommand || '';
             finalStartCommand = startCommand || 'npm start';
         } else if (detectedLanguage === 'python') {
