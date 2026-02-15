@@ -832,18 +832,7 @@ app.use(helmet({
     // hsts: false, 
 }));
 
-// --- NEW: Rate Limiter (Per-User/IP) ---
-const apiLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 100, // Limit each user/IP to 100 requests per windowMs
-    standardHeaders: true,
-    legacyHeaders: false,
-    handler: (req, res, next, options) => {
-        logger.warn(`Rate limit exceeded for ${req.user?.id || req.ip} on ${req.path}`);
-        res.status(options.statusCode).json({ error: options.message });
-    }
-});
-app.use('/api/', apiLimiter);
+// Rate limiter removed per user request
 
 // --- Session & Passport Setup (Moved) ---
 const SESSION_SECRET_ENV = process.env.SESSION_SECRET; // Use a different name to avoid conflict/TDZ if the original var exists later
