@@ -560,6 +560,8 @@ const PlatformStats = require('./models/PlatformStats');
 const Notification = require('./models/Notification');
 const Payment = require('./models/Payment');
 const PlatformSettings = require('./models/PlatformSettings');
+const Server = require('./models/Server');
+const { setupServer, connectSSH, execCommand, uploadFile, streamCommand } = require('./utils/remoteServer');
 
 // --- Helper: Get Platform Settings ---
 async function getPlatformSettings() {
@@ -942,6 +944,74 @@ app.get('/api/admin/stats', isAdmin, async (req, res) => {
     } catch (error) {
         logger.error('Admin Stats Error:', error);
         res.status(500).json({ error: 'Failed to fetch stats' });
+    }
+});
+
+// --- Server Management Routes ---
+
+app.get('/api/servers', isAdmin, async (req, res) => {
+    try {
+        const servers = await Server.find().select('-password -privateKey');
+        res.json(servers);
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+app.post('/api/servers', isAdmin, async (req, res) => {
+    try {
+        const { name, ip, username, password, privateKey } = req.body;
+
+        // 1. Validate inputs
+        if (!name || !ip || !username) return res.status(400).json({ error: 'Missing fields' });
+
+        // 2. Verify connection & Setup
+        logger.info(`Setting up new server: ${name} (${ip})...`);
+        const config = { host: ip, username, password, privateKey };
+
+        // Detailed setup (Docker, Nginx, Certbot if needed)
+        // This might take a while, so we might want to increase timeout or do it async.
+        // For now, we await it to fail fast if credentials are wrong.
+        await setupServer(config);
+
+        // 3. Encrypt credentials
+        const encryptedPassword = password ? encrypt(password) : undefined;
+        const encryptedKey = privateKey ? encrypt(privateKey) : undefined;
+
+        // 4. Save to DB
+        const server = new Server({
+            name, ip, username,
+            password: encryptedPassword,
+            privateKey: encryptedKey,
+            status: 'active',
+            type: 'worker' // Default to worker for added servers
+        });
+        await server.save();
+
+        logger.info(`Server ${name} added successfully.`);
+        res.json({ message: 'Server added and configured', server: { _id: server._id, name, ip, status: 'active' } });
+
+    } catch (e) {
+        logger.error('Failed to add server:', e);
+        res.status(500).json({ error: 'Connection/Setup failed: ' + e.message });
+    }
+});
+
+app.delete('/api/servers/:id', isAdmin, async (req, res) => {
+    try {
+        const server = await Server.findById(req.params.id);
+        if (!server) return res.status(404).json({ error: 'Server not found' });
+
+        // Check for active deployments
+        const activeDeps = await Deployment.countDocuments({ server: server._id, status: 'running' });
+        if (activeDeps > 0 && req.query.force !== 'true') {
+            return res.status(400).json({ error: `Cannot delete: ${activeDeps} active deployments. Migrate them first.` });
+        }
+
+        await Server.findByIdAndDelete(req.params.id);
+        res.json({ success: true });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
     }
 });
 
@@ -4159,60 +4229,133 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog('Generated optimized Dockerfile (no existing Dockerfile found).');
         }
 
-        appendToLog(`Building Docker image: ${imageName}...`);
-        // SECURITY: Add timeout to prevent infinite builds from hanging the server
-        // Maximum 10 minutes for build - enough for most projects, prevents resource exhaustion
-        const buildTimeout = 10 * 60 * 1000; // 10 minutes
+        // --- MULTI-VPS LOGIC ---
+        let targetServer = null;
+        let isRemote = false;
+        let logStreamProcess = null;
 
-        try {
-            await Promise.race([
-                execPromise(`docker build -t ${imageName} .`, {
-                    cwd: projectRoot,
-                    maxBuffer: 50 * 1024 * 1024 // 50MB max output
-                }),
-                new Promise((_, reject) =>
-                    setTimeout(() => reject(new Error('Build timeout: exceeded 10 minutes')), buildTimeout)
-                )
-            ]);
-            appendToLog('Docker image built successfully.');
-        } catch (err) {
-            if (err.message.includes('Build timeout')) {
-                appendToLog('❌ Build failed: Build process exceeded 10 minute timeout.');
-                throw new Error('Build timeout exceeded. Please optimize your build process.');
+        // 1. Determine Server
+        if (deployment.server) {
+            targetServer = await Server.findById(deployment.server);
+        } else {
+            // Prefer worker if available
+            const activeWorker = await Server.findOne({ status: 'active', type: 'worker', isFull: false });
+            if (activeWorker) {
+                targetServer = activeWorker;
+                deployment.server = targetServer._id;
+                await deployment.save();
             }
-            throw err;
         }
 
-        appendToLog(`Starting container ${containerName}...`);
+        if (targetServer && targetServer.type === 'worker') isRemote = true;
 
-        // ZERO-DOWNTIME DEPLOYMENT LOGIC
-        // 1. We already have the old container info in `oldDeployment` (if it exists)
-        // 2. We do NOT remove the old container yet.
-        // 3. We start the NEW container on `newPort`.
-        // 4. We check health.
-        // 5. If healthy -> Update DB/Memory (Traffic Switch) -> Remove Old Container.
-        // 6. If unhealthy -> Remove New Container -> Keep Old Container -> Fail Deployment.
+        if (isRemote) {
+            appendToLog(`🚀 Deploying to remote server: ${targetServer.name} (${targetServer.ip})...`);
 
-        // Note: We removed the initial `docker rm -f` block from here.
+            try {
+                const zipPath = path.join(os.tmpdir(), `${repoName}-${deploymentAttemptId}.zip`);
+                const zip = new AdmZip();
+                zip.addLocalFolder(projectRoot);
+                zip.writeZip(zipPath);
 
-        // Define envFlags from envVars
-        const envFlags = envVars.map(v => `-e ${v.key}=${v.value}`).join(' ');
-        const volumeFlags = volumes.map(v => `-v ${v}`).join(' '); // volumes might need processing if they are objects
+                const sshConfig = {
+                    host: targetServer.ip,
+                    username: targetServer.username,
+                    password: targetServer.password ? decrypt(targetServer.password) : undefined,
+                    privateKey: targetServer.privateKey ? decrypt(targetServer.privateKey) : undefined
+                };
 
-        const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" --pids-limit=256 --cap-drop=ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=64m ${envFlags} ${volumeFlags} -p ${newPort}:${containerPort} ${imageName}`;
-        const {
-            stdout: containerIdStdout
-        } = await execPromise(dockerRunCommand);
-        containerId = containerIdStdout.trim();
+                appendToLog('Connecting to remote server...');
+                const conn = await connectSSH(sshConfig);
 
-        if (!containerId) throw new Error('Failed to start Docker container.');
+                const remoteDir = `/root/deployments/${repoName}`;
+                const remoteZip = `/tmp/${repoName}-${deploymentAttemptId}.zip`;
 
-        appendToLog(`Container started with ID: ${containerId}`);
+                appendToLog(`Uploading project files to ${targetServer.ip}...`);
+                await uploadFile(conn, zipPath, remoteZip);
 
-        // Stream logs for the NEW container immediately so user sees startup
-        const logStreamProcess = spawn('docker', ['logs', '-f', containerName]);
-        logStreamProcess.stdout.on('data', (data) => appendToLog(data.toString()));
-        logStreamProcess.stderr.on('data', (data) => appendToLog(data.toString()));
+                try { fs.unlinkSync(zipPath); } catch (e) { }
+
+                appendToLog('Remote: Extracting files...');
+                await execCommand(conn, `rm -rf ${remoteDir} && mkdir -p ${remoteDir}`);
+                await execCommand(conn, `unzip -o ${remoteZip} -d ${remoteDir}`);
+
+                appendToLog(`Remote: Building Docker image ${imageName}...`);
+                await streamCommand(conn, `docker build -t ${imageName} ${remoteDir}`,
+                    (data) => appendToLog(data.trim()),
+                    (data) => appendToLog(data.trim())
+                );
+
+                appendToLog(`Remote: Starting container ${containerName}...`);
+                const envFlags = envVars.map(v => `-e ${v.key}=${v.value}`).join(' ');
+                const volumeFlags = volumes.map(v => `-v ${v}`).join(' ');
+
+                const runCmd = `docker run -d --name ${containerName} --restart unless-stopped ${envFlags} ${volumeFlags} -p ${newPort}:${containerPort} ${imageName}`;
+                const runRes = await execCommand(conn, runCmd);
+                const remoteContainerId = runRes.stdout.trim();
+                containerId = remoteContainerId;
+
+                if (!containerId) throw new Error('Remote docker run failed to return container ID');
+                appendToLog(`Remote: Container started with ID ${containerId}`);
+
+                await execCommand(conn, `rm ${remoteZip}`);
+                conn.end();
+
+            } catch (e) {
+                appendToLog(`❌ Remote Deployment Failed: ${e.message}`);
+                if (e.message.includes('ECONNREFUSED')) {
+                    // Could not connect, maybe fallback? For now just fail.
+                }
+                throw e;
+            }
+        } else {
+            // LOCAL DEPLOYMENT
+            appendToLog(`Building Docker image: ${imageName}...`);
+            // SECURITY: Add timeout to prevent infinite builds from hanging the server
+            // Maximum 10 minutes for build - enough for most projects, prevents resource exhaustion
+            const buildTimeout = 10 * 60 * 1000; // 10 minutes
+
+            try {
+                await Promise.race([
+                    execPromise(`docker build -t ${imageName} .`, {
+                        cwd: projectRoot,
+                        maxBuffer: 50 * 1024 * 1024 // 50MB max output
+                    }),
+                    new Promise((_, reject) =>
+                        setTimeout(() => reject(new Error('Build timeout: exceeded 10 minutes')), buildTimeout)
+                    )
+                ]);
+                appendToLog('Docker image built successfully.');
+            } catch (err) {
+                if (err.message.includes('Build timeout')) {
+                    appendToLog('❌ Build failed: Build process exceeded 10 minute timeout.');
+                    throw new Error('Build timeout exceeded. Please optimize your build process.');
+                }
+                throw err;
+            }
+
+            appendToLog(`Starting container ${containerName}...`);
+
+            // ZERO-DOWNTIME DEPLOYMENT LOGIC (Simplified comments)
+            // Define envFlags from envVars
+            const envFlags = envVars.map(v => `-e ${v.key}=${v.value}`).join(' ');
+            const volumeFlags = volumes.map(v => `-v ${v}`).join(' ');
+
+            const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" --pids-limit=256 --cap-drop=ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=64m ${envFlags} ${volumeFlags} -p ${newPort}:${containerPort} ${imageName}`;
+            const {
+                stdout: containerIdStdout
+            } = await execPromise(dockerRunCommand);
+            containerId = containerIdStdout.trim();
+
+            if (!containerId) throw new Error('Failed to start Docker container.');
+
+            appendToLog(`Container started with ID: ${containerId}`);
+
+            // Stream logs for the NEW container immediately so user sees startup
+            logStreamProcess = spawn('docker', ['logs', '-f', containerName]);
+            logStreamProcess.stdout.on('data', (data) => appendToLog(data.toString()));
+            logStreamProcess.stderr.on('data', (data) => appendToLog(data.toString()));
+        }
 
         // We temporarily track the new deployment, but `activeDeployments[repoUrl]` still points to the OLD one (effectively)
         // until we confirm the switch. However, the logs need to go to the user.
@@ -4230,6 +4373,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         // Give it time to start
         await new Promise(resolve => setTimeout(resolve, 15000));
 
+        const healthCheckIp = isRemote ? targetServer.ip : '127.0.0.1';
+        appendToLog(`Checking connectivity to ${healthCheckIp}:${newPort}...`);
+
         const isHealthy = await new Promise((resolve) => {
             const socket = new net.Socket();
             const onError = () => {
@@ -4239,7 +4385,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             socket.setTimeout(4000);
             socket.once('error', onError);
             socket.once('timeout', onError);
-            socket.connect(newPort, '127.0.0.1', () => {
+            socket.connect(newPort, healthCheckIp, () => {
                 socket.end();
                 resolve(true);
             });
@@ -4251,30 +4397,39 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 stderr: 'Could not retrieve container logs.'
             };
             try {
-                containerLogs = await execPromise(`docker logs ${containerName}`);
+                if (isRemote) {
+                    const sshConfig = {
+                        host: targetServer.ip,
+                        username: targetServer.username,
+                        password: targetServer.password ? decrypt(targetServer.password) : undefined,
+                        privateKey: targetServer.privateKey ? decrypt(targetServer.privateKey) : undefined
+                    };
+                    const cleanupConn = await connectSSH(sshConfig);
+                    try {
+                        const logRes = await execCommand(cleanupConn, `docker logs ${containerName}`);
+                        containerLogs = logRes;
+                    } catch (e) { /* ignore log error */ }
+
+                    try {
+                        await execCommand(cleanupConn, `docker rm -f ${containerName}`);
+                        appendToLog('Rollback: Removed failed container.');
+                    } catch (e) { /* ignore rm error */ }
+
+                    cleanupConn.end();
+                } else {
+                    containerLogs = await execPromise(`docker logs ${containerName}`);
+                    await execPromise(`docker rm -f ${containerName}`);
+                    appendToLog('Rollback: Removed failed container.');
+                }
+
             } catch (logErr) {
-                logger.error(`Failed to retrieve logs for container ${containerName}:`, logErr.message);
-                appendToLog(`Warning: Could not retrieve logs for the failed container.`);
+                logger.error(`Failed to retrieve logs/cleanup for container ${containerName}:`, logErr.message);
+                appendToLog(`Warning: Cleanup/Logs failed.`);
             }
 
             appendToLog("--- CONTAINER LOGS (FAILED DEPLOYMENT) ---");
             appendToLog(containerLogs.stderr || containerLogs.stdout);
             appendToLog("--- END CONTAINER LOGS ---");
-
-            // Cleanup the NEW (failed) container
-            try {
-                await execPromise(`docker rm -f ${containerName}`);
-                appendToLog('Rollback: Removed failed container.');
-            } catch (e) {
-                logger.error('Failed to remove failed container:', e);
-            }
-
-            // Revert activeDeployments to old one if it existed?
-            // Since we overwrote it, we might have lost the reference to the running process in memory object,
-            // BUT the actual docker container is still running on the old port.
-            // In a real sophisticated system, we'd have a separate "pending" state.
-            // For now, the old container is still running, so the site is UP (on the old port).
-            // We just throw error, and the user has to try again. The DB status becomes 'failed'.
 
             throw new Error(`Application failed health check. Rolling back.`);
         }
@@ -4292,6 +4447,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         // 2. Update Memory
         activeDeployments[repoUrl].status = 'running';
         activeDeployments[repoUrl].port = newPort;
+        activeDeployments[repoUrl].server = deployment.server; // Track server for next cleanup
 
         appendToLog(`Traffic switched to new container on port ${newPort}.`);
 
@@ -4304,7 +4460,28 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                     // Kill old log stream if it's still attached to the global object (it loops? no)
                     if (oldDeployment.logStreamProcess) oldDeployment.logStreamProcess.kill('SIGTERM');
 
-                    await execPromise(`docker rm -f ${oldDeployment.containerName}`);
+                    // Determine if old container was remote
+                    let oldServer = null;
+                    if (oldDeployment.server) {
+                        oldServer = await Server.findById(oldDeployment.server);
+                    }
+
+                    if (oldServer && oldServer.type === 'worker') {
+                        // Remote Cleanup
+                        const oldSshConfig = {
+                            host: oldServer.ip,
+                            username: oldServer.username,
+                            password: oldServer.password ? decrypt(oldServer.password) : undefined,
+                            privateKey: oldServer.privateKey ? decrypt(oldServer.privateKey) : undefined
+                        };
+                        const oldConn = await connectSSH(oldSshConfig);
+                        await execCommand(oldConn, `docker rm -f ${oldDeployment.containerName}`);
+                        oldConn.end();
+                    } else {
+                        // Local Cleanup
+                        await execPromise(`docker rm -f ${oldDeployment.containerName}`);
+                    }
+
                     appendToLog('Old container removed.');
 
                     // Release old port
@@ -5929,6 +6106,100 @@ app.post('/api/admin/cleanup', ensureApiAuthenticated, ensureAdmin, async (req, 
     } catch (error) {
         logger.error('[Manual Cleanup] Error:', error);
         res.status(500).json({ error: 'Failed to execute cleanup.' });
+    }
+});
+
+// --- Admin Server Management API ---
+
+// Add new server
+app.post('/api/admin/servers/add', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        const { name, ip, username, password, privateKey } = req.body;
+
+        if (!name || !ip || !username) {
+            return res.status(400).json({ error: 'Name, IP, and Username are required.' });
+        }
+
+        // 1. Verify connection & Setup Server
+        logger.info(`[Server Setup] Starting setup for ${name} (${ip})...`);
+
+        try {
+            await setupServer({
+                host: ip,
+                username: username,
+                password: password,
+                privateKey: privateKey
+            });
+            logger.info(`[Server Setup] Setup successful for ${name} (${ip}).`);
+        } catch (sshErr) {
+            logger.error(`[Server Setup] Failed to connect/setup server ${ip}:`, sshErr);
+            return res.status(400).json({ error: `Failed to connect or setup server: ${sshErr.message}` });
+        }
+
+        // 2. Encrypt Credentials
+        const encryptedPassword = password ? encrypt(password) : undefined;
+        const encryptedPrivateKey = privateKey ? encrypt(privateKey) : undefined;
+
+        // 3. Save to DB
+        const newServer = new Server({
+            name,
+            ip,
+            username,
+            password: encryptedPassword,
+            privateKey: encryptedPrivateKey,
+            status: 'active',
+            type: 'worker'
+        });
+
+        await newServer.save();
+        logger.info(`[Server Setup] Server ${name} added to database.`);
+
+        res.json({ success: true, server: newServer });
+
+    } catch (error) {
+        logger.error('[Server Add] Error:', error);
+        res.status(500).json({ error: 'Internal server error.' });
+    }
+});
+
+// List servers
+app.get('/api/admin/servers', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        const servers = await Server.find().sort({ createdAt: -1 });
+        // Don't send raw encrypted creds to frontend unless necessary (not doing it for now)
+        const sanitizedServers = servers.map(s => ({
+            _id: s._id,
+            name: s.name,
+            ip: s.ip,
+            username: s.username,
+            status: s.status,
+            type: s.type,
+            isFull: s.isFull,
+            currentLoad: s.currentLoad,
+            hasPassword: !!s.password,
+            hasKey: !!s.privateKey
+        }));
+        res.json({ servers: sanitizedServers });
+    } catch (error) {
+        logger.error('[Server List] Error:', error);
+        res.status(500).json({ error: 'Internal server error.' });
+    }
+});
+
+// Toggle server status
+app.post('/api/admin/servers/:id/toggle', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        const { id } = req.params;
+        const server = await Server.findById(id);
+        if (!server) return res.status(404).json({ error: 'Server not found' });
+
+        server.status = server.status === 'active' ? 'inactive' : 'active';
+        await server.save();
+
+        res.json({ success: true, status: server.status });
+    } catch (error) {
+        logger.error('[Server Toggle] Error:', error);
+        res.status(500).json({ error: 'Internal server error.' });
     }
 });
 

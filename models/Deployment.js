@@ -87,6 +87,12 @@ const DeploymentSchema = new mongoose.Schema({
             required: true
         }
     }],
+    // NEW: Multi-VPS Support
+    server: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Server',
+        default: null // null implies 'main' or local server
+    }
 }, {
     timestamps: true,
     indexes: [{

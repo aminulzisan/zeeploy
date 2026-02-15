@@ -10,6 +10,7 @@ const rateLimit = require('express-rate-limit');
 // Models
 const User = require('./models/User');
 const Deployment = require('./models/Deployment');
+const Server = require('./models/Server');
 
 // Config
 const BASE_DOMAIN = process.env.BASE_DOMAIN || 'zeeploy.xyz';
@@ -40,21 +41,22 @@ const app = express();
 // Trust Caddy reverse proxy for accurate IP detection
 app.set('trust proxy', 1);
 
-// MEMORY LEAK FIX: Cache proxy instances by port to prevent creating new ones per request
+// MEMORY LEAK FIX: Cache proxy instances by host:port to prevent creating new ones per request
 const proxyCache = new Map();
 
-function getOrCreateProxy(port) {
-    if (proxyCache.has(port)) {
-        return proxyCache.get(port);
+function getOrCreateProxy(port, host = 'localhost') {
+    const cacheKey = `${host}:${port}`;
+    if (proxyCache.has(cacheKey)) {
+        return proxyCache.get(cacheKey);
     }
 
     const proxy = createProxyMiddleware({
-        target: `http://localhost:${port}`,
+        target: `http://${host}:${port}`,
         changeOrigin: true,
         ws: true,
         logLevel: 'warn',
         onError: (err, proxyReq, proxyRes) => {
-            logger.error(`[Proxy Error] for port ${port}:`, err.message);
+            logger.error(`[Proxy Error] for ${host}:${port}:`, err.message);
             if (proxyRes && !proxyRes.headersSent) {
                 serveOfflinePage(proxyRes, 502,
                     'Service <span class="gradient-text">Unavailable</span>',
@@ -74,8 +76,8 @@ function getOrCreateProxy(port) {
         }
     });
 
-    proxyCache.set(port, proxy);
-    logger.info(`[Proxy] Created and cached proxy for port ${port}`);
+    proxyCache.set(cacheKey, proxy);
+    logger.info(`[Proxy] Created and cached proxy for ${host}:${port}`);
     return proxy;
 }
 
@@ -148,14 +150,14 @@ app.use(async (req, res, next) => {
                 customDomain: hostname,
                 status: 'running',
                 customDomainStatus: 'active'
-            }).populate('userId');
+            }).populate('userId').populate('server');
         } else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
             const subdomain = getSubdomainFromHostname(hostname, BASE_DOMAIN);
             if (subdomain && subdomain !== 'www' && subdomain !== 'api') {
                 runningDeployment = await Deployment.findOne({
                     subdomain: subdomain,
                     status: 'running'
-                }).populate('userId');
+                }).populate('userId').populate('server');
             }
         }
 
@@ -171,7 +173,12 @@ app.use(async (req, res, next) => {
                 );
             }
 
-            const proxy = getOrCreateProxy(runningDeployment.port);
+            let targetHost = 'localhost';
+            if (runningDeployment.server) {
+                targetHost = runningDeployment.server.ip;
+            }
+
+            const proxy = getOrCreateProxy(runningDeployment.port, targetHost);
             return proxy(req, res, next);
         }
 
@@ -294,6 +301,7 @@ async function startServer() {
 
                 // Logic matches standard middleware lookup
                 let port = null;
+                let targetHost = 'localhost';
 
                 // 1. Check Custom Domain (Running)
                 if (!hostname.endsWith('.' + BASE_DOMAIN)) {
@@ -301,8 +309,11 @@ async function startServer() {
                         customDomain: hostname,
                         status: 'running',
                         customDomainStatus: 'active'
-                    }).select('port');
-                    if (deployment) port = deployment.port;
+                    }).select('port server').populate('server');
+                    if (deployment) {
+                        port = deployment.port;
+                        if (deployment.server) targetHost = deployment.server.ip;
+                    }
                 }
                 // 2. Check Subdomain (Running)
                 else if (isSubdomainOfBase(hostname, BASE_DOMAIN)) {
@@ -311,8 +322,11 @@ async function startServer() {
                         const deployment = await Deployment.findOne({
                             subdomain: subdomain,
                             status: 'running'
-                        }).select('port');
-                        if (deployment) port = deployment.port;
+                        }).select('port server').populate('server');
+                        if (deployment) {
+                            port = deployment.port;
+                            if (deployment.server) targetHost = deployment.server.ip;
+                        }
                     }
                 }
 
@@ -326,7 +340,7 @@ async function startServer() {
 
                     // Proxy the WebSocket
                     wsProxy.ws(req, socket, head, {
-                        target: `http://localhost:${port}`
+                        target: `http://${targetHost}:${port}`
                     });
                 } else {
                     logger.warn(`[Proxy WebSocket] No running deployment found for ${hostname}`);
