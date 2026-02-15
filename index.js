@@ -3997,32 +3997,21 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         appendToLog(`Cloning repository from: ${repoUrl}...`);
 
-        await fs.promises.mkdir(path.dirname(projectRoot), {
-            recursive: true
-        });
-
-        // SECURITY: Use git credentials file to hide token from process list
-        // This works on both Windows and Unix systems
-        const credFilePath = path.join(os.tmpdir(), `git-cred-${crypto.randomBytes(8).toString('hex')}.txt`);
-        const githubHost = 'github.com';
-        const credContent = `https://${decryptedToken}:@${githubHost}`;
+        // SECURITY: Embed token directly in URL but SANITIZE it from logs
+        // This avoids credential helper issues on some VPS environments
+        const cleanRepoUrl = repoUrl.replace(/\/$/, '');
+        const authRepoUrl = cleanRepoUrl.replace('https://', `https://${decryptedToken}@`);
 
         try {
-            await fs.promises.writeFile(credFilePath, credContent + '\n', { mode: 0o600 });
-
-            // Remove trailing slash from repoUrl if present to avoid strict matching issues
-            const cleanRepoUrl = repoUrl.replace(/\/$/, '');
-
-            await execPromise(`git -c credential.helper="store --file=${credFilePath}" clone --depth 1 "${cleanRepoUrl}" "${projectRoot}"`);
-
+            // execPromise will throw on failure. We catch it to redact the token from the error message.
+            await execPromise(`git clone --depth 1 "${authRepoUrl}" "${projectRoot}"`);
             appendToLog('Repository cloned successfully.');
-        } finally {
-            // Clean up credential file immediately
-            try {
-                await fs.promises.unlink(credFilePath);
-            } catch (e) {
-                logger.warn(`Failed to delete credential file: ${e.message}`);
-            }
+        } catch (err) {
+            // REDACT TOKEN from error message before throwing
+            const safeErrorMessage = err.message.replace(decryptedToken, '***TOKEN***');
+            // Also update the stack trace if possible/needed, but message is most important for logs
+            err.message = safeErrorMessage;
+            throw err;
         }
     };
 
@@ -4177,26 +4166,27 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
                 // Auth setup for pull
                 const decryptedToken = decrypt(user.accessToken);
-                let credFilePath;
 
                 try {
+                    await execPromise('git stash', { cwd: projectRoot });
+
+                    let pullCmd = 'git pull';
                     if (decryptedToken) {
-                        credFilePath = path.join(os.tmpdir(), `git-cred-pull-${crypto.randomBytes(8).toString('hex')}.txt`);
-                        const credContent = `https://${decryptedToken}:@github.com`;
-                        await fs.promises.writeFile(credFilePath, credContent, { mode: 0o600 });
+                        // Embed token in URL
+                        const cleanRepoUrl = repoUrl.replace(/\/$/, '');
+                        const authRepoUrl = cleanRepoUrl.replace('https://', `https://${decryptedToken}@`);
+                        pullCmd = `git pull ${authRepoUrl}`;
                     }
 
-                    await execPromise('git stash', {
-                        cwd: projectRoot
-                    });
+                    try {
+                        await execPromise(pullCmd, { cwd: projectRoot });
+                    } catch (cmdErr) {
+                        if (decryptedToken) {
+                            cmdErr.message = cmdErr.message.replace(decryptedToken, '***TOKEN***');
+                        }
+                        throw cmdErr;
+                    }
 
-                    const pullCmd = decryptedToken
-                        ? `git -c credential.helper="store --file=${credFilePath}" pull`
-                        : 'git pull';
-
-                    await execPromise(pullCmd, {
-                        cwd: projectRoot
-                    });
                     appendToLog('Successfully pulled latest changes.');
                 } catch (gitError) {
                     appendToLog(`Git operation failed: ${gitError.message}. Deleting and re-cloning.`);
@@ -4205,10 +4195,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                         force: true
                     });
                     await cloneRepo();
-                } finally {
-                    if (credFilePath && fs.existsSync(credFilePath)) {
-                        try { await fs.promises.unlink(credFilePath); } catch (e) { }
-                    }
                 }
 
             } else {
