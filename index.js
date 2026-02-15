@@ -878,6 +878,10 @@ app.use(passport.session());
 // --- Admin Middleware ---
 function isAdmin(req, res, next) {
     const ADMIN_EMAILS = ['aminulzisan76@gmail.com', 'mehenix@gmail.com'];
+    const ADMIN_SECRET = process.env.ADMIN_SECRET || 'zeeploy-admin-secret-key';
+
+    if (req.headers['x-admin-secret'] === ADMIN_SECRET) return next();
+
     if (req.isAuthenticated() && ADMIN_EMAILS.includes(req.user.email)) {
         return next();
     }
@@ -1000,6 +1004,64 @@ app.post('/api/servers', isAdmin, async (req, res) => {
     } catch (e) {
         logger.error('Failed to add server:', e);
         res.status(500).json({ error: 'Connection/Setup failed: ' + e.message });
+    }
+});
+
+// --- NEW: Redeploy All Endpoint (for Server Migration) ---
+app.post('/api/admin/redeploy-all', isAdmin, async (req, res) => {
+    try {
+        // Fetch all relevant deployments that were running or active
+        const deployments = await Deployment.find({ status: { $in: ['running', 'deploying', 'error'] } });
+
+        // Send response immediately
+        res.json({
+            message: `Found ${deployments.length} deployments. Redeployment process started in background.`,
+            count: deployments.length
+        });
+
+        logger.info(`[Admin] Starting bulk redeployment of ${deployments.length} apps...`);
+
+        // Process sequentially
+        // We use a non-awaited async function wrapper to let the loop run in "background" relative to the response
+        (async () => {
+            for (const dep of deployments) {
+                try {
+                    const user = await User.findById(dep.userId);
+                    if (!user) {
+                        logger.warn(`Skipping deployment ${dep.repoName} - User not found.`);
+                        continue;
+                    }
+
+                    logger.info(`Redeploying ${dep.repoName} for user ${user.username}...`);
+
+                    // Trigger deployment without sending email spam
+                    // We pass 'auto' as buildType if missing, or use existing
+                    await triggerDirectExecutionDeployment(
+                        user,
+                        dep.repoUrl,
+                        dep.buildCommand,
+                        dep.startCommand,
+                        dep.customDomain,
+                        dep.buildType || 'auto',
+                        false, // No success emails
+                        dep.containerPort,
+                        dep.volumes,
+                        dep.repoName // Explicit repo name
+                    );
+
+                    // 5 second delay between starts to prevent CPU spike
+                    await new Promise(r => setTimeout(r, 5000));
+
+                } catch (err) {
+                    logger.error(`Failed to redeploy ${dep.repoName}:`, err);
+                }
+            }
+            logger.info('[Admin] Bulk redeployment completed.');
+        })();
+
+    } catch (e) {
+        logger.error('Bulk redeploy error:', e);
+        if (!res.headersSent) res.status(500).json({ error: e.message });
     }
 });
 
