@@ -285,6 +285,22 @@ const upload = multer({
     }
 });
 
+// --- Helper: Get User Limits (Custom or Plan) ---
+function getUserLimits(user) {
+    if (user.customLimits && user.customLimits.enabled) {
+        // Return custom limits, falling back to plan defaults if specific fields are missing
+        const plan = PLANS[user.plan] || PLANS.free;
+        return {
+            name: user.customLimits.planName || 'Custom Plan',
+            ram: user.customLimits.ram || plan.ram,
+            cpu: user.customLimits.cpu || plan.cpu,
+            storage: user.customLimits.storage || plan.storage,
+            apps: user.customLimits.apps || plan.apps
+        };
+    }
+    return PLANS[user.plan] || PLANS.free;
+}
+
 const activeDeployments = {};
 const portRegistry = new Set();
 const containerBandwidthHistory = {};
@@ -1162,6 +1178,32 @@ app.get('/api/admin/settings', isAdmin, async (req, res) => {
     } catch (error) {
         logger.error('Failed to fetch settings:', error);
         res.status(500).json({ error: 'Internal Error' });
+    }
+});
+
+// --- Admin: Update User Resources ---
+app.post('/api/admin/users/:id/resources', isAdmin, async (req, res) => {
+    try {
+        const { ram, cpu, storage, apps, enabled, planName } = req.body;
+
+        const user = await User.findById(req.params.id);
+        if (!user) return res.status(404).json({ error: 'User not found' });
+
+        user.customLimits = {
+            enabled: enabled === true || enabled === 'true',
+            ram,
+            cpu,
+            storage,
+            apps: parseInt(apps) || 0,
+            planName
+        };
+
+        await user.save();
+        logger.info(`[Admin] Updated custom resources for user ${user.username}: ${JSON.stringify(user.customLimits)}`);
+        res.json({ success: true, message: 'Resources updated' });
+    } catch (error) {
+        logger.error('Failed to update user resources:', error);
+        res.status(500).json({ error: error.message });
     }
 });
 
@@ -4056,8 +4098,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog('Deployment record updated.');
         }
 
-        const planLimits = PLANS[user.plan];
-        appendToLog(`Deploying under '${user.plan}' plan limits (CPU: ${planLimits.cpu}, RAM: ${planLimits.ram}).`);
+        const planLimits = getUserLimits(user);
+        appendToLog(`Deploying under '${planLimits.name}' plan limits (CPU: ${planLimits.cpu}, RAM: ${planLimits.ram}).`);
 
 
         const envVars = await EnvironmentVariable.find({

@@ -71,6 +71,28 @@ const UserSchema = new mongoose.Schema({
     createdAt: {
         type: Date,
         default: Date.now
+    },
+    // NEW: Custom Resource Limits (Overrides Plan)
+    customLimits: {
+        enabled: {
+            type: Boolean,
+            default: false
+        },
+        ram: {
+            type: String // e.g. "8g"
+        },
+        cpu: {
+            type: String // e.g. "4.0"
+        },
+        storage: {
+            type: String // e.g. "20GB"
+        },
+        apps: {
+            type: Number
+        },
+        planName: {
+            type: String // Display name for the custom plan
+        }
     }
 });
 

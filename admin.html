@@ -1340,7 +1340,10 @@
             tbody.innerHTML = data.map(item => `<tr>${columns.map(col => {
                 if (col === '_actions') {
                     let h = '<div style="display:flex;gap:4px;justify-content:flex-end;">';
-                    if (model === 'users') h += `<button onclick="impersonateUser('${item._id}')" class="btn-icon" style="border:none;color:#fbbf24;" title="Login as"><i class="fas fa-sign-in-alt" style="font-size:11px;"></i></button>`;
+                    if (model === 'users') {
+                        h += `<button onclick="impersonateUser('${item._id}')" class="btn-icon" style="border:none;color:#fbbf24;" title="Login as"><i class="fas fa-sign-in-alt" style="font-size:11px;"></i></button>`;
+                        h += `<button onclick="manageResources('${item._id}')" class="btn-icon" style="border:none;color:#a78bfa;" title="Resources"><i class="fas fa-microchip" style="font-size:11px;"></i></button>`;
+                    }
                     h += `<button onclick="viewItem('${model}','${item._id}')" class="btn-icon" style="border:none;color:#60a5fa;" title="View"><i class="fas fa-eye" style="font-size:11px;"></i></button>`;
                     h += `<button onclick="editItem('${model}','${item._id}')" class="btn-icon" style="border:none;color:#4ade80;" title="Edit"><i class="fas fa-pen" style="font-size:11px;"></i></button>`;
                     h += `<button onclick="deleteItem('${model}','${item._id}')" class="btn-icon" style="border:none;color:#f87171;" title="Delete"><i class="fas fa-trash" style="font-size:11px;"></i></button></div>`;
@@ -1458,6 +1461,93 @@
                 if (res.ok) { showNotification('Saved', 'success'); closeEditModal(); refreshData(); }
                 else throw new Error('Failed');
             } catch (err) { showNotification('Save failed', 'error'); }
+        }
+
+        // --- Custom Resources Logic ---
+        let currentResourceUserId = null;
+
+        function manageResources(userId) {
+            currentResourceUserId = userId;
+            const user = currentData.find(u => u._id === userId);
+            if (!user) return;
+
+            // Default values from plan or existing custom limits
+            // Note: The API returns the plan object, but we might not have the full plan details in the table data
+            // We'll rely on what's available or defaults
+
+            // If customLimits exists on the user object (need to ensure backend sends it in the list)
+            // The list API usually returns what Mongoose gives.
+
+            const defaults = {
+                enabled: user.customLimits?.enabled || false,
+                ram: user.customLimits?.ram || '256m',
+                cpu: user.customLimits?.cpu || '0.5',
+                storage: user.customLimits?.storage || '1GB',
+                apps: user.customLimits?.apps || 1,
+                planName: user.customLimits?.planName || 'Custom Plan'
+            };
+
+            document.getElementById('res-enabled').checked = defaults.enabled;
+            document.getElementById('res-ram').value = defaults.ram;
+            document.getElementById('res-cpu').value = defaults.cpu;
+            document.getElementById('res-storage').value = defaults.storage;
+            document.getElementById('res-apps').value = defaults.apps;
+            document.getElementById('res-plan-name').value = defaults.planName;
+
+            toggleResourceInputs();
+            document.getElementById('resource-modal').style.display = 'flex';
+        }
+
+        function toggleResourceInputs() {
+            const enabled = document.getElementById('res-enabled').checked;
+            const inputs = document.querySelectorAll('.res-field');
+            inputs.forEach(i => {
+                i.disabled = !enabled;
+                i.style.opacity = enabled ? '1' : '0.5';
+            });
+        }
+
+        function closeResourceModal() {
+            document.getElementById('resource-modal').style.display = 'none';
+            currentResourceUserId = null;
+        }
+
+        async function saveUserResources() {
+            if (!currentResourceUserId) return;
+            const btn = document.querySelector('button[onclick="saveUserResources()"]');
+            const orig = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving';
+            btn.disabled = true;
+
+            const payload = {
+                enabled: document.getElementById('res-enabled').checked,
+                ram: document.getElementById('res-ram').value,
+                cpu: document.getElementById('res-cpu').value,
+                storage: document.getElementById('res-storage').value,
+                apps: document.getElementById('res-apps').value,
+                planName: document.getElementById('res-plan-name').value
+            };
+
+            try {
+                const res = await fetch(`/api/admin/users/${currentResourceUserId}/resources`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showNotification('Resources updated successfully', 'success');
+                    closeResourceModal();
+                    refreshData(); // Reload table to see changes
+                } else {
+                    throw new Error(data.error || 'Failed to update resources');
+                }
+            } catch (err) {
+                showNotification(err.message, 'error');
+            } finally {
+                btn.innerHTML = orig;
+                btn.disabled = false;
+            }
         }
 
         function addNewItem() { showNotification('Coming soon', 'info'); }
@@ -1805,6 +1895,60 @@
 
         window.addEventListener('beforeunload', () => clearInterval(autoRefreshInterval));
     </script>
+    <!-- Resource Limits Modal -->
+    <div id="resource-modal" class="modal-overlay" style="display:none;">
+        <div class="modal-content" style="max-width:400px;">
+            <div class="modal-header">
+                <div>
+                    <div style="font-size:15px;font-weight:700;color:#fff;">Resource Limits</div>
+                    <div style="font-size:11px;color:#8b8ba0;margin-top:2px;">Override default plan limits</div>
+                </div>
+                <button class="btn-icon" onclick="closeResourceModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <div
+                    style="margin-bottom:20px;background:rgba(99,102,241,.1);padding:12px;border-radius:10px;border:1px solid rgba(99,102,241,.2);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <span style="font-size:13px;font-weight:600;color:#e4e4e7;">Enable Custom Limits</span>
+                        <label class="switch" style="position:relative;display:inline-block;width:36px;height:20px;">
+                            <input type="checkbox" id="res-enabled" onchange="toggleResourceInputs()">
+                            <span
+                                style="position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background-color:#27272a;transition:.4s;border-radius:34px;"></span>
+                            <span
+                                style="position:absolute;content:'';height:14px;width:14px;left:3px;bottom:3px;background-color:white;transition:.4s;border-radius:50%;"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div>
+                        <label class="field-label">Custom Plan Name</label>
+                        <input type="text" id="res-plan-name" class="input res-field" placeholder="e.g. VIP Plan">
+                    </div>
+                    <div>
+                        <label class="field-label">Max Apps</label>
+                        <input type="number" id="res-apps" class="input res-field" placeholder="e.g. 5">
+                    </div>
+                    <div>
+                        <label class="field-label">RAM Limit</label>
+                        <input type="text" id="res-ram" class="input res-field" placeholder="e.g. 1g, 512m">
+                    </div>
+                    <div>
+                        <label class="field-label">CPU Limit</label>
+                        <input type="text" id="res-cpu" class="input res-field" placeholder="e.g. 1.0, 0.5">
+                    </div>
+                    <div style="grid-column:1/-1;">
+                        <label class="field-label">Storage Limit</label>
+                        <input type="text" id="res-storage" class="input res-field" placeholder="e.g. 10GB">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-ghost" onclick="closeResourceModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="saveUserResources()">Save Changes</button>
+            </div>
+        </div>
+    </div>
 </body>
 
 </html>
