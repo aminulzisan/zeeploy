@@ -4236,10 +4236,10 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         // 1. Determine Server
         if (deployment.server) {
-            targetServer = await Server.findById(deployment.server);
+            targetServer = await ServerModel.findById(deployment.server);
         } else {
             // Prefer worker if available
-            const activeWorker = await Server.findOne({ status: 'active', type: 'worker', isFull: false });
+            const activeWorker = await ServerModel.findOne({ status: 'active', type: 'worker', isFull: false });
             if (activeWorker) {
                 targetServer = activeWorker;
                 deployment.server = targetServer._id;
