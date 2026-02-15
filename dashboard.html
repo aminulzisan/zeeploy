@@ -3014,6 +3014,19 @@
                 }, { once: true });
             };
 
+            const getUserLimits = () => {
+                if (currentUser && currentUser.customLimits && currentUser.customLimits.enabled) {
+                    return {
+                        apps: currentUser.customLimits.apps,
+                        ram: currentUser.customLimits.ram,
+                        cpu: currentUser.customLimits.cpu,
+                        storage: currentUser.customLimits.storage,
+                        name: currentUser.customLimits.planName || 'Custom Plan'
+                    };
+                }
+                return PLANS[currentUser.plan] || PLANS.free;
+            };
+
             const showConfirmationModal = (title, message, onConfirm) => {
                 const modalContent = document.getElementById('modal-content');
                 document.getElementById('modal-title').textContent = title;
@@ -3197,9 +3210,26 @@
                 const modalContent = document.getElementById('plan-details-modal-content');
                 const title = document.getElementById('plan-modal-title');
                 const featuresList = document.getElementById('plan-modal-features');
-                const plan = PLANS[planId];
+
+                let plan = PLANS[planId];
+                // Check for custom limits override
+                if (currentUser && currentUser.customLimits && currentUser.customLimits.enabled) {
+                    // Logic: If the user clicks their own plan badge, show custom stats.
+                    // Or if planId matches their current plan.
+                    if (currentUser.plan === planId || planId === 'custom') {
+                        plan = {
+                            name: currentUser.customLimits.planName || 'Custom Plan',
+                            apps: currentUser.customLimits.apps,
+                            ram: currentUser.customLimits.ram,
+                            cpu: currentUser.customLimits.cpu,
+                            storage: currentUser.customLimits.storage,
+                            support: 'Variable Support'
+                        };
+                    }
+                }
+
                 if (!plan) return;
-                title.textContent = `${plan.name} Plan Details`;
+                title.textContent = `${plan.name} Details`;
                 const featuresHtml = [
                     `Deploy up to <strong>${plan.apps} application(s)</strong>`,
                     `Compute: <strong>${plan.ram} RAM</strong>, <strong>${plan.cpu}</strong>`,
@@ -3279,9 +3309,9 @@
             };
 
             const handleNewDeploymentClick = () => {
-                const planLimits = PLANS[currentUser.plan];
+                const planLimits = getUserLimits();
                 if (allDeployments.length >= planLimits.apps) {
-                    showNotification(`Limit reached (${planLimits.apps} apps) for ${currentUser.plan} plan.`, 'warning');
+                    showNotification(`Limit reached (${planLimits.apps} apps). Upgrade for more.`, 'warning');
                     if (currentUser.plan === 'free') {
                         showPricingModal();
                     }
@@ -3300,9 +3330,9 @@
             };
 
             const renderRepoSelection = async () => {
-                const planLimits = PLANS[currentUser.plan];
+                const planLimits = getUserLimits();
                 if (allDeployments.length >= planLimits.apps) {
-                    showNotification(`Limit reached (${planLimits.apps} apps) for ${currentUser.plan} plan.`, 'warning');
+                    showNotification(`Limit reached (${planLimits.apps} apps). Upgrade for more.`, 'warning');
                     if (currentUser.plan === 'free') showPricingModal();
                     return;
                 }
@@ -3321,9 +3351,9 @@
             // NEW: Template Handler (Direct Deploy)
             const useTemplate = async (templateId) => {
                 // Check limits first
-                const planLimits = PLANS[currentUser.plan];
+                const planLimits = getUserLimits();
                 if (allDeployments.length >= planLimits.apps) {
-                    showNotification(`Limit reached (${planLimits.apps} apps) for ${currentUser.plan} plan.`, 'warning');
+                    showNotification(`Limit reached (${planLimits.apps} apps). Upgrade for more.`, 'warning');
                     if (currentUser.plan === 'free') showPricingModal();
                     return;
                 }
@@ -3785,7 +3815,11 @@
 
                     const userPlanBadge = document.getElementById('user-plan-badge');
                     const upgradeBtn = document.getElementById('upgrade-btn');
-                    const planName = currentUser.plan.charAt(0).toUpperCase() + currentUser.plan.slice(1);
+
+                    let planName = currentUser.plan.charAt(0).toUpperCase() + currentUser.plan.slice(1);
+                    if (currentUser.customLimits && currentUser.customLimits.enabled) {
+                        planName = currentUser.customLimits.planName || 'Custom Plan';
+                    }
                     userPlanBadge.textContent = planName;
 
                     if (currentUser.plan === 'free') {
@@ -4169,9 +4203,9 @@
                 { id: 'connect-github-btn', event: 'click', handler: handleConnectGitHub },
                 {
                     id: 'upload-manual-btn', event: 'click', handler: () => {
-                        const planLimits = PLANS[currentUser.plan];
+                        const planLimits = getUserLimits();
                         if (allDeployments.length >= planLimits.apps) {
-                            showNotification(`Limit reached (${planLimits.apps} apps) for ${currentUser.plan} plan.`, 'warning');
+                            showNotification(`Limit reached (${planLimits.apps} apps). Upgrade for more.`, 'warning');
                             if (currentUser.plan === 'free') showPricingModal();
                             return;
                         }
@@ -4516,7 +4550,16 @@
                 document.getElementById('profile-account-type').textContent = currentUser.githubId ? 'GitHub' : 'Google';
 
                 // Populate subscription details
-                const planInfo = PLANS[currentUser.plan] || PLANS.free;
+                let planInfo = PLANS[currentUser.plan] || PLANS.free;
+                if (currentUser.customLimits && currentUser.customLimits.enabled) {
+                    planInfo = {
+                        name: currentUser.customLimits.planName || 'Custom Plan',
+                        ram: currentUser.customLimits.ram,
+                        cpu: currentUser.customLimits.cpu,
+                        storage: currentUser.customLimits.storage,
+                        apps: currentUser.customLimits.apps
+                    };
+                }
                 const planName = planInfo.name;
                 document.getElementById('profile-current-plan').textContent = planName;
 

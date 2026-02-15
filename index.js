@@ -888,7 +888,8 @@ app.use(passport.session());
 
 // --- Admin Middleware ---
 function isAdmin(req, res, next) {
-    if (req.isAuthenticated() && req.user.email === 'aminulzisan76@gmail.com') {
+    const ADMIN_EMAILS = ['aminulzisan76@gmail.com', 'foxnode.official@gmail.com'];
+    if (req.isAuthenticated() && ADMIN_EMAILS.includes(req.user.email)) {
         return next();
     }
     // If accessing API, return 403
@@ -6310,7 +6311,8 @@ async function enforcePlanLimits(userId, shouldResume = false) {
     if (!user) return;
 
     // Owner gets unlimited apps
-    if (user.email === 'aminulzisan76@gmail.com') {
+    const ADMIN_EMAILS = ['aminulzisan76@gmail.com', 'foxnode.official@gmail.com'];
+    if (ADMIN_EMAILS.includes(user.email)) {
         logger.info(`[Limits] Skipping limit check for owner account: ${user.username}`);
         return;
     }
