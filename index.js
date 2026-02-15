@@ -7548,7 +7548,7 @@ async function startServer() {
         }, 5000);
 
 
-        app.listen(PORT, '0.0.0.0', () => {
+        server.listen(PORT, '0.0.0.0', () => {
             logger.info(`🚀 Server running on http://localhost:${PORT}`);
             logger.info(`📱 Main app: https://${MAIN_APP_DOMAIN}`);
             logger.info(`🌐 Subdomains: *.${BASE_DOMAIN}`);
