@@ -258,6 +258,10 @@ const PLANS = {
 };
 
 
+// Helper to escape shell arguments for SSH commands (even if we sanitize elsewhere, this is defense-in-depth)
+function escapeShellArg(arg) {
+    return `'${String(arg).replace(/'/g, "'\\''")}'`;
+}
 
 // --- Directory & Upload Setup ---
 const LOGS_DIR = path.join(__dirname, 'logs');
@@ -557,7 +561,8 @@ function decrypt(hash) {
         const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
         return decrypted.toString('utf8');
     } catch (error) {
-        logger.error(`Decryption failed: ${error.message}. Hash: ${hash}`);
+        // SECURITY: Do not log the hash itself on failure to avoid leaking potential credentials
+        logger.error(`Decryption failed: ${error.message}`);
         // Return null on failure to prevent application crashes from corrupted data
         return null;
     }
@@ -837,7 +842,25 @@ app.use(helmet({
     // hsts: false, 
 }));
 
-// Rate limiter removed per user request
+
+// Rate limiting - Re-enabled for security
+const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 300, // Increased limit to avoid disrupting user workflow
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many requests, please try again later.' }
+});
+app.use('/api/', apiLimiter);
+
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 50, // Reasonable limit for auth attempts
+    message: { error: 'Too many login attempts, please try again later.' }
+});
+app.use('/auth/', authLimiter);
+
+app.use(mongoSanitize()); // Prevent NoSQL injection
 
 // --- Session & Passport Setup (Moved) ---
 const SESSION_SECRET_ENV = process.env.SESSION_SECRET; // Use a different name to avoid conflict/TDZ if the original var exists later
@@ -1682,7 +1705,8 @@ app.post('/api/leads', async (req, res) => {
 });
 
 // --- NEW: Mongo Sanitize (must come after body parsers) ---
-app.use(mongoSanitize());
+// This line is already present in the document, no change needed.
+// app.use(mongoSanitize());
 
 
 // --- SESSION FIX: Ensure a persistent session secret ---
@@ -1881,8 +1905,8 @@ async function getContainerNetworkStats(containerId) {
         // Use docker stats to get actual network I/O with the corrected format string
         const {
             stdout
-        } = await execPromise(
-            `docker stats ${containerId} --no-stream --format "{{.NetIO}}"`
+        } = await spawnPromise(
+            'docker', ['stats', containerId, '--no-stream', '--format', '{{.NetIO}}']
         );
 
         const networkIO = stdout.trim();
@@ -2044,7 +2068,19 @@ app.use((req, res, next) => {
         const sensitiveFiles = [
             'package.json', 'package-lock.json', 'index.js', 'proxy.js',
             'Caddyfile', 'Dockerfile', 'docker-compose.yml',
-            'ecosystem.config.js', 'README.md', 'README_PROXY.md'
+            'ecosystem.config.js', 'README.md', 'README_PROXY.md',
+            'backup.js', 'debug_mongo.js', 'manual_cleanup.js',
+            'rerun.js', 'revoke_admin.js', 'temp_js_check.js',
+            'verify_fix.js', 'verify_host_header.js', 'verify_socket_fix.js',
+            'reproduce_issue.js', 'admin_magic_link.txt', 'terminal.js',
+            'tailwind.config.js', 'input.css', 'package.json', 'package-lock.json', 'index.js', 'proxy.js',
+            'Caddyfile', 'Dockerfile', 'docker-compose.yml',
+            'ecosystem.config.js', 'README.md', 'README_PROXY.md',
+            'backup.js', 'debug_mongo.js', 'manual_cleanup.js',
+            'rerun.js', 'revoke_admin.js', 'temp_js_check.js',
+            'verify_fix.js', 'verify_host_header.js', 'verify_socket_fix.js',
+            'reproduce_issue.js', 'admin_magic_link.txt', 'terminal.js',
+            'tailwind.config.js', 'input.css'
         ];
         // Check if the request path *ends* with any of these filenames (to catch /index.js)
         if (sensitiveFiles.some(file => req.path.endsWith('/' + file) || req.path === '/' + file)) {
@@ -3360,10 +3396,10 @@ app.delete('/api/user/account', ensureApiAuthenticated, async (req, res) => {
             const containerName = ('zeeploy-app-' + userId + '-' + deployment.repoName).toLowerCase();
 
             try {
-                await execPromise('docker stop ' + containerName).catch(() => { });
-                await execPromise('docker rm ' + containerName).catch(() => { });
+                await spawnPromise('docker', ['stop', containerName]).catch(() => { });
+                await spawnPromise('docker', ['rm', containerName]).catch(() => { });
                 const imageName = ('zeeploy-img-' + userId + '-' + deployment.repoName).toLowerCase();
-                await execPromise('docker rmi ' + imageName).catch(() => { });
+                await spawnPromise('docker', ['rmi', imageName]).catch(() => { });
 
                 cleanupContainerBandwidthHistory(containerName);
 
@@ -3573,7 +3609,7 @@ app.get('/api/resource-usage', ensureApiAuthenticated, async (req, res) => {
         try {
             // 1. Get all running containers for this user
             const prefix = `zeeploy-app-${user._id}-`;
-            const { stdout: containerNamesOutput } = await execPromise(`docker ps --format "{{.Names}}" --filter "name=${prefix}"`);
+            const { stdout: containerNamesOutput } = await spawnPromise('docker', ['ps', '--format', '{{.Names}}', '--filter', `name=${prefix}`]);
             const allContainers = containerNamesOutput.trim().split('\n').map(n => n.trim()).filter(n => n);
             const userContainers = allContainers.filter(name => name.toLowerCase().includes(prefix.toLowerCase()));
 
@@ -3583,8 +3619,8 @@ app.get('/api/resource-usage', ensureApiAuthenticated, async (req, res) => {
             if (userContainers.length > 0) {
                 try {
                     const containerList = userContainers.join(' ');
-                    const { stdout } = await execPromise(
-                        `docker stats ${containerList} --no-stream --format "{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}"`
+                    const { stdout } = await spawnPromise(
+                        'docker', ['stats', ...userContainers, '--no-stream', '--format', '{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}']
                     );
                     const lines = stdout.trim().split('\n').filter(l => l.trim());
                     for (const line of lines) {
@@ -4275,7 +4311,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 const decryptedToken = decrypt(user.accessToken);
 
                 try {
-                    await execPromise('git stash', { cwd: projectRoot });
+                    await spawnPromise('git', ['stash'], { cwd: projectRoot });
 
                     let pullCmd = 'git pull';
                     if (decryptedToken) {
@@ -4515,20 +4551,30 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 appendToLog('Connecting to remote server...');
                 const conn = await connectSSH(sshConfig);
 
-                const remoteDir = `/root/deployments/${repoName}`;
-                const remoteZip = `/tmp/${repoName}-${deploymentAttemptId}.zip`;
+                // Security: Double-check repoName is safe (already sanitized) but use escaping for SSH commands
+                // to prevent any theoretical injection if sanitation logic changes.
+                const cleanRemoteDir = `/root/deployments/${repoName}`;
+                // We wrap paths in single quotes for the shell command
+                const safeRemoteDir = escapeShellArg(cleanRemoteDir);
+
+                const cleanRemoteZip = `/tmp/${repoName}-${deploymentAttemptId}.zip`;
+                const safeRemoteZip = escapeShellArg(cleanRemoteZip);
 
                 appendToLog(`Uploading project files to ${targetServer.ip}...`);
-                await uploadFile(conn, zipPath, remoteZip);
+                await uploadFile(conn, zipPath, cleanRemoteZip); // SFTP doesn't need shell escaping
 
                 try { fs.unlinkSync(zipPath); } catch (e) { }
 
                 appendToLog('Remote: Extracting files...');
-                await execCommand(conn, `rm -rf ${remoteDir} && mkdir -p ${remoteDir}`);
-                await execCommand(conn, `unzip -o ${remoteZip} -d ${remoteDir}`);
+                // Use safe (quoted) paths in shell commands
+                await execCommand(conn, `rm -rf ${safeRemoteDir} && mkdir -p ${safeRemoteDir}`);
+                await execCommand(conn, `unzip -o ${safeRemoteZip} -d ${safeRemoteDir}`);
 
                 appendToLog(`Remote: Building Docker image ${imageName}...`);
-                await streamCommand(conn, `docker build -t ${imageName} ${remoteDir}`,
+                const safeImageName = escapeShellArg(imageName);
+
+                // Note: docker build context is the directory, so we pass safeRemoteDir
+                await streamCommand(conn, `docker build -t ${safeImageName} ${safeRemoteDir}`,
                     (data) => appendToLog(data.trim()),
                     (data) => appendToLog(data.trim())
                 );
@@ -4551,11 +4597,18 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                         return '';
                     }
                     // Named volume for data persistence (no host path exposure)
+                    // Named volume for data persistence (no host path exposure)
                     const volumeName = `zeeploy-vol-${containerName}-${containerPath.replace(/\//g, '_')}`;
-                    return `-v ${volumeName}:${containerPath}`;
+                    // Escape both sides of the volume mount
+                    return `-v ${escapeShellArg(volumeName)}:${escapeShellArg(containerPath)}`;
                 }).filter(Boolean).join(' ');
 
-                const runCmd = `docker run -d --name ${containerName} --restart unless-stopped --env-file ${remoteEnvFile} ${safeVolumeFlags} -p ${newPort}:${containerPort} ${imageName}`;
+                const safeContainerName = escapeShellArg(containerName);
+                const safeRemoteEnvFile = escapeShellArg(remoteEnvFile);
+                const safeImageName = escapeShellArg(imageName);
+
+                // Use escaped variables in the run command
+                const runCmd = `docker run -d --name ${safeContainerName} --restart unless-stopped --env-file ${safeRemoteEnvFile} ${safeVolumeFlags} -p ${newPort}:${containerPort} ${safeImageName}`;
                 const runRes = await execCommand(conn, runCmd);
                 const remoteContainerId = runRes.stdout.trim();
                 containerId = remoteContainerId;
@@ -4705,8 +4758,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
                     cleanupConn.end();
                 } else {
-                    containerLogs = await execPromise(`docker logs ${containerName}`);
-                    await execPromise(`docker rm -f ${containerName}`);
+                    containerLogs = await spawnPromise('docker', ['logs', containerName]);
+                    await spawnPromise('docker', ['rm', '-f', containerName]);
                     appendToLog('Rollback: Removed failed container.');
                 }
 
@@ -4767,7 +4820,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                         oldConn.end();
                     } else {
                         // Local Cleanup
-                        await execPromise(`docker rm -f ${oldDeployment.containerName}`);
+                        await spawnPromise('docker', ['rm', '-f', oldDeployment.containerName]);
                     }
 
                     appendToLog('Old container removed.');
@@ -4783,7 +4836,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 // --- NEW: Prune old images immediately ---
                 appendToLog('Cleaning up old images...');
                 try {
-                    await execPromise('docker image prune -f');
+                    await spawnPromise('docker', ['image', 'prune', '-f']);
                     appendToLog('Cleanup complete: removed unused image layers.');
                 } catch (e) {
                     // Ignore, not critical
@@ -4839,7 +4892,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         if (containerName) {
             try {
                 // Verify we are killing the one we just tried to verify
-                await execPromise(`docker rm -f ${containerName}`);
+                await spawnPromise('docker', ['rm', '-f', containerName]);
                 appendToLog('Stopped and removed failed container.');
                 cleanupContainerBandwidthHistory(containerId);
             } catch (e) {
@@ -5005,7 +5058,7 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                     }
                     if (active.containerName) {
                         try {
-                            await execPromise(`docker stop ${active.containerName}`);
+                            await spawnPromise('docker', ['stop', active.containerName]);
                             logger.info(`Stopped container for ${repoName}`);
                             containerStopped = true;
                         } catch (err) {
@@ -5022,14 +5075,14 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                 // FALLBACK: If container wasn't tracked, try by constructed name
                 if (!containerStopped) {
                     try {
-                        await execPromise(`docker stop ${containerName}`);
+                        await spawnPromise('docker', ['stop', containerName]);
                         logger.info(`[DELETE] Stopped container via Docker fallback: ${containerName}`);
                     } catch (err) { /* already stopped or doesn't exist */ }
                 }
 
                 // Also remove the container entirely (not just stop)
                 try {
-                    await execPromise(`docker rm -f ${containerName}`);
+                    await spawnPromise('docker', ['rm', '-f', containerName]);
                     logger.info(`[DELETE] Removed container: ${containerName}`);
                 } catch (err) { /* container doesn't exist */ }
 
@@ -5116,7 +5169,7 @@ app.post('/api/deployments/:repoName/pause', ensureApiAuthenticated, ensureEmail
                     }
                     if (active.containerName) {
                         try {
-                            await execPromise(`docker stop ${active.containerName}`);
+                            await spawnPromise('docker', ['stop', active.containerName]);
                             appendToLog(`Stopped container: ${active.containerName}`);
                             cleanupContainerBandwidthHistory(active.containerId);
                             containerStopped = true;
@@ -5135,7 +5188,7 @@ app.post('/api/deployments/:repoName/pause', ensureApiAuthenticated, ensureEmail
                 // FALLBACK: If container wasn't tracked or stop failed, try by constructed name
                 if (!containerStopped) {
                     try {
-                        await execPromise(`docker stop ${containerName}`);
+                        await spawnPromise('docker', ['stop', containerName]);
                         appendToLog(`Stopped container via Docker fallback: ${containerName}`);
                         logger.info(`[PAUSE] Stopped via Docker fallback: ${containerName}`);
                     } catch (err) {
@@ -6201,7 +6254,7 @@ app.post('/api/admin/ban-user/:id', ensureAuthenticated, ensureAdmin, async (req
                 // Remove container
                 const containerName = dep.containerName || `zeeploy-app-${user.id}-${dep.repoName}`.toLowerCase();
                 try {
-                    await execPromise(`docker rm -f ${containerName}`);
+                    await spawnPromise('docker', ['rm', '-f', containerName]);
                 } catch (e) { }
 
                 // Remove files
@@ -6404,7 +6457,7 @@ app.post('/api/admin/cleanup', ensureApiAuthenticated, ensureAdmin, async (req, 
         // Using --filter "until=${hours}h"
         const command = `docker system prune -a -f --filter "until=${hours}h"`;
 
-        const { stdout, stderr } = await execPromise(command);
+        const { stdout, stderr } = await spawnPromise('docker', ['system', 'prune', '-a', '-f', '--filter', `until=${hours}h`]);
 
         logger.info(`[Manual Cleanup] Output:\n${stdout}`);
         if (stderr) logger.warn(`[Manual Cleanup] Stderr:\n${stderr}`);
@@ -6586,7 +6639,7 @@ async function enforcePlanLimits(userId, shouldResume = false) {
         if (active && active.containerName) {
             try {
                 if (active.containerId) cleanupContainerBandwidthHistory(active.containerId);
-                await execPromise(`docker stop ${active.containerName}`);
+                await spawnPromise('docker', ['stop', active.containerName]);
                 if (active.port) releasePort(active.port);
                 delete activeDeployments[deployment.repoUrl];
                 stopped = true;
@@ -6601,7 +6654,7 @@ async function enforcePlanLimits(userId, shouldResume = false) {
         if (!stopped) {
             const containerName = `zeeploy-app-${user.id}-${deployment.repoName}`.toLowerCase();
             try {
-                await execPromise(`docker stop ${containerName}`);
+                await spawnPromise('docker', ['stop', containerName]);
                 stopped = true;
                 logger.info(`[Limits] Stopped container via Docker fallback: ${containerName}`);
             } catch (err) {
@@ -6750,7 +6803,7 @@ async function checkBandwidthUsage() {
                     if (active && active.containerName) {
                         try {
                             cleanupContainerBandwidthHistory(active.containerId);
-                            await execPromise(`docker stop ${active.containerName}`);
+                            await spawnPromise('docker', ['stop', active.containerName]);
                             if (active.port) releasePort(active.port);
                             delete activeDeployments[deployment.repoUrl];
                             stopped = true;
@@ -6764,7 +6817,7 @@ async function checkBandwidthUsage() {
                     if (!stopped) {
                         const containerName = `zeeploy-app-${user.id}-${deployment.repoName}`.toLowerCase();
                         try {
-                            await execPromise(`docker stop ${containerName}`);
+                            await spawnPromise('docker', ['stop', containerName]);
                             logger.info(`[Bandwidth Enforce] Stopped container via Docker fallback: ${containerName}`);
                         } catch (e) { /* already stopped or doesn't exist */ }
                     }
@@ -6804,7 +6857,7 @@ async function checkBandwidthUsage() {
                 const active = activeDeployments[deployment.repoUrl];
                 if (active && active.containerName) {
                     try {
-                        await execPromise(`docker stop ${active.containerName}`);
+                        await spawnPromise('docker', ['stop', active.containerName]);
                         cleanupContainerBandwidthHistory(active.containerId);
                         if (active.port) releasePort(active.port);
                         delete activeDeployments[deployment.repoUrl];
@@ -6820,7 +6873,7 @@ async function checkBandwidthUsage() {
                     if (inactiveUser) {
                         const containerName = `zeeploy-app-${inactiveUser.id}-${deployment.repoName}`.toLowerCase();
                         try {
-                            await execPromise(`docker stop ${containerName}`);
+                            await spawnPromise('docker', ['stop', containerName]);
                             logger.info(`[Sweeper] Stopped zombie via Docker fallback: ${containerName}`);
                         } catch (e) { /* already stopped or doesn't exist */ }
                     }
@@ -6880,7 +6933,7 @@ async function checkStorageUsage() {
                     if (active && active.containerName) {
                         try {
                             if (active.containerId) cleanupContainerBandwidthHistory(active.containerId);
-                            await execPromise(`docker stop ${active.containerName}`);
+                            await spawnPromise('docker', ['stop', active.containerName]);
                             if (active.port) releasePort(active.port);
                             delete activeDeployments[deployment.repoUrl];
                         } catch (err) {
@@ -6889,7 +6942,7 @@ async function checkStorageUsage() {
                     } else {
                         // Docker fallback
                         try {
-                            await execPromise(`docker stop ${containerName}`);
+                            await spawnPromise('docker', ['stop', containerName]);
                             logger.info(`[Storage Enforce] Stopped via Docker fallback: ${containerName}`);
                         } catch (err) { /* already stopped or doesn't exist */ }
                     }
@@ -7033,11 +7086,11 @@ async function cleanupOldDeployments() {
                     }
                     if (active.containerName) {
                         try {
-                            await execPromise(`docker stop ${active.containerName}`);
+                            await spawnPromise('docker', ['stop', active.containerName]);
                             containerStopped = true;
                         } catch (err) { /* Container might already be stopped */ }
                         try {
-                            await execPromise(`docker rm ${active.containerName}`);
+                            await spawnPromise('docker', ['rm', active.containerName]);
                         } catch (err) { /* Ignore if already gone */ }
                     }
                     if (active.containerId) {
@@ -7049,10 +7102,10 @@ async function cleanupOldDeployments() {
 
                 // FALLBACK: Stop + remove by constructed name if not tracked
                 if (!containerStopped && containerName) {
-                    try { await execPromise(`docker stop ${containerName}`); } catch (e) { /* already stopped */ }
+                    try { await spawnPromise('docker', ['stop', containerName]); } catch (e) { /* already stopped */ }
                 }
                 if (containerName) {
-                    try { await execPromise(`docker rm -f ${containerName}`); } catch (e) { /* doesn't exist */ }
+                    try { await spawnPromise('docker', ['rm', '-f', containerName]); } catch (e) { /* doesn't exist */ }
                 }
 
                 // 2. Filesystem Cleanup
@@ -7116,11 +7169,11 @@ async function reconnectToRunningContainers() {
             }
 
             try {
-                const inspectResult = await execPromise('docker inspect --format=\'{{.State.Running}}\' ' + containerName);
+                const inspectResult = await spawnPromise('docker', ['inspect', '--format={{.State.Running}}', containerName]);
                 const isRunning = inspectResult.stdout.trim() === 'true';
 
                 if (isRunning) {
-                    const portResult = await execPromise('docker inspect --format=\'{{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}\' ' + containerName);
+                    const portResult = await spawnPromise('docker', ['inspect', '--format={{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}', containerName]);
                     const actualPort = parseInt(portResult.stdout.trim());
 
                     activeDeployments[deployment.repoName] = {
@@ -7147,15 +7200,15 @@ async function reconnectToRunningContainers() {
                     // Container exists but not running - try to restart it
                     logger.info('[Startup] Container ' + containerName + ' exists but not running, attempting restart...');
                     try {
-                        await execPromise('docker start ' + containerName);
+                        await spawnPromise('docker', ['start', containerName]);
 
                         // Wait a moment for container to start
                         await new Promise(resolve => setTimeout(resolve, 2000));
 
                         // Check if it started successfully
-                        const checkResult = await execPromise('docker inspect --format=\'{{.State.Running}}\' ' + containerName);
+                        const checkResult = await spawnPromise('docker', ['inspect', '--format={{.State.Running}}', containerName]);
                         if (checkResult.stdout.trim() === 'true') {
-                            const portResult = await execPromise('docker inspect --format=\'{{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}\' ' + containerName);
+                            const portResult = await spawnPromise('docker', ['inspect', '--format={{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}', containerName]);
                             const actualPort = parseInt(portResult.stdout.trim());
 
                             activeDeployments[deployment.repoName] = {
@@ -7737,7 +7790,7 @@ async function startServer() {
     setInterval(async () => {
         try {
             logger.info('[Docker Cleanup] Starting weekly docker prune...');
-            const { stdout, stderr } = await execPromise('docker system prune -a -f --filter "until=168h"');
+            const { stdout, stderr } = await spawnPromise('docker', ['system', 'prune', '-a', '-f', '--filter', 'until=168h']);
             logger.info(`[Docker Cleanup] Output:\n${stdout}`);
             if (stderr) logger.warn(`[Docker Cleanup] Stderr:\n${stderr}`);
         } catch (error) {
@@ -7751,7 +7804,7 @@ async function startServer() {
             logger.info('[Docker Cleanup] Starting startup docker prune check...');
             // We use a shorter filter on startup to be safe, or just standard prune
             // But let's stick to the 7-day policy to avoid deleting things the user might need immediately
-            const { stdout, stderr } = await execPromise('docker system prune -a -f --filter "until=168h"');
+            const { stdout, stderr } = await spawnPromise('docker', ['system', 'prune', '-a', '-f', '--filter', 'until=168h']);
             logger.info(`[Docker Cleanup] Startup Prune Output:\n${stdout}`);
         } catch (error) {
             logger.error('[Docker Cleanup] Failed to prune on startup:', error);

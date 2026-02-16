@@ -111,6 +111,15 @@ function getSubdomainFromHostname(hostname, baseDomain) {
     return hostname.replace('.' + baseDomain, '');
 }
 
+function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 // Proxy Middleware
 // Helper to serve dynamic offline page
 async function serveOfflinePage(res, statusCode, title, message, status, errorCode) {
@@ -201,7 +210,7 @@ app.use(async (req, res, next) => {
                 return res.status(503).send(`
                     <div style="font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;">
                         <h1>Domain Pending Verification</h1>
-                        <p>The domain <strong>${hostname}</strong> has been saved but is not yet active.</p>
+                        <p>The domain <strong>${escapeHtml(hostname)}</strong> has been saved but is not yet active.</p>
                         <p>Please add the following DNS records to your domain provider:</p>
                         <div style="display: inline-block; text-align: left; background: #f4f4f4; padding: 20px; border-radius: 8px; margin-top: 20px;">
                             <pre style="margin: 0; line-height: 1.6;"><strong>Type:</strong>  A<br><strong>Name:</strong>  @<br><strong>Value:</strong> ${SERVER_IP}</pre>
@@ -244,7 +253,7 @@ app.use(async (req, res, next) => {
         logger.warn(`404 Not Found for hostname: ${hostname}`);
         return serveOfflinePage(res, 404,
             'Deployment <span class="gradient-text">Not Found</span>',
-            `The domain <strong>${hostname}</strong> is not configured correctly or no deployment was found.`,
+            `The domain <strong>${escapeHtml(hostname)}</strong> is not configured correctly or no deployment was found.`,
             'Not Found',
             '404'
         );

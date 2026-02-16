@@ -148,10 +148,12 @@ function setupTerminalNamespace(io, sessionMiddleware, PLANS) {
         // --- Detect available shell inside container ---
         function detectShell(containerName) {
             try {
-                execSync(`docker exec ${containerName} which bash`, {
+                // Use spawnSync to avoid shell interpretation
+                const result = require('child_process').spawnSync('docker', ['exec', containerName, 'which', 'bash'], {
                     timeout: 5000,
-                    stdio: ['pipe', 'pipe', 'pipe']
+                    encoding: 'utf-8'
                 });
+                if (result.error || result.status !== 0) throw new Error('bash not found');
                 return '/bin/bash';
             } catch (e) {
                 return '/bin/sh';
@@ -289,11 +291,15 @@ function setupTerminalNamespace(io, sessionMiddleware, PLANS) {
                     storageCheckTimer = setInterval(() => {
                         if (isCleanedUp) return;
                         try {
-                            const result = execSync(
-                                `docker exec ${storageContainerName} du -s / 2>/dev/null || echo 0`,
-                                { timeout: 10000, stdio: ['pipe', 'pipe', 'pipe'] }
-                            ).toString().trim();
-                            const usedKB = parseInt(result.split('\t')[0], 10) || 0;
+                            // Use spawnSync for security
+                            const result = require('child_process').spawnSync('docker', ['exec', storageContainerName, 'du', '-s', '/'], {
+                                timeout: 10000,
+                                encoding: 'utf-8'
+                            });
+
+                            // If du fails, treat as 0 usage (or handle error)
+                            const output = (result.stdout || '').toString().trim();
+                            const usedKB = parseInt(output.split('\t')[0], 10) || 0;
                             const usedBytes = usedKB * 1024;
                             const percentUsed = (usedBytes / storageLimitBytes * 100).toFixed(1);
 
