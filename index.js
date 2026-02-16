@@ -1054,6 +1054,9 @@ app.post('/api/admin/redeploy-all', isAdmin, async (req, res) => {
 
         // Process sequentially
         // We use a non-awaited async function wrapper to let the loop run in "background" relative to the response
+
+
+        // Serialize user into the session
         (async () => {
             for (const dep of deployments) {
                 try {
@@ -2387,6 +2390,27 @@ app.get('/blogs/:pagename', (req, res) => {
     }
 });
 
+// --- NEW: Admin Download Backup API ---
+app.get('/api/admin/download-backup', ensureAuthenticated, ensureAdmin, (req, res) => {
+    // STRICT SECURITY: Only main admin can download
+    const MAIN_ADMIN_EMAIL = 'aminulzisan76@gmail.com';
+    if (req.user.email !== MAIN_ADMIN_EMAIL) {
+        return res.status(403).send('Access Denied: Only the Main Admin can download backups.');
+    }
+
+    const backupPath = path.join(__dirname, 'backups', 'zeeploy-backup.zip');
+    if (fs.existsSync(backupPath)) {
+        res.download(backupPath, 'zeeploy-backup.zip', (err) => {
+            if (err) {
+                logger.error('Backup download error:', err);
+                if (!res.headersSent) res.status(500).send('Failed to download backup');
+            }
+        });
+    } else {
+        res.status(404).send('Backup not found. Please run "node backup.js" on the server first.');
+    }
+});
+
 app.get('/api/blogs', (req, res) => {
     const blogsDir = path.join(__dirname, 'blogs');
 
@@ -2404,6 +2428,11 @@ app.get('/api/blogs', (req, res) => {
 
         res.json(blogList);
     });
+});
+
+// --- User Info API ---
+app.get('/api/auth/me', ensureAuthenticated, (req, res) => {
+    res.json(req.user);
 });
 
 // --- Auth Routes ---

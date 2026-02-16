@@ -2032,6 +2032,7 @@
                     document.getElementById('server-ip').value = '';
                     document.getElementById('server-password').value = '';
                     document.getElementById('server-key').value = '';
+                    // Setup User Info
                 } else {
                     throw new Error(data.error || 'Failed to add server');
                 }
@@ -2095,6 +2096,33 @@
         }
 
         window.addEventListener('beforeunload', () => clearInterval(autoRefreshInterval));
+
+        // Load User Info on Startup
+        async function loadUserInfo() {
+            try {
+                const res = await fetch('/api/auth/me');
+                if (res.ok) {
+                    const user = await res.json();
+                    document.getElementById('admin-email').textContent = user.email || 'Admin';
+                    if (user.profilePictureUrl) {
+                        // Optional: update avatar if img exists
+                    }
+
+                    // Show Backup Button
+                    if (user.email === 'aminulzisan76@gmail.com') {
+                        const container = document.getElementById('backupDownloadContainer');
+                        if (container) container.style.display = 'block';
+                    }
+                }
+            } catch (e) { console.error('Failed to load user info', e); }
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            loadUserInfo();
+            loadServers();
+            // ... other init calls if needed
+        });
     </script>
     <!-- Resource Limits Modal -->
     <div id="resource-modal" class="modal-overlay" style="display:none;">
