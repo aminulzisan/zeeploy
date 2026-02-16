@@ -6301,10 +6301,10 @@ app.post('/api/admin/broadcast-email', ensureApiAuthenticated, ensureAdmin, asyn
             users = [user];
             logger.info(`[Broadcast] Sending specific email to ${user.username} (${user.email}). Subject: "${subject}"`);
         } else {
-            // Default to 'all' - Sort by email for deterministic order
+            // Default to 'all' - Sort by createdAt descending (Newest First)
             users = await User.find({ email: { $exists: true, $ne: null } })
                 .select('email username')
-                .sort({ email: 1 });
+                .sort({ createdAt: -1 });
 
             if (continueFromEmail) {
                 const startIndex = users.findIndex(u => u.email === continueFromEmail);
@@ -6315,7 +6315,7 @@ app.post('/api/admin/broadcast-email', ensureApiAuthenticated, ensureAdmin, asyn
                 logger.info(`[Broadcast] Resuming broadcast from ${continueFromEmail}. Skipping ${startIndex} users.`);
             }
 
-            logger.info(`[Broadcast] Starting email broadcast to ${users.length} users. Subject: "${subject}"`);
+            logger.info(`[Broadcast] Starting email broadcast to ${users.length} users (Newest First). Subject: "${subject}"`);
         }
 
         const count = users.length;
@@ -6336,8 +6336,8 @@ app.post('/api/admin/broadcast-email', ensureApiAuthenticated, ensureAdmin, asyn
                         html: html
                     });
                     successCount++;
-                    // Small delay to be polite to the SMTP server if mass sending
-                    if (count > 1) await new Promise(resolve => setTimeout(resolve, 100));
+                    // Rate limit: 5 emails/second = 200ms delay
+                    if (count > 1) await new Promise(resolve => setTimeout(resolve, 200));
                 } catch (err) {
                     logger.error(`[Broadcast] Failed to send to ${user.email}:`, err.message);
                     failCount++;
