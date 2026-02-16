@@ -880,7 +880,7 @@ app.use(passport.session());
 
 // --- Admin Middleware ---
 function isAdmin(req, res, next) {
-    const ADMIN_EMAILS = ['aminulzisan76@gmail.com', 'mehenix@gmail.com'];
+    const ADMIN_EMAILS = ['aminulzisan76@gmail.com'];
     const ADMIN_SECRET = process.env.ADMIN_SECRET || 'zeeploy-admin-secret-key';
 
     if (req.headers['x-admin-secret'] === ADMIN_SECRET) return next();
@@ -2255,7 +2255,7 @@ function ensurePaidSubscription(req, res, next) {
 
 
 function ensureAdmin(req, res, next) {
-    const ADMIN_EMAILS = ['aminulzisan76@gmail.com', 'mehenix@gmail.com'];
+    const ADMIN_EMAILS = ['aminulzisan76@gmail.com'];
     const ADMIN_SECRET = process.env.ADMIN_SECRET || 'zeeploy-admin-secret-key';
 
     // Allow access via admin secret header
@@ -6342,7 +6342,7 @@ async function enforcePlanLimits(userId, shouldResume = false) {
     if (!user) return;
 
     // Owner gets unlimited apps
-    const ADMIN_EMAILS = ['aminulzisan76@gmail.com', 'mehenix@gmail.com'];
+    const ADMIN_EMAILS = ['aminulzisan76@gmail.com'];
     if (ADMIN_EMAILS.includes(user.email)) {
         logger.info(`[Limits] Skipping limit check for owner account: ${user.username}`);
         return;
