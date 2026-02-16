@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Account Banned | Zeeploy</title>
+    <meta name="description" content="Your Zeeploy account has been suspended.">
+    <link rel="icon" href="/zeeploy.png" type="image/png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'brand-black': '#050505',
+                        'brand-dark': '#0a0a0a',
+                        'brand-gray': '#1f1f1f',
+                        'accent-white': '#ffffff',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --background-start-rgb: 0, 0, 0;
+            --background-end-rgb: 10, 10, 10;
+        }
+
+        html,
+        body {
+            height: 100%;
+            overflow-x: hidden;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #000;
+            background-image: radial-gradient(circle at center, #111 0%, #000 100%);
+            color: #E2E8F0;
+        }
+
+        h1,
+        h2,
+        h3,
+        h4,
+        h5,
+        h6 {
+            font-family: 'Prompt', sans-serif;
+            letter-spacing: -0.02em;
+        }
+
+        .aurora-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            overflow: hidden;
+            z-index: -1;
+            background: radial-gradient(circle at 50% 50%, rgba(20, 20, 20, 0.5) 0%, rgba(0, 0, 0, 1) 100%);
+        }
+
+        .aurora-shape {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.15;
+            width: 800px;
+            height: 800px;
+            background: #ef4444;
+            /* Red for Ban */
+            top: -30%;
+            left: 20%;
+            animation: pulse-glow 10s infinite alternate;
+        }
+
+        @keyframes pulse-glow {
+            0% {
+                opacity: 0.05;
+                transform: scale(1);
+            }
+
+            100% {
+                opacity: 0.15;
+                transform: scale(1.1);
+            }
+        }
+
+        .btn-base {
+            font-weight: 600;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+            position: relative;
+            overflow: hidden;
+            border: none;
+            cursor: pointer;
+            gap: 0.5rem;
+            letter-spacing: 0.02em;
+        }
+
+        .btn-primary {
+            background: #ef4444;
+            color: #FFFFFF;
+            border: 1px solid #ef4444;
+        }
+
+        .btn-primary:hover {
+            background: #dc2626;
+            border-color: #dc2626;
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);
+            transform: translateY(-1px);
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7);
+            }
+
+            70% {
+                box-shadow: 0 0 0 6px rgba(220, 38, 38, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+            }
+        }
+
+        .grid-pattern {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+            background-size: 40px 40px;
+            z-index: 0;
+            opacity: 0.2;
+        }
+    </style>
+</head>
+
+<body
+    class="antialiased min-h-screen flex flex-col items-center justify-center selection:bg-white selection:text-black overflow-x-hidden">
+    <div class="aurora-background">
+        <div class="aurora-shape shape1"></div>
+    </div>
+
+    <div class="grid-pattern"></div>
+
+    <main class="relative z-10 w-full px-4 py-6 flex flex-col items-center justify-center min-h-full">
+
+        <div class="flex flex-col items-center mb-4 w-full">
+            <div class="flex items-center space-x-2 mb-3">
+                <img src="https://iili.io/fOTA5iP.md.png" alt="Zeeploy Logo"
+                    class="h-8 w-auto filter grayscale opacity-80">
+                <span class="text-2xl font-bold text-white tracking-tight">Zeeploy</span>
+            </div>
+
+            <div
+                class="flex items-center px-3 py-1 border border-red-500/30 rounded-full bg-red-500/10 backdrop-blur-sm">
+                <div class="status-indicator bg-red-500 mr-2"></div>
+                <span class="text-xs text-red-100 uppercase tracking-widest font-mono font-bold">SUSPENDED</span>
+            </div>
+        </div>
+
+        <div class="text-center w-full max-w-3xl mx-auto mb-6">
+            <h1 class="text-3xl sm:text-4xl md:text-5xl font-bold text-white leading-tight mb-3 tracking-tighter">
+                Access Denied
+            </h1>
+
+            <div class="flex items-center justify-center mb-4 opacity-90">
+                <div class="h-px w-8 md:w-16 bg-white/30 mr-3"></div>
+                <span class="text-red-400 font-mono text-xs tracking-widest font-semibold">ACCOUNT BANNED</span>
+                <div class="h-px w-8 md:w-16 bg-white/30 ml-3"></div>
+            </div>
+
+            <p class="text-sm md:text-base text-gray-200 max-w-lg mx-auto leading-normal font-medium px-2">
+                Your account has been permanently banned due to a violation of our terms of service. You can no longer
+                access the platform.
+            </p>
+            <p class="text-xs text-gray-400 mt-2">
+                If you believe this is a mistake, please contact our support team.
+            </p>
+        </div>
+
+        <div class="flex flex-row flex-wrap items-center justify-center gap-3 mb-8 w-full max-w-md mx-auto">
+            <a href="mailto:REDACTED"
+                class="btn-base btn-primary px-6 py-3 rounded-lg text-sm w-full sm:w-auto hover:text-white visited:text-white">
+                <i class="fas fa-envelope mr-2"></i>
+                <span>Contact Support</span>
+            </a>
+        </div>
+
+
+        <div class="mt-6 text-center">
+            <p class="text-gray-500 text-[10px] font-mono">
+                Zeeploy • <span class="text-red-500 font-bold">Account Suspended</span>
+            </p>
+        </div>
+    </main>
+</body>
+
+</html>

@@ -72,6 +72,17 @@ const UserSchema = new mongoose.Schema({
         type: Date,
         default: Date.now
     },
+    // NEW: Ban System
+    isBanned: {
+        type: Boolean,
+        default: false
+    },
+    banReason: {
+        type: String
+    },
+    bannedAt: {
+        type: Date
+    },
     // NEW: Custom Resource Limits (Overrides Plan)
     customLimits: {
         enabled: {
