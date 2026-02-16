@@ -6651,7 +6651,7 @@ async function checkStorageUsage() {
                 const percentUsed = (usedBytes / plan.storageBytes * 100).toFixed(1);
 
                 if (usedBytes >= plan.storageBytes) {
-                    logger.warn(`[Storage] ${user.username}/${deployment.repoName} exceeded storage limit: ${percentUsed}% of ${plan.storage}. Pausing.`);
+                    logger.warn(`[Storage] PAUSING ${user.username}/${deployment.repoName}. Usage: ${percentUsed}% (${usedBytes} bytes) > Limit: ${plan.storageBytes} bytes.`);
 
                     // Stop the container - use active tracking if available, otherwise Docker fallback
                     if (active && active.containerName) {
