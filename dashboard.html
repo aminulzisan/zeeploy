@@ -3582,6 +3582,9 @@
                 const statusIndicator = document.getElementById('deploy-status-indicator');
                 if (!statusIndicator) return;
 
+                // Sync global state
+                if (currentRepo) currentRepo.status = status;
+
                 let statusColorClass = '', statusMessage = '', statusIcon = '';
                 const s = (status || 'unknown').toLowerCase();
 
@@ -5095,7 +5098,7 @@
                     return;
                 }
                 if (currentRepo.status !== 'running') {
-                    showNotification('Application must be running to connect', 'warning');
+                    showNotification(`Application must be running to connect (Current status: ${currentRepo.status})`, 'warning');
                     return;
                 }
                 if (terminalSocket) {
