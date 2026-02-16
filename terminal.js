@@ -215,19 +215,30 @@ function setupTerminalNamespace(io, sessionMiddleware, PLANS) {
                     return;
                 }
 
-                // --- RESOLVE CONTAINER NAME FROM DATABASE ---
-                // This is the ONLY place the container name is constructed.
-                // It uses the verified userId and repoName from the DB record.
-                const containerName = `zeeploy-app-${user.id}-${deployment.repoName}`.toLowerCase();
+                // --- RESOLVE CONTAINER NAME DYNAMICALLY (Zero-Downtime Suffix) ---
+                const containerPrefix = `zeeploy-app-${user.id}-${deployment.repoName}`.toLowerCase();
+                let containerName = null;
 
-                // Verify container is actually running
                 try {
-                    execSync(`docker inspect --format="{{.State.Running}}" ${containerName}`, {
-                        timeout: 5000,
-                        stdio: ['pipe', 'pipe', 'pipe']
-                    });
+                    // Find the running container ID that matches the prefix
+                    // We select the latest created one just in case multiple return
+                    const cmd = `docker ps --filter "name=^/${containerPrefix}-" --format "{{.Names}}" | head -n 1`;
+                    containerName = execSync(cmd).toString().trim();
+
+                    if (!containerName) {
+                        // Fallback: Check for exact match (if suffix is missing or legacy container)
+                        const legacyCmd = `docker ps --filter "name=^/${containerPrefix}$" --format "{{.Names}}" | head -n 1`;
+                        containerName = execSync(legacyCmd).toString().trim();
+                    }
+
+                    if (!containerName) {
+                        console.warn(`[Terminal] No running container found for prefix: ${containerPrefix}`);
+                        socket.emit('terminal:error', { message: 'Container is not running. Please redeploy your app.' });
+                        return;
+                    }
                 } catch (e) {
-                    socket.emit('terminal:error', { message: 'Container is not running. Please redeploy your app.' });
+                    console.error(`[Terminal] Docker discovery error: ${e.message}`);
+                    socket.emit('terminal:error', { message: 'Failed to access container. Please contact support.' });
                     return;
                 }
 
