@@ -3838,7 +3838,13 @@ function generateDockerfileContent(language, buildCommand, startCommand, envVars
     // SECURITY FIX (M1): Escape double quotes and backslashes in env var values for Dockerfile
     const envLines = envVars.map(v => {
         const safeKey = v.key.replace(/[^a-zA-Z0-9_]/g, '');
-        const safeVal = v.value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$');
+        // FIX: Also escape newlines to prevent Dockerfile injection
+        const safeVal = v.value
+            .replace(/\\/g, '\\\\')
+            .replace(/"/g, '\\"')
+            .replace(/\$/g, '\\$')
+            .replace(/\n/g, '\\n')
+            .replace(/\r/g, '\\r');
         return `ENV ${safeKey}="${safeVal}"`;
     }).join('\n');
 
