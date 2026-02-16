@@ -49,6 +49,7 @@ const {
 
 
 const execPromise = util.promisify(exec);
+const spawnPromise = require('./utils/spawnPromise');
 const dnsPromises = dns.promises;
 
 const app = express();
@@ -2506,7 +2507,8 @@ const validateManualUpload = [
     handleValidationErrors
 ];
 const validateDeploy = [
-    body('repoUrl', 'Repository URL is required.').isString().notEmpty(),
+    body('repoUrl', 'Repository URL matches invalid pattern or is not a valid URL.').isURL({ protocols: ['http', 'https'], require_protocol: true }),
+    body('repoName', 'Invalid repository name (alphanumeric only).').optional().matches(/^[a-zA-Z0-9._-]+$/),
     body('buildCommand', 'Build command must be a string.').optional().isString(),
     body('startCommand', 'Start command must be a string.').optional().isString(),
     body('customDomain', 'Invalid custom domain format.').optional({
@@ -3992,9 +3994,13 @@ CMD ["/bin/sh", "-c", "${startCommand}"]
 async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType = 'auto', sendSuccessEmail = true, containerPort = 8080, volumes = [], explicitRepoName = null) {
 
     // Use explicit name if provided, otherwise derive from URL
-    const repoName = explicitRepoName || (repoUrl.startsWith('manual:') || repoUrl.startsWith('template:') ?
+    // Use explicit name if provided, otherwise derive from URL
+    const rawRepoName = explicitRepoName || (repoUrl.startsWith('manual:') || repoUrl.startsWith('template:') ?
         repoUrl.split(':')[2] :
         repoUrl.split('/').pop().replace('.git', ''));
+
+    // SECURITY: Strictly sanitize repoName to prevent command injection in remote SSH calls
+    const repoName = rawRepoName.replace(/[^a-zA-Z0-9._-]/g, '-');
 
     // FIX: Declare isManualUpload to prevent ReferenceError
     // Templates also act like manual uploads (local files, no git clone needed)
@@ -4096,7 +4102,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
         try {
             // execPromise will throw on failure. We catch it to redact the token from the error message.
-            await execPromise(`git clone --depth 1 "${authRepoUrl}" "${projectRoot}"`);
+            // spawnPromise uses spawn (no shell) so specific shell characters won't execute commands
+            await spawnPromise('git', ['clone', '--depth', '1', authRepoUrl, projectRoot]);
             appendToLog('Repository cloned successfully.');
         } catch (err) {
             // REDACT TOKEN from error message before throwing
@@ -4273,7 +4280,11 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                     }
 
                     try {
-                        await execPromise(pullCmd, { cwd: projectRoot });
+                        const pullArgs = ['pull'];
+                        if (decryptedToken) {
+                            pullArgs.push(authRepoUrl);
+                        }
+                        await spawnPromise('git', pullArgs, { cwd: projectRoot });
                     } catch (cmdErr) {
                         if (decryptedToken) {
                             cmdErr.message = cmdErr.message.replace(decryptedToken, '***TOKEN***');
@@ -4565,9 +4576,8 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
             try {
                 await Promise.race([
-                    execPromise(`docker build -t ${imageName} .`, {
-                        cwd: projectRoot,
-                        maxBuffer: 50 * 1024 * 1024 // 50MB max output
+                    spawnPromise('docker', ['build', '-t', imageName, '.'], {
+                        cwd: projectRoot
                     }),
                     new Promise((_, reject) =>
                         setTimeout(() => reject(new Error('Build timeout: exceeded 10 minutes')), buildTimeout)
@@ -4590,20 +4600,33 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             fs.writeFileSync(envFilePath, envFileContent);
 
             // SECURITY FIX (C2): Validate volume mounts — only allow container-side paths, use named volumes
-            const safeVolumeFlags = (volumes || []).map(v => {
+            const dockerRunArgs = [
+                'run', '-d',
+                '--name', containerName,
+                `--memory=${planLimits.ram}`,
+                `--cpus=${planLimits.cpu}`,
+                '--pids-limit=256',
+                '--cap-drop=ALL',
+                '--security-opt', 'no-new-privileges',
+                '--tmpfs', '/tmp:rw,noexec,nosuid,size=64m',
+                '--env-file', envFilePath
+            ];
+
+            (volumes || []).forEach(v => {
                 const containerPath = typeof v === 'string' ? v : v.containerPath;
                 if (!containerPath || containerPath.includes('..') || containerPath.includes(':')) {
                     appendToLog(`⚠ Skipping invalid volume: ${JSON.stringify(v)}`);
-                    return '';
+                    return;
                 }
                 const volumeName = `zeeploy-vol-${containerName}-${containerPath.replace(/\//g, '_')}`;
-                return `-v ${volumeName}:${containerPath}`;
-            }).filter(Boolean).join(' ');
+                dockerRunArgs.push('-v', `${volumeName}:${containerPath}`);
+            });
 
-            const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" --pids-limit=256 --cap-drop=ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=64m --env-file "${envFilePath}" ${safeVolumeFlags} -p ${newPort}:${containerPort} ${imageName}`;
+            dockerRunArgs.push('-p', `${newPort}:${containerPort}`, imageName);
+
             const {
                 stdout: containerIdStdout
-            } = await execPromise(dockerRunCommand);
+            } = await spawnPromise('docker', dockerRunArgs);
             containerId = containerIdStdout.trim();
 
             if (!containerId) throw new Error('Failed to start Docker container.');

@@ -1438,6 +1438,17 @@
             if (data.users) document.getElementById('total-users-count').textContent = data.users.toLocaleString();
         }
 
+        // Security: Escape HTML to prevent XSS
+        function escapeHtml(text) {
+            if (text === null || text === undefined) return '';
+            return String(text)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
         function refreshData() {
             const btn = document.querySelector('button[onclick="refreshData()"]');
             if (btn) { btn.innerHTML = '<i class="fas fa-spinner fa-spin" style="font-size:12px;"></i>'; setTimeout(() => { btn.innerHTML = '<i class="fas fa-arrows-rotate" style="font-size:12px;"></i>'; }, 1000); }
@@ -1510,7 +1521,8 @@
                 else if (col === 'plan') { const pc = { starter: 'badge-info', pro: 'badge-info', hobby: 'badge-info', business: 'badge-success', enterprise: 'badge-error' }; v = `<span class="badge ${pc[item[col]] || 'badge-info'}">${item[col]}</span>`; }
                 else if (col === 'status') { const sc = { active: 'badge-success', running: 'badge-success', pending: 'badge-warning', inactive: 'badge-error', failed: 'badge-error', success: 'badge-success', open: 'badge-warning', 'in-progress': 'badge-info', closed: 'badge-success' }; v = `<span class="badge ${sc[item[col]] || 'badge-info'}">${item[col]}</span>`; }
                 else if (col === 'level') { const lc = { error: '#f87171', warn: '#fbbf24', info: '#60a5fa', debug: '#71717a' }; v = `<span style="color:${lc[item[col]] || '#71717a'}">${item[col]}</span>`; }
-                else if (col === 'repoUrl') v = `<a href="${item[col]}" target="_blank" style="color:#60a5fa;font-size:12px;">${item[col].replace('https://github.com/', '')}</a>`;
+                else if (col === 'repoUrl') v = `<a href="${escapeHtml(item[col])}" target="_blank" style="color:#60a5fa;font-size:12px;">${escapeHtml(item[col].replace('https://github.com/', ''))}</a>`;
+                else v = escapeHtml(v);
                 return `<td>${v}</td>`;
             }).join('')}</tr>`).join('');
         }
