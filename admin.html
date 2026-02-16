@@ -1492,6 +1492,11 @@
                     if (model === 'users') {
                         h += `<button onclick="impersonateUser('${item._id}')" class="btn-icon" style="border:none;color:#fbbf24;" title="Login as"><i class="fas fa-sign-in-alt" style="font-size:11px;"></i></button>`;
                         h += `<button onclick="manageResources('${item._id}')" class="btn-icon" style="border:none;color:#a78bfa;" title="Resources"><i class="fas fa-microchip" style="font-size:11px;"></i></button>`;
+                        if (item.role === 'admin') {
+                            h += `<button onclick="updateUserRole('${item._id}', 'user')" class="btn-icon" style="border:none;color:#f87171;" title="Revoke Admin"><i class="fas fa-user-shield" style="font-size:11px;"></i></button>`;
+                        } else {
+                            h += `<button onclick="updateUserRole('${item._id}', 'admin')" class="btn-icon" style="border:none;color:#4ade80;" title="Make Admin"><i class="fas fa-user-shield" style="font-size:11px;"></i></button>`;
+                        }
                     }
                     h += `<button onclick="viewItem('${model}','${item._id}')" class="btn-icon" style="border:none;color:#60a5fa;" title="View"><i class="fas fa-eye" style="font-size:11px;"></i></button>`;
                     h += `<button onclick="editItem('${model}','${item._id}')" class="btn-icon" style="border:none;color:#4ade80;" title="Edit"><i class="fas fa-pen" style="font-size:11px;"></i></button>`;
@@ -1520,6 +1525,26 @@
         }
 
         function goToPage(p) { currentPage = p; loadData(currentTab); }
+
+        async function updateUserRole(id, role) {
+            if (!confirm(`Are you sure you want to change this user's role to ${role}?`)) return;
+            try {
+                const res = await fetch(`/api/admin/update-role/${id}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ role })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showNotification(`Role updated to ${role}`, 'success');
+                    refreshData();
+                } else {
+                    showNotification(data.error || 'Failed to update role', 'error');
+                }
+            } catch (err) {
+                showNotification('Network error', 'error');
+            }
+        }
 
         // CRUD
         async function deleteItem(model, id) {

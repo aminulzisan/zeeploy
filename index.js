@@ -6003,6 +6003,30 @@ app.put('/api/admin/data/:model/:id', ensureApiAuthenticated, ensureAdmin, async
     }
 });
 
+// --- NEW: Admin Update User Role ---
+app.post('/api/admin/update-role/:id', ensureAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        const { role } = req.body;
+        if (!['user', 'admin'].includes(role)) return res.status(400).json({ error: 'Invalid role' });
+
+        const user = await User.findById(req.params.id);
+        if (!user) return res.status(404).json({ error: 'User not found' });
+
+        // Prevent revoking own admin status
+        if (user.id === req.user.id && role !== 'admin') {
+            return res.status(400).json({ error: 'Cannot revoke your own admin status' });
+        }
+
+        user.role = role;
+        await user.save();
+        logger.info(`[Admin] User ${req.user.username} updated role of ${user.username} to ${role}`);
+        res.json({ success: true, user });
+    } catch (err) {
+        logger.error(`Admin Role Update Error: ${err.message}`);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 // --- Admin Broadcast Email API ---
 app.post('/api/admin/broadcast-email', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
     try {
