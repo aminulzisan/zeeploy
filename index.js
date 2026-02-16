@@ -857,8 +857,18 @@ if (!SESSION_SECRET_ENV) {
     }
 }
 
+// SECURITY: Crash if critical secrets are missing in production
+if (!SESSION_SECRET_ENV) {
+    console.error('FATAL: SESSION_SECRET environment variable is not set. Refusing to start.');
+    process.exit(1);
+}
+if (!process.env.ADMIN_SECRET) {
+    console.error('FATAL: ADMIN_SECRET environment variable is not set. Refusing to start.');
+    process.exit(1);
+}
+
 const sessionMiddleware = session({
-    secret: SESSION_SECRET_ENV || 'temporary_insecure_secret_for_dev_only_12345',
+    secret: SESSION_SECRET_ENV,
     store: MongoStore.create({
         mongoUrl: MONGODB_URI,
         touchAfter: 24 * 3600, // 24 hours
@@ -883,8 +893,8 @@ app.use(passport.session());
 app.use(async (req, res, next) => {
     try {
         // 1. IP Check
-        // Simplify IP extraction (trust proxy is needed for x-forwarded-for if behind proxy)
-        const ip = req.headers['x-forwarded-for']?.split(',')[0] || req.socket.remoteAddress;
+        // SECURITY FIX: Use req.ip which respects trust proxy setting
+        const ip = req.ip;
 
         // Check BlockedIP
         const blocked = await BlockedIP.findOne({ ip });
@@ -906,14 +916,16 @@ app.use(async (req, res, next) => {
     }
 });
 
-// --- Admin Middleware ---
+// --- Admin Middleware (Unified) ---
 function isAdmin(req, res, next) {
     const ADMIN_EMAILS = ['aminulzisan76@gmail.com'];
-    const ADMIN_SECRET = process.env.ADMIN_SECRET || 'zeeploy-admin-secret-key';
+    const ADMIN_SECRET = process.env.ADMIN_SECRET;
 
-    if (req.headers['x-admin-secret'] === ADMIN_SECRET) return next();
+    // Allow access via admin secret header
+    if (ADMIN_SECRET && req.headers['x-admin-secret'] === ADMIN_SECRET) return next();
 
-    if (req.isAuthenticated() && ADMIN_EMAILS.includes(req.user.email)) {
+    // Allow access if user has admin role OR admin email
+    if (req.isAuthenticated() && req.user && (req.user.role === 'admin' || ADMIN_EMAILS.includes(req.user.email))) {
         return next();
     }
     // If accessing API, return 403
@@ -2287,10 +2299,10 @@ function ensurePaidSubscription(req, res, next) {
 
 function ensureAdmin(req, res, next) {
     const ADMIN_EMAILS = ['aminulzisan76@gmail.com'];
-    const ADMIN_SECRET = process.env.ADMIN_SECRET || 'zeeploy-admin-secret-key';
+    const ADMIN_SECRET = process.env.ADMIN_SECRET;
 
     // Allow access via admin secret header
-    if (req.headers['x-admin-secret'] === ADMIN_SECRET) return next();
+    if (ADMIN_SECRET && req.headers['x-admin-secret'] === ADMIN_SECRET) return next();
 
     // Allow access if user has admin role OR admin email
     if (req.user && (req.user.role === 'admin' || ADMIN_EMAILS.includes(req.user.email))) {
@@ -2432,7 +2444,15 @@ app.get('/api/blogs', (req, res) => {
 
 // --- User Info API ---
 app.get('/api/auth/me', ensureAuthenticated, (req, res) => {
-    res.json(req.user);
+    // SECURITY: Only return safe, public-facing fields
+    res.json({
+        _id: req.user._id,
+        username: req.user.username,
+        email: req.user.email,
+        role: req.user.role,
+        plan: req.user.plan,
+        profilePictureUrl: req.user.profilePictureUrl
+    });
 });
 
 // --- Auth Routes ---
@@ -3813,7 +3833,12 @@ app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res)
 });
 
 function generateDockerfileContent(language, buildCommand, startCommand, envVars, repoName, containerPort = 8080) {
-    const envLines = envVars.map(v => `ENV ${v.key}="${v.value}"`).join('\n');
+    // SECURITY FIX (M1): Escape double quotes and backslashes in env var values for Dockerfile
+    const envLines = envVars.map(v => {
+        const safeKey = v.key.replace(/[^a-zA-Z0-9_]/g, '');
+        const safeVal = v.value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$');
+        return `ENV ${safeKey}="${safeVal}"`;
+    }).join('\n');
 
     switch (language) {
         case 'nodejs':
@@ -4492,10 +4517,28 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 );
 
                 appendToLog(`Remote: Starting container ${containerName}...`);
-                const envFlags = envVars.map(v => `-e ${v.key}=${v.value}`).join(' ');
-                const volumeFlags = volumes.map(v => `-v ${v}`).join(' ');
+                // SECURITY FIX (C1): Write env vars to temp file instead of shell interpolation
+                const envFilePath = path.join(projectRoot, '.env.deploy');
+                const envFileContent = envVars.map(v => `${v.key}=${v.value}`).join('\n');
+                fs.writeFileSync(envFilePath, envFileContent);
+                // Upload env file to remote
+                const remoteEnvFile = `/tmp/.env.deploy-${deploymentAttemptId}`;
+                await uploadFile(conn, envFilePath, remoteEnvFile);
+                try { fs.unlinkSync(envFilePath); } catch (e) { }
 
-                const runCmd = `docker run -d --name ${containerName} --restart unless-stopped ${envFlags} ${volumeFlags} -p ${newPort}:${containerPort} ${imageName}`;
+                // SECURITY FIX (C2): Validate volume mounts — only allow container-side paths
+                const safeVolumeFlags = (volumes || []).map(v => {
+                    const containerPath = typeof v === 'string' ? v : v.containerPath;
+                    if (!containerPath || containerPath.includes('..') || containerPath.includes(':')) {
+                        appendToLog(`⚠ Skipping invalid volume: ${JSON.stringify(v)}`);
+                        return '';
+                    }
+                    // Named volume for data persistence (no host path exposure)
+                    const volumeName = `zeeploy-vol-${containerName}-${containerPath.replace(/\//g, '_')}`;
+                    return `-v ${volumeName}:${containerPath}`;
+                }).filter(Boolean).join(' ');
+
+                const runCmd = `docker run -d --name ${containerName} --restart unless-stopped --env-file ${remoteEnvFile} ${safeVolumeFlags} -p ${newPort}:${containerPort} ${imageName}`;
                 const runRes = await execCommand(conn, runCmd);
                 const remoteContainerId = runRes.stdout.trim();
                 containerId = remoteContainerId;
@@ -4541,12 +4584,23 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
             appendToLog(`Starting container ${containerName}...`);
 
-            // ZERO-DOWNTIME DEPLOYMENT LOGIC (Simplified comments)
-            // Define envFlags from envVars
-            const envFlags = envVars.map(v => `-e ${v.key}=${v.value}`).join(' ');
-            const volumeFlags = volumes.map(v => `-v ${v}`).join(' ');
+            // SECURITY FIX (C1): Write env vars to a temp file to avoid shell injection
+            const envFilePath = path.join(projectRoot, '.env.deploy');
+            const envFileContent = envVars.map(v => `${v.key}=${v.value}`).join('\n');
+            fs.writeFileSync(envFilePath, envFileContent);
 
-            const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" --pids-limit=256 --cap-drop=ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=64m ${envFlags} ${volumeFlags} -p ${newPort}:${containerPort} ${imageName}`;
+            // SECURITY FIX (C2): Validate volume mounts — only allow container-side paths, use named volumes
+            const safeVolumeFlags = (volumes || []).map(v => {
+                const containerPath = typeof v === 'string' ? v : v.containerPath;
+                if (!containerPath || containerPath.includes('..') || containerPath.includes(':')) {
+                    appendToLog(`⚠ Skipping invalid volume: ${JSON.stringify(v)}`);
+                    return '';
+                }
+                const volumeName = `zeeploy-vol-${containerName}-${containerPath.replace(/\//g, '_')}`;
+                return `-v ${volumeName}:${containerPath}`;
+            }).filter(Boolean).join(' ');
+
+            const dockerRunCommand = `docker run -d --name ${containerName} --memory="${planLimits.ram}" --cpus="${planLimits.cpu}" --pids-limit=256 --cap-drop=ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=64m --env-file "${envFilePath}" ${safeVolumeFlags} -p ${newPort}:${containerPort} ${imageName}`;
             const {
                 stdout: containerIdStdout
             } = await execPromise(dockerRunCommand);
@@ -7393,6 +7447,12 @@ app.get('/api/files/:repoName/content', ensureAuthenticated, async (req, res) =>
             return res.status(400).json({ error: 'File path is required' });
         }
 
+        // SECURITY FIX (M2): Verify deployment ownership before file access
+        const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
+        if (!deployment) {
+            return res.status(404).json({ error: 'Deployment not found or access denied' });
+        }
+
         const filePath = getSafePath(req.user.id, repoName, relativePath);
 
         if (!fs.existsSync(filePath)) {
@@ -7442,6 +7502,12 @@ app.post('/api/files/:repoName/save', ensureAuthenticated, async (req, res) => {
             return res.status(400).json({ error: 'Path and content are required' });
         }
 
+        // SECURITY FIX (M2): Verify deployment ownership before file write
+        const deployment = await Deployment.findOne({ repoName, userId: req.user._id });
+        if (!deployment) {
+            return res.status(404).json({ error: 'Deployment not found or access denied' });
+        }
+
         const filePath = getSafePath(req.user.id, repoName, relativePath);
 
         await fs.promises.writeFile(filePath, content, 'utf8');
@@ -7454,12 +7520,10 @@ app.post('/api/files/:repoName/save', ensureAuthenticated, async (req, res) => {
 });
 
 app.get('/health', (req, res) => {
+    // SECURITY FIX (M3): Don't expose internal state on unauthenticated endpoint
     res.status(200).json({
-        uptime: process.uptime(),
-        message: 'OK',
-        activeDeployments: Object.keys(activeDeployments).length,
-        mongoStatus: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
-        portsInUse: Array.from(portRegistry).length
+        status: 'ok',
+        uptime: process.uptime()
     });
 });
 
