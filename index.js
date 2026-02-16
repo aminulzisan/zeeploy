@@ -4605,7 +4605,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
                 const safeContainerName = escapeShellArg(containerName);
                 const safeRemoteEnvFile = escapeShellArg(remoteEnvFile);
-                const safeImageName = escapeShellArg(imageName);
+
 
                 // Use escaped variables in the run command
                 const runCmd = `docker run -d --name ${safeContainerName} --restart unless-stopped --env-file ${safeRemoteEnvFile} ${safeVolumeFlags} -p ${newPort}:${containerPort} ${safeImageName}`;
