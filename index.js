@@ -2255,7 +2255,14 @@ function ensurePaidSubscription(req, res, next) {
 
 
 function ensureAdmin(req, res, next) {
-    if (req.user && req.user.role === 'admin') {
+    const ADMIN_EMAILS = ['aminulzisan76@gmail.com', 'mehenix@gmail.com'];
+    const ADMIN_SECRET = process.env.ADMIN_SECRET || 'zeeploy-admin-secret-key';
+
+    // Allow access via admin secret header
+    if (req.headers['x-admin-secret'] === ADMIN_SECRET) return next();
+
+    // Allow access if user has admin role OR admin email
+    if (req.user && (req.user.role === 'admin' || ADMIN_EMAILS.includes(req.user.email))) {
         return next();
     }
     res.status(403).json({
@@ -5793,119 +5800,6 @@ app.get('/api/system/disk', async (req, res) => {
         res.json({ error: e.message });
     }
 });
-
-// --- Admin Analytics Route ---
-app.get('/api/admin/stats', ensureApiAuthenticated, ensureAdmin, async (req, res) => {
-    try {
-        const totalUsers = await User.countDocuments();
-        const userStats = await User.aggregate([{
-            $group: {
-                _id: '$subscriptionStatus',
-                count: {
-                    $sum: 1
-                }
-            }
-        }]);
-
-        const totalDeployments = await Deployment.countDocuments();
-        const deploymentStats = await Deployment.aggregate([{
-            $group: {
-                _id: '$status',
-                count: {
-                    $sum: 1
-                }
-            }
-        }]);
-
-        const openTickets = await Ticket.countDocuments({
-            status: {
-                $in: ['open', 'in-progress']
-            }
-        });
-
-        const recentDeployments = await Deployment.find()
-            .sort({
-                createdAt: -1
-            })
-            .limit(5)
-            .populate('userId', 'username');
-
-        // --- NEW: Real System Stats ---
-        const activeProcesses = Object.keys(activeDeployments).length;
-
-        // Memory
-        const totalMem = os.totalmem();
-        const freeMem = os.freemem();
-        const usedMem = totalMem - freeMem;
-
-        // Load
-        const load = os.loadavg(); // [1m, 5m, 15m]
-
-        // Disk usage — multi-fallback approach
-        let diskUsage = '0%';
-        let diskTotal = 0;
-        let diskUsed = 0;
-        try {
-            // Approach 1: Node.js fs.statfs (Node 18.15+)
-            const fsStats = await fs.promises.statfs('/');
-            diskTotal = fsStats.blocks * fsStats.bsize;
-            const diskFree = fsStats.bfree * fsStats.bsize;
-            diskUsed = diskTotal - diskFree;
-            diskUsage = ((diskUsed / diskTotal) * 100).toFixed(0) + '%';
-        } catch (e1) {
-            try {
-                // Approach 2: Parse df output directly (no awk)
-                const { stdout } = await execPromise('df /');
-                const lines = stdout.trim().split('\n');
-                if (lines.length >= 2) {
-                    const parts = lines[1].split(/\s+/);
-                    if (parts.length >= 5) {
-                        diskUsage = parts[4]; // Use% column
-                        diskTotal = parseInt(parts[1]) * 1024;
-                        diskUsed = parseInt(parts[2]) * 1024;
-                    }
-                }
-            } catch (e2) {
-                logger.warn('[Stats] Disk usage unavailable:', e1.message, '|', e2.message);
-            }
-        }
-
-        res.json({
-            totalUsers,
-            usersByStatus: userStats.reduce((acc, stat) => {
-                acc[stat._id] = stat.count;
-                return acc;
-            }, {}),
-            totalDeployments,
-            deploymentsByStatus: deploymentStats.reduce((acc, stat) => {
-                acc[stat._id] = stat.count;
-                return acc;
-            }, {}),
-            openTickets,
-            activeProcesses,
-            recentDeployments,
-            system: {
-                uptime: os.uptime(),
-                load,
-                memory: {
-                    total: totalMem,
-                    used: usedMem,
-                    free: freeMem
-                },
-                disk: diskUsage,
-                diskTotal,
-                diskUsed
-            }
-        });
-
-    } catch (error) {
-        logger.error('Admin stats error:', error);
-        res.status(500).json({
-            error: 'Failed to retrieve platform statistics.'
-        });
-    }
-});
-
 
 
 // --- Admin Bulk Redeploy (for rerun.js) ---
