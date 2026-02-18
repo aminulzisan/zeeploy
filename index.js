@@ -2543,7 +2543,16 @@ const validateManualUpload = [
     handleValidationErrors
 ];
 const validateDeploy = [
-    body('repoUrl', 'Repository URL matches invalid pattern or is not a valid URL.').isURL({ protocols: ['http', 'https'], require_protocol: true }),
+    body('repoUrl').custom((value) => {
+        if (value.startsWith('manual:') || value.startsWith('template:')) {
+            return true;
+        }
+        // Basic URL validation
+        if (/^https?:\/\/[^\s$.?#].[^\s]*$/.test(value)) {
+            return true;
+        }
+        throw new Error('Repository URL matches invalid pattern or is not a valid URL.');
+    }),
     body('repoName', 'Invalid repository name (alphanumeric only).').optional().matches(/^[a-zA-Z0-9._-]+$/),
     body('buildCommand', 'Build command must be a string.').optional().isString(),
     body('startCommand', 'Start command must be a string.').optional().isString(),
