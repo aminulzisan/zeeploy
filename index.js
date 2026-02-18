@@ -6223,8 +6223,42 @@ app.post('/api/admin/update-role/:id', ensureAuthenticated, ensureAdmin, async (
         await user.save();
         logger.info(`[Admin] User ${req.user.username} updated role of ${user.username} to ${role}`);
         res.json({ success: true, user });
+    }
+});
+
+// --- NEW: Admin Manual Plan Upgrade ---
+app.post('/api/admin/users/:id/upgrade', ensureAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        const { plan } = req.body;
+        const validPlans = Object.keys(PLANS);
+        if (!validPlans.includes(plan)) {
+            return res.status(400).json({ error: `Invalid plan. Must be one of: ${validPlans.join(', ')}` });
+        }
+
+        const user = await User.findById(req.params.id);
+        if (!user) return res.status(404).json({ error: 'User not found' });
+
+        logger.info(`[Admin Upgrade] Upgrading user ${user.username} (${user.email}) to plan: ${plan}`);
+
+        user.plan = plan;
+        user.subscriptionStatus = 'active';
+
+        // Set expiry to 30 days from now (simulating a monthly purchase)
+        if (plan !== 'free') {
+            user.planExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+        } else {
+            user.planExpiresAt = undefined;
+        }
+
+        await user.save();
+
+        // Enforce new limits immediately
+        await enforcePlanLimits(user._id, true);
+
+        res.json({ success: true, message: `User upgraded to ${plan} plan.`, user });
+
     } catch (err) {
-        logger.error(`Admin Role Update Error: ${err.message}`);
+        logger.error(`Admin Plan Upgrade Error: ${err.message}`);
         res.status(500).json({ error: 'Internal server error' });
     }
 });

@@ -1507,6 +1507,7 @@
                             h += `<button onclick="updateUserRole('${item._id}', 'user')" class="btn-icon" style="border:none;color:#f87171;" title="Revoke Admin"><i class="fas fa-user-shield" style="font-size:11px;"></i></button>`;
                         } else {
                             h += `<button onclick="updateUserRole('${item._id}', 'admin')" class="btn-icon" style="border:none;color:#4ade80;" title="Make Admin"><i class="fas fa-user-shield" style="font-size:11px;"></i></button>`;
+                            h += `<button onclick="upgradeUserPlan('${item._id}')" class="btn-icon" style="border:none;color:#fbbf24;" title="Upgrade Plan"><i class="fas fa-crown" style="font-size:11px;"></i></button>`;
                             h += `<button onclick="banUser('${item._id}')" class="btn-icon" style="border:none;color:#ef4444;" title="Ban User"><i class="fas fa-ban" style="font-size:11px;"></i></button>`;
                         }
                     }
@@ -1556,6 +1557,35 @@
                 }
             } catch (err) {
                 showNotification('Network error', 'error');
+            }
+        }
+
+        async function upgradeUserPlan(id) {
+            const plan = prompt("Enter new plan identifier (free, hobby, business):");
+            if (!plan) return;
+
+            if (!['free', 'hobby', 'business'].includes(plan.toLowerCase())) {
+                showNotification('Invalid plan. Use: free, hobby, or business', 'error');
+                return;
+            }
+
+            if (!confirm(`Are you sure you want to upgrade this user to the ${plan} plan? This will be treated as a manual purchase.`)) return;
+
+            try {
+                const res = await fetch(`/api/admin/users/${id}/upgrade`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ plan: plan.toLowerCase() })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showNotification(`User upgraded to ${plan}`, 'success');
+                    refreshData();
+                } else {
+                    showNotification(data.error || 'Failed to upgrade user', 'error');
+                }
+            } catch (err) {
+                showNotification('Network error during upgrade', 'error');
             }
         }
 
