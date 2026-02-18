@@ -124,7 +124,7 @@
 
         /* SVG ring */
         .resource-ring-bg {
-            stroke: var(--g100);
+            stroke: var(--g300);
         }
 
         .resource-ring-label {
@@ -135,7 +135,7 @@
 
         /* Progress bars */
         .resource-bar-wrap {
-            background: var(--g150);
+            background: var(--g300);
         }
 
         /* --- Global Reset & Utilities --- */
@@ -2696,8 +2696,8 @@
                 const txtName = dnsInstructions.txtRecord.name;
 
                 container.innerHTML = `
-                    <h4 class="font-semibold text-slate-300 mb-2">Connect Your Domain</h4>
-                    <p class="text-sm text-slate-400 mb-4">
+                    <h4 class="font-semibold text-black mb-2">Connect Your Domain</h4>
+                    <p class="text-sm text-slate-600 mb-4">
                         To connect your domain, add the following records to your domain provider's DNS settings.
                     </p>
                     <div class="dns-record-table w-full text-left">
@@ -3300,7 +3300,7 @@
                     const previewUrl = dep.subdomain ? `https://${dep.subdomain}.${BASE_DOMAIN}` : '#';
                     const liveUrl = (dep.customDomain && dep.customDomainStatus === 'active') ? `https://${dep.customDomain}` : previewUrl;
                     const displayUrl = (dep.customDomain && dep.customDomainStatus === 'active') ? dep.customDomain : `${dep.subdomain}.${BASE_DOMAIN}`;
-                    card.innerHTML = `<div class="h-full flex flex-col"><div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-semibold text-white">${dep.repoName}</h3><a href="${liveUrl}" target="_blank" class="text-xs text-slate-400 hover:text-white hover:underline break-all transition-colors">${displayUrl}</a></div><div class="status-badge ${statusClass} flex-shrink-0"><i class="fas ${statusIcon} mr-1"></i>${status.charAt(0).toUpperCase() + status.slice(1)}</div></div><div class="mt-auto flex justify-between items-center text-xs text-slate-500"><span>${getLanguageIcon(dep.language)} ${dep.language || 'unknown'}</span><span>${formatDate(dep.createdAt)}</span></div></div>`;
+                    card.innerHTML = `<div class="h-full flex flex-col"><div class="flex justify-between items-start mb-4"><div><h3 class="text-lg font-semibold text-black">${dep.repoName}</h3><a href="${liveUrl}" target="_blank" class="text-xs text-slate-500 hover:text-black hover:underline break-all transition-colors">${displayUrl}</a></div><div class="status-badge ${statusClass} flex-shrink-0"><i class="fas ${statusIcon} mr-1"></i>${status.charAt(0).toUpperCase() + status.slice(1)}</div></div><div class="mt-auto flex justify-between items-center text-xs text-slate-500"><span>${getLanguageIcon(dep.language)} ${dep.language || 'unknown'}</span><span>${formatDate(dep.createdAt)}</span></div></div>`;
                     card.addEventListener('click', () => showDetailsView(dep));
                     grid.appendChild(card);
                 });
@@ -3402,9 +3402,9 @@
                 }
                 filtered.forEach(repo => {
                     const li = document.createElement('li');
-                    li.className = 'px-4 py-4 hover:bg-white/5 transition-colors';
+                    li.className = 'px-4 py-4 hover:bg-gray-100 transition-colors';
                     const language = repo.language || 'Unknown';
-                    li.innerHTML = `<div class="flex items-center justify-between"><span class="font-medium text-slate-200">${repo.name}</span><button class="deploy-repo-btn btn-secondary flex items-center space-x-2 px-3 py-2 rounded-md text-sm" data-url="${repo.clone_url}" data-name="${repo.name}" data-language="${language}"><span>Deploy</span></button></div>`;
+                    li.innerHTML = `<div class="flex items-center justify-between"><span class="font-medium text-black">${repo.name}</span><button class="deploy-repo-btn btn-secondary flex items-center space-x-2 px-3 py-2 rounded-md text-sm" data-url="${repo.clone_url}" data-name="${repo.name}" data-language="${language}"><span>Deploy</span></button></div>`;
                     list.appendChild(li);
                 });
             };
@@ -3668,22 +3668,22 @@
                     }
                     vars.forEach(v => {
                         const div = document.createElement('div');
-                        div.className = 'grid grid-cols-12 gap-4 items-center p-3 rounded-lg bg-white/5';
+                        div.className = 'grid grid-cols-12 gap-4 items-center p-3 rounded-lg bg-white border border-gray-200';
                         div.innerHTML = `
-                            <div class="col-span-12 md:col-span-4 font-mono text-sm break-all text-slate-200">${v.key}</div>
+                            <div class="col-span-12 md:col-span-4 font-mono text-sm break-all text-slate-700 font-medium">${v.key}</div>
                             <div class="col-span-12 md:col-span-6">
                                 <input type="text" 
-                                    class="env-var-input input-field w-full px-3 py-2 text-sm rounded-lg bg-black/20 border border-white/10 focus:border-white/30 transition-all font-mono text-yellow-400" 
+                                    class="env-var-input input-field w-full px-3 py-2 text-sm rounded-lg bg-gray-50 border border-gray-300 focus:border-black transition-all font-mono text-blue-700" 
                                     value="${v.value || ''}" 
                                     placeholder="Value" 
                                     data-key="${v.key}"
                                     data-original="${v.value || ''}">
                             </div>
                             <div class="col-span-12 md:col-span-2 flex justify-end items-center space-x-2">
-                                <button class="save-var-btn text-green-400 hover:text-green-300 p-2 rounded hover:bg-white/10 transition-all opacity-0 pointer-events-none" data-key="${v.key}" title="Save change">
+                                <button class="save-var-btn text-green-600 hover:text-green-700 p-2 rounded hover:bg-green-50 transition-all opacity-0 pointer-events-none" data-key="${v.key}" title="Save change">
                                     <i class="fas fa-save"></i>
                                 </button>
-                                <button class="delete-var-btn text-slate-400 hover:text-red-400 p-2 rounded hover:bg-white/10 transition-colors" data-key="${v.key}" title="Delete variable ${v.key}">
+                                <button class="delete-var-btn text-slate-400 hover:text-red-500 p-2 rounded hover:bg-red-50 transition-colors" data-key="${v.key}" title="Delete variable ${v.key}">
                                     <i class="fas fa-trash-alt text-xs"></i>
                                 </button>
                             </div>`;
