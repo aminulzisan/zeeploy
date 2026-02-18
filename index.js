@@ -6223,6 +6223,9 @@ app.post('/api/admin/update-role/:id', ensureAuthenticated, ensureAdmin, async (
         await user.save();
         logger.info(`[Admin] User ${req.user.username} updated role of ${user.username} to ${role}`);
         res.json({ success: true, user });
+    } catch (err) {
+        logger.error(`Admin Role Update Error: ${err.message}`);
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
