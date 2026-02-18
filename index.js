@@ -4617,7 +4617,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
 
                 // Use escaped variables in the run command
-                const runCmd = `docker run -d --name ${safeContainerName} --restart unless-stopped --env-file ${safeRemoteEnvFile} ${safeVolumeFlags} -p ${newPort}:${containerPort} ${safeImageName}`;
+                const runCmd = `docker run -d --name ${safeContainerName} --shm-size=2g --restart unless-stopped --env-file ${safeRemoteEnvFile} ${safeVolumeFlags} -p ${newPort}:${containerPort} ${safeImageName}`;
                 const runRes = await execCommand(conn, runCmd);
                 const remoteContainerId = runRes.stdout.trim();
                 containerId = remoteContainerId;
@@ -4677,6 +4677,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 '--cap-drop=ALL',
                 '--security-opt', 'no-new-privileges',
                 '--tmpfs', '/tmp:rw,noexec,nosuid,size=64m',
+                '--shm-size=2g',
                 '--env-file', envFilePath
             ];
 
