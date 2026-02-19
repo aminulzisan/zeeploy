@@ -14,6 +14,11 @@ const DeploymentSchema = new mongoose.Schema({
         type: String,
         required: true
     },
+    // NEW: Persist exact container name (e.g., zeeploy-app-user-repo-timestamp)
+    containerName: {
+        type: String,
+        sparse: true
+    },
     source: {
         type: String,
         default: 'github',

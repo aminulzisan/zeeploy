@@ -604,7 +604,7 @@ const EXCHANGE_RATE = 125; // 1 USD = 125 BDT
 
 // --- Polar Webhook Endpoint ---
 // MUST be placed before body parsers to verify signature using raw body
-app.post('/api/polar-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+app.post('/api/polar/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
     const signature = req.headers['polar-webhook-signature'];
     const webhookSecret = process.env.POLAR_WEBHOOK_SECRET;
 
@@ -697,6 +697,8 @@ app.post('/api/polar-webhook', express.raw({ type: 'application/json' }), async 
                     user.planExpiresAt = expiresAt;
                     user.bandwidthResetDate = expiresAt;
                     user.subscriptionStatus = 'active';
+                    user.bandwidthUsed = 0;
+                    user.terminalBandwidthUsed = 0;
                     await user.save();
                     logger.info(`[Polar Webhook] User ${user.username} subscription renewed. Expires: ${expiresAt}`);
                     await enforcePlanLimits(user._id, true);
@@ -4232,6 +4234,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 port: newPort,
                 containerPort: containerPort || 8080,
                 source: 'github',
+                containerName: containerName, // NEW: Save unique container name
                 volumes: volumes || [] // NEW: Save volumes
             };
 
@@ -4287,6 +4290,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             deployment.status = 'deploying';
             deployment.port = newPort;
             if (containerPort) deployment.containerPort = containerPort;
+            deployment.containerName = containerName; // NEW: Save unique container name
             if (volumes && volumes.length > 0) deployment.volumes = volumes; // NEW: Save volumes
             if (containerPort) deployment.containerPort = containerPort;
 
@@ -6697,9 +6701,9 @@ async function enforcePlanLimits(userId, shouldResume = false) {
         }
 
         // FALLBACK: If not in activeDeployments (e.g., after server restart),
-        // try to stop by constructed container name directly
+        // try to stop by stored or constructed container name directly
         if (!stopped) {
-            const containerName = `zeeploy-app-${user.id}-${deployment.repoName}`.toLowerCase();
+            const containerName = deployment.containerName || `zeeploy-app-${user.id}-${deployment.repoName}`.toLowerCase();
             try {
                 await spawnPromise('docker', ['stop', containerName]);
                 stopped = true;
@@ -6862,7 +6866,7 @@ async function checkBandwidthUsage() {
 
                     // FALLBACK: Try to stop by constructed name if not tracked
                     if (!stopped) {
-                        const containerName = `zeeploy-app-${user.id}-${deployment.repoName}`.toLowerCase();
+                        const containerName = deployment.containerName || `zeeploy-app-${user.id}-${deployment.repoName}`.toLowerCase();
                         try {
                             await spawnPromise('docker', ['stop', containerName]);
                             logger.info(`[Bandwidth Enforce] Stopped container via Docker fallback: ${containerName}`);
@@ -6953,7 +6957,7 @@ async function checkStorageUsage() {
                 if (!plan.storageBytes) continue;
 
                 // Get container name
-                const containerName = `zeeploy-app-${user.id}-${deployment.repoName}`.toLowerCase();
+                const containerName = deployment.containerName || `zeeploy-app-${user.id}-${deployment.repoName}`.toLowerCase();
 
                 // Check if container exists in activeDeployments (for cleanup metadata)
                 const active = activeDeployments[deployment.repoUrl];
@@ -7205,7 +7209,7 @@ async function reconnectToRunningContainers() {
         let pausedCount = 0;
 
         for (const deployment of deploymentsMarkedRunning) {
-            const containerName = ('zeeploy-app-' + deployment.userId + '-' + deployment.repoName).toLowerCase();
+            const containerName = (deployment.containerName || 'zeeploy-app-' + deployment.userId + '-' + deployment.repoName).toLowerCase();
 
             // SECURITY FIX: Command Injection Prevention
             // Validate containerName only contains safe characters (letters, numbers, dashes, underscores, dots)
