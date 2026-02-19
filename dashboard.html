@@ -4676,8 +4676,13 @@
                             upgradeYearlyContainer.classList.remove('hidden');
                         }
 
-                        // Show next renewal
-                        document.getElementById('profile-next-renewal').textContent = 'Auto-renews monthly';
+                        // Next Renewal (Active)
+                        if (currentUser.currentPeriodEnd) {
+                            const nextDate = new Date(currentUser.currentPeriodEnd).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+                            document.getElementById('profile-next-renewal').textContent = `Renews on ${nextDate}`;
+                        } else {
+                            document.getElementById('profile-next-renewal').textContent = 'Auto-renews monthly';
+                        }
 
                     } else if (currentUser.subscriptionStatus === 'cancelled') {
                         // Cancelled - renewal stopped, access until expiry
@@ -4714,9 +4719,9 @@
                         document.getElementById('profile-next-renewal').textContent = 'Subscription expired';
                     }
 
-                    // Last payment (using createdAt as placeholder since we don't track payment history)
-                    document.getElementById('profile-last-payment').textContent = currentUser.createdAt
-                        ? new Date(currentUser.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+                    // Last payment (Use actual data, fallback to N/A)
+                    document.getElementById('profile-last-payment').textContent = currentUser.lastPaymentDate
+                        ? new Date(currentUser.lastPaymentDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
                         : 'N/A';
 
                     // Monthly cost
