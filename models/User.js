@@ -59,6 +59,21 @@ const UserSchema = new mongoose.Schema({
     polarCustomerId: {
         type: String
     },
+    // Payment tracking fields
+    paymentMethod: {
+        type: String,
+        enum: ['polar', 'uddoktapay', null],
+        default: null
+    },
+    lastPaymentDate: {
+        type: Date
+    },
+    subscriptionStartDate: {
+        type: Date
+    },
+    currentPeriodEnd: {
+        type: Date
+    },
     // NEW: Idempotency key for Polar webhooks
     lastPolarEventId: {
         type: String
