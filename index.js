@@ -2348,7 +2348,12 @@ app.get('/api/auth/me', ensureAuthenticated, (req, res) => {
         email: req.user.email,
         role: req.user.role,
         plan: req.user.plan,
-        profilePictureUrl: req.user.profilePictureUrl
+        profilePictureUrl: req.user.profilePictureUrl,
+        lastPaymentDate: req.user.lastPaymentDate,
+        planExpiresAt: req.user.planExpiresAt,
+        subscriptionStatus: req.user.subscriptionStatus,
+        currentPeriodEnd: req.user.currentPeriodEnd,
+        customLimits: req.user.customLimits
     });
 });
 
@@ -6001,8 +6006,61 @@ app.get('/api/admin/data/:model', ensureApiAuthenticated, ensureAdmin, async (re
         let Model;
         let populate = '';
 
+
         switch (model) {
-            case 'users': Model = User; break;
+            case 'users':
+                // Custom Aggregation for User Sorting (Business > Hobby > Free)
+                // We use $addFields to assign a numeric weight to each plan
+                // Then sort by weight (desc) and createdAt (desc)
+                const pipeline = [];
+
+                // 1. Match filter
+                // Build search filter
+                let filter = {};
+                const search = req.query.search;
+                if (search && search.trim()) {
+                    const regex = new RegExp(search.trim(), 'i');
+                    filter = { $or: [{ username: regex }, { email: regex }] };
+                }
+                if (Object.keys(filter).length > 0) {
+                    pipeline.push({ $match: filter });
+                }
+
+                // 2. Add Sort Weight
+                pipeline.push({
+                    $addFields: {
+                        planWeight: {
+                            $switch: {
+                                branches: [
+                                    { case: { $eq: ["$plan", "business"] }, then: 3 },
+                                    { case: { $eq: ["$plan", "hobby"] }, then: 2 },
+                                    { case: { $eq: ["$plan", "free"] }, then: 1 }
+                                ],
+                                default: 0
+                            }
+                        }
+                    }
+                });
+
+                // 3. Facet for pagination & data
+                pipeline.push({
+                    $facet: {
+                        metadata: [{ $count: "total" }],
+                        data: [
+                            { $sort: { planWeight: -1, createdAt: -1 } },
+                            { $skip: skip },
+                            { $limit: limit }
+                        ]
+                    }
+                });
+
+                const result = await User.aggregate(pipeline);
+
+                const data = result[0].data;
+                const total = result[0].metadata[0] ? result[0].metadata[0].total : 0;
+
+                return res.json({ data, total, page, pages: Math.ceil(total / limit) });
+
             case 'deployments': Model = Deployment; populate = 'userId'; break;
             case 'tickets': Model = Ticket; populate = 'userId'; break;
             case 'leads': Model = Lead; break;
@@ -6016,7 +6074,7 @@ app.get('/api/admin/data/:model', ensureApiAuthenticated, ensureAdmin, async (re
         if (search && search.trim()) {
             const regex = new RegExp(search.trim(), 'i');
             const searchFields = {
-                users: [{ username: regex }, { email: regex }],
+                // users handled above
                 deployments: [{ repoName: regex }, { repoUrl: regex }],
                 tickets: [{ subject: regex }],
                 leads: [{ source: regex }, { campaign: regex }],
@@ -6026,6 +6084,7 @@ app.get('/api/admin/data/:model', ensureApiAuthenticated, ensureAdmin, async (re
                 filter = { $or: searchFields[model] };
             }
         }
+
 
         const [data, total] = await Promise.all([
             Model.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).populate(populate).lean(),
