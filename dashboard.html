@@ -3069,16 +3069,16 @@
                 if (existingToggle) existingToggle.remove();
 
                 const toggleContainer = document.createElement('div');
-                toggleContainer.className = 'billing-toggle-container flex items-center justify-center mb-3 sm:mb-6 mt-1 sm:mt-2';
+                toggleContainer.className = 'billing-toggle-container flex items-center justify-center mb-3 sm:mb-6 mt-1 sm:mt-2 select-none';
                 toggleContainer.innerHTML = `
-                    <span class="billing-label monthly-label text-white font-medium mr-3 transition-colors">Monthly</span>
+                    <label for="modal-billing-toggle" class="billing-label monthly-label text-white font-medium mr-3 transition-colors cursor-pointer hover:text-white">Monthly</label>
                     <label class="relative inline-flex items-center cursor-pointer">
-                        <input type="checkbox" id="modal-billing-toggle" class="sr-only peer" ${selectedBilling === 'yearly' ? 'checked' : ''}>
+                        <input type="checkbox" id="modal-billing-toggle" class="sr-only peer" \${selectedBilling === 'yearly' ? 'checked' : ''}>
                         <div class="w-14 h-7 bg-white/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[4px] after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-white/40"></div>
                     </label>
-                    <span class="billing-label yearly-label text-slate-400 font-medium ml-3 transition-colors">
+                    <label for="modal-billing-toggle" class="billing-label yearly-label text-slate-400 font-medium ml-3 transition-colors cursor-pointer hover:text-white">
                         Yearly <span class="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full ml-1">Save ~17%</span>
-                    </span>
+                    </label>
                 `;
 
                 // Insert toggle after the header paragraph
