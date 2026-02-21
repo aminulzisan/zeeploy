@@ -1794,8 +1794,9 @@ async function getContainerNetworkStats(containerId) {
         };
     } catch (err) {
         // Don't log an error if the container is simply not found (it might have been stopped/removed)
-        if (!err.message.toLowerCase().includes('no such object')) {
-            logger.warn(`Failed to get network stats for container ${containerId}:`, err.message);
+        const errorText = (err.stderr || err.message || '').toLowerCase();
+        if (!errorText.includes('no such container') && !errorText.includes('no such object')) {
+            logger.warn(`Failed to get network stats for container ${containerId}:`, err.stderr || err.message);
         }
         return null;
     }
@@ -1834,7 +1835,8 @@ async function trackAllContainerBandwidth() {
             }
 
             // Use the deterministic container name to find the container
-            const containerName = `zeeploy-app-${user._id}-${deployment.repoName}`.toLowerCase();
+            // Fix: Use the actual containerName from deployment to handle timestamp suffixes
+            const containerName = deployment.containerName || `zeeploy-app-${user._id}-${deployment.repoName}`.toLowerCase();
             const stats = await getContainerNetworkStats(containerName);
 
             if (!stats) {
@@ -3297,7 +3299,7 @@ app.delete('/api/user/account', ensureApiAuthenticated, async (req, res) => {
         const deployments = await Deployment.find({ userId });
 
         for (const deployment of deployments) {
-            const containerName = ('zeeploy-app-' + userId + '-' + deployment.repoName).toLowerCase();
+            const containerName = deployment.containerName || ('zeeploy-app-' + userId + '-' + deployment.repoName).toLowerCase();
 
             try {
                 await spawnPromise('docker', ['stop', containerName]).catch(() => { });
@@ -4955,7 +4957,7 @@ app.delete('/api/deployments/:repoName', ensureApiAuthenticated, ensureEmailProv
                 logger.info(`Starting background cleanup for project: ${repoName}`);
 
                 const active = activeDeployments[deployment.repoUrl];
-                const containerName = `zeeploy-app-${req.user.id}-${deployment.repoName}`.toLowerCase();
+                const containerName = deployment.containerName || `zeeploy-app-${req.user.id}-${deployment.repoName}`.toLowerCase();
                 let containerStopped = false;
 
                 if (active) {
@@ -5052,7 +5054,7 @@ app.post('/api/deployments/:repoName/pause', ensureApiAuthenticated, ensureEmail
         }
 
         const active = activeDeployments[deployment.repoUrl];
-        const containerName = `zeeploy-app-${req.user.id}-${deployment.repoName}`.toLowerCase();
+        const containerName = deployment.containerName || `zeeploy-app-${req.user.id}-${deployment.repoName}`.toLowerCase();
 
         // Send response immediately to frontend
         res.status(202).json({ message: 'Pause request accepted. Stopping application.' });
@@ -7006,7 +7008,7 @@ async function checkBandwidthUsage() {
                 if (!stopped) {
                     const inactiveUser = inactiveUsers.find(u => u._id.toString() === deployment.userId.toString());
                     if (inactiveUser) {
-                        const containerName = `zeeploy-app-${inactiveUser.id}-${deployment.repoName}`.toLowerCase();
+                        const containerName = deployment.containerName || `zeeploy-app-${inactiveUser.id}-${deployment.repoName}`.toLowerCase();
                         try {
                             await spawnPromise('docker', ['stop', containerName]);
                             logger.info(`[Sweeper] Stopped zombie via Docker fallback: ${containerName}`);
@@ -7210,7 +7212,7 @@ async function cleanupOldDeployments() {
 
                 // 1. Cleanup Active Processes (Docker & Ports)
                 const active = activeDeployments[deployment.repoUrl];
-                const containerName = deployment.userId ? `zeeploy-app-${deployment.userId._id}-${deployment.repoName}`.toLowerCase() : null;
+                const containerName = deployment.containerName || (deployment.userId ? `zeeploy-app-${deployment.userId._id}-${deployment.repoName}`.toLowerCase() : null);
                 let containerStopped = false;
 
                 if (active) {
@@ -7311,7 +7313,7 @@ async function reconnectToRunningContainers() {
                     const portResult = await spawnPromise('docker', ['inspect', '--format={{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}', containerName]);
                     const actualPort = parseInt(portResult.stdout.trim());
 
-                    activeDeployments[deployment.repoName] = {
+                    activeDeployments[deployment.repoUrl] = {
                         containerName: containerName,
                         port: actualPort || deployment.port,
                         status: 'running',
@@ -7346,7 +7348,7 @@ async function reconnectToRunningContainers() {
                             const portResult = await spawnPromise('docker', ['inspect', '--format={{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}', containerName]);
                             const actualPort = parseInt(portResult.stdout.trim());
 
-                            activeDeployments[deployment.repoName] = {
+                            activeDeployments[deployment.repoUrl] = {
                                 containerName: containerName,
                                 port: actualPort || deployment.port,
                                 status: 'running',
