@@ -2258,6 +2258,9 @@ app.get('/terms', (req, res) => {
 app.get('/about', ensureAuthenticated, (req, res) => {
     res.sendFile(path.join(__dirname, 'about.html'));
 });
+app.get('/support-our-work', (req, res) => {
+    res.sendFile(path.join(__dirname, 'support-our-work.html'));
+});
 app.get('/map.xml', (req, res) => {
     res.type('application/xml');
     res.sendFile(path.join(__dirname, 'map.xml'));

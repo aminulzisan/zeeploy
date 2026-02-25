@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#000000">
+    <link rel="manifest" href="/manifest.json">
+
+    <title>Zeeploy | Become a Priority Member</title>
+    <meta name="description"
+        content="Become a Priority Member to support Zeeploy's mission. Pay what you want and help us keep building the next-gen cloud platform.">
+    <meta name="keywords"
+        content="zeeploy, priority member, support, donate, open source, cloud hosting, pay what you want">
+    <meta name="robots" content="index, follow">
+
+    <link rel="canonical" href="https://zeeploy.xyz/support-our-work">
+    <link rel="icon" href="/zeeploy.png" type="image/png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <meta property="og:title" content="Become a Zeeploy Priority Member" />
+    <meta property="og:description"
+        content="Support Zeeploy's mission and become a Priority Member. Your contribution keeps the platform running." />
+    <meta property="og:image" content="https://iili.io/fOTqtMG.md.jpg" />
+    <meta property="og:type" content="website" />
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'brand-black': '#050505',
+                        'brand-dark': '#0a0a0a',
+                        'brand-gray': '#1f1f1f',
+                        'accent-white': '#ffffff',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --background-start-rgb: 0, 0, 0;
+            --background-end-rgb: 10, 10, 10;
+            --glow-color-1: rgba(255, 255, 255, 0.08);
+            --glow-color-2: rgba(100, 100, 100, 0.05);
+            --border-color: rgba(255, 255, 255, 0.15);
+            --text-glow: 0 0 10px rgba(255, 255, 255, 0.5);
+        }
+
+        html,
+        body {
+            height: 100%;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #000;
+            background-image: radial-gradient(circle at center, #111 0%, #000 100%);
+            color: #E2E8F0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+
+        input,
+        textarea,
+        [contenteditable] {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        h1,
+        h2,
+        h3,
+        h4,
+        h5,
+        h6 {
+            font-family: 'Prompt', sans-serif;
+            letter-spacing: -0.02em;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #000;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: #333 #000;
+        }
+
+        .gradient-text {
+            background: linear-gradient(180deg, #FFFFFF 0%, #888888 100%);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(255, 255, 255, 0.1);
+        }
+
+        .aurora-background {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            overflow: hidden;
+            z-index: -1;
+            background: radial-gradient(circle at 50% 50%, rgba(20, 20, 20, 0.5) 0%, rgba(0, 0, 0, 1) 100%);
+        }
+
+        .aurora-shape {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.15;
+        }
+
+        .shape1 {
+            width: 800px;
+            height: 800px;
+            background: white;
+            top: -30%;
+            left: 20%;
+            animation: pulse-glow 10s infinite alternate;
+        }
+
+        @keyframes pulse-glow {
+            0% {
+                opacity: 0.05;
+                transform: scale(1);
+            }
+
+            100% {
+                opacity: 0.15;
+                transform: scale(1.1);
+            }
+        }
+
+        .glass-card {
+            background: rgba(10, 10, 10, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+        }
+
+        .glass-card:hover {
+            background: rgba(20, 20, 20, 0.8);
+            border-color: rgba(255, 255, 255, 0.4);
+            transform: translateY(-5px);
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.05);
+        }
+
+        .btn-base {
+            font-weight: 600;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+            position: relative;
+            overflow: hidden;
+            border: none;
+            cursor: pointer;
+            gap: 0.5rem;
+            letter-spacing: 0.02em;
+        }
+
+        .btn-primary {
+            background: #FFFFFF;
+            color: #000000;
+            border: 1px solid #FFFFFF;
+        }
+
+        .btn-primary:hover {
+            background: #CCCCCC;
+            border-color: #CCCCCC;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        .btn-secondary {
+            background-color: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+            border-color: #FFFFFF;
+            color: #FFFFFF;
+        }
+
+        .btn-sm {
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+            border-radius: 0.25rem;
+        }
+
+        .btn-md {
+            padding: 0.75rem 1.5rem;
+            font-size: 0.95rem;
+            border-radius: 0.25rem;
+        }
+
+        .btn-lg {
+            padding: 1rem 2.5rem;
+            font-size: 1.1rem;
+            border-radius: 0.25rem;
+        }
+
+        .fade-in-up {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+
+        .fade-in-up.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .animated-grid {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: 0;
+            mask-image: radial-gradient(circle at center, black 40%, transparent 100%);
+        }
+
+        a {
+            transition: color 0.2s ease;
+        }
+
+        .section-title-line {
+            width: 1px;
+            height: 40px;
+            background: linear-gradient(to bottom, transparent, #fff, transparent);
+            margin: 0 auto 20px;
+        }
+
+        /* Heart pulse animation */
+        @keyframes heart-beat {
+
+            0%,
+            100% {
+                transform: scale(1);
+            }
+
+            14% {
+                transform: scale(1.15);
+            }
+
+            28% {
+                transform: scale(1);
+            }
+
+            42% {
+                transform: scale(1.1);
+            }
+
+            56% {
+                transform: scale(1);
+            }
+        }
+
+        .heart-beat {
+            animation: heart-beat 2s ease-in-out infinite;
+        }
+
+        /* Glow ring effect */
+        .glow-ring {
+            box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.3);
+            animation: ring-pulse 2.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+
+        @keyframes ring-pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.3);
+            }
+
+            70% {
+                box-shadow: 0 0 0 20px rgba(255, 255, 255, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+            }
+        }
+
+        /* Quote styling */
+        .quote-accent {
+            position: relative;
+        }
+
+        .quote-accent::before {
+            content: '"';
+            font-size: 4rem;
+            font-family: 'Prompt', serif;
+            position: absolute;
+            top: -1.5rem;
+            left: -0.5rem;
+            color: rgba(255, 255, 255, 0.08);
+            line-height: 1;
+        }
+    </style>
+</head>
+
+<body class="antialiased min-h-screen flex flex-col selection:bg-white selection:text-black">
+    <div class="aurora-background">
+        <div class="aurora-shape shape1"></div>
+    </div>
+
+    <div class="relative w-full overflow-x-hidden flex flex-col flex-grow">
+        <!-- Header -->
+        <header id="header"
+            class="fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-black/50 backdrop-blur-md border-b border-transparent">
+            <div class="container mx-auto px-4 sm:px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <a href="/" class="flex items-center space-x-2 flex-shrink-0 hover:opacity-80 transition group">
+                        <div class="relative">
+                            <img src="https://iili.io/fOTA5iP.md.png" alt="Zeeploy Logo"
+                                class="h-8 w-auto filter grayscale group-hover:grayscale-0 transition duration-300">
+                        </div>
+                        <span class="text-xl sm:text-2xl font-bold text-white tracking-tight">Zeeploy</span>
+                    </a>
+
+                    <nav class="hidden lg:flex items-center space-x-8 absolute left-1/2 -translate-x-1/2">
+                        <a href="/#features"
+                            class="text-slate-400 hover:text-white transition text-sm font-medium tracking-wide">Features</a>
+                        <a href="/#pricing"
+                            class="text-slate-400 hover:text-white transition text-sm font-medium tracking-wide">Pricing</a>
+                        <a href="/about.html"
+                            class="text-slate-400 hover:text-white transition text-sm font-medium tracking-wide">About
+                            Us</a>
+                        <a href="/support-our-work"
+                            class="text-white transition text-sm font-medium tracking-wide border-b border-white pb-0.5">Become
+                            a Member</a>
+                    </nav>
+
+                    <div class="hidden lg:flex items-center space-x-3" id="header-cta-container">
+                        <div class="login-buttons flex items-center space-x-3">
+                            <a href="/auth/google"
+                                class="text-slate-300 hover:text-white transition text-sm font-medium">
+                                <i class="fab fa-google mr-2"></i>Login
+                            </a>
+                            <a href="/auth/github" class="btn-base btn-primary btn-sm">
+                                <i class="fab fa-github"></i>
+                                <span>Sign Up</span>
+                            </a>
+                        </div>
+                        <a href="/dashboard" class="btn-base btn-primary btn-sm hidden" id="dashboard-btn-header">
+                            <span>Dashboard</span>
+                            <i class="fas fa-arrow-right"></i>
+                        </a>
+                    </div>
+
+                    <button id="mobile-menu-button" aria-label="Open mobile menu"
+                        class="lg:hidden text-white p-2 hover:bg-white/10 rounded transition">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 6h16M4 12h16m-7 6h7"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div id="mobile-menu" class="hidden lg:hidden bg-black/95 backdrop-blur-xl border-b border-white/10">
+                <a href="/#features"
+                    class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Features</a>
+                <a href="/#pricing"
+                    class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Pricing</a>
+                <a href="/about.html"
+                    class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">About
+                    Us</a>
+                <a href="/support-our-work" class="block py-4 px-6 text-white hover:bg-white/5 transition font-medium">⭐
+                    Become a Member</a>
+                <div class="p-4 flex flex-col space-y-3" id="mobile-cta-container">
+                    <div class="login-buttons flex flex-col space-y-3">
+                        <a href="/auth/google" class="btn-base btn-secondary btn-md w-full">
+                            <i class="fab fa-google"></i>
+                            <span>Continue with Google</span>
+                        </a>
+                        <a href="/auth/github" class="btn-base btn-primary btn-md w-full">
+                            <i class="fab fa-github"></i>
+                            <span>Continue with GitHub</span>
+                        </a>
+                    </div>
+                    <a href="/dashboard" class="btn-base btn-primary btn-md w-full hidden" id="dashboard-btn-mobile">
+                        <span>Dashboard</span>
+                        <i class="fas fa-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <main class="pt-20 sm:pt-2 flex-grow">
+            <!-- Hero Section -->
+            <section
+                class="pt-12 pb-16 sm:pt-28 sm:pb-24 md:pt-36 md:pb-32 text-center relative flex items-start justify-center overflow-hidden">
+                <div class="animated-grid"></div>
+                <div class="container mx-auto px-4 sm:px-6 relative z-10">
+                    <div class="max-w-4xl mx-auto">
+                        <!-- Star Icon -->
+                        <div class="fade-in-up visible mb-8">
+                            <div
+                                class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-white/5 border border-white/10 glow-ring">
+                                <i class="fas fa-star text-3xl text-white"></i>
+                            </div>
+                        </div>
+
+                        <div
+                            class="inline-flex items-center justify-center px-3 py-1 mb-6 border border-white/20 rounded-full bg-white/5 backdrop-blur-sm fade-in-up visible">
+                            <span class="text-xs text-slate-300 uppercase tracking-widest font-mono">Exclusive
+                                Support</span>
+                        </div>
+
+                        <h1
+                            class="text-4xl sm:text-6xl md:text-7xl font-bold text-white leading-none mb-6 fade-in-up visible tracking-tighter">
+                            Become a <br class="hidden md:block" /> <span class="gradient-text">Priority Member.</span>
+                        </h1>
+                        <p class="text-lg sm:text-xl md:text-2xl text-slate-400 max-w-2xl mx-auto mb-16 fade-in-up visible px-2 leading-relaxed"
+                            style="transition-delay: 0.1s;">
+                            Zeeploy is built with passion. By becoming a Priority Member, you directly help us keep the
+                            platform free and accessible for <span class="text-white">every developer</span>. Pay what
+                            you want.
+                        </p>
+
+                        <!-- Priority Membership Cards -->
+                        <div class="max-w-4xl mx-auto grid md:grid-cols-2 gap-8 fade-in-up visible"
+                            style="transition-delay: 0.2s;">
+                            <!-- Monthly Tier -->
+                            <div
+                                class="glass-card p-8 rounded-xl flex flex-col hover:border-white/30 transition-all text-left relative overflow-hidden group">
+                                <div
+                                    class="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                                </div>
+                                <h3 class="text-2xl font-bold text-white font-mono relative z-10">Monthly Supporter</h3>
+                                <p class="text-slate-500 text-xs mb-6 uppercase tracking-wider relative z-10">Continuous
+                                    Impact</p>
+
+                                <div class="mb-8 flex-grow relative z-10">
+                                    <p class="text-slate-300 text-sm leading-relaxed">
+                                        Support Zeeploy on a recurring basis. Your monthly contribution helps cover
+                                        server costs, infrastructure, and ongoing development for the community.
+                                    </p>
+                                </div>
+                                <ul class="space-y-3 text-slate-400 mb-8 text-sm font-light relative z-10">
+                                    <li class="flex items-start"><i
+                                            class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>Sustain the free
+                                            tier</span></li>
+                                    <li class="flex items-start"><i
+                                            class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>Fund new
+                                            features</span></li>
+                                </ul>
+                                <a href="https://buy.polar.sh/4a03bd8b-b238-4488-98f5-458b50f8b276" target="_blank"
+                                    rel="noopener noreferrer" class="btn-base btn-primary btn-md w-full relative z-10">
+                                    <i class="fas fa-calendar-alt"></i>
+                                    <span>Become a Monthly Member</span>
+                                </a>
+                            </div>
+
+                            <!-- One-Time Tier -->
+                            <div
+                                class="glass-card p-8 rounded-xl flex flex-col hover:border-white/30 transition-all text-left relative overflow-hidden group">
+                                <div
+                                    class="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                                </div>
+                                <h3 class="text-2xl font-bold text-white font-mono relative z-10">One-Time Supporter
+                                </h3>
+                                <p class="text-slate-500 text-xs mb-6 uppercase tracking-wider relative z-10">Single
+                                    Contribution</p>
+
+                                <div class="mb-8 flex-grow relative z-10">
+                                    <p class="text-slate-300 text-sm leading-relaxed">
+                                        Make a single, one-off contribution. If Zeeploy helped you quickly deploy a
+                                        project or prototype, this is a great way to say thanks.
+                                    </p>
+                                </div>
+                                <ul class="space-y-3 text-slate-400 mb-8 text-sm font-light relative z-10">
+                                    <li class="flex items-start"><i
+                                            class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>Support
+                                            infrastructure</span></li>
+                                    <li class="flex items-start"><i
+                                            class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>No recurring
+                                            commitment</span></li>
+                                </ul>
+                                <a href="https://buy.polar.sh/4303da27-55c5-419a-83e5-1aa511edd398" target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="btn-base btn-secondary btn-md w-full relative z-10">
+                                    <i class="fas fa-heart"></i>
+                                    <span>Make a One-Time Contribution</span>
+                                </a>
+                            </div>
+                        </div>
+
+                        <p class="mt-8 text-xs text-slate-500 font-mono fade-in-up visible"
+                            style="transition-delay: 0.3s;">
+                            Secure payments via Polar • Pay what you want
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Quote / Message Section -->
+            <section class="py-20 border-t border-white/5 bg-[#0a0a0a]">
+                <div class="container mx-auto px-4 sm:px-6">
+                    <div class="max-w-3xl mx-auto text-center fade-in-up">
+                        <div class="glass-card p-10 sm:p-14 rounded-2xl border-white/20 relative overflow-hidden">
+                            <div class="absolute inset-0 bg-gradient-to-tr from-white/5 to-transparent opacity-20">
+                            </div>
+                            <div class="relative z-10 quote-accent">
+                                <p class="text-xl sm:text-2xl text-slate-200 leading-relaxed font-light mb-8 italic">
+                                    Zeeploy started as a side project to make cloud hosting easier. Today it powers apps
+                                    for developers worldwide.
+                                    If Zeeploy saved you time or money, consider giving back —
+                                    even $1 helps more than you think.
+                                </p>
+                                <div class="flex items-center justify-center gap-3">
+                                    <img src="https://iili.io/fOTA5iP.md.png" alt="Zeeploy"
+                                        class="w-10 h-10 rounded-full bg-white/10 p-1">
+                                    <div class="text-left">
+                                        <p class="text-white font-bold text-sm">The Zeeploy Team</p>
+                                        <p class="text-slate-500 text-xs font-mono">Building for developers</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="bg-black border-t border-white/10 pt-16 pb-8">
+            <div class="container mx-auto px-4 sm:px-6">
+                <div class="grid sm:grid-cols-2 md:grid-cols-4 gap-12 mb-16">
+                    <div class="col-span-full sm:col-span-1">
+                        <a href="/" class="flex items-center space-x-2 mb-6 hover:opacity-80 transition group">
+                            <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo"
+                                class="h-6 w-auto filter grayscale group-hover:grayscale-0">
+                            <span class="text-xl font-bold text-white tracking-tighter">Zeeploy</span>
+                        </a>
+                        <p class="text-slate-500 text-sm leading-relaxed">The easiest way to go from code to cloud.
+                            Built for developers, by developers.</p>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-white mb-6 text-sm uppercase tracking-wider">Product</h3>
+                        <ul class="space-y-4">
+                            <li><a href="/#features"
+                                    class="text-slate-500 hover:text-white transition text-sm">Features</a></li>
+                            <li><a href="/#pricing"
+                                    class="text-slate-500 hover:text-white transition text-sm">Pricing</a></li>
+                            <li><a href="/support-our-work"
+                                    class="text-slate-500 hover:text-white transition text-sm">Become a Member</a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-white mb-6 text-sm uppercase tracking-wider">Support</h3>
+                        <ul class="space-y-4">
+                            <li><a href="https://www.zeeploy.xyz/docs"
+                                    class="text-slate-500 hover:text-white transition text-sm">Documentation</a></li>
+                            <li><a href="/dashboard"
+                                    class="text-slate-500 hover:text-white transition text-sm">Status</a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-white mb-6 text-sm uppercase tracking-wider">Legal</h3>
+                        <ul class="space-y-4">
+                            <li><a href="/legal" class="text-slate-500 hover:text-white transition text-sm">Privacy</a>
+                            </li>
+                            <li><a href="/legal" class="text-slate-500 hover:text-white transition text-sm">Terms</a>
+                            </li>
+                            <li><a href="https://t.me/aminulzisan"
+                                    class="text-slate-500 hover:text-white transition text-sm">Contact</a></li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="border-t border-white/5 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4">
+                    <p class="text-slate-600 text-xs">© 2025 Zeeploy All rights reserved.</p>
+                    <div class="flex space-x-6">
+                        <a href="#" class="text-slate-600 hover:text-white transition"><i
+                                class="fab fa-twitter"></i></a>
+                        <a href="#" class="text-slate-600 hover:text-white transition"><i class="fab fa-github"></i></a>
+                        <a href="#" class="text-slate-600 hover:text-white transition"><i
+                                class="fab fa-discord"></i></a>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- Auth check ---
+            const checkAuthStatus = async () => {
+                try {
+                    const response = await fetch('/api/user');
+                    if (response.ok) {
+                        const user = await response.json();
+                        if (user && user.username) {
+                            document.querySelectorAll('.login-buttons').forEach(el => el.classList.add('hidden'));
+                            document.getElementById('dashboard-btn-header')?.classList.remove('hidden');
+                            document.getElementById('dashboard-btn-mobile')?.classList.remove('hidden');
+                        }
+                    }
+                } catch (error) {
+                    console.error('Network error checking auth status:', error);
+                }
+            };
+            checkAuthStatus();
+
+            // --- Mobile menu ---
+            const mobileMenuButton = document.getElementById('mobile-menu-button');
+            const mobileMenu = document.getElementById('mobile-menu');
+
+            mobileMenuButton?.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+            });
+
+            mobileMenu?.querySelectorAll('a').forEach(link => {
+                link.addEventListener('click', () => {
+                    mobileMenu.classList.add('hidden');
+                });
+            });
+
+            // --- Header scroll effect ---
+            const header = document.getElementById('header');
+            window.addEventListener('scroll', () => {
+                if (window.scrollY > 10) {
+                    header.classList.add('bg-black/80', 'border-white/10');
+                    header.classList.remove('bg-transparent', 'border-transparent');
+                } else {
+                    header.classList.remove('bg-black/80', 'border-white/10');
+                    header.classList.add('bg-transparent', 'border-transparent');
+                }
+            });
+
+            // --- Intersection observer for fade-in ---
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                    }
+                });
+            }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+
+            document.querySelectorAll('.fade-in-up').forEach(el => {
+                observer.observe(el);
+            });
+        });
+    </script>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(registration => {
+                        console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                    })
+                    .catch(err => {
+                        console.log('ServiceWorker registration failed: ', err);
+                    });
+            });
+        }
+    </script>
+</body>
+
+</html>
