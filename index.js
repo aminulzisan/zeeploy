@@ -5838,6 +5838,59 @@ app.post('/api/polar/subscribe', ensureApiAuthenticated, ensureEmailProvided, [
 });
 
 
+app.post('/api/polar/checkout-member', async (req, res) => {
+    try {
+        const { productId } = req.body;
+
+        if (!productId || !['4a03bd8b-b238-4488-98f5-458b50f8b276', '4303da27-55c5-419a-83e5-1aa511edd398'].includes(productId)) {
+            return res.status(400).json({ error: 'Invalid product ID.' });
+        }
+
+        const checkoutData = {
+            product_id: productId,
+            success_url: `https://${MAIN_APP_DOMAIN}/dashboard?member_payment=success`,
+        };
+
+        // If user is authenticated, attach their information
+        if (req.user) {
+            const user = await User.findById(req.user._id);
+            if (user) {
+                checkoutData.customer_email = user.email;
+                checkoutData.metadata = {
+                    userId: user._id.toString(),
+                    type: 'supporter_membership'
+                };
+            }
+        }
+
+        logger.info(`[Polar Member] Creating checkout for product: ${productId}`);
+
+        const response = await axios.post(
+            'https://api.polar.sh/v1/checkouts/custom',
+            checkoutData,
+            {
+                headers: {
+                    'Authorization': `Bearer ${POLAR_API_KEY}`,
+                    'Content-Type': 'application/json'
+                }
+            }
+        );
+
+        logger.info(`[Polar Member] Checkout created successfully.`);
+
+        res.json({
+            checkoutUrl: response.data.url,
+            message: 'Checkout session created successfully.'
+        });
+
+    } catch (error) {
+        logger.error('[Polar Member] Error creating checkout:', error.response?.data || error.message);
+        res.status(500).json({
+            error: 'Failed to create checkout session. Please try again later.'
+        });
+    }
+});
+
 app.post('/api/polar/cancel-subscription', ensureApiAuthenticated, async (req, res) => {
     try {
         const user = await User.findById(req.user._id);

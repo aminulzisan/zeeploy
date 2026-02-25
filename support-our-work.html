@@ -486,11 +486,11 @@
                                             class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>Fund new
                                             features</span></li>
                                 </ul>
-                                <a href="https://buy.polar.sh/4a03bd8b-b238-4488-98f5-458b50f8b276" target="_blank"
-                                    rel="noopener noreferrer" class="btn-base btn-primary btn-md w-full relative z-10">
+                                <button onclick="createCheckout('4a03bd8b-b238-4488-98f5-458b50f8b276', 'btn-monthly')"
+                                    id="btn-monthly" class="btn-base btn-primary btn-md w-full relative z-10">
                                     <i class="fas fa-calendar-alt"></i>
                                     <span>Become a Monthly Member</span>
-                                </a>
+                                </button>
                             </div>
 
                             <!-- One-Time Tier -->
@@ -518,12 +518,11 @@
                                             class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>No recurring
                                             commitment</span></li>
                                 </ul>
-                                <a href="https://buy.polar.sh/4303da27-55c5-419a-83e5-1aa511edd398" target="_blank"
-                                    rel="noopener noreferrer"
-                                    class="btn-base btn-secondary btn-md w-full relative z-10">
+                                <button onclick="createCheckout('4303da27-55c5-419a-83e5-1aa511edd398', 'btn-onetime')"
+                                    id="btn-onetime" class="btn-base btn-secondary btn-md w-full relative z-10">
                                     <i class="fas fa-heart"></i>
                                     <span>Make a One-Time Contribution</span>
-                                </a>
+                                </button>
                             </div>
                         </div>
 
@@ -622,6 +621,63 @@
             </div>
         </footer>
     </div>
+
+    <!-- Error Toast Notification -->
+    <div id="toast-notification"
+        class="fixed bottom-4 right-4 bg-red-500/90 text-white px-6 py-3 rounded-lg shadow-lg border border-red-500 transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center space-x-3">
+        <i class="fas fa-exclamation-circle"></i>
+        <span id="toast-message"></span>
+    </div>
+
+    <script>
+        // Checkout handle logic
+        async function createCheckout(productId, btnId) {
+            const btn = document.getElementById(btnId);
+            const originalHtml = btn.innerHTML;
+
+            // Set loading state
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Processing...</span>';
+            btn.disabled = true;
+            btn.style.opacity = '0.7';
+            btn.style.cursor = 'wait';
+
+            try {
+                const response = await fetch('/api/polar/checkout-member', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ productId })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.checkoutUrl) {
+                    window.location.href = data.checkoutUrl;
+                } else {
+                    throw new Error(data.error || 'Failed to create checkout session.');
+                }
+            } catch (error) {
+                console.error('Checkout error:', error);
+
+                // Show floating toast instead of alert
+                const toast = document.getElementById('toast-notification');
+                document.getElementById('toast-message').textContent = error.message || 'Something went wrong. Please try again.';
+                toast.classList.remove('translate-y-20', 'opacity-0');
+
+                setTimeout(() => {
+                    toast.classList.add('translate-y-20', 'opacity-0');
+                }, 4000);
+
+                // Reset button
+                btn.innerHTML = originalHtml;
+                btn.disabled = false;
+                btn.style.opacity = '1';
+                btn.style.cursor = 'pointer';
+            }
+        }
+    </script>
+
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
