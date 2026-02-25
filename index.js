@@ -627,7 +627,7 @@ const cspDirectives = {
             "https://cdnjs.cloudflare.com",
             "https://cdn.socket.io",
             "https://widget.trustpilot.com",
-            "https://cdn.jsdelivr.net",
+            "https://cdn.jsdelivr.net", // Validated for canvas-confetti, xterm etc.
             "https://www.googletagmanager.com",
             "https://cdn-b.saashub.com", // For SaaSHub badge
             "blob:", // Allow blob: for Monaco Editor workers
@@ -5849,7 +5849,7 @@ app.post('/api/polar/checkout-member', async (req, res) => {
         // Use the current Polar Checkout Session API (POST /v1/checkouts/)
         const checkoutData = {
             products: [productId],
-            success_url: `https://${MAIN_APP_DOMAIN}/support-our-work?payment=success`,
+            success_url: `https://${MAIN_APP_DOMAIN}/thank-you`,
         };
 
         // If user is authenticated, attach their email
@@ -6805,6 +6805,10 @@ app.get('/impersonate/:token', async (req, res) => {
     }
 });
 
+// --- Thank You Route ---
+app.get('/thank-you', (req, res) => {
+    res.sendFile(path.join(__dirname, 'thank-you.html'));
+});
 
 // Helper function to enforce plan limits by pausing/resuming apps
 async function enforcePlanLimits(userId, shouldResume = false) {

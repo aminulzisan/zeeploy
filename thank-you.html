@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#000000">
+    <link rel="manifest" href="/manifest.json">
+
+    <title>Zeeploy | Thank You for Your Support</title>
+    <meta name="description" content="Thank you for becoming a Priority Member and supporting Zeeploy's mission.">
+    <meta name="robots" content="noindex, nofollow">
+
+    <link rel="icon" href="/zeeploy.png" type="image/png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Montserrat:wght@300;400;500;600;700&family=Prompt:wght@400;700&display=swap">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'brand-black': '#050505',
+                        'brand-dark': '#0a0a0a',
+                        'brand-gray': '#1f1f1f',
+                        'accent-white': '#ffffff',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --background-start-rgb: 0, 0, 0;
+            --background-end-rgb: 10, 10, 10;
+        }
+
+        html,
+        body {
+            height: 100%;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #000;
+            background-image: radial-gradient(circle at center, #111 0%, #000 100%);
+            color: #E2E8F0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+
+        h1,
+        h2,
+        h3,
+        h4,
+        h5,
+        h6 {
+            font-family: 'Prompt', sans-serif;
+            letter-spacing: -0.02em;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #000;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: #333 #000;
+        }
+
+        .gradient-text {
+            background: linear-gradient(180deg, #FFFFFF 0%, #888888 100%);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(255, 255, 255, 0.1);
+        }
+
+        .aurora-background {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            overflow: hidden;
+            z-index: -1;
+            background: radial-gradient(circle at 50% 50%, rgba(20, 20, 20, 0.5) 0%, rgba(0, 0, 0, 1) 100%);
+        }
+
+        .aurora-shape {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.15;
+        }
+
+        .shape1 {
+            width: 800px;
+            height: 800px;
+            background: white;
+            top: -30%;
+            left: 20%;
+            animation: pulse-glow 10s infinite alternate;
+        }
+
+        @keyframes pulse-glow {
+            0% {
+                opacity: 0.05;
+                transform: scale(1);
+            }
+
+            100% {
+                opacity: 0.15;
+                transform: scale(1.1);
+            }
+        }
+
+        .glass-card {
+            background: rgba(10, 10, 10, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+        }
+
+        .glass-card:hover {
+            background: rgba(20, 20, 20, 0.8);
+            border-color: rgba(255, 255, 255, 0.4);
+            transform: translateY(-5px);
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.05);
+        }
+
+        .btn-base {
+            font-weight: 600;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+            position: relative;
+            overflow: hidden;
+            border: none;
+            cursor: pointer;
+            gap: 0.5rem;
+            letter-spacing: 0.02em;
+        }
+
+        .btn-primary {
+            background: #FFFFFF;
+            color: #000000;
+            border: 1px solid #FFFFFF;
+        }
+
+        .btn-primary:hover {
+            background: #CCCCCC;
+            border-color: #CCCCCC;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        .btn-secondary {
+            background-color: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+            border-color: #FFFFFF;
+            color: #FFFFFF;
+        }
+
+        .btn-sm {
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+            border-radius: 0.25rem;
+        }
+
+        .btn-md {
+            padding: 0.75rem 1.5rem;
+            font-size: 0.95rem;
+            border-radius: 0.25rem;
+        }
+
+        .fade-in-up {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+
+        .fade-in-up.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .animated-grid {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: 0;
+            mask-image: radial-gradient(circle at center, black 40%, transparent 100%);
+        }
+
+        a {
+            transition: color 0.2s ease;
+        }
+
+        /* Heart pulse animation */
+        @keyframes heart-beat {
+
+            0%,
+            100% {
+                transform: scale(1);
+            }
+
+            14% {
+                transform: scale(1.15);
+            }
+
+            28% {
+                transform: scale(1);
+            }
+
+            42% {
+                transform: scale(1.1);
+            }
+
+            56% {
+                transform: scale(1);
+            }
+        }
+
+        .heart-beat {
+            animation: heart-beat 2s ease-in-out infinite;
+        }
+
+        /* Glow ring effect */
+        .glow-ring {
+            box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.3);
+            animation: ring-pulse 2.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+
+        @keyframes ring-pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.3);
+            }
+
+            70% {
+                box-shadow: 0 0 0 20px rgba(255, 255, 255, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+            }
+        }
+    </style>
+</head>
+
+<body class="antialiased min-h-screen flex flex-col selection:bg-white selection:text-black">
+    <div class="aurora-background">
+        <div class="aurora-shape shape1"></div>
+    </div>
+
+    <div class="relative w-full overflow-x-hidden flex flex-col flex-grow">
+        <!-- Header -->
+        <header id="header"
+            class="fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-black/50 backdrop-blur-md border-b border-transparent">
+            <div class="container mx-auto px-4 sm:px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <a href="/" class="flex items-center space-x-2 flex-shrink-0 hover:opacity-80 transition group">
+                        <div class="relative">
+                            <img src="https://iili.io/fOTA5iP.md.png" alt="Zeeploy Logo"
+                                class="h-8 w-auto filter grayscale group-hover:grayscale-0 transition duration-300">
+                        </div>
+                        <span class="text-xl sm:text-2xl font-bold text-white tracking-tight">Zeeploy</span>
+                    </a>
+
+                    <nav class="hidden lg:flex items-center space-x-8 absolute left-1/2 -translate-x-1/2">
+                        <a href="/#features"
+                            class="text-slate-400 hover:text-white transition text-sm font-medium tracking-wide">Features</a>
+                        <a href="/#pricing"
+                            class="text-slate-400 hover:text-white transition text-sm font-medium tracking-wide">Pricing</a>
+                        <a href="/about.html"
+                            class="text-slate-400 hover:text-white transition text-sm font-medium tracking-wide">About
+                            Us</a>
+                        <a href="/support-our-work"
+                            class="text-white transition text-sm font-medium tracking-wide border-b border-white pb-0.5">Become
+                            a Member</a>
+                    </nav>
+
+                    <div class="hidden lg:flex items-center space-x-3" id="header-cta-container">
+                        <div class="login-buttons flex items-center space-x-3">
+                            <a href="/auth/google"
+                                class="text-slate-300 hover:text-white transition text-sm font-medium">
+                                <i class="fab fa-google mr-2"></i>Login
+                            </a>
+                            <a href="/auth/github" class="btn-base btn-primary btn-sm">
+                                <i class="fab fa-github"></i>
+                                <span>Sign Up</span>
+                            </a>
+                        </div>
+                        <a href="/dashboard" class="btn-base btn-primary btn-sm hidden" id="dashboard-btn-header">
+                            <span>Dashboard</span>
+                            <i class="fas fa-arrow-right"></i>
+                        </a>
+                    </div>
+
+                    <button id="mobile-menu-button" aria-label="Open mobile menu"
+                        class="lg:hidden text-white p-2 hover:bg-white/10 rounded transition">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 6h16M4 12h16m-7 6h7"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div id="mobile-menu" class="hidden lg:hidden bg-black/95 backdrop-blur-xl border-b border-white/10">
+                <a href="/#features"
+                    class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Features</a>
+                <a href="/#pricing"
+                    class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">Pricing</a>
+                <a href="/about.html"
+                    class="block py-4 px-6 text-slate-300 hover:bg-white/5 transition border-b border-white/5">About
+                    Us</a>
+                <a href="/support-our-work" class="block py-4 px-6 text-white hover:bg-white/5 transition font-medium">⭐
+                    Become a Member</a>
+                <div class="p-4 flex flex-col space-y-3" id="mobile-cta-container">
+                    <div class="login-buttons flex flex-col space-y-3">
+                        <a href="/auth/google" class="btn-base btn-secondary btn-md w-full">
+                            <i class="fab fa-google"></i>
+                            <span>Continue with Google</span>
+                        </a>
+                        <a href="/auth/github" class="btn-base btn-primary btn-md w-full">
+                            <i class="fab fa-github"></i>
+                            <span>Continue with GitHub</span>
+                        </a>
+                    </div>
+                    <a href="/dashboard" class="btn-base btn-primary btn-md w-full hidden" id="dashboard-btn-mobile">
+                        <span>Dashboard</span>
+                        <i class="fas fa-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <main class="pt-20 sm:pt-2 flex-grow flex items-center justify-center min-h-[80vh]">
+            <section
+                class="w-full pt-12 pb-16 sm:pt-0 sm:pb-0 text-center relative flex items-center justify-center overflow-hidden">
+                <div class="animated-grid"></div>
+                <div class="container mx-auto px-4 sm:px-6 relative z-10">
+                    <div
+                        class="max-w-3xl mx-auto glass-card rounded-2xl p-10 sm:p-16 border border-white/10 text-center">
+
+                        <div class="fade-in-up visible mb-8">
+                            <div
+                                class="inline-flex items-center justify-center w-24 h-24 rounded-full bg-white/5 border border-white/10 glow-ring mb-6 mx-auto">
+                                <i class="fas fa-heart text-4xl text-white heart-beat"></i>
+                            </div>
+                        </div>
+
+                        <h1 class="text-4xl sm:text-5xl md:text-6xl font-bold mb-6 tracking-tighter fade-in-up visible">
+                            <span class="gradient-text">Thank You.</span>
+                        </h1>
+
+                        <p
+                            class="text-lg sm:text-xl text-slate-300 mb-10 max-w-2xl mx-auto leading-relaxed fade-in-up visible flex flex-col items-center">
+                            Your contribution helps us keep building the next generation of cloud hosting. We deeply
+                            appreciate your support.
+                        </p>
+
+                        <div class="flex flex-col sm:flex-row items-center justify-center gap-4 fade-in-up visible">
+                            <a href="/dashboard" class="btn-base btn-primary btn-lg w-full sm:w-auto">
+                                <span>Go to Dashboard</span>
+                                <i class="fas fa-arrow-right ml-2 text-sm"></i>
+                            </a>
+                            <a href="/" class="btn-base btn-secondary btn-lg w-full sm:w-auto">
+                                <i class="fas fa-home mr-2 text-sm"></i>
+                                <span>Return Home</span>
+                            </a>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="bg-black border-t border-white/10 pt-16 pb-8">
+            <div class="container mx-auto px-4 sm:px-6">
+                <div class="grid sm:grid-cols-2 md:grid-cols-4 gap-12 mb-16">
+                    <div class="col-span-full sm:col-span-1">
+                        <a href="/" class="flex items-center space-x-2 mb-6 hover:opacity-80 transition group">
+                            <img src="https://iili.io/KdjCfMN.md.png" alt="Zeeploy Logo"
+                                class="h-6 w-auto filter grayscale group-hover:grayscale-0">
+                            <span class="text-xl font-bold text-white tracking-tighter">Zeeploy</span>
+                        </a>
+                        <p class="text-slate-500 text-sm leading-relaxed">The easiest way to go from code to cloud.
+                            Built for developers, by developers.</p>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-white mb-6 text-sm uppercase tracking-wider">Product</h3>
+                        <ul class="space-y-4">
+                            <li><a href="/#features"
+                                    class="text-slate-500 hover:text-white transition text-sm">Features</a></li>
+                            <li><a href="/#pricing"
+                                    class="text-slate-500 hover:text-white transition text-sm">Pricing</a></li>
+                            <li><a href="/support-our-work"
+                                    class="text-slate-500 hover:text-white transition text-sm">Become a Member</a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-white mb-6 text-sm uppercase tracking-wider">Support</h3>
+                        <ul class="space-y-4">
+                            <li><a href="https://www.zeeploy.xyz/docs"
+                                    class="text-slate-500 hover:text-white transition text-sm">Documentation</a></li>
+                            <li><a href="/dashboard"
+                                    class="text-slate-500 hover:text-white transition text-sm">Status</a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-white mb-6 text-sm uppercase tracking-wider">Legal</h3>
+                        <ul class="space-y-4">
+                            <li><a href="/legal" class="text-slate-500 hover:text-white transition text-sm">Privacy</a>
+                            </li>
+                            <li><a href="/legal" class="text-slate-500 hover:text-white transition text-sm">Terms</a>
+                            </li>
+                            <li><a href="https://t.me/aminulzisan"
+                                    class="text-slate-500 hover:text-white transition text-sm">Contact</a></li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="border-t border-white/5 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4">
+                    <p class="text-slate-600 text-xs">© 2025 Zeeploy All rights reserved.</p>
+                    <div class="flex space-x-6">
+                        <a href="#" class="text-slate-600 hover:text-white transition"><i
+                                class="fab fa-twitter"></i></a>
+                        <a href="#" class="text-slate-600 hover:text-white transition"><i class="fab fa-github"></i></a>
+                        <a href="#" class="text-slate-600 hover:text-white transition"><i
+                                class="fab fa-discord"></i></a>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Check auth status for header
+            const checkAuthStatus = async () => {
+                try {
+                    const response = await fetch('/api/user');
+                    if (response.ok) {
+                        const user = await response.json();
+                        if (user && user.username) {
+                            document.querySelectorAll('.login-buttons').forEach(el => el.classList.add('hidden'));
+                            document.getElementById('dashboard-btn-header')?.classList.remove('hidden');
+                            document.getElementById('dashboard-btn-mobile')?.classList.remove('hidden');
+                        }
+                    }
+                } catch (error) {
+                    console.error('Network error checking auth status:', error);
+                }
+            };
+            checkAuthStatus();
+
+            // Fire confetti
+            var duration = 3 * 1000;
+            var end = Date.now() + duration;
+
+            (function frame() {
+                confetti({
+                    particleCount: 5,
+                    angle: 60,
+                    spread: 55,
+                    origin: { x: 0 },
+                    colors: ['#ffffff', '#cccccc', '#999999']
+                });
+                confetti({
+                    particleCount: 5,
+                    angle: 120,
+                    spread: 55,
+                    origin: { x: 1 },
+                    colors: ['#ffffff', '#cccccc', '#999999']
+                });
+
+                if (Date.now() < end) {
+                    requestAnimationFrame(frame);
+                }
+            }());
+
+            // --- Mobile menu ---
+            const mobileMenuButton = document.getElementById('mobile-menu-button');
+            const mobileMenu = document.getElementById('mobile-menu');
+
+            mobileMenuButton?.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+            });
+
+            mobileMenu?.querySelectorAll('a').forEach(link => {
+                link.addEventListener('click', () => {
+                    mobileMenu.classList.add('hidden');
+                });
+            });
+
+            // --- Header scroll effect ---
+            const header = document.getElementById('header');
+            window.addEventListener('scroll', () => {
+                if (window.scrollY > 10) {
+                    header.classList.add('bg-black/80', 'border-white/10');
+                    header.classList.remove('bg-transparent', 'border-transparent');
+                } else {
+                    header.classList.remove('bg-black/80', 'border-white/10');
+                    header.classList.add('bg-transparent', 'border-transparent');
+                }
+            });
+
+            // --- Intersection observer for fade-in ---
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                    }
+                });
+            }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+
+            document.querySelectorAll('.fade-in-up').forEach(el => {
+                observer.observe(el);
+            });
+        });
+    </script>
+</body>
+
+</html>
