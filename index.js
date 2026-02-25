@@ -5799,7 +5799,7 @@ app.post('/api/polar/subscribe', ensureApiAuthenticated, ensureEmailProvided, [
 
         // Create checkout session with Polar
         const checkoutData = {
-            product_id: productId,
+            products: [productId],
             success_url: `https://${MAIN_APP_DOMAIN}/dashboard?payment=success`,
             customer_email: user.email,
             metadata: {
@@ -5812,7 +5812,7 @@ app.post('/api/polar/subscribe', ensureApiAuthenticated, ensureEmailProvided, [
         logger.info(`[Polar Subscribe] Creating checkout for user ${user.username}, plan: ${plan}, billing: ${billing}`);
 
         const response = await axios.post(
-            'https://api.polar.sh/v1/checkouts/custom',
+            'https://api.polar.sh/v1/checkouts/',
             checkoutData,
             {
                 headers: {
@@ -5846,15 +5846,16 @@ app.post('/api/polar/checkout-member', async (req, res) => {
             return res.status(400).json({ error: 'Invalid product ID.' });
         }
 
+        // Use the current Polar Checkout Session API (POST /v1/checkouts/)
         const checkoutData = {
-            product_id: productId,
-            success_url: `https://${MAIN_APP_DOMAIN}/dashboard?member_payment=success`,
+            products: [productId],
+            success_url: `https://${MAIN_APP_DOMAIN}/support-our-work?payment=success`,
         };
 
-        // If user is authenticated, attach their information
+        // If user is authenticated, attach their email
         if (req.user) {
             const user = await User.findById(req.user._id);
-            if (user) {
+            if (user && user.email) {
                 checkoutData.customer_email = user.email;
                 checkoutData.metadata = {
                     userId: user._id.toString(),
@@ -5866,7 +5867,7 @@ app.post('/api/polar/checkout-member', async (req, res) => {
         logger.info(`[Polar Member] Creating checkout for product: ${productId}`);
 
         const response = await axios.post(
-            'https://api.polar.sh/v1/checkouts/custom',
+            'https://api.polar.sh/v1/checkouts/',
             checkoutData,
             {
                 headers: {
