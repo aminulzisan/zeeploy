@@ -38,6 +38,19 @@ zeeploy.xyz, www.zeeploy.xyz {
         }
         respond @dotfiles 403
 
+        # Security: Block backend JS files (allow sw.js for service worker)
+        @blocked_js {
+                path *.js
+                not path /sw.js
+        }
+        respond @blocked_js 403
+
+        # Security: Block sensitive config files
+        @blocked_config {
+                path /package.json /package-lock.json /.env /ecosystem.config.js
+        }
+        respond @blocked_config 403
+
         encode gzip zstd
         tls /etc/letsencrypt/live/www.zeeploy.xyz/fullchain.pem /etc/letsencrypt/live/www.zeeploy.xyz/privkey.pem
         reverse_proxy 127.0.0.1:3000

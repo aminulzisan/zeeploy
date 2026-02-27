@@ -605,7 +605,44 @@ const EXCHANGE_RATE = 125; // 1 USD = 125 BDT
 
 // --- Middleware ---
 app.use(express.static('public')); // Serve static files from public directory (e.g., style.css)
-app.use(express.static(__dirname)); // Fallback to root for older assets if needed (e.g. zeeploy.png)
+
+// --- SECURITY: Block access to sensitive backend files before static serving ---
+// This middleware runs BEFORE express.static(__dirname) to prevent exposure of
+// server source code, config files, environment variables, and other sensitive files.
+app.use((req, res, next) => {
+    const requestedPath = decodeURIComponent(req.path).toLowerCase();
+
+    // Block dotfiles (e.g., .env, .git, .gitignore) — except .well-known (ACME challenges)
+    if (requestedPath.includes('/.') && !requestedPath.startsWith('/.well-known')) {
+        return res.status(403).send('Forbidden');
+    }
+
+    // Block sensitive directories
+    const blockedDirs = ['/node_modules', '/models', '/utils', '/templates', '/repos', '/uploads', '/logs'];
+    if (blockedDirs.some(dir => requestedPath.startsWith(dir))) {
+        return res.status(403).send('Forbidden');
+    }
+
+    // Block all .js files EXCEPT /sw.js (service worker needed by frontend)
+    if (requestedPath.endsWith('.js') && requestedPath !== '/sw.js') {
+        return res.status(403).send('Forbidden');
+    }
+
+    // Block .json files EXCEPT /manifest.json (PWA manifest needed by frontend)
+    if (requestedPath.endsWith('.json') && requestedPath !== '/manifest.json') {
+        return res.status(403).send('Forbidden');
+    }
+
+    // Block other sensitive file types
+    const blockedExtensions = ['.env', '.lock', '.log', '.yml', '.yaml', '.toml', '.sh', '.bat', '.cmd'];
+    if (blockedExtensions.some(ext => requestedPath.endsWith(ext))) {
+        return res.status(403).send('Forbidden');
+    }
+
+    next();
+});
+
+app.use(express.static(__dirname)); // Fallback to root for safe assets (HTML, CSS, images, etc.)
 app.set('trust proxy', 1); // Trust Caddy as a proxy
 
 // --- NEW: HTTPS Redirect Middleware ---
