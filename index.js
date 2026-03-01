@@ -3766,16 +3766,6 @@ app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res)
 
     logger.info(`[${new Date().toISOString()}] Received deployment request for: ${repoUrl}`);
 
-    // Synchronous lock check
-    const lockKey = `${req.user.id}:${repoUrl}`;
-    if (activeDeploymentLocks.has(lockKey)) {
-        logger.warn(`[Deployment] Rejected concurrent deployment request for ${repoUrl} by user ${req.user.id} - already in progress.`);
-        return res.status(409).json({
-            error: 'A deployment is already in progress for this repository. Please wait for it to finish.'
-        });
-    }
-    activeDeploymentLocks.add(lockKey);
-
     try {
         const user = await User.findById(req.user.id);
         const isNewDeployment = !(await Deployment.findOne({
@@ -3823,21 +3813,23 @@ app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res)
 
         // Pass containerPort (defaulting to 8080 if not provided) and explicit repoName
         triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType, true, containerPort || 8080, volumes, repoName)
-            .then(() => {
-                activeDeploymentLocks.delete(lockKey);
-            })
             .catch(err => {
-                activeDeploymentLocks.delete(lockKey);
-                logger.error(`[FATAL] Unhandled error in deployment trigger for ${repoUrl}:`, err);
-                io.to(userSpecificRoom).emit('deployment-failed', {
-                    log: `Fatal error: ${err.message}`,
-                    error: err.message
-                });
+                if (err.message === 'DEPLOYMENT_IN_PROGRESS') {
+                    logger.warn(`[Deployment] Ignored concurrent deployment trigger for ${repoUrl} by user ${user.id}`);
+                    io.to(userSpecificRoom).emit('log', {
+                        log: 'A deployment is already in progress for this repository.',
+                        timestamp: Date.now()
+                    });
+                } else {
+                    logger.error(`[FATAL] Unhandled error in deployment trigger for ${repoUrl}:`, err);
+                    io.to(userSpecificRoom).emit('deployment-failed', {
+                        log: `Fatal error: ${err.message}`,
+                        error: err.message
+                    });
+                }
             });
 
     } catch (routeErr) {
-        // If anything before `triggerDirectExecutionDeployment` throws, release lock
-        activeDeploymentLocks.delete(lockKey);
         logger.error(`[Deployment Route] Error preparing deployment:`, routeErr);
         if (!res.headersSent) {
             res.status(500).json({ error: 'Internal server error during deployment preparation.' });
@@ -4010,457 +4002,450 @@ CMD ["/bin/sh", "-c", "${startCommand}"]
 
 async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType = 'auto', sendSuccessEmail = true, containerPort = 8080, volumes = [], explicitRepoName = null) {
 
-    // Use explicit name if provided, otherwise derive from URL
-    // Use explicit name if provided, otherwise derive from URL
-    const rawRepoName = explicitRepoName || (repoUrl.startsWith('manual:') || repoUrl.startsWith('template:') ?
-        repoUrl.split(':')[2] :
-        repoUrl.split('/').pop().replace('.git', ''));
-
-    // SECURITY: Strictly sanitize repoName to prevent command injection in remote SSH calls
-    const repoName = rawRepoName.replace(/[^a-zA-Z0-9._-]/g, '-');
-
-    // FIX: Declare isManualUpload to prevent ReferenceError
-    // Templates also act like manual uploads (local files, no git clone needed)
-    // Also check for raw template IDs (legacy/fallback)
-    const isManualUpload = repoUrl.startsWith('manual:') ||
-        repoUrl.startsWith('template:') ||
-        ['express-starter', 'flask-starter', 'react-starter'].includes(repoUrl);
-
-    const userLogDir = path.join(LOGS_DIR, user.id.toString());
-    if (!fs.existsSync(userLogDir)) fs.mkdirSync(userLogDir, {
-        recursive: true
-    });
-    const logFilePath = path.join(userLogDir, `${repoName}.log`);
-
-    try {
-        projectRoot = getSafePath(user.id, repoName);
-
-        // FORCE TEMPLATE CHECK: If repoName matches a starter, ensure files exist and set commands
-        const starterTemplates = {
-            'express-starter': {
-                path: 'express-starter',
-                build: 'npm install',
-                start: 'npm start'
-            },
-            'flask-starter': {
-                path: 'flask-starter',
-                build: 'pip install -r requirements.txt',
-                start: 'python main.py'
-            },
-            'react-starter': {
-                path: 'react-starter',
-                build: 'npm install && npm run build',
-                start: 'npm install -g serve && serve -s build -l 8080'
-            }
-        };
-
-        let matchedTemplate = null;
-        if (starterTemplates[repoName]) matchedTemplate = starterTemplates[repoName];
-        else if (repoName.startsWith('express-starter')) matchedTemplate = starterTemplates['express-starter'];
-        else if (repoName.startsWith('flask-starter')) matchedTemplate = starterTemplates['flask-starter'];
-        else if (repoName.startsWith('react-starter')) matchedTemplate = starterTemplates['react-starter'];
-
-        if (matchedTemplate) {
-            // Auto-set commands if missing
-            if (!buildCommand && !startCommand) {
-                buildCommand = matchedTemplate.build;
-                startCommand = matchedTemplate.start;
-                // Update arguments so they are used later
-                // Note: We can't update scalar args, but we can update the deployment object later
-            }
-
-            // Ensure files exist
-            if (!fs.existsSync(projectRoot) || fs.readdirSync(projectRoot).length === 0) {
-                const sourcePath = path.join(__dirname, 'templates', matchedTemplate.path);
-                if (fs.existsSync(sourcePath)) {
-                    if (!fs.existsSync(projectRoot)) fs.mkdirSync(projectRoot, { recursive: true });
-                    await fs.promises.cp(sourcePath, projectRoot, { recursive: true });
-                    // logger.info(`[Auto-Fix] Copied template files for ${repoName}`);
-                }
-            }
-        }
-
-    } catch (e) {
-        logger.error(`[SECURITY] Invalid path for deployment: ${e.message}`);
-        return;
+    // Synchronous lock check at the very beginning of the core deployment function
+    const lockKey = `${user.id}:${repoUrl}`;
+    if (activeDeploymentLocks.has(lockKey)) {
+        logger.warn(`[Core Deployment] Aborted duplicate deploy: ${lockKey} is already in progress.`);
+        throw new Error('DEPLOYMENT_IN_PROGRESS');
     }
-
-
-    try {
-        fs.writeFileSync(logFilePath, '');
-        logger.info(`Cleared previous logs for ${repoName}`);
-    } catch (err) {
-        logger.warn(`Could not clear log file for ${repoName}:`, err);
-    }
-
-    const appendToLog = createLogAppender(logFilePath, user.id, repoName);
-
-    let deployment;
-    let containerId = null;
-    const newPort = generateRandomPort();
-    const imageName = `zeeploy-app-${user.id}-${repoName}`.toLowerCase();
-    // UNIQUE CONTAINER NAME for Zero-Downtime
-    const deploymentAttemptId = Date.now();
-    const containerName = `${imageName}-${deploymentAttemptId}`;
-
-    const cloneRepo = async () => {
-        const decryptedToken = decrypt(user.accessToken);
-        if (!decryptedToken) {
-            appendToLog('FATAL ERROR: Could not decrypt access token. The user may need to re-authenticate with GitHub.');
-            throw new Error('Failed to decrypt GitHub access token for cloning.');
-        }
-
-        appendToLog(`Cloning repository from: ${repoUrl}...`);
-
-        // SECURITY: Embed token directly in URL but SANITIZE it from logs
-        // This avoids credential helper issues on some VPS environments
-        const cleanRepoUrl = repoUrl.replace(/\/$/, '');
-        const authRepoUrl = cleanRepoUrl.replace('https://', `https://${decryptedToken}@`);
-
-        try {
-            // execPromise will throw on failure. We catch it to redact the token from the error message.
-            // spawnPromise uses spawn (no shell) so specific shell characters won't execute commands
-            await spawnPromise('git', ['clone', '--depth', '1', authRepoUrl, projectRoot]);
-            appendToLog('Repository cloned successfully.');
-        } catch (err) {
-            // REDACT TOKEN from error message before throwing
-            const safeErrorMessage = err.message.replace(decryptedToken, '***TOKEN***');
-            // Also update the stack trace if possible/needed, but message is most important for logs
-            err.message = safeErrorMessage;
-            throw err;
-        }
-    };
+    activeDeploymentLocks.add(lockKey);
 
     try {
-        appendToLog(`--- NEW DEPLOYMENT: ${new Date().toISOString()} ---`);
+        // Use explicit name if provided, otherwise derive from URL
+        // Use explicit name if provided, otherwise derive from URL
+        const rawRepoName = explicitRepoName || (repoUrl.startsWith('manual:') || repoUrl.startsWith('template:') ?
+            repoUrl.split(':')[2] :
+            repoUrl.split('/').pop().replace('.git', ''));
 
-        // ZERO-DOWNTIME LOGIC: We do NOT kill the old deployment here.
-        // We keep it running until the NEW one is healthy.
-        // We just fetch the info to clean up LATER.
-        const oldDeployment = activeDeployments[repoUrl];
-        if (oldDeployment) {
-            appendToLog(`Found active deployment on port ${oldDeployment.port}. Will keep running until new version is healthy.`);
-        }
+        // SECURITY: Strictly sanitize repoName to prevent command injection in remote SSH calls
+        const repoName = rawRepoName.replace(/[^a-zA-Z0-9._-]/g, '-');
 
-        // Ensure we don't hold onto the old "active" reference in a way that blocks new deployment tracking
-        // actually `activeDeployments[repoUrl]` will be overwritten, which is fine, as long as we kept `oldDeployment` var.
+        // FIX: Declare isManualUpload to prevent ReferenceError
+        // Templates also act like manual uploads (local files, no git clone needed)
+        // Also check for raw template IDs (legacy/fallback)
+        const isManualUpload = repoUrl.startsWith('manual:') ||
+            repoUrl.startsWith('template:') ||
+            ['express-starter', 'flask-starter', 'react-starter'].includes(repoUrl);
 
-        try {
-            // We still need to ensure the SPECIFIC container name we want to use is free.
-            // Since we use the same container name (repo-based), we actually CANNOT run two containers with same name.
-            // PROBLEM: Docker container names must be unique.
-            // FIX: We must use a unique container name for the NEW deployment (e.g. append timestamp).
-            // AND we need to update the `imageName` too if we want to be safe, but image name reuse is fine.
-        } catch (err) { }
-
-        appendToLog(`Starting deployment for ${repoName} on port ${newPort} (Targeting internal port ${containerPort})...`);
-
-        activeDeployments[repoUrl] = {
-            status: 'deploying',
-            port: newPort,
-            attemptId: deploymentAttemptId,
-            repoName: repoName,
-            userId: user.id.toString()
-        };
-
-        deployment = await Deployment.findOne({
-            repoUrl,
-            userId: user._id
+        const userLogDir = path.join(LOGS_DIR, user.id.toString());
+        if (!fs.existsSync(userLogDir)) fs.mkdirSync(userLogDir, {
+            recursive: true
         });
+        const logFilePath = path.join(userLogDir, `${repoName}.log`);
 
-        if (!deployment) {
-            appendToLog('Creating new deployment record...');
+        try {
+            projectRoot = getSafePath(user.id, repoName);
 
-            // Domain logic is now handled by the /api/deployments/:repoName/domain endpoint
-            // We just create the deployment with a subdomain.
-            let verificationToken;
-            if (customDomain && customDomain.trim() !== '') {
-                if (user.plan === 'free') {
-                    throw new Error("Custom domains require a paid plan.");
+            // FORCE TEMPLATE CHECK: If repoName matches a starter, ensure files exist and set commands
+            const starterTemplates = {
+                'express-starter': {
+                    path: 'express-starter',
+                    build: 'npm install',
+                    start: 'npm start'
+                },
+                'flask-starter': {
+                    path: 'flask-starter',
+                    build: 'pip install -r requirements.txt',
+                    start: 'python main.py'
+                },
+                'react-starter': {
+                    path: 'react-starter',
+                    build: 'npm install && npm run build',
+                    start: 'npm install -g serve && serve -s build -l 8080'
                 }
-                // Check for duplicate custom domains
-                const existingDomainDeployment = await Deployment.findOne({
-                    customDomain: customDomain.trim()
-                });
-                if (existingDomainDeployment) throw new Error(`Custom domain '${customDomain.trim()}' is already in use.`);
-            }
-
-            const subdomain = await generateUniqueSubdomain(repoName);
-            const newDeploymentData = {
-                userId: user._id,
-                repoUrl,
-                repoName,
-                subdomain,
-                buildCommand: buildCommand || null,
-                startCommand: startCommand || null,
-                buildType: buildType || 'auto',
-                status: 'deploying',
-                port: newPort,
-                containerPort: containerPort || 8080,
-                source: 'github',
-                containerName: containerName, // NEW: Save unique container name
-                volumes: volumes || [] // NEW: Save volumes
             };
 
-            // Save the domain if provided, but set its status to pending.
-            if (customDomain && customDomain.trim() !== '' && user.plan !== 'free') {
-                verificationToken = crypto.randomUUID();
-                newDeploymentData.customDomain = customDomain.trim();
-                newDeploymentData.customDomainStatus = 'pending';
-                newDeploymentData.verificationToken = verificationToken;
-                appendToLog(`Generated verification token: ${verificationToken}`);
+            let matchedTemplate = null;
+            if (starterTemplates[repoName]) matchedTemplate = starterTemplates[repoName];
+            else if (repoName.startsWith('express-starter')) matchedTemplate = starterTemplates['express-starter'];
+            else if (repoName.startsWith('flask-starter')) matchedTemplate = starterTemplates['flask-starter'];
+            else if (repoName.startsWith('react-starter')) matchedTemplate = starterTemplates['react-starter'];
+
+            if (matchedTemplate) {
+                // Auto-set commands if missing
+                if (!buildCommand && !startCommand) {
+                    buildCommand = matchedTemplate.build;
+                    startCommand = matchedTemplate.start;
+                    // Update arguments so they are used later
+                    // Note: We can't update scalar args, but we can update the deployment object later
+                }
+
+                // Ensure files exist
+                if (!fs.existsSync(projectRoot) || fs.readdirSync(projectRoot).length === 0) {
+                    const sourcePath = path.join(__dirname, 'templates', matchedTemplate.path);
+                    if (fs.existsSync(sourcePath)) {
+                        if (!fs.existsSync(projectRoot)) fs.mkdirSync(projectRoot, { recursive: true });
+                        await fs.promises.cp(sourcePath, projectRoot, { recursive: true });
+                        // logger.info(`[Auto-Fix] Copied template files for ${repoName}`);
+                    }
+                }
             }
 
-            deployment = await Deployment.create(newDeploymentData);
-            appendToLog(`Deployment record created with subdomain: ${subdomain}`);
-        } else {
-            appendToLog('Updating existing deployment record...');
+        } catch (e) {
+            logger.error(`[SECURITY] Invalid path for deployment: ${e.message}`);
+            return;
+        }
 
-            // Domain is updated via its own endpoint. We just read the existing value.
-            // If the user *just* added a domain and hit deploy, it will be saved here.
-            if (customDomain !== undefined) {
-                if (user.plan !== 'free') {
-                    const trimmedDomain = (customDomain && customDomain.trim() !== '') ? customDomain.trim() : undefined;
-                    if (trimmedDomain && trimmedDomain !== deployment.customDomain) {
-                        // Check for duplicate
-                        const existingDomainDeployment = await Deployment.findOne({
-                            customDomain: trimmedDomain,
-                            _id: { $ne: deployment._id }
-                        });
-                        if (existingDomainDeployment) throw new Error(`Custom domain '${trimmedDomain}' is already in use.`);
 
-                        const verificationToken = crypto.randomUUID();
-                        deployment.customDomain = trimmedDomain;
-                        deployment.customDomainStatus = 'pending'; // Set to pending when domain changes
-                        deployment.verificationToken = verificationToken; // Generate new token
-                        appendToLog(`Generated new verification token: ${verificationToken}`);
+        try {
+            fs.writeFileSync(logFilePath, '');
+            logger.info(`Cleared previous logs for ${repoName}`);
+        } catch (err) {
+            logger.warn(`Could not clear log file for ${repoName}:`, err);
+        }
 
-                    } else if (!trimmedDomain) {
+        const appendToLog = createLogAppender(logFilePath, user.id, repoName);
+
+        let deployment;
+        let containerId = null;
+        const newPort = generateRandomPort();
+        const imageName = `zeeploy-app-${user.id}-${repoName}`.toLowerCase();
+        // UNIQUE CONTAINER NAME for Zero-Downtime
+        const deploymentAttemptId = Date.now();
+        const containerName = `${imageName}-${deploymentAttemptId}`;
+
+        const cloneRepo = async () => {
+            const decryptedToken = decrypt(user.accessToken);
+            if (!decryptedToken) {
+                appendToLog('FATAL ERROR: Could not decrypt access token. The user may need to re-authenticate with GitHub.');
+                throw new Error('Failed to decrypt GitHub access token for cloning.');
+            }
+
+            appendToLog(`Cloning repository from: ${repoUrl}...`);
+
+            // SECURITY: Embed token directly in URL but SANITIZE it from logs
+            // This avoids credential helper issues on some VPS environments
+            const cleanRepoUrl = repoUrl.replace(/\/$/, '');
+            const authRepoUrl = cleanRepoUrl.replace('https://', `https://${decryptedToken}@`);
+
+            try {
+                // execPromise will throw on failure. We catch it to redact the token from the error message.
+                // spawnPromise uses spawn (no shell) so specific shell characters won't execute commands
+                await spawnPromise('git', ['clone', '--depth', '1', authRepoUrl, projectRoot]);
+                appendToLog('Repository cloned successfully.');
+            } catch (err) {
+                // REDACT TOKEN from error message before throwing
+                const safeErrorMessage = err.message.replace(decryptedToken, '***TOKEN***');
+                // Also update the stack trace if possible/needed, but message is most important for logs
+                err.message = safeErrorMessage;
+                throw err;
+            }
+        };
+
+        try {
+            appendToLog(`--- NEW DEPLOYMENT: ${new Date().toISOString()} ---`);
+
+            // ZERO-DOWNTIME LOGIC: We do NOT kill the old deployment here.
+            // We keep it running until the NEW one is healthy.
+            // We just fetch the info to clean up LATER.
+            const oldDeployment = activeDeployments[repoUrl];
+            if (oldDeployment) {
+                appendToLog(`Found active deployment on port ${oldDeployment.port}. Will keep running until new version is healthy.`);
+            }
+
+            // Ensure we don't hold onto the old "active" reference in a way that blocks new deployment tracking
+            // actually `activeDeployments[repoUrl]` will be overwritten, which is fine, as long as we kept `oldDeployment` var.
+
+            try {
+                // We still need to ensure the SPECIFIC container name we want to use is free.
+                // Since we use the same container name (repo-based), we actually CANNOT run two containers with same name.
+                // PROBLEM: Docker container names must be unique.
+                // FIX: We must use a unique container name for the NEW deployment (e.g. append timestamp).
+                // AND we need to update the `imageName` too if we want to be safe, but image name reuse is fine.
+            } catch (err) { }
+
+            appendToLog(`Starting deployment for ${repoName} on port ${newPort} (Targeting internal port ${containerPort})...`);
+
+            activeDeployments[repoUrl] = {
+                status: 'deploying',
+                port: newPort,
+                attemptId: deploymentAttemptId,
+                repoName: repoName,
+                userId: user.id.toString()
+            };
+
+            deployment = await Deployment.findOne({
+                repoUrl,
+                userId: user._id
+            });
+
+            if (!deployment) {
+                appendToLog('Creating new deployment record...');
+
+                // Domain logic is now handled by the /api/deployments/:repoName/domain endpoint
+                // We just create the deployment with a subdomain.
+                let verificationToken;
+                if (customDomain && customDomain.trim() !== '') {
+                    if (user.plan === 'free') {
+                        throw new Error("Custom domains require a paid plan.");
+                    }
+                    // Check for duplicate custom domains
+                    const existingDomainDeployment = await Deployment.findOne({
+                        customDomain: customDomain.trim()
+                    });
+                    if (existingDomainDeployment) throw new Error(`Custom domain '${customDomain.trim()}' is already in use.`);
+                }
+
+                const subdomain = await generateUniqueSubdomain(repoName);
+                const newDeploymentData = {
+                    userId: user._id,
+                    repoUrl,
+                    repoName,
+                    subdomain,
+                    buildCommand: buildCommand || null,
+                    startCommand: startCommand || null,
+                    buildType: buildType || 'auto',
+                    status: 'deploying',
+                    port: newPort,
+                    containerPort: containerPort || 8080,
+                    source: 'github',
+                    containerName: containerName, // NEW: Save unique container name
+                    volumes: volumes || [] // NEW: Save volumes
+                };
+
+                // Save the domain if provided, but set its status to pending.
+                if (customDomain && customDomain.trim() !== '' && user.plan !== 'free') {
+                    verificationToken = crypto.randomUUID();
+                    newDeploymentData.customDomain = customDomain.trim();
+                    newDeploymentData.customDomainStatus = 'pending';
+                    newDeploymentData.verificationToken = verificationToken;
+                    appendToLog(`Generated verification token: ${verificationToken}`);
+                }
+
+                deployment = await Deployment.create(newDeploymentData);
+                appendToLog(`Deployment record created with subdomain: ${subdomain}`);
+            } else {
+                appendToLog('Updating existing deployment record...');
+
+                // Domain is updated via its own endpoint. We just read the existing value.
+                // If the user *just* added a domain and hit deploy, it will be saved here.
+                if (customDomain !== undefined) {
+                    if (user.plan !== 'free') {
+                        const trimmedDomain = (customDomain && customDomain.trim() !== '') ? customDomain.trim() : undefined;
+                        if (trimmedDomain && trimmedDomain !== deployment.customDomain) {
+                            // Check for duplicate
+                            const existingDomainDeployment = await Deployment.findOne({
+                                customDomain: trimmedDomain,
+                                _id: { $ne: deployment._id }
+                            });
+                            if (existingDomainDeployment) throw new Error(`Custom domain '${trimmedDomain}' is already in use.`);
+
+                            const verificationToken = crypto.randomUUID();
+                            deployment.customDomain = trimmedDomain;
+                            deployment.customDomainStatus = 'pending'; // Set to pending when domain changes
+                            deployment.verificationToken = verificationToken; // Generate new token
+                            appendToLog(`Generated new verification token: ${verificationToken}`);
+
+                        } else if (!trimmedDomain) {
+                            deployment.customDomain = undefined;
+                            deployment.verificationToken = undefined; // Clear token
+                        }
+                    } else {
                         deployment.customDomain = undefined;
                         deployment.verificationToken = undefined; // Clear token
                     }
-                } else {
-                    deployment.customDomain = undefined;
-                    deployment.verificationToken = undefined; // Clear token
                 }
+
+
+                // Allow user to explicitly clear commands by sending empty string
+                // Only keep old value if the new value is undefined (not provided at all)
+                deployment.buildCommand = (buildCommand !== undefined && buildCommand !== null) ? (buildCommand || null) : deployment.buildCommand;
+                deployment.startCommand = (startCommand !== undefined && startCommand !== null) ? (startCommand || null) : deployment.startCommand;
+                deployment.buildType = buildType || deployment.buildType || 'auto';
+                deployment.status = 'deploying';
+                deployment.port = newPort;
+                if (containerPort) deployment.containerPort = containerPort;
+                deployment.containerName = containerName; // NEW: Save unique container name
+                if (volumes && volumes.length > 0) deployment.volumes = volumes; // NEW: Save volumes
+                if (containerPort) deployment.containerPort = containerPort;
+
+                await deployment.save();
+                appendToLog('Deployment record updated.');
             }
 
-
-            // Allow user to explicitly clear commands by sending empty string
-            // Only keep old value if the new value is undefined (not provided at all)
-            deployment.buildCommand = (buildCommand !== undefined && buildCommand !== null) ? (buildCommand || null) : deployment.buildCommand;
-            deployment.startCommand = (startCommand !== undefined && startCommand !== null) ? (startCommand || null) : deployment.startCommand;
-            deployment.buildType = buildType || deployment.buildType || 'auto';
-            deployment.status = 'deploying';
-            deployment.port = newPort;
-            if (containerPort) deployment.containerPort = containerPort;
-            deployment.containerName = containerName; // NEW: Save unique container name
-            if (volumes && volumes.length > 0) deployment.volumes = volumes; // NEW: Save volumes
-            if (containerPort) deployment.containerPort = containerPort;
-
-            await deployment.save();
-            appendToLog('Deployment record updated.');
-        }
-
-        const planLimits = getUserLimits(user);
-        appendToLog(`Deploying under '${planLimits.name}' plan limits (CPU: ${planLimits.cpu}, RAM: ${planLimits.ram}).`);
+            const planLimits = getUserLimits(user);
+            appendToLog(`Deploying under '${planLimits.name}' plan limits (CPU: ${planLimits.cpu}, RAM: ${planLimits.ram}).`);
 
 
-        const envVars = await EnvironmentVariable.find({
-            deploymentId: deployment._id
-        });
-        appendToLog(`Found ${envVars.length} environment variables.`);
+            const envVars = await EnvironmentVariable.find({
+                deploymentId: deployment._id
+            });
+            appendToLog(`Found ${envVars.length} environment variables.`);
 
-        // DEBUG: Log file structure to help troubleshoot "MODULE_NOT_FOUND"
-        try {
-            const rootFiles = await fs.promises.readdir(projectRoot);
-            appendToLog(`[DEBUG] Files in project root (${rootFiles.length}): ${rootFiles.join(', ')}`);
-        } catch (fsErr) {
-            appendToLog(`[DEBUG] Failed to list project files: ${fsErr.message}`);
-        }
+            // DEBUG: Log file structure to help troubleshoot "MODULE_NOT_FOUND"
+            try {
+                const rootFiles = await fs.promises.readdir(projectRoot);
+                appendToLog(`[DEBUG] Files in project root (${rootFiles.length}): ${rootFiles.join(', ')}`);
+            } catch (fsErr) {
+                appendToLog(`[DEBUG] Failed to list project files: ${fsErr.message}`);
+            }
 
-        if (!isManualUpload) {
-            const projectExists = fs.existsSync(projectRoot);
-            if (projectExists) {
-                appendToLog('Project directory exists. Pulling latest changes...');
+            if (!isManualUpload) {
+                const projectExists = fs.existsSync(projectRoot);
+                if (projectExists) {
+                    appendToLog('Project directory exists. Pulling latest changes...');
 
-                // Auth setup for pull
-                const decryptedToken = decrypt(user.accessToken);
-
-                try {
-                    await spawnPromise('git', ['stash'], { cwd: projectRoot });
-
-                    let pullCmd = 'git pull';
-                    if (decryptedToken) {
-                        // Embed token in URL
-                        const cleanRepoUrl = repoUrl.replace(/\/$/, '');
-                        const authRepoUrl = cleanRepoUrl.replace('https://', `https://${decryptedToken}@`);
-                        pullCmd = `git pull ${authRepoUrl}`;
-                    }
+                    // Auth setup for pull
+                    const decryptedToken = decrypt(user.accessToken);
 
                     try {
-                        const pullArgs = ['pull'];
+                        await spawnPromise('git', ['stash'], { cwd: projectRoot });
+
+                        let pullCmd = 'git pull';
                         if (decryptedToken) {
-                            pullArgs.push(authRepoUrl);
+                            // Embed token in URL
+                            const cleanRepoUrl = repoUrl.replace(/\/$/, '');
+                            const authRepoUrl = cleanRepoUrl.replace('https://', `https://${decryptedToken}@`);
+                            pullCmd = `git pull ${authRepoUrl}`;
                         }
-                        await spawnPromise('git', pullArgs, { cwd: projectRoot });
-                    } catch (cmdErr) {
-                        if (decryptedToken) {
-                            cmdErr.message = cmdErr.message.replace(decryptedToken, '***TOKEN***');
+
+                        try {
+                            const pullArgs = ['pull'];
+                            if (decryptedToken) {
+                                pullArgs.push(authRepoUrl);
+                            }
+                            await spawnPromise('git', pullArgs, { cwd: projectRoot });
+                        } catch (cmdErr) {
+                            if (decryptedToken) {
+                                cmdErr.message = cmdErr.message.replace(decryptedToken, '***TOKEN***');
+                            }
+                            throw cmdErr;
                         }
-                        throw cmdErr;
-                    }
 
-                    appendToLog('Successfully pulled latest changes.');
-                } catch (gitError) {
-                    appendToLog(`Git operation failed: ${gitError.message}. Deleting and re-cloning.`);
-                    await fs.promises.rm(projectRoot, {
-                        recursive: true,
-                        force: true
-                    });
-                    await cloneRepo();
-                }
-
-            } else {
-                // FALLBACK FOR TEMPLATES: If directory is missing but it is a template, copy it now
-                // ROBUST FIX: Check repoName as well, since repoUrl might be inconsistent
-                const isTemplateRepo = ['express-starter', 'flask-starter', 'react-starter'].includes(repoUrl) ||
-                    repoUrl.startsWith('template:') ||
-                    ['express-starter', 'flask-starter', 'react-starter'].some(t => repoName.startsWith(t));
-
-                if (isTemplateRepo) {
-                    appendToLog('Template directory missing. Copying template files...');
-                    // Logic to map repoUrl or ID to folder
-                    let templateId = repoUrl;
-                    if (repoUrl.startsWith('template:')) {
-                        // extract templateId from "template:userId:repoName" ?? No, repoUrl is unique.
-                        // Wait, repoUrl for template is usually "template:userId:repoName".
-                        // BUT the simple IDs "express-starter" are also possible as legacy/fallback.
-                        // We need to know WHICH template source to use.
-                        // If it's a simple ID, use it.
-                        // If it starts with template:, we assume the user intends to use a template, but "repoUrl" isn't the template ID.
-                        // Actually, for `template:userId:repoName`, we don't know the template type easily unless we parse it or store it.
-
-                        // Hack: If repoName starts with express-starter, flask-starter, etc.
-                        if (repoName.startsWith('express-starter')) templateId = 'express-starter';
-                        else if (repoName.startsWith('flask-starter')) templateId = 'flask-starter';
-                        else if (repoName.startsWith('react-starter')) templateId = 'react-starter';
-                    }
-
-                    const templates = {
-                        'express-starter': 'express-starter',
-                        'flask-starter': 'flask-starter',
-                        'react-starter': 'react-starter'
-                    };
-
-                    if (templates[templateId]) {
-                        const sourceTemplatePath = path.join(__dirname, 'templates', templates[templateId]);
-                        if (fs.existsSync(sourceTemplatePath)) {
-                            await fs.promises.cp(sourceTemplatePath, projectRoot, { recursive: true });
-                            appendToLog('Template files copied successfully.');
-                        } else {
-                            appendToLog(`ERROR: Source template not found at ${sourceTemplatePath}`);
-                        }
-                    } else {
-                        appendToLog(`Project directory not found and could not identify template source for ${repoUrl}.`);
-                        // Attempt clone as last resort if it looks like a URL? No, isManualUpload prevented that.
+                        appendToLog('Successfully pulled latest changes.');
+                    } catch (gitError) {
+                        appendToLog(`Git operation failed: ${gitError.message}. Deleting and re-cloning.`);
+                        await fs.promises.rm(projectRoot, {
+                            recursive: true,
+                            force: true
+                        });
+                        await cloneRepo();
                     }
 
                 } else {
-                    appendToLog('Project directory not found. Cloning repository...');
-                    await cloneRepo();
+                    // FALLBACK FOR TEMPLATES: If directory is missing but it is a template, copy it now
+                    // ROBUST FIX: Check repoName as well, since repoUrl might be inconsistent
+                    const isTemplateRepo = ['express-starter', 'flask-starter', 'react-starter'].includes(repoUrl) ||
+                        repoUrl.startsWith('template:') ||
+                        ['express-starter', 'flask-starter', 'react-starter'].some(t => repoName.startsWith(t));
+
+                    if (isTemplateRepo) {
+                        appendToLog('Template directory missing. Copying template files...');
+                        // Logic to map repoUrl or ID to folder
+                        let templateId = repoUrl;
+                        if (repoUrl.startsWith('template:')) {
+                            // extract templateId from "template:userId:repoName" ?? No, repoUrl is unique.
+                            // Wait, repoUrl for template is usually "template:userId:repoName".
+                            // BUT the simple IDs "express-starter" are also possible as legacy/fallback.
+                            // We need to know WHICH template source to use.
+                            // If it's a simple ID, use it.
+                            // If it starts with template:, we assume the user intends to use a template, but "repoUrl" isn't the template ID.
+                            // Actually, for `template:userId:repoName`, we don't know the template type easily unless we parse it or store it.
+
+                            // Hack: If repoName starts with express-starter, flask-starter, etc.
+                            if (repoName.startsWith('express-starter')) templateId = 'express-starter';
+                            else if (repoName.startsWith('flask-starter')) templateId = 'flask-starter';
+                            else if (repoName.startsWith('react-starter')) templateId = 'react-starter';
+                        }
+
+                        const templates = {
+                            'express-starter': 'express-starter',
+                            'flask-starter': 'flask-starter',
+                            'react-starter': 'react-starter'
+                        };
+
+                        if (templates[templateId]) {
+                            const sourceTemplatePath = path.join(__dirname, 'templates', templates[templateId]);
+                            if (fs.existsSync(sourceTemplatePath)) {
+                                await fs.promises.cp(sourceTemplatePath, projectRoot, { recursive: true });
+                                appendToLog('Template files copied successfully.');
+                            } else {
+                                appendToLog(`ERROR: Source template not found at ${sourceTemplatePath}`);
+                            }
+                        } else {
+                            appendToLog(`Project directory not found and could not identify template source for ${repoUrl}.`);
+                            // Attempt clone as last resort if it looks like a URL? No, isManualUpload prevented that.
+                        }
+
+                    } else {
+                        appendToLog('Project directory not found. Cloning repository...');
+                        await cloneRepo();
+                    }
                 }
             }
-        }
 
-        const detectedLanguage = await detectLanguage(projectRoot);
-        deployment.language = detectedLanguage;
-        appendToLog(`Detected language: ${detectedLanguage}`);
+            const detectedLanguage = await detectLanguage(projectRoot);
+            deployment.language = detectedLanguage;
+            appendToLog(`Detected language: ${detectedLanguage}`);
 
-        let finalStartCommand = startCommand;
-        let finalBuildCommand = buildCommand;
-        let isStatic = false;
+            let finalStartCommand = startCommand;
+            let finalBuildCommand = buildCommand;
+            let isStatic = false;
 
-        // When using user's Dockerfile, skip default command assignment — Dockerfile handles everything
-        if (buildType === 'dockerfile') {
-            appendToLog('Using Dockerfile build type — skipping default command assignment.');
-        } else if (detectedLanguage === 'nodejs') {
-            // Sub-detect framework type for smarter defaults
-            const hasViteConfig = fs.existsSync(path.join(projectRoot, 'vite.config.ts')) ||
-                fs.existsSync(path.join(projectRoot, 'vite.config.js')) ||
-                fs.existsSync(path.join(projectRoot, 'vite.config.mjs'));
-            const hasNextConfig = fs.existsSync(path.join(projectRoot, 'next.config.js')) ||
-                fs.existsSync(path.join(projectRoot, 'next.config.mjs')) ||
-                fs.existsSync(path.join(projectRoot, 'next.config.ts'));
+            // When using user's Dockerfile, skip default command assignment — Dockerfile handles everything
+            if (buildType === 'dockerfile') {
+                appendToLog('Using Dockerfile build type — skipping default command assignment.');
+            } else if (detectedLanguage === 'nodejs') {
+                // Sub-detect framework type for smarter defaults
+                const hasViteConfig = fs.existsSync(path.join(projectRoot, 'vite.config.ts')) ||
+                    fs.existsSync(path.join(projectRoot, 'vite.config.js')) ||
+                    fs.existsSync(path.join(projectRoot, 'vite.config.mjs'));
+                const hasNextConfig = fs.existsSync(path.join(projectRoot, 'next.config.js')) ||
+                    fs.existsSync(path.join(projectRoot, 'next.config.mjs')) ||
+                    fs.existsSync(path.join(projectRoot, 'next.config.ts'));
 
-            if (hasViteConfig) {
-                appendToLog('🔍 Detected Vite project — setting build & serve defaults.');
-                finalBuildCommand = buildCommand || 'npm run build';
-                finalStartCommand = startCommand || `npx serve -s dist -l ${containerPort}`;
-            } else if (hasNextConfig) {
-                appendToLog('🔍 Detected Next.js project — setting build & start defaults.');
-                finalBuildCommand = buildCommand || 'npm run build';
-                finalStartCommand = startCommand || 'npm start';
-            } else {
+                if (hasViteConfig) {
+                    appendToLog('🔍 Detected Vite project — setting build & serve defaults.');
+                    finalBuildCommand = buildCommand || 'npm run build';
+                    finalStartCommand = startCommand || `npx serve -s dist -l ${containerPort}`;
+                } else if (hasNextConfig) {
+                    appendToLog('🔍 Detected Next.js project — setting build & start defaults.');
+                    finalBuildCommand = buildCommand || 'npm run build';
+                    finalStartCommand = startCommand || 'npm start';
+                } else {
+                    finalBuildCommand = buildCommand || '';
+                    finalStartCommand = startCommand || 'npm start';
+                }
+            } else if (detectedLanguage === 'python') {
+                finalBuildCommand = buildCommand || 'pip install -r requirements.txt';
+                finalStartCommand = startCommand || 'python main.py';
+            } else if (detectedLanguage === 'go') {
+                finalBuildCommand = buildCommand || 'go build -o main .';
+                finalStartCommand = startCommand || './main';
+            } else if (detectedLanguage === 'php') {
                 finalBuildCommand = buildCommand || '';
-                finalStartCommand = startCommand || 'npm start';
+                finalStartCommand = startCommand || '';
+            } else if (detectedLanguage === 'ruby') {
+                finalBuildCommand = buildCommand || 'bundle install';
+                finalStartCommand = startCommand || 'bundle exec rackup -p ' + containerPort;
+            } else if (detectedLanguage === 'rust') {
+                finalBuildCommand = buildCommand || 'cargo build --release';
+                finalStartCommand = startCommand || `./target/release/${repoName}`;
+            } else if (detectedLanguage === 'java') {
+                finalBuildCommand = buildCommand || 'mvn package -DskipTests';
+                finalStartCommand = startCommand || `java -jar app.jar`;
+            } else if (detectedLanguage === 'static') {
+                isStatic = true;
+                finalBuildCommand = buildCommand || '';
+                finalStartCommand = startCommand || `serve -s . -l ${containerPort}`;
+            } else if (!finalStartCommand) {
+                throw new Error("Could not determine a start command. Please provide one.");
             }
-        } else if (detectedLanguage === 'python') {
-            finalBuildCommand = buildCommand || 'pip install -r requirements.txt';
-            finalStartCommand = startCommand || 'python main.py';
-        } else if (detectedLanguage === 'go') {
-            finalBuildCommand = buildCommand || 'go build -o main .';
-            finalStartCommand = startCommand || './main';
-        } else if (detectedLanguage === 'php') {
-            finalBuildCommand = buildCommand || '';
-            finalStartCommand = startCommand || '';
-        } else if (detectedLanguage === 'ruby') {
-            finalBuildCommand = buildCommand || 'bundle install';
-            finalStartCommand = startCommand || 'bundle exec rackup -p ' + containerPort;
-        } else if (detectedLanguage === 'rust') {
-            finalBuildCommand = buildCommand || 'cargo build --release';
-            finalStartCommand = startCommand || `./target/release/${repoName}`;
-        } else if (detectedLanguage === 'java') {
-            finalBuildCommand = buildCommand || 'mvn package -DskipTests';
-            finalStartCommand = startCommand || `java -jar app.jar`;
-        } else if (detectedLanguage === 'static') {
-            isStatic = true;
-            finalBuildCommand = buildCommand || '';
-            finalStartCommand = startCommand || `serve -s . -l ${containerPort}`;
-        } else if (!finalStartCommand) {
-            throw new Error("Could not determine a start command. Please provide one.");
-        }
 
-        deployment.isStatic = isStatic;
-        deployment.buildType = buildType || 'auto';  // Save buildType to deployment record
-        await deployment.save();
+            deployment.isStatic = isStatic;
+            deployment.buildType = buildType || 'auto';  // Save buildType to deployment record
+            await deployment.save();
 
-        // Handle Dockerfile based on buildType
-        const dockerfilePath = path.join(projectRoot, 'Dockerfile');
-        const userDockerfileExists = fs.existsSync(dockerfilePath);
+            // Handle Dockerfile based on buildType
+            const dockerfilePath = path.join(projectRoot, 'Dockerfile');
+            const userDockerfileExists = fs.existsSync(dockerfilePath);
 
-        if (buildType === 'dockerfile' && userDockerfileExists) {
-            // User wants to use their own Dockerfile and it exists — use it completely as-is
-            appendToLog('✓ Using project\'s existing Dockerfile (user-selected build type).');
-        } else if (buildType === 'dockerfile' && !userDockerfileExists) {
-            // User selected dockerfile mode but no Dockerfile found - fall back to auto
-            appendToLog('⚠ No Dockerfile found in project root. Falling back to auto-generation...');
-            const dockerfileContent = generateDockerfileContent(
-                detectedLanguage,
-                finalBuildCommand,
-                finalStartCommand,
-                envVars,
-                repoName,
-                containerPort
-            );
-            fs.writeFileSync(dockerfilePath, dockerfileContent);
-            appendToLog('Generated optimized Dockerfile (fallback from missing user Dockerfile).');
-        } else if (userDockerfileExists) {
-            // Auto mode but user has a Dockerfile
-            if (buildCommand || startCommand) {
-                // User provided custom commands — regenerate Dockerfile to incorporate them
-                // This ensures build commands (e.g. npm run build) run during docker build
-                appendToLog('⚙ User provided custom commands — generating new Dockerfile to incorporate them.');
+            if (buildType === 'dockerfile' && userDockerfileExists) {
+                // User wants to use their own Dockerfile and it exists — use it completely as-is
+                appendToLog('✓ Using project\'s existing Dockerfile (user-selected build type).');
+            } else if (buildType === 'dockerfile' && !userDockerfileExists) {
+                // User selected dockerfile mode but no Dockerfile found - fall back to auto
+                appendToLog('⚠ No Dockerfile found in project root. Falling back to auto-generation...');
                 const dockerfileContent = generateDockerfileContent(
                     detectedLanguage,
                     finalBuildCommand,
@@ -4470,436 +4455,460 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                     containerPort
                 );
                 fs.writeFileSync(dockerfilePath, dockerfileContent);
-                appendToLog('Generated optimized Dockerfile with user-provided commands.');
+                appendToLog('Generated optimized Dockerfile (fallback from missing user Dockerfile).');
+            } else if (userDockerfileExists) {
+                // Auto mode but user has a Dockerfile
+                if (buildCommand || startCommand) {
+                    // User provided custom commands — regenerate Dockerfile to incorporate them
+                    // This ensures build commands (e.g. npm run build) run during docker build
+                    appendToLog('⚙ User provided custom commands — generating new Dockerfile to incorporate them.');
+                    const dockerfileContent = generateDockerfileContent(
+                        detectedLanguage,
+                        finalBuildCommand,
+                        finalStartCommand,
+                        envVars,
+                        repoName,
+                        containerPort
+                    );
+                    fs.writeFileSync(dockerfilePath, dockerfileContent);
+                    appendToLog('Generated optimized Dockerfile with user-provided commands.');
+                } else {
+                    // No custom commands — respect existing Dockerfile
+                    appendToLog('✓ Found existing Dockerfile in project. Using it.');
+                }
             } else {
-                // No custom commands — respect existing Dockerfile
-                appendToLog('✓ Found existing Dockerfile in project. Using it.');
-            }
-        } else {
-            // No Dockerfile found - generate one
-            const dockerfileContent = generateDockerfileContent(
-                detectedLanguage,
-                finalBuildCommand,
-                finalStartCommand,
-                envVars,
-                repoName,
-                containerPort
-            );
-            fs.writeFileSync(dockerfilePath, dockerfileContent);
-            appendToLog('Generated optimized Dockerfile (no existing Dockerfile found).');
-        }
-
-        // --- MULTI-VPS LOGIC ---
-        let targetServer = null;
-        let isRemote = false;
-        let logStreamProcess = null;
-
-        // 1. Determine Server
-        if (deployment.server) {
-            targetServer = await ServerModel.findById(deployment.server);
-        } else {
-            // Prefer worker if available
-            const activeWorker = await ServerModel.findOne({ status: 'active', type: 'worker', isFull: false });
-            if (activeWorker) {
-                targetServer = activeWorker;
-                deployment.server = targetServer._id;
-                await deployment.save();
-            }
-        }
-
-        if (targetServer && targetServer.type === 'worker') isRemote = true;
-
-        if (isRemote) {
-            appendToLog(`🚀 Deploying to remote server: ${targetServer.name} (${targetServer.ip})...`);
-
-            try {
-                const zipPath = path.join(os.tmpdir(), `${repoName}-${deploymentAttemptId}.zip`);
-                const zip = new AdmZip();
-                zip.addLocalFolder(projectRoot);
-                zip.writeZip(zipPath);
-
-                const sshConfig = {
-                    host: targetServer.ip,
-                    username: targetServer.username,
-                    password: targetServer.password ? decrypt(targetServer.password) : undefined,
-                    privateKey: targetServer.privateKey ? decrypt(targetServer.privateKey) : undefined
-                };
-
-                appendToLog('Connecting to remote server...');
-                const conn = await connectSSH(sshConfig);
-
-                // Security: Double-check repoName is safe (already sanitized) but use escaping for SSH commands
-                // to prevent any theoretical injection if sanitation logic changes.
-                const cleanRemoteDir = `/root/deployments/${repoName}`;
-                // We wrap paths in single quotes for the shell command
-                const safeRemoteDir = escapeShellArg(cleanRemoteDir);
-
-                const cleanRemoteZip = `/tmp/${repoName}-${deploymentAttemptId}.zip`;
-                const safeRemoteZip = escapeShellArg(cleanRemoteZip);
-
-                appendToLog(`Uploading project files to ${targetServer.ip}...`);
-                await uploadFile(conn, zipPath, cleanRemoteZip); // SFTP doesn't need shell escaping
-
-                try { fs.unlinkSync(zipPath); } catch (e) { }
-
-                appendToLog('Remote: Extracting files...');
-                // Use safe (quoted) paths in shell commands
-                await execCommand(conn, `rm -rf ${safeRemoteDir} && mkdir -p ${safeRemoteDir}`);
-                await execCommand(conn, `unzip -o ${safeRemoteZip} -d ${safeRemoteDir}`);
-
-                appendToLog(`Remote: Building Docker image ${imageName}...`);
-                const safeImageName = escapeShellArg(imageName);
-
-                // Note: docker build context is the directory, so we pass safeRemoteDir
-                await streamCommand(conn, `docker build -t ${safeImageName} ${safeRemoteDir}`,
-                    (data) => appendToLog(data.trim()),
-                    (data) => appendToLog(data.trim())
+                // No Dockerfile found - generate one
+                const dockerfileContent = generateDockerfileContent(
+                    detectedLanguage,
+                    finalBuildCommand,
+                    finalStartCommand,
+                    envVars,
+                    repoName,
+                    containerPort
                 );
-
-                appendToLog(`Remote: Starting container ${containerName}...`);
-                // SECURITY FIX (C1): Write env vars to temp file instead of shell interpolation
-                const envFilePath = path.join(projectRoot, '.env.deploy');
-                const envFileContent = envVars.map(v => `${v.key}=${v.value}`).join('\n');
-                fs.writeFileSync(envFilePath, envFileContent);
-                // Upload env file to remote
-                const remoteEnvFile = `/tmp/.env.deploy-${deploymentAttemptId}`;
-                await uploadFile(conn, envFilePath, remoteEnvFile);
-                try { fs.unlinkSync(envFilePath); } catch (e) { }
-
-                // SECURITY FIX (C2): Validate volume mounts — only allow container-side paths
-                const safeVolumeFlags = (volumes || []).map(v => {
-                    const containerPath = typeof v === 'string' ? v : v.containerPath;
-                    if (!containerPath || containerPath.includes('..') || containerPath.includes(':')) {
-                        appendToLog(`⚠ Skipping invalid volume: ${JSON.stringify(v)}`);
-                        return '';
-                    }
-                    // Named volume for data persistence (no host path exposure)
-                    // Named volume for data persistence (no host path exposure)
-                    const volumeName = `zeeploy-vol-${containerName}-${containerPath.replace(/\//g, '_')}`;
-                    // Escape both sides of the volume mount
-                    return `-v ${escapeShellArg(volumeName)}:${escapeShellArg(containerPath)}`;
-                }).filter(Boolean).join(' ');
-
-                const safeContainerName = escapeShellArg(containerName);
-                const safeRemoteEnvFile = escapeShellArg(remoteEnvFile);
-
-
-                // Use escaped variables in the run command
-                const runCmd = `docker run -d --name ${safeContainerName} --shm-size=2g --restart unless-stopped --env-file ${safeRemoteEnvFile} ${safeVolumeFlags} -p ${newPort}:${containerPort} ${safeImageName}`;
-                const runRes = await execCommand(conn, runCmd);
-                const remoteContainerId = runRes.stdout.trim();
-                containerId = remoteContainerId;
-
-                if (!containerId) throw new Error('Remote docker run failed to return container ID');
-                appendToLog(`Remote: Container started with ID ${containerId}`);
-
-                await execCommand(conn, `rm ${remoteZip}`);
-                conn.end();
-
-            } catch (e) {
-                appendToLog(`❌ Remote Deployment Failed: ${e.message}`);
-                if (e.message.includes('ECONNREFUSED')) {
-                    // Could not connect, maybe fallback? For now just fail.
-                }
-                throw e;
-            }
-        } else {
-            // LOCAL DEPLOYMENT
-            appendToLog(`Building Docker image: ${imageName}...`);
-            // SECURITY: Add timeout to prevent infinite builds from hanging the server
-            // Maximum 10 minutes for build - enough for most projects, prevents resource exhaustion
-            const buildTimeout = 10 * 60 * 1000; // 10 minutes
-
-            try {
-                await Promise.race([
-                    spawnPromise('docker', ['build', '-t', imageName, '.'], {
-                        cwd: projectRoot
-                    }),
-                    new Promise((_, reject) =>
-                        setTimeout(() => reject(new Error('Build timeout: exceeded 10 minutes')), buildTimeout)
-                    )
-                ]);
-                appendToLog('Docker image built successfully.');
-            } catch (err) {
-                if (err.message.includes('Build timeout')) {
-                    appendToLog('❌ Build failed: Build process exceeded 10 minute timeout.');
-                    throw new Error('Build timeout exceeded. Please optimize your build process.');
-                }
-                throw err;
+                fs.writeFileSync(dockerfilePath, dockerfileContent);
+                appendToLog('Generated optimized Dockerfile (no existing Dockerfile found).');
             }
 
-            appendToLog(`Starting container ${containerName}...`);
+            // --- MULTI-VPS LOGIC ---
+            let targetServer = null;
+            let isRemote = false;
+            let logStreamProcess = null;
 
-            // SECURITY FIX (C1): Write env vars to a temp file to avoid shell injection
-            const envFilePath = path.join(projectRoot, '.env.deploy');
-            const envFileContent = envVars.map(v => `${v.key}=${v.value}`).join('\n');
-            fs.writeFileSync(envFilePath, envFileContent);
-
-            // SECURITY FIX (C2): Validate volume mounts — only allow container-side paths, use named volumes
-            const dockerRunArgs = [
-                'run', '-d',
-                '--name', containerName,
-                `--memory=${planLimits.ram}`,
-                `--cpus=${planLimits.cpu}`,
-                '--pids-limit=256',
-                '--cap-drop=ALL',
-                '--security-opt', 'no-new-privileges',
-                '--tmpfs', '/tmp:rw,noexec,nosuid,size=64m',
-                '--shm-size=2g',
-                '--env-file', envFilePath
-            ];
-
-            (volumes || []).forEach(v => {
-                const containerPath = typeof v === 'string' ? v : v.containerPath;
-                if (!containerPath || containerPath.includes('..') || containerPath.includes(':')) {
-                    appendToLog(`⚠ Skipping invalid volume: ${JSON.stringify(v)}`);
-                    return;
+            // 1. Determine Server
+            if (deployment.server) {
+                targetServer = await ServerModel.findById(deployment.server);
+            } else {
+                // Prefer worker if available
+                const activeWorker = await ServerModel.findOne({ status: 'active', type: 'worker', isFull: false });
+                if (activeWorker) {
+                    targetServer = activeWorker;
+                    deployment.server = targetServer._id;
+                    await deployment.save();
                 }
-                const volumeName = `zeeploy-vol-${containerName}-${containerPath.replace(/\//g, '_')}`;
-                dockerRunArgs.push('-v', `${volumeName}:${containerPath}`);
-            });
+            }
 
-            dockerRunArgs.push('-p', `${newPort}:${containerPort}`, imageName);
+            if (targetServer && targetServer.type === 'worker') isRemote = true;
 
-            const {
-                stdout: containerIdStdout
-            } = await spawnPromise('docker', dockerRunArgs);
-            containerId = containerIdStdout.trim();
+            if (isRemote) {
+                appendToLog(`🚀 Deploying to remote server: ${targetServer.name} (${targetServer.ip})...`);
 
-            if (!containerId) throw new Error('Failed to start Docker container.');
+                try {
+                    const zipPath = path.join(os.tmpdir(), `${repoName}-${deploymentAttemptId}.zip`);
+                    const zip = new AdmZip();
+                    zip.addLocalFolder(projectRoot);
+                    zip.writeZip(zipPath);
 
-            appendToLog(`Container started with ID: ${containerId}`);
-
-            // Stream logs for the NEW container immediately so user sees startup
-            logStreamProcess = spawn('docker', ['logs', '-f', containerName]);
-            logStreamProcess.stdout.on('data', (data) => appendToLog(data.toString()));
-            logStreamProcess.stderr.on('data', (data) => appendToLog(data.toString()));
-        }
-
-        // We temporarily track the new deployment, but `activeDeployments[repoUrl]` still points to the OLD one (effectively)
-        // until we confirm the switch. However, the logs need to go to the user.
-        // The current `activeDeployments` structure implies one active dep per repo.
-        // We updated `activeDeployments[repoUrl]` at the start of this function to 'deploying'.
-        // So we should attach the new container info there for log streaming, BUT remember the old container ID for cleanup.
-        activeDeployments[repoUrl] = {
-            ...activeDeployments[repoUrl],
-            containerId,
-            containerName,
-            logStreamProcess
-        };
-
-        appendToLog('Performing health check on new container...');
-        // Give it time to start
-        await new Promise(resolve => setTimeout(resolve, 15000));
-
-        const healthCheckIp = isRemote ? targetServer.ip : '127.0.0.1';
-        appendToLog(`Checking connectivity to ${healthCheckIp}:${newPort}...`);
-
-        const isHealthy = await new Promise((resolve) => {
-            const socket = new net.Socket();
-            const onError = () => {
-                socket.destroy();
-                resolve(false);
-            };
-            socket.setTimeout(4000);
-            socket.once('error', onError);
-            socket.once('timeout', onError);
-            socket.connect(newPort, healthCheckIp, () => {
-                socket.end();
-                resolve(true);
-            });
-        });
-
-        if (!isHealthy) {
-            let containerLogs = {
-                stdout: '',
-                stderr: 'Could not retrieve container logs.'
-            };
-            try {
-                if (isRemote) {
                     const sshConfig = {
                         host: targetServer.ip,
                         username: targetServer.username,
                         password: targetServer.password ? decrypt(targetServer.password) : undefined,
                         privateKey: targetServer.privateKey ? decrypt(targetServer.privateKey) : undefined
                     };
-                    const cleanupConn = await connectSSH(sshConfig);
-                    try {
-                        const logRes = await execCommand(cleanupConn, `docker logs ${containerName}`);
-                        containerLogs = logRes;
-                    } catch (e) { /* ignore log error */ }
 
-                    try {
-                        await execCommand(cleanupConn, `docker rm -f ${containerName}`);
-                        appendToLog('Rollback: Removed failed container.');
-                    } catch (e) { /* ignore rm error */ }
+                    appendToLog('Connecting to remote server...');
+                    const conn = await connectSSH(sshConfig);
 
-                    cleanupConn.end();
-                } else {
-                    containerLogs = await spawnPromise('docker', ['logs', containerName]);
-                    await spawnPromise('docker', ['rm', '-f', containerName]);
-                    appendToLog('Rollback: Removed failed container.');
-                }
+                    // Security: Double-check repoName is safe (already sanitized) but use escaping for SSH commands
+                    // to prevent any theoretical injection if sanitation logic changes.
+                    const cleanRemoteDir = `/root/deployments/${repoName}`;
+                    // We wrap paths in single quotes for the shell command
+                    const safeRemoteDir = escapeShellArg(cleanRemoteDir);
 
-            } catch (logErr) {
-                logger.error(`Failed to retrieve logs/cleanup for container ${containerName}:`, logErr.message);
-                appendToLog(`Warning: Cleanup/Logs failed.`);
-            }
+                    const cleanRemoteZip = `/tmp/${repoName}-${deploymentAttemptId}.zip`;
+                    const safeRemoteZip = escapeShellArg(cleanRemoteZip);
 
-            appendToLog("--- CONTAINER LOGS (FAILED DEPLOYMENT) ---");
-            appendToLog(containerLogs.stderr || containerLogs.stdout);
-            appendToLog("--- END CONTAINER LOGS ---");
+                    appendToLog(`Uploading project files to ${targetServer.ip}...`);
+                    await uploadFile(conn, zipPath, cleanRemoteZip); // SFTP doesn't need shell escaping
 
-            throw new Error(`Application failed health check. Rolling back.`);
-        }
+                    try { fs.unlinkSync(zipPath); } catch (e) { }
 
-        appendToLog('✅ Health check passed!');
+                    appendToLog('Remote: Extracting files...');
+                    // Use safe (quoted) paths in shell commands
+                    await execCommand(conn, `rm -rf ${safeRemoteDir} && mkdir -p ${safeRemoteDir}`);
+                    await execCommand(conn, `unzip -o ${safeRemoteZip} -d ${safeRemoteDir}`);
 
-        // --- ATOMIC SWITCH & CLEANUP ---
+                    appendToLog(`Remote: Building Docker image ${imageName}...`);
+                    const safeImageName = escapeShellArg(imageName);
 
-        // 1. Update DB to point to new port (Proxy reads from DB/Cache)
-        deployment.status = 'running';
-        deployment.pauseReason = null;
-        deployment.port = newPort; // Ensure DB has new port
-        await deployment.save();
+                    // Note: docker build context is the directory, so we pass safeRemoteDir
+                    await streamCommand(conn, `docker build -t ${safeImageName} ${safeRemoteDir}`,
+                        (data) => appendToLog(data.trim()),
+                        (data) => appendToLog(data.trim())
+                    );
 
-        // 2. Update Memory
-        activeDeployments[repoUrl].status = 'running';
-        activeDeployments[repoUrl].port = newPort;
-        activeDeployments[repoUrl].server = deployment.server; // Track server for next cleanup
+                    appendToLog(`Remote: Starting container ${containerName}...`);
+                    // SECURITY FIX (C1): Write env vars to temp file instead of shell interpolation
+                    const envFilePath = path.join(projectRoot, '.env.deploy');
+                    const envFileContent = envVars.map(v => `${v.key}=${v.value}`).join('\n');
+                    fs.writeFileSync(envFilePath, envFileContent);
+                    // Upload env file to remote
+                    const remoteEnvFile = `/tmp/.env.deploy-${deploymentAttemptId}`;
+                    await uploadFile(conn, envFilePath, remoteEnvFile);
+                    try { fs.unlinkSync(envFilePath); } catch (e) { }
 
-        appendToLog(`Traffic switched to new container on port ${newPort}.`);
+                    // SECURITY FIX (C2): Validate volume mounts — only allow container-side paths
+                    const safeVolumeFlags = (volumes || []).map(v => {
+                        const containerPath = typeof v === 'string' ? v : v.containerPath;
+                        if (!containerPath || containerPath.includes('..') || containerPath.includes(':')) {
+                            appendToLog(`⚠ Skipping invalid volume: ${JSON.stringify(v)}`);
+                            return '';
+                        }
+                        // Named volume for data persistence (no host path exposure)
+                        // Named volume for data persistence (no host path exposure)
+                        const volumeName = `zeeploy-vol-${containerName}-${containerPath.replace(/\//g, '_')}`;
+                        // Escape both sides of the volume mount
+                        return `-v ${escapeShellArg(volumeName)}:${escapeShellArg(containerPath)}`;
+                    }).filter(Boolean).join(' ');
 
-        // 3. Cleanup OLD container
-        if (oldDeployment && oldDeployment.containerName) {
-            // Check if it's different from the new one (should be)
-            if (oldDeployment.containerName !== containerName) {
-                appendToLog(`Removing old container: ${oldDeployment.containerName}...`);
-                try {
-                    // Kill old log stream if it's still attached to the global object (it loops? no)
-                    if (oldDeployment.logStreamProcess) oldDeployment.logStreamProcess.kill('SIGTERM');
+                    const safeContainerName = escapeShellArg(containerName);
+                    const safeRemoteEnvFile = escapeShellArg(remoteEnvFile);
 
-                    // Determine if old container was remote
-                    let oldServer = null;
-                    if (oldDeployment.server) {
-                        oldServer = await Server.findById(oldDeployment.server);
-                    }
 
-                    if (oldServer && oldServer.type === 'worker') {
-                        // Remote Cleanup
-                        const oldSshConfig = {
-                            host: oldServer.ip,
-                            username: oldServer.username,
-                            password: oldServer.password ? decrypt(oldServer.password) : undefined,
-                            privateKey: oldServer.privateKey ? decrypt(oldServer.privateKey) : undefined
-                        };
-                        const oldConn = await connectSSH(oldSshConfig);
-                        await execCommand(oldConn, `docker rm -f ${oldDeployment.containerName}`);
-                        oldConn.end();
-                    } else {
-                        // Local Cleanup
-                        await spawnPromise('docker', ['rm', '-f', oldDeployment.containerName]);
-                    }
+                    // Use escaped variables in the run command
+                    const runCmd = `docker run -d --name ${safeContainerName} --shm-size=2g --restart unless-stopped --env-file ${safeRemoteEnvFile} ${safeVolumeFlags} -p ${newPort}:${containerPort} ${safeImageName}`;
+                    const runRes = await execCommand(conn, runCmd);
+                    const remoteContainerId = runRes.stdout.trim();
+                    containerId = remoteContainerId;
 
-                    appendToLog('Old container removed.');
+                    if (!containerId) throw new Error('Remote docker run failed to return container ID');
+                    appendToLog(`Remote: Container started with ID ${containerId}`);
 
-                    // Release old port
-                    if (oldDeployment.port && oldDeployment.port !== newPort) {
-                        releasePort(oldDeployment.port);
-                    }
-                } catch (err) {
-                    appendToLog(`Warning: Failed to remove old container: ${err.message}`);
-                }
+                    await execCommand(conn, `rm ${remoteZip}`);
+                    conn.end();
 
-                // --- NEW: Prune old images immediately ---
-                appendToLog('Cleaning up old images...');
-                try {
-                    await spawnPromise('docker', ['image', 'prune', '-f']);
-                    appendToLog('Cleanup complete: removed unused image layers.');
                 } catch (e) {
-                    // Ignore, not critical
+                    appendToLog(`❌ Remote Deployment Failed: ${e.message}`);
+                    if (e.message.includes('ECONNREFUSED')) {
+                        // Could not connect, maybe fallback? For now just fail.
+                    }
+                    throw e;
+                }
+            } else {
+                // LOCAL DEPLOYMENT
+                appendToLog(`Building Docker image: ${imageName}...`);
+                // SECURITY: Add timeout to prevent infinite builds from hanging the server
+                // Maximum 10 minutes for build - enough for most projects, prevents resource exhaustion
+                const buildTimeout = 10 * 60 * 1000; // 10 minutes
+
+                try {
+                    await Promise.race([
+                        spawnPromise('docker', ['build', '-t', imageName, '.'], {
+                            cwd: projectRoot
+                        }),
+                        new Promise((_, reject) =>
+                            setTimeout(() => reject(new Error('Build timeout: exceeded 10 minutes')), buildTimeout)
+                        )
+                    ]);
+                    appendToLog('Docker image built successfully.');
+                } catch (err) {
+                    if (err.message.includes('Build timeout')) {
+                        appendToLog('❌ Build failed: Build process exceeded 10 minute timeout.');
+                        throw new Error('Build timeout exceeded. Please optimize your build process.');
+                    }
+                    throw err;
+                }
+
+                appendToLog(`Starting container ${containerName}...`);
+
+                // SECURITY FIX (C1): Write env vars to a temp file to avoid shell injection
+                const envFilePath = path.join(projectRoot, '.env.deploy');
+                const envFileContent = envVars.map(v => `${v.key}=${v.value}`).join('\n');
+                fs.writeFileSync(envFilePath, envFileContent);
+
+                // SECURITY FIX (C2): Validate volume mounts — only allow container-side paths, use named volumes
+                const dockerRunArgs = [
+                    'run', '-d',
+                    '--name', containerName,
+                    `--memory=${planLimits.ram}`,
+                    `--cpus=${planLimits.cpu}`,
+                    '--pids-limit=256',
+                    '--cap-drop=ALL',
+                    '--security-opt', 'no-new-privileges',
+                    '--tmpfs', '/tmp:rw,noexec,nosuid,size=64m',
+                    '--shm-size=2g',
+                    '--env-file', envFilePath
+                ];
+
+                (volumes || []).forEach(v => {
+                    const containerPath = typeof v === 'string' ? v : v.containerPath;
+                    if (!containerPath || containerPath.includes('..') || containerPath.includes(':')) {
+                        appendToLog(`⚠ Skipping invalid volume: ${JSON.stringify(v)}`);
+                        return;
+                    }
+                    const volumeName = `zeeploy-vol-${containerName}-${containerPath.replace(/\//g, '_')}`;
+                    dockerRunArgs.push('-v', `${volumeName}:${containerPath}`);
+                });
+
+                dockerRunArgs.push('-p', `${newPort}:${containerPort}`, imageName);
+
+                const {
+                    stdout: containerIdStdout
+                } = await spawnPromise('docker', dockerRunArgs);
+                containerId = containerIdStdout.trim();
+
+                if (!containerId) throw new Error('Failed to start Docker container.');
+
+                appendToLog(`Container started with ID: ${containerId}`);
+
+                // Stream logs for the NEW container immediately so user sees startup
+                logStreamProcess = spawn('docker', ['logs', '-f', containerName]);
+                logStreamProcess.stdout.on('data', (data) => appendToLog(data.toString()));
+                logStreamProcess.stderr.on('data', (data) => appendToLog(data.toString()));
+            }
+
+            // We temporarily track the new deployment, but `activeDeployments[repoUrl]` still points to the OLD one (effectively)
+            // until we confirm the switch. However, the logs need to go to the user.
+            // The current `activeDeployments` structure implies one active dep per repo.
+            // We updated `activeDeployments[repoUrl]` at the start of this function to 'deploying'.
+            // So we should attach the new container info there for log streaming, BUT remember the old container ID for cleanup.
+            activeDeployments[repoUrl] = {
+                ...activeDeployments[repoUrl],
+                containerId,
+                containerName,
+                logStreamProcess
+            };
+
+            appendToLog('Performing health check on new container...');
+            // Give it time to start
+            await new Promise(resolve => setTimeout(resolve, 15000));
+
+            const healthCheckIp = isRemote ? targetServer.ip : '127.0.0.1';
+            appendToLog(`Checking connectivity to ${healthCheckIp}:${newPort}...`);
+
+            const isHealthy = await new Promise((resolve) => {
+                const socket = new net.Socket();
+                const onError = () => {
+                    socket.destroy();
+                    resolve(false);
+                };
+                socket.setTimeout(4000);
+                socket.once('error', onError);
+                socket.once('timeout', onError);
+                socket.connect(newPort, healthCheckIp, () => {
+                    socket.end();
+                    resolve(true);
+                });
+            });
+
+            if (!isHealthy) {
+                let containerLogs = {
+                    stdout: '',
+                    stderr: 'Could not retrieve container logs.'
+                };
+                try {
+                    if (isRemote) {
+                        const sshConfig = {
+                            host: targetServer.ip,
+                            username: targetServer.username,
+                            password: targetServer.password ? decrypt(targetServer.password) : undefined,
+                            privateKey: targetServer.privateKey ? decrypt(targetServer.privateKey) : undefined
+                        };
+                        const cleanupConn = await connectSSH(sshConfig);
+                        try {
+                            const logRes = await execCommand(cleanupConn, `docker logs ${containerName}`);
+                            containerLogs = logRes;
+                        } catch (e) { /* ignore log error */ }
+
+                        try {
+                            await execCommand(cleanupConn, `docker rm -f ${containerName}`);
+                            appendToLog('Rollback: Removed failed container.');
+                        } catch (e) { /* ignore rm error */ }
+
+                        cleanupConn.end();
+                    } else {
+                        containerLogs = await spawnPromise('docker', ['logs', containerName]);
+                        await spawnPromise('docker', ['rm', '-f', containerName]);
+                        appendToLog('Rollback: Removed failed container.');
+                    }
+
+                } catch (logErr) {
+                    logger.error(`Failed to retrieve logs/cleanup for container ${containerName}:`, logErr.message);
+                    appendToLog(`Warning: Cleanup/Logs failed.`);
+                }
+
+                appendToLog("--- CONTAINER LOGS (FAILED DEPLOYMENT) ---");
+                appendToLog(containerLogs.stderr || containerLogs.stdout);
+                appendToLog("--- END CONTAINER LOGS ---");
+
+                throw new Error(`Application failed health check. Rolling back.`);
+            }
+
+            appendToLog('✅ Health check passed!');
+
+            // --- ATOMIC SWITCH & CLEANUP ---
+
+            // 1. Update DB to point to new port (Proxy reads from DB/Cache)
+            deployment.status = 'running';
+            deployment.pauseReason = null;
+            deployment.port = newPort; // Ensure DB has new port
+            await deployment.save();
+
+            // 2. Update Memory
+            activeDeployments[repoUrl].status = 'running';
+            activeDeployments[repoUrl].port = newPort;
+            activeDeployments[repoUrl].server = deployment.server; // Track server for next cleanup
+
+            appendToLog(`Traffic switched to new container on port ${newPort}.`);
+
+            // 3. Cleanup OLD container
+            if (oldDeployment && oldDeployment.containerName) {
+                // Check if it's different from the new one (should be)
+                if (oldDeployment.containerName !== containerName) {
+                    appendToLog(`Removing old container: ${oldDeployment.containerName}...`);
+                    try {
+                        // Kill old log stream if it's still attached to the global object (it loops? no)
+                        if (oldDeployment.logStreamProcess) oldDeployment.logStreamProcess.kill('SIGTERM');
+
+                        // Determine if old container was remote
+                        let oldServer = null;
+                        if (oldDeployment.server) {
+                            oldServer = await Server.findById(oldDeployment.server);
+                        }
+
+                        if (oldServer && oldServer.type === 'worker') {
+                            // Remote Cleanup
+                            const oldSshConfig = {
+                                host: oldServer.ip,
+                                username: oldServer.username,
+                                password: oldServer.password ? decrypt(oldServer.password) : undefined,
+                                privateKey: oldServer.privateKey ? decrypt(oldServer.privateKey) : undefined
+                            };
+                            const oldConn = await connectSSH(oldSshConfig);
+                            await execCommand(oldConn, `docker rm -f ${oldDeployment.containerName}`);
+                            oldConn.end();
+                        } else {
+                            // Local Cleanup
+                            await spawnPromise('docker', ['rm', '-f', oldDeployment.containerName]);
+                        }
+
+                        appendToLog('Old container removed.');
+
+                        // Release old port
+                        if (oldDeployment.port && oldDeployment.port !== newPort) {
+                            releasePort(oldDeployment.port);
+                        }
+                    } catch (err) {
+                        appendToLog(`Warning: Failed to remove old container: ${err.message}`);
+                    }
+
+                    // --- NEW: Prune old images immediately ---
+                    appendToLog('Cleaning up old images...');
+                    try {
+                        await spawnPromise('docker', ['image', 'prune', '-f']);
+                        appendToLog('Cleanup complete: removed unused image layers.');
+                    } catch (e) {
+                        // Ignore, not critical
+                    }
                 }
             }
-        }
 
-        const finalUrl = (deployment.customDomain && deployment.customDomainStatus === 'active') ?
-            `https://${deployment.customDomain}` :
-            `https://${deployment.subdomain}.${BASE_DOMAIN}`;
+            const finalUrl = (deployment.customDomain && deployment.customDomainStatus === 'active') ?
+                `https://${deployment.customDomain}` :
+                `https://${deployment.subdomain}.${BASE_DOMAIN}`;
 
-        const successLog = `🚀 Deployment successful! Your app is now live at: ${finalUrl}`;
-        appendToLog(successLog);
+            const successLog = `🚀 Deployment successful! Your app is now live at: ${finalUrl}`;
+            appendToLog(successLog);
 
-        io.to(`${user.id}-${repoName}`).emit('deployment-success', {
-            log: successLog,
-            repoName: repoName,
-            deployment: {
-                ...deployment.toObject(),
-                subdomainUrl: finalUrl
-            }
-        });
+            io.to(`${user.id}-${repoName}`).emit('deployment-success', {
+                log: successLog,
+                repoName: repoName,
+                deployment: {
+                    ...deployment.toObject(),
+                    subdomainUrl: finalUrl
+                }
+            });
 
-        if (sendSuccessEmail && user.email) {
-            const {
-                subject,
-                html
-            } = EmailTemplates.deploymentSuccess(user.username, repoName, finalUrl);
-            setImmediate(() => {
-                sendEmail({
-                    to: user.email,
+            if (sendSuccessEmail && user.email) {
+                const {
                     subject,
                     html
-                }).catch(logger.error);
-            });
-        }
-
-    } catch (error) {
-        appendToLog(`❌ DEPLOYMENT FAILED: ${error.message}`);
-        logger.error(`[DEPLOYMENT ERROR] ${repoUrl}:`, error);
-
-        // ... (Error handling logic mostly remains, ensuring we clean up the NEW container if it failed)
-        // logic above handles new container cleanup.
-
-        const currentDeployment = activeDeployments[repoUrl];
-        if (currentDeployment && currentDeployment.logStreamProcess) {
-            currentDeployment.logStreamProcess.kill('SIGTERM');
-        }
-
-        // If we reached here, new container failed.
-        // Be careful not to kill the OLD container if it's still running.
-        // `containerName` variable holds the NEW container name.
-        if (containerName) {
-            try {
-                // Verify we are killing the one we just tried to verify
-                await spawnPromise('docker', ['rm', '-f', containerName]);
-                appendToLog('Stopped and removed failed container.');
-                cleanupContainerBandwidthHistory(containerId);
-            } catch (e) {
-                // ignore
+                } = EmailTemplates.deploymentSuccess(user.username, repoName, finalUrl);
+                setImmediate(() => {
+                    sendEmail({
+                        to: user.email,
+                        subject,
+                        html
+                    }).catch(logger.error);
+                });
             }
-        }
 
-        releasePort(newPort);
+        } catch (error) {
+            appendToLog(`❌ DEPLOYMENT FAILED: ${error.message}`);
+            logger.error(`[DEPLOYMENT ERROR] ${repoUrl}:`, error);
 
-        if (deployment) {
-            // Only mark as failed if we didn't successfully switch? 
-            // If we are here, we didn't switch.
-            await Deployment.findByIdAndUpdate(deployment._id, {
-                status: 'failed'
+            // ... (Error handling logic mostly remains, ensuring we clean up the NEW container if it failed)
+            // logic above handles new container cleanup.
+
+            const currentDeployment = activeDeployments[repoUrl];
+            if (currentDeployment && currentDeployment.logStreamProcess) {
+                currentDeployment.logStreamProcess.kill('SIGTERM');
+            }
+
+            // If we reached here, new container failed.
+            // Be careful not to kill the OLD container if it's still running.
+            // `containerName` variable holds the NEW container name.
+            if (containerName) {
+                try {
+                    // Verify we are killing the one we just tried to verify
+                    await spawnPromise('docker', ['rm', '-f', containerName]);
+                    appendToLog('Stopped and removed failed container.');
+                    cleanupContainerBandwidthHistory(containerId);
+                } catch (e) {
+                    // ignore
+                }
+            }
+
+            releasePort(newPort);
+
+            if (deployment) {
+                // Only mark as failed if we didn't successfully switch? 
+                // If we are here, we didn't switch.
+                await Deployment.findByIdAndUpdate(deployment._id, {
+                    status: 'failed'
+                });
+            }
+            delete activeDeployments[repoUrl]; // This removes the "active" tracking for the failed one.
+            // Issue: This also removes tracking for the OLD one if we overwrote it. 
+            // Ideally we should restore the old one to `activeDeployments` if it's still alive.
+            // But for now, simple deletion is safer to avoid zombie states in memory. 
+            // The old container is running but "unmanaged" by memory until restart/next deploy.
+
+            io.to(`${user.id}-${repoName}`).emit('deployment-failed', {
+                log: `Deployment failed: ${error.message}`,
+                error: error.message,
+                repoName: repoName
             });
+        } finally {
+            // Guarantee the lock is freed for ALL triggers when deployment ends
+            activeDeploymentLocks.delete(lockKey);
+            logger.info(`[Core Deployment] Lock released for ${lockKey}`);
         }
-        delete activeDeployments[repoUrl]; // This removes the "active" tracking for the failed one.
-        // Issue: This also removes tracking for the OLD one if we overwrote it. 
-        // Ideally we should restore the old one to `activeDeployments` if it's still alive.
-        // But for now, simple deletion is safer to avoid zombie states in memory. 
-        // The old container is running but "unmanaged" by memory until restart/next deploy.
-
-        io.to(`${user.id}-${repoName}`).emit('deployment-failed', {
-            log: `Deployment failed: ${error.message}`,
-            error: error.message,
-            repoName: repoName
-        });
+    } catch (e) {
+        // Guarantee the lock is freed on throw at initialization phase
+        activeDeploymentLocks.delete(lockKey);
+        throw e;
     }
-
 
     // End of triggerDirectExecutionDeployment function
 }
