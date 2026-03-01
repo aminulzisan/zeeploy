@@ -55,23 +55,25 @@ function getOrCreateProxy(port, host = 'localhost') {
         changeOrigin: true,
         ws: true,
         logLevel: 'warn',
-        onError: (err, proxyReq, proxyRes) => {
-            logger.error(`[Proxy Error] for ${host}:${port}:`, err.message);
-            if (proxyRes && !proxyRes.headersSent) {
-                serveOfflinePage(proxyRes, 502,
-                    'Service <span class="gradient-text">Unavailable</span>',
-                    'The application is temporarily unavailable. The container may have crashed or is restarting.',
-                    'Connection Failed',
-                    '502'
-                );
-            }
-        },
-        onProxyReq: (proxyReq, req, res) => {
-            // FIX: Sanitize Origin header if it contains :0
-            if (req.headers.origin && req.headers.origin.includes(':0')) {
-                const newOrigin = req.headers.origin.replace(':0', '');
-                proxyReq.setHeader('Origin', newOrigin);
-                // logger.debug(`[Proxy] Sanitized Origin header: ${req.headers.origin} -> ${newOrigin}`);
+        on: {
+            error: (err, req, res) => {
+                logger.error(`[Proxy Error] for ${host}:${port}:`, err.message);
+                if (res && !res.headersSent) {
+                    serveOfflinePage(res, 502,
+                        'Service <span class="gradient-text">Unavailable</span>',
+                        'The application is temporarily unavailable. The container may have crashed or is restarting.',
+                        'Connection Failed',
+                        '502'
+                    );
+                }
+            },
+            proxyReq: (proxyReq, req, res) => {
+                // FIX: Sanitize Origin header if it contains :0
+                if (req.headers.origin && req.headers.origin.includes(':0')) {
+                    const newOrigin = req.headers.origin.replace(':0', '');
+                    proxyReq.setHeader('Origin', newOrigin);
+                    // logger.debug(`[Proxy] Sanitized Origin header: ${req.headers.origin} -> ${newOrigin}`);
+                }
             }
         }
     });

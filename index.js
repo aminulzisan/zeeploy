@@ -110,24 +110,26 @@ app.use("/webhook", express.raw({ type: "*/*" }), async (req, res, next) => {
             pathRewrite: {
                 '^/': '/webhook',
             },
-            // FIX: Forward the raw buffer, not a string
-            onProxyReq: (proxyReq, req, res) => {
-                // req.body is a Buffer from express.raw()
-                if (req.body && req.body.length > 0) {
-                    logger.debug(`[Webhook] Proxying ${req.method} with body length: ${req.body.length}`);
+            on: {
+                // FIX: Forward the raw buffer, not a string
+                proxyReq: (proxyReq, req, res) => {
+                    // req.body is a Buffer from express.raw()
+                    if (req.body && req.body.length > 0) {
+                        logger.debug(`[Webhook] Proxying ${req.method} with body length: ${req.body.length}`);
 
-                    // Send the raw buffer directly
-                    proxyReq.setHeader('Content-Length', req.body.length);
-                    proxyReq.write(req.body);
-                }
-            },
-            onProxyRes: (proxyRes, req, res) => {
-                logger.info(`[Webhook] Response from bot: ${proxyRes.statusCode}`);
-            },
-            onError: (err, req, res) => {
-                logger.error(`[Webhook] Proxy error for ${hostname}:`, err.message);
-                if (!res.headersSent) {
-                    res.status(502).send("Webhook proxy failed");
+                        // Send the raw buffer directly
+                        proxyReq.setHeader('Content-Length', req.body.length);
+                        proxyReq.write(req.body);
+                    }
+                },
+                proxyRes: (proxyRes, req, res) => {
+                    logger.info(`[Webhook] Response from bot: ${proxyRes.statusCode}`);
+                },
+                error: (err, req, res) => {
+                    logger.error(`[Webhook] Proxy error for ${hostname}:`, err.message);
+                    if (res && !res.headersSent) {
+                        res.status(502).send("Webhook proxy failed");
+                    }
                 }
             }
         });
@@ -3748,6 +3750,9 @@ app.get('/api/repos', ensureApiAuthenticated, async (req, res) => {
     }
 });
 
+// Set to track ongoing deployments to prevent concurrent double-deployments
+const activeDeploymentLocks = new Set();
+
 app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res) => {
     const {
         repoUrl,
@@ -3761,59 +3766,83 @@ app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res)
 
     logger.info(`[${new Date().toISOString()}] Received deployment request for: ${repoUrl}`);
 
-    const user = await User.findById(req.user.id);
-    const isNewDeployment = !(await Deployment.findOne({
-        repoUrl: repoUrl,
-        userId: user._id
-    }));
-
-    if (isNewDeployment) {
-        const planLimits = PLANS[user.plan];
-        const currentAppCount = await Deployment.countDocuments({
-            userId: user._id
+    // Synchronous lock check
+    const lockKey = `${req.user.id}:${repoUrl}`;
+    if (activeDeploymentLocks.has(lockKey)) {
+        logger.warn(`[Deployment] Rejected concurrent deployment request for ${repoUrl} by user ${req.user.id} - already in progress.`);
+        return res.status(409).json({
+            error: 'A deployment is already in progress for this repository. Please wait for it to finish.'
         });
-        if (currentAppCount >= planLimits.apps) {
+    }
+    activeDeploymentLocks.add(lockKey);
+
+    try {
+        const user = await User.findById(req.user.id);
+        const isNewDeployment = !(await Deployment.findOne({
+            repoUrl: repoUrl,
+            userId: user._id
+        }));
+
+        if (isNewDeployment) {
+            const planLimits = PLANS[user.plan];
+            const currentAppCount = await Deployment.countDocuments({
+                userId: user._id
+            });
+            if (currentAppCount >= planLimits.apps) {
+                return res.status(403).json({
+                    error: `You have reached the limit of ${planLimits.apps} app(s) for the '${user.plan}' plan. Please upgrade your plan to deploy more projects.`
+                });
+            }
+        }
+
+
+        if (customDomain && user.plan === 'free') {
             return res.status(403).json({
-                error: `You have reached the limit of ${planLimits.apps} app(s) for the '${user.plan}' plan. Please upgrade your plan to deploy more projects.`
+                error: 'Custom domains require a paid subscription. Please upgrade your plan.'
             });
         }
-    }
+
+        // Use provided repoName if valid, otherwise derive from URL
+        const repoName = (req.body.repoName && /^[a-zA-Z0-9-_]+$/.test(req.body.repoName)) ?
+            req.body.repoName :
+            (repoUrl.startsWith('manual:') ?
+                repoUrl.split(':')[2] :
+                repoUrl.split('/').pop().replace('.git', ''));
 
 
-    if (customDomain && user.plan === 'free') {
-        return res.status(403).json({
-            error: 'Custom domains require a paid subscription. Please upgrade your plan.'
+        res.status(202).json({
+            message: 'Deployment process started.',
+            repoName: repoName
         });
-    }
 
-    // Use provided repoName if valid, otherwise derive from URL
-    const repoName = (req.body.repoName && /^[a-zA-Z0-9-_]+$/.test(req.body.repoName)) ?
-        req.body.repoName :
-        (repoUrl.startsWith('manual:') ?
-            repoUrl.split(':')[2] :
-            repoUrl.split('/').pop().replace('.git', ''));
+        const userSpecificRoom = `${req.user.id}-${repoName}`;
+        io.to(userSpecificRoom).emit('log', {
+            log: 'Deployment request received. Starting process...',
+            timestamp: Date.now()
+        });
 
-
-    res.status(202).json({
-        message: 'Deployment process started.',
-        repoName: repoName
-    });
-
-    const userSpecificRoom = `${req.user.id}-${repoName}`;
-    io.to(userSpecificRoom).emit('log', {
-        log: 'Deployment request received. Starting process...',
-        timestamp: Date.now()
-    });
-
-    // Pass containerPort (defaulting to 8080 if not provided) and explicit repoName
-    triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType, true, containerPort || 8080, volumes, repoName)
-        .catch(err => {
-            logger.error(`[FATAL] Unhandled error in deployment trigger for ${repoUrl}:`, err);
-            io.to(userSpecificRoom).emit('deployment-failed', {
-                log: `Fatal error: ${err.message}`,
-                error: err.message
+        // Pass containerPort (defaulting to 8080 if not provided) and explicit repoName
+        triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType, true, containerPort || 8080, volumes, repoName)
+            .then(() => {
+                activeDeploymentLocks.delete(lockKey);
+            })
+            .catch(err => {
+                activeDeploymentLocks.delete(lockKey);
+                logger.error(`[FATAL] Unhandled error in deployment trigger for ${repoUrl}:`, err);
+                io.to(userSpecificRoom).emit('deployment-failed', {
+                    log: `Fatal error: ${err.message}`,
+                    error: err.message
+                });
             });
-        });
+
+    } catch (routeErr) {
+        // If anything before `triggerDirectExecutionDeployment` throws, release lock
+        activeDeploymentLocks.delete(lockKey);
+        logger.error(`[Deployment Route] Error preparing deployment:`, routeErr);
+        if (!res.headersSent) {
+            res.status(500).json({ error: 'Internal server error during deployment preparation.' });
+        }
+    }
 });
 
 function generateDockerfileContent(language, buildCommand, startCommand, envVars, repoName, containerPort = 8080) {
