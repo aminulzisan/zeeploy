@@ -1416,7 +1416,7 @@
                                         been paused. Please resubscribe to restore access.</p>
                                 </div>
                             </div>
-                            <button onclick="showPricingModal()"
+                            <button id="resubscribe-btn"
                                 class="btn-primary px-6 py-3 rounded-lg font-semibold whitespace-nowrap flex items-center gap-2 flex-shrink-0">
                                 <i class="fas fa-credit-card"></i> Resubscribe
                             </button>
@@ -3876,6 +3876,11 @@
                         // Show the payment failed banner
                         const paymentBanner = document.getElementById('payment-failed-banner');
                         if (paymentBanner) paymentBanner.classList.remove('hidden');
+                        // Wire up the resubscribe button
+                        const resubscribeBtn = document.getElementById('resubscribe-btn');
+                        if (resubscribeBtn) {
+                            resubscribeBtn.addEventListener('click', () => showPricingModal());
+                        }
                     }
 
                     const githubInstallBtn = document.getElementById('github-install-btn');
