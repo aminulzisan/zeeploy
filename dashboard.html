@@ -3158,7 +3158,7 @@
                     modalContent.classList.add('max-w-5xl');
 
                     plansToShow.forEach(planDetails => {
-                        const isCurrentPlan = currentUser && currentUser.plan === planDetails.id;
+                        const isCurrentPlan = currentUser && currentUser.plan === planDetails.id && currentUser.subscriptionStatus !== 'inactive';
                         const card = document.createElement('div');
                         card.className = `relative plan-card rounded-2xl p-4 sm:p-6 flex flex-col ${planDetails.isRecommended ? 'recommended' : ''}`;
 
