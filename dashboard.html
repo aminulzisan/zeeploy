@@ -1403,7 +1403,25 @@
                         </div>
                     </div>
 
-
+                    <!-- Payment Failed Banner (hidden by default) -->
+                    <div id="payment-failed-banner" class="mb-8 fade-in-up hidden">
+                        <div
+                            class="bg-red-500/10 border border-red-500/30 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                            <div class="flex items-start gap-3">
+                                <i class="fas fa-exclamation-circle text-red-400 text-xl mt-0.5"></i>
+                                <div>
+                                    <h3 class="text-white font-bold text-lg">Payment Failed</h3>
+                                    <p class="text-slate-300 text-sm mt-1">Your subscription payment could not be
+                                        processed. Your account has been downgraded to the Free plan and your apps have
+                                        been paused. Please resubscribe to restore access.</p>
+                                </div>
+                            </div>
+                            <button onclick="showPricingModal()"
+                                class="btn-primary px-6 py-3 rounded-lg font-semibold whitespace-nowrap flex items-center gap-2 flex-shrink-0">
+                                <i class="fas fa-credit-card"></i> Resubscribe
+                            </button>
+                        </div>
+                    </div>
 
                     <div class="mb-8 fade-in-up">
                         <h1 class="text-3xl md:text-4xl font-bold text-white mb-2 tracking-tight">Your Deployments</h1>
@@ -3851,10 +3869,13 @@
                             ? new Date(currentUser.planExpiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
                             : 'soon';
                         showNotification(`⚠️ Subscription cancelled. Access until ${expiryDate}.`, 'warning', 8000);
-                    } else if (currentUser.subscriptionStatus === 'inactive' && currentUser.plan !== 'free') {
+                    } else if (currentUser.subscriptionStatus === 'inactive') {
                         userPlanBadge.textContent = 'Payment Failed';
                         userPlanBadge.classList.add('text-red-400', 'border-red-400');
-                        showNotification('⚠️ Subscription inactive. Please update payment.', 'warning', 8000);
+                        showNotification('⚠️ Subscription inactive. Please resubscribe to restore access.', 'warning', 8000);
+                        // Show the payment failed banner
+                        const paymentBanner = document.getElementById('payment-failed-banner');
+                        if (paymentBanner) paymentBanner.classList.remove('hidden');
                     }
 
                     const githubInstallBtn = document.getElementById('github-install-btn');
