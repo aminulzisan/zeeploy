@@ -59,12 +59,18 @@ function getOrCreateProxy(port, host = 'localhost') {
             error: (err, req, res) => {
                 logger.error(`[Proxy Error] for ${host}:${port}:`, err.message);
                 if (res && !res.headersSent) {
-                    serveOfflinePage(res, 502,
-                        'Service <span class="gradient-text">Unavailable</span>',
-                        'The application is temporarily unavailable. The container may have crashed or is restarting.',
-                        'Connection Failed',
-                        '502'
-                    );
+                    // res can be a Socket (for WebSocket upgrades) which doesn't have .status()
+                    if (typeof res.status === 'function') {
+                        serveOfflinePage(res, 502,
+                            'Service <span class="gradient-text">Unavailable</span>',
+                            'The application is temporarily unavailable. The container may have crashed or is restarting.',
+                            'Connection Failed',
+                            '502'
+                        );
+                    } else if (typeof res.end === 'function') {
+                        // It's a raw socket (WebSocket upgrade error)
+                        res.end();
+                    }
                 }
             },
             proxyReq: (proxyReq, req, res) => {
