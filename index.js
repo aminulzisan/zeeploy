@@ -1173,11 +1173,6 @@ app.post('/api/github-webhook', express.raw({
 
 
 
-// Polar Webhook - Must use raw body for signature verification
-app.post('/api/polar/webhook', express.raw({
-    type: '*/*'
-}), handlePolarWebhook);
-
 // Standard body parsers
 app.use(express.json({
     limit: '10mb'
@@ -2742,186 +2737,7 @@ async function handleGitHubWebhook(req, res) {
     }
 }
 
-async function handlePolarWebhook(req, res) {
-    try {
-        // 1. Verify Signature (Manual - Removed SDK verification)
-        if (!verifyPolarSignature(req)) {
-            logger.warn('[Polar Webhook] Invalid signature');
-            return res.status(403).send('Forbidden');
-        }
-
-        const event = JSON.parse(req.body.toString());
-        const polarEventId = req.headers['polar-event-id'];
-
-        // Check for duplicate event (Idempotency)
-        if (polarEventId && await User.findOne({ lastPolarEventId: polarEventId })) {
-            logger.info(`[Polar Webhook] Duplicate event ${polarEventId} ignored.`);
-            return res.status(200).send('OK');
-        }
-
-        // Ignore checkout events
-        if (event.type.startsWith('checkout.')) {
-            logger.info(`[Polar Webhook] Ignoring checkout event: ${event.type}`);
-            return res.status(200).send('OK');
-        }
-
-        // 2. Handle relevant events
-        switch (event.type) {
-            case 'subscription.created':
-            case 'subscription.updated':
-            case 'subscription.active':
-            case 'subscription.past_due': {
-                // Check if user info is present in metadata
-                const userId = event.data.metadata?.userId || event.data.customer_metadata?.userId;
-
-                if (!userId) {
-                    logger.error(`[Polar Webhook] Metadata missing userId for event ${polarEventId}`);
-                    return res.status(200).send('Metadata missing userId');
-                }
-
-                const polarProductId = event.data.product_id;
-                const planKey = Object.keys(PLANS).find(key => PLANS[key].polarProductId === polarProductId || PLANS[key].polarYearlyProductId === polarProductId);
-                const subStatus = event.data.status; // 'active', 'past_due', 'unpaid', etc.
-
-                logger.info(`[Polar Webhook] Event: ${event.type}, status: ${subStatus}, product: ${polarProductId}, plan: ${planKey || 'unknown'}`);
-
-                if (planKey) {
-                    const user = await User.findById(userId);
-                    if (user) {
-                        user.lastPolarEventId = polarEventId;
-                        user.polarSubscriptionId = event.data.id;
-                        user.polarCustomerId = event.data.customer_id;
-                        user.paymentMethod = 'polar';
-
-                        // Track current period end from Polar
-                        if (event.data.current_period_end) {
-                            user.currentPeriodEnd = new Date(event.data.current_period_end);
-                        }
-
-                        // SECURITY: Only activate if Polar confirms payment succeeded
-                        if (subStatus === 'active') {
-                            user.plan = planKey;
-                            user.subscriptionStatus = 'active';
-                            user.planExpiresAt = null; // Active subscriptions auto-renew
-                            user.lastPaymentDate = new Date();
-                            user.subscriptionStartDate = user.subscriptionStartDate || new Date(event.data.started_at || Date.now());
-
-                            // Only reset bandwidth on NEW subscriptions, not renewals
-                            if (event.type === 'subscription.created') {
-                                user.bandwidthUsed = 0;
-                                user.terminalBandwidthUsed = 0;
-                            }
-                            user.bandwidthResetDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-
-                            await user.save();
-                            logger.info(`[Polar Webhook] User ${user.username} activated on plan ${planKey}.`);
-                            await enforcePlanLimits(user._id, true);
-                        } else if (subStatus === 'past_due' || subStatus === 'unpaid') {
-                            // Payment FAILED — do NOT upgrade, mark as inactive
-                            logger.warn(`[Polar Webhook] Payment failed for ${user.username}. Status: ${subStatus}. NOT activating.`);
-                            user.subscriptionStatus = 'inactive';
-                            await user.save();
-                            await enforcePlanLimits(user._id, false); // Pause apps
-                        } else {
-                            // Other statuses — just log
-                            logger.info(`[Polar Webhook] Ignoring status ${subStatus} for user ${user.username}`);
-                            await user.save(); // Save lastPolarEventId for idempotency
-                        }
-                    } else {
-                        logger.warn(`[Polar Webhook] User ID ${userId} not found in database.`);
-                    }
-                } else {
-                    logger.warn(`[Polar Webhook] Unknown product ID: ${polarProductId}`);
-                }
-                break;
-            }
-
-            case 'subscription.revoked':   // Subscription cancelled and period ended - IMMEDIATE downgrade
-            case 'subscription.canceled': { // Subscription cancelled by user
-                const subId = event.data.id;
-                const user = await User.findOne({ polarSubscriptionId: subId });
-
-                if (user) {
-                    user.lastPolarEventId = polarEventId;
-
-                    if (event.type === 'subscription.revoked') {
-                        // Period has ended - downgrade immediately
-                        user.plan = 'free';
-                        user.subscriptionStatus = 'inactive';
-                        user.planExpiresAt = null;
-                        user.polarSubscriptionId = null;
-                        user.currentPeriodEnd = null;
-                        await user.save();
-                        logger.info(`[Polar Webhook] Subscription revoked for ${user.username}. Downgraded to free.`);
-                        await enforcePlanLimits(user._id, false);
-                    } else {
-                        // User cancelled - mark as cancelled but keep access until period end
-                        user.subscriptionStatus = 'cancelled';
-                        if (event.data.current_period_end) {
-                            user.planExpiresAt = new Date(event.data.current_period_end);
-                            user.currentPeriodEnd = new Date(event.data.current_period_end);
-                        }
-                        await user.save();
-                        logger.info(`[Polar Webhook] Subscription cancelled for ${user.username}. Access until ${user.planExpiresAt}`);
-                    }
-                }
-                break;
-            }
-
-            case 'subscription.paused': {
-                // Lookup using subscription ID or customer ID
-                const inactiveUser = await User.findOne({
-                    $or: [
-                        { polarSubscriptionId: event.data.id },
-                        { polarCustomerId: event.data.customer_id }
-                    ]
-                });
-
-                if (inactiveUser) {
-                    inactiveUser.subscriptionStatus = 'inactive';
-                    inactiveUser.lastPolarEventId = polarEventId;
-                    await inactiveUser.save();
-                    logger.info(`[Polar Webhook] Subscription paused for ${inactiveUser.username}. Status set to inactive.`);
-                    await enforcePlanLimits(inactiveUser._id, false);
-                } else {
-                    logger.warn(`[Polar Webhook] Could not find user for ${event.type}`);
-                }
-                break;
-            }
-
-            case 'order.paid': {
-                // Confirm successful payment — update lastPaymentDate
-                const orderUserId = event.data.metadata?.userId;
-                if (orderUserId) {
-                    const orderUser = await User.findById(orderUserId);
-                    if (orderUser) {
-                        orderUser.lastPaymentDate = new Date();
-                        orderUser.lastPolarEventId = polarEventId;
-                        if (event.data.subscription?.current_period_end) {
-                            orderUser.currentPeriodEnd = new Date(event.data.subscription.current_period_end);
-                        }
-                        await orderUser.save();
-                        logger.info(`[Polar Webhook] Order paid for ${orderUser.username}. lastPaymentDate updated.`);
-                    } else {
-                        logger.warn(`[Polar Webhook] order.paid: User ID ${orderUserId} not found.`);
-                    }
-                } else {
-                    logger.info(`[Polar Webhook] order.paid: No userId in metadata, ignoring.`);
-                }
-                break;
-            }
-
-            default:
-                logger.info(`[Polar Webhook] Unhandled event type: ${event.type}`);
-        }
-
-        logger.info(`[Polar Webhook] Processed ${event.type} successfully`);
-        res.status(200).send('OK');
-    } catch (error) {
-        logger.error('[Polar Webhook] Error processing webhook:', error);
-        res.status(500).send('Internal Server Error');
-    }
-}
+// Old handlePolarWebhook function removed — consolidated into the handler at /api/polar/webhook below (line ~6490)
 
 
 app.post('/api/upload/manual', ensureApiAuthenticated, upload.single('projectZip'), validateManualUpload, async (req, res) => {
@@ -4292,16 +4108,17 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                         await spawnPromise('git', ['stash'], { cwd: projectRoot });
 
                         let pullCmd = 'git pull';
+                        const cleanRepoUrl = repoUrl.replace(/\/$/, '');
+                        let authRepoUrl = null;
                         if (decryptedToken) {
                             // Embed token in URL
-                            const cleanRepoUrl = repoUrl.replace(/\/$/, '');
-                            const authRepoUrl = cleanRepoUrl.replace('https://', `https://${decryptedToken}@`);
+                            authRepoUrl = cleanRepoUrl.replace('https://', `https://${decryptedToken}@`);
                             pullCmd = `git pull ${authRepoUrl}`;
                         }
 
                         try {
                             const pullArgs = ['pull'];
-                            if (decryptedToken) {
+                            if (authRepoUrl) {
                                 pullArgs.push(authRepoUrl);
                             }
                             await spawnPromise('git', pullArgs, { cwd: projectRoot });
@@ -6535,8 +6352,9 @@ app.post('/api/polar/webhook', express.raw({ type: 'application/json' }), async 
     logger.info(`[Polar Webhook] Received event: ${type}`);
 
     try {
-        if (type === 'subscription.created' || type === 'subscription.updated' || type === 'subscription.active') {
+        if (type === 'subscription.created' || type === 'subscription.updated' || type === 'subscription.active' || type === 'subscription.past_due') {
             const subscription = data;
+            const subStatus = subscription.status; // 'active', 'past_due', 'unpaid', etc.
             const userId = subscription.metadata?.userId || subscription.user_metadata?.userId;
 
             // If userId is in metadata, great. If not, we might need to look up by customer_id or email
@@ -6545,12 +6363,18 @@ app.post('/api/polar/webhook', express.raw({ type: 'application/json' }), async 
                 user = await User.findById(userId);
             } else if (subscription.user_email) {
                 user = await User.findOne({ email: subscription.user_email });
+            } else if (subscription.customer?.email) {
+                user = await User.findOne({ email: subscription.customer.email });
+            }
+
+            // Also try finding by polarSubscriptionId as fallback
+            if (!user && subscription.id) {
+                user = await User.findOne({ polarSubscriptionId: subscription.id });
             }
 
             if (user) {
                 user.polarSubscriptionId = subscription.id;
                 user.polarCustomerId = subscription.customer_id;
-                user.subscriptionStatus = 'active'; // Map Polar status to local status
 
                 if (subscription.current_period_end) {
                     user.planExpiresAt = new Date(subscription.current_period_end);
@@ -6558,28 +6382,51 @@ app.post('/api/polar/webhook', express.raw({ type: 'application/json' }), async 
                 }
 
                 if (subscription.started_at) {
-                    user.subscriptionStartDate = new Date(subscription.started_at);
+                    user.subscriptionStartDate = user.subscriptionStartDate || new Date(subscription.started_at);
                 }
 
-                // Update plan based on product ID
-                Object.keys(PLANS).forEach(planKey => {
-                    const plan = PLANS[planKey];
-                    if (plan.polarProductId === subscription.product_id || plan.polarYearlyProductId === subscription.product_id) {
-                        user.plan = planKey;
+                // SECURITY: Only activate if Polar confirms payment succeeded
+                if (subStatus === 'active') {
+                    // Update plan based on product ID
+                    Object.keys(PLANS).forEach(planKey => {
+                        const plan = PLANS[planKey];
+                        if (plan.polarProductId === subscription.product_id || plan.polarYearlyProductId === subscription.product_id) {
+                            user.plan = planKey;
+                        }
+                    });
+
+                    user.subscriptionStatus = 'active';
+                    user.paymentMethod = 'polar';
+                    user.lastPaymentDate = new Date();
+
+                    // Only reset bandwidth on NEW subscriptions, not renewals
+                    if (type === 'subscription.created') {
+                        user.bandwidthUsed = 0;
+                        user.terminalBandwidthUsed = 0;
                     }
-                });
+                    user.bandwidthResetDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
-                // Update payment method to Polar
-                user.paymentMethod = 'polar';
-
-                // For subscription updates, we can assume a payment happened recently or it's a renewal
-                // But specifically for 'subscription.created' or active, likely paid.
-                user.lastPaymentDate = new Date();
-
-                await user.save();
-                logger.info(`[Polar Webhook] Updated user ${user.username} subscription to ${user.plan}`);
+                    await user.save();
+                    logger.info(`[Polar Webhook] User ${user.username} activated on plan ${user.plan}`);
+                    await enforcePlanLimits(user._id, true);
+                } else if (subStatus === 'past_due' || subStatus === 'unpaid') {
+                    // Payment FAILED — downgrade to free and pause apps
+                    logger.warn(`[Polar Webhook] Payment failed for ${user.username}. Status: ${subStatus}. Downgrading to free.`);
+                    user.plan = 'free';
+                    user.subscriptionStatus = 'inactive';
+                    user.planExpiresAt = null;
+                    user.paymentMethod = 'polar';
+                    await user.save();
+                    await enforcePlanLimits(user._id, false); // Pause apps
+                    logger.info(`[Polar Webhook] User ${user.username} downgraded to free due to ${subStatus} payment.`);
+                } else {
+                    // Other statuses (e.g. trialing) — save metadata but don't change plan
+                    user.paymentMethod = 'polar';
+                    await user.save();
+                    logger.info(`[Polar Webhook] User ${user.username} subscription status: ${subStatus}. No plan change.`);
+                }
             } else {
-                logger.warn(`[Polar Webhook] User not found for subscription ${subscription.id}`);
+                logger.warn(`[Polar Webhook] User not found for subscription ${subscription.id} (userId: ${userId})`);
             }
         }
         else if (type === 'subscription.canceled' || type === 'subscription.revoked') {
@@ -6587,16 +6434,30 @@ app.post('/api/polar/webhook', express.raw({ type: 'application/json' }), async 
             // Find user by subscription ID
             const user = await User.findOne({ polarSubscriptionId: subscription.id });
             if (user) {
-                user.subscriptionStatus = 'cancelled'; // or 'inactive' depending on logic
-                // We don't remove plan immediately, usually wait for period end.
-                // logic can remain to downgrade later or strictly here.
-                // For now, just mark status.
-                await user.save();
-                logger.info(`[Polar Webhook] User ${user.username} subscription canceled`);
+                if (type === 'subscription.revoked') {
+                    // Period has ended — downgrade immediately
+                    user.plan = 'free';
+                    user.subscriptionStatus = 'inactive';
+                    user.planExpiresAt = null;
+                    user.polarSubscriptionId = null;
+                    user.currentPeriodEnd = null;
+                    await user.save();
+                    logger.info(`[Polar Webhook] Subscription revoked for ${user.username}. Downgraded to free.`);
+                    await enforcePlanLimits(user._id, false);
+                } else {
+                    // User cancelled — mark as cancelled but keep access until period end
+                    user.subscriptionStatus = 'cancelled';
+                    if (subscription.current_period_end) {
+                        user.planExpiresAt = new Date(subscription.current_period_end);
+                        user.currentPeriodEnd = new Date(subscription.current_period_end);
+                    }
+                    await user.save();
+                    logger.info(`[Polar Webhook] Subscription cancelled for ${user.username}. Access until ${user.planExpiresAt}`);
+                }
             }
         }
-        else if (type === 'order.created') {
-            // If an order is created (payment success), update lastPaymentDate
+        else if (type === 'order.created' || type === 'order.paid') {
+            // If an order is created/paid (payment success), update lastPaymentDate
             const order = data;
             const userId = order.metadata?.userId || order.user_metadata?.userId;
             let user;
@@ -6607,10 +6468,13 @@ app.post('/api/polar/webhook', express.raw({ type: 'application/json' }), async 
             }
 
             if (user) {
-                user.lastPaymentDate = new Date(order.created_at);
+                user.lastPaymentDate = new Date(order.created_at || Date.now());
                 user.paymentMethod = 'polar';
+                if (order.subscription?.current_period_end) {
+                    user.currentPeriodEnd = new Date(order.subscription.current_period_end);
+                }
                 await user.save();
-                logger.info(`[Polar Webhook] Updated lastPaymentDate for user ${user.username}`);
+                logger.info(`[Polar Webhook] ${type} for user ${user.username}. lastPaymentDate updated.`);
             }
         }
 
@@ -8039,6 +7903,40 @@ async function startServer() {
             cleanupOldDeployments(); // Run on startup
             incrementPlatformStats(); // Check platform stats on startup
         }, 5000);
+
+        // ONE-TIME: Retroactive downgrade for users whose payments failed but weren't
+        // downgraded due to the previous webhook bug (verifyPolarSignature was undefined)
+        setTimeout(async () => {
+            try {
+                logger.info('[Retroactive Fix] Scanning for users with failed subscriptions that were never downgraded...');
+                const now = new Date();
+                // Find users who have a paid plan + polar subscription but whose currentPeriodEnd is in the past
+                const failedUsers = await User.find({
+                    plan: { $ne: 'free' },
+                    polarSubscriptionId: { $exists: true, $ne: null },
+                    currentPeriodEnd: { $exists: true, $lt: now },
+                    subscriptionStatus: { $nin: ['cancelled', 'inactive'] }
+                });
+
+                if (failedUsers.length === 0) {
+                    logger.info('[Retroactive Fix] No users found needing retroactive downgrade.');
+                } else {
+                    logger.warn(`[Retroactive Fix] Found ${failedUsers.length} user(s) with expired periods still on paid plans. Downgrading...`);
+                    for (const user of failedUsers) {
+                        const oldPlan = user.plan;
+                        user.plan = 'free';
+                        user.subscriptionStatus = 'inactive';
+                        user.planExpiresAt = null;
+                        await user.save();
+                        await enforcePlanLimits(user._id, false);
+                        logger.warn(`[Retroactive Fix] Downgraded ${user.username} (${user.email}) from ${oldPlan} to free. Period ended: ${user.currentPeriodEnd}`);
+                    }
+                    logger.info(`[Retroactive Fix] Completed. ${failedUsers.length} user(s) downgraded.`);
+                }
+            } catch (err) {
+                logger.error('[Retroactive Fix] Error during retroactive downgrade scan:', err);
+            }
+        }, 10000); // Run 10 seconds after startup
 
 
         server.listen(PORT, '0.0.0.0', () => {
