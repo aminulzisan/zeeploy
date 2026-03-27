@@ -3045,6 +3045,15 @@
             };
 
             const getUserLimits = () => {
+                if (currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')) {
+                    return {
+                        apps: Infinity,
+                        ram: 'Unlimited',
+                        cpu: 'Unlimited',
+                        storage: 'Unlimited',
+                        name: 'Admin Plan'
+                    };
+                }
                 if (currentUser && currentUser.customLimits && currentUser.customLimits.enabled) {
                     return {
                         apps: currentUser.customLimits.apps,
