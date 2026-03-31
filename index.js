@@ -294,6 +294,16 @@ const upload = multer({
 
 // --- Helper: Get User Limits (Custom or Plan) ---
 function getUserLimits(user) {
+    if (user && (user.email === 'aminulzisan76@gmail.com' || user.role === 'admin' || user.role === 'owner')) {
+        return {
+            name: 'Admin Plan',
+            ram: 'Unlimited',
+            cpu: 'Unlimited',
+            storage: 'Unlimited',
+            apps: Infinity,
+            bandwidthGB: Infinity
+        };
+    }
     if (user.customLimits && user.customLimits.enabled) {
         // Return custom limits, falling back to plan defaults if specific fields are missing
         const plan = PLANS[user.plan] || PLANS.free;
@@ -2677,7 +2687,7 @@ async function handleGitHubWebhook(req, res) {
 
                 logger.info(`👤 Found user: ${user.username} (subscription: ${user.subscriptionStatus})`);
 
-                const planLimits = PLANS[user.plan];
+                const planLimits = getUserLimits(user);
                 const currentAppCount = await Deployment.countDocuments({
                     userId: user._id
                 });
@@ -3358,7 +3368,7 @@ app.get('/api/github-webhook/config', ensureApiAuthenticated, async (req, res) =
 app.get('/api/resource-usage', ensureApiAuthenticated, async (req, res) => {
     try {
         const user = req.user;
-        const plan = PLANS[user.plan] || PLANS.free;
+        const plan = getUserLimits(user) || PLANS.free;
 
         // Get all deployments for this user (running or not)
         const deployments = await Deployment.find({ userId: user._id });
@@ -3590,7 +3600,7 @@ app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res)
         }));
 
         if (isNewDeployment) {
-            const planLimits = PLANS[user.plan];
+            const planLimits = getUserLimits(user);
             const currentAppCount = await Deployment.countDocuments({
                 userId: user._id
             });
@@ -5040,7 +5050,7 @@ app.post('/api/deployments/:repoName/resume', ensureApiAuthenticated, ensureEmai
         const user = await User.findById(req.user.id);
 
         // Check plan limits before resuming
-        const planLimits = PLANS[user.plan];
+        const planLimits = getUserLimits(user);
         const currentAppCount = await Deployment.countDocuments({
             userId: user._id,
             status: { $in: ['running', 'deploying'] } // Only count active apps
@@ -5314,7 +5324,7 @@ app.post('/api/vars/:repoName', ensureApiAuthenticated, ensureEmailProvided, val
             }
 
             const user = await User.findById(req.user.id);
-            const planLimits = PLANS[user.plan];
+            const planLimits = getUserLimits(user);
             const currentAppCount = await Deployment.countDocuments({
                 userId: user._id
             });
@@ -5381,7 +5391,7 @@ app.post('/api/vars/:repoName/bulk', ensureApiAuthenticated, ensureEmailProvided
                 });
             }
             const user = await User.findById(req.user.id);
-            const planLimits = PLANS[user.plan];
+            const planLimits = getUserLimits(user);
             const currentAppCount = await Deployment.countDocuments({
                 userId: user._id
             });
@@ -6761,7 +6771,7 @@ async function enforcePlanLimits(userId, shouldResume = false) {
         return;
     }
 
-    const planLimits = PLANS[user.plan];
+    const planLimits = getUserLimits(user);
     const userDeployments = await Deployment.find({
         userId: user._id
     }).sort({
@@ -6914,7 +6924,7 @@ async function checkBandwidthUsage() {
             subscriptionStatus: 'active'
         });
         for (const user of activeUsers) {
-            const plan = PLANS[user.plan];
+            const plan = getUserLimits(user);
             if (plan.bandwidthGB === Infinity) continue;
 
             const limitInBytes = plan.bandwidthGB * 1024 * 1024 * 1024;
@@ -7039,7 +7049,7 @@ async function checkStorageUsage() {
                 const user = await User.findById(deployment.userId);
                 if (!user) continue;
 
-                const plan = PLANS[user.plan] || PLANS['free'];
+                const plan = getUserLimits(user) || PLANS['free'];
                 if (!plan.storageBytes) continue;
 
                 // Get container name
@@ -7543,7 +7553,7 @@ app.get('/api/bandwidth-stats', ensureApiAuthenticated, async (req, res) => {
             }
         }
 
-        const plan = PLANS[user.plan];
+        const plan = getUserLimits(user);
         const limitInBytes = plan.bandwidthGB === Infinity ? null : plan.bandwidthGB * 1024 * 1024 * 1024;
         const percentUsed = limitInBytes ? (user.bandwidthUsed / limitInBytes * 100).toFixed(2) : 'Unlimited';
 
