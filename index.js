@@ -2719,10 +2719,14 @@ async function handleGitHubWebhook(req, res) {
                         deployment.volumes || [],
                         deployment.repoName // Explicit repoName
                     ).catch(err => {
-                        logger.error(`[FATAL] Unhandled error in webhook-triggered deployment for ${repoUrl}:`, err);
-                        Deployment.findByIdAndUpdate(deployment._id, {
-                            status: 'failed'
-                        }).catch(logger.error);
+                        if (err.message === 'DEPLOYMENT_SUPERSEDED') {
+                            logger.info(`[Webhook] Superseded deploy for ${deployment.repoName} cleaned up silently.`);
+                        } else {
+                            logger.error(`[FATAL] Unhandled error in webhook-triggered deployment for ${repoUrl}:`, err);
+                            Deployment.findByIdAndUpdate(deployment._id, {
+                                status: 'failed'
+                            }).catch(logger.error);
+                        }
                     });
                 });
             }
@@ -3576,8 +3580,8 @@ app.get('/api/repos', ensureApiAuthenticated, async (req, res) => {
     }
 });
 
-// Set to track ongoing deployments to prevent concurrent double-deployments
-const activeDeploymentLocks = new Set();
+// Map to track ongoing deployments with AbortControllers for cancel-and-replace
+const activeDeploymentLocks = new Map();
 
 app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res) => {
     const {
@@ -3640,12 +3644,9 @@ app.post('/api/deploy', ensureApiAuthenticated, validateDeploy, async (req, res)
         // Pass containerPort (defaulting to 8080 if not provided) and explicit repoName
         triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType, true, containerPort || 8080, volumes, repoName)
             .catch(err => {
-                if (err.message === 'DEPLOYMENT_IN_PROGRESS') {
-                    logger.warn(`[Deployment] Ignored concurrent deployment trigger for ${repoUrl} by user ${user.id}`);
-                    io.to(userSpecificRoom).emit('log', {
-                        log: 'A deployment is already in progress for this repository.',
-                        timestamp: Date.now()
-                    });
+                if (err.message === 'DEPLOYMENT_SUPERSEDED') {
+                    // Silently handled — newer deploy took over
+                    logger.info(`[Deployment] Superseded deploy for ${repoUrl} cleaned up silently.`);
                 } else {
                     logger.error(`[FATAL] Unhandled error in deployment trigger for ${repoUrl}:`, err);
                     io.to(userSpecificRoom).emit('deployment-failed', {
@@ -3828,13 +3829,18 @@ CMD ["/bin/sh", "-c", "${startCommand}"]
 
 async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, startCommand, customDomain, buildType = 'auto', sendSuccessEmail = true, containerPort = 8080, volumes = [], explicitRepoName = null) {
 
-    // Synchronous lock check at the very beginning of the core deployment function
+    // Cancel-and-replace: if a deploy is already running for this repo, abort it
     const lockKey = `${user.id}:${repoUrl}`;
-    if (activeDeploymentLocks.has(lockKey)) {
-        logger.warn(`[Core Deployment] Aborted duplicate deploy: ${lockKey} is already in progress.`);
-        throw new Error('DEPLOYMENT_IN_PROGRESS');
+    const existingLock = activeDeploymentLocks.get(lockKey);
+    if (existingLock) {
+        logger.warn(`[Core Deployment] Cancelling in-progress deploy for ${lockKey} — newer commit arrived.`);
+        existingLock.abort();
+        // Give the old deployment a moment to notice the abort and clean up
+        await new Promise(r => setTimeout(r, 2000));
     }
-    activeDeploymentLocks.add(lockKey);
+    const deployAbortController = new AbortController();
+    activeDeploymentLocks.set(lockKey, deployAbortController);
+    const deploySignal = deployAbortController.signal;
 
     try {
         // Use explicit name if provided, otherwise derive from URL
@@ -3955,6 +3961,14 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 // Also update the stack trace if possible/needed, but message is most important for logs
                 err.message = safeErrorMessage;
                 throw err;
+            }
+        };
+
+        // Helper: check if this deployment was cancelled by a newer one
+        const checkAborted = (phase) => {
+            if (deploySignal.aborted) {
+                appendToLog(`⚠ Deployment cancelled during ${phase} — a newer deployment has taken over.`);
+                throw new Error('DEPLOYMENT_SUPERSEDED');
             }
         };
 
@@ -4456,6 +4470,9 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                     throw err;
                 }
 
+                // --- ABORT CHECKPOINT: After build, before starting container ---
+                checkAborted('post-build');
+
                 appendToLog(`Starting container ${containerName}...`);
 
                 // SECURITY FIX (C1): Write env vars to a temp file to avoid shell injection
@@ -4520,9 +4537,15 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 logStreamProcess
             };
 
+            // --- ABORT CHECKPOINT: Before health check ---
+            checkAborted('pre-healthcheck');
+
             appendToLog('Performing health check on new container...');
             // Give it time to start
             await new Promise(resolve => setTimeout(resolve, 15000));
+
+            // --- ABORT CHECKPOINT: After health wait ---
+            checkAborted('health-wait');
 
             const healthCheckIp = isRemote ? targetServer.ip : '127.0.0.1';
             appendToLog(`Checking connectivity to ${healthCheckIp}:${newPort}...`);
@@ -4602,56 +4625,50 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
             appendToLog(`Traffic switched to new container on port ${newPort}.`);
 
-            // 3. Cleanup OLD container
-            if (oldDeployment && oldDeployment.containerName) {
-                // Check if it's different from the new one (should be)
-                if (oldDeployment.containerName !== containerName) {
-                    appendToLog(`Removing old container: ${oldDeployment.containerName}...`);
+            // 3. Cleanup ALL old containers for this app (handles orphans from cancelled deploys)
+            appendToLog('Cleaning up all old containers for this app...');
+            try {
+                const containerPrefix = imageName; // e.g. zeeploy-app-userid-reponame
+                const { stdout: allContainers } = await spawnPromise('docker', [
+                    'ps', '-a', '--filter', `name=${containerPrefix}`, '--format', '{{.Names}}'
+                ]);
+                const containerList = allContainers.trim().split('\n').filter(Boolean);
+                let removedCount = 0;
+                for (const oldName of containerList) {
+                    if (oldName === containerName) continue; // Skip the new one we just started
                     try {
-                        // Kill old log stream if it's still attached to the global object (it loops? no)
-                        if (oldDeployment.logStreamProcess) oldDeployment.logStreamProcess.kill('SIGTERM');
-
-                        // Determine if old container was remote
-                        let oldServer = null;
-                        if (oldDeployment.server) {
-                            oldServer = await Server.findById(oldDeployment.server);
-                        }
-
-                        if (oldServer && oldServer.type === 'worker') {
-                            // Remote Cleanup
-                            const oldSshConfig = {
-                                host: oldServer.ip,
-                                username: oldServer.username,
-                                password: oldServer.password ? decrypt(oldServer.password) : undefined,
-                                privateKey: oldServer.privateKey ? decrypt(oldServer.privateKey) : undefined
-                            };
-                            const oldConn = await connectSSH(oldSshConfig);
-                            await execCommand(oldConn, `docker rm -f ${oldDeployment.containerName}`);
-                            oldConn.end();
-                        } else {
-                            // Local Cleanup
-                            await spawnPromise('docker', ['rm', '-f', oldDeployment.containerName]);
-                        }
-
-                        appendToLog('Old container removed.');
-
-                        // Release old port
-                        if (oldDeployment.port && oldDeployment.port !== newPort) {
-                            releasePort(oldDeployment.port);
-                        }
-                    } catch (err) {
-                        appendToLog(`Warning: Failed to remove old container: ${err.message}`);
-                    }
-
-                    // --- NEW: Prune old images immediately ---
-                    appendToLog('Cleaning up old images...');
-                    try {
-                        await spawnPromise('docker', ['image', 'prune', '-f']);
-                        appendToLog('Cleanup complete: removed unused image layers.');
+                        await spawnPromise('docker', ['rm', '-f', oldName]);
+                        removedCount++;
+                        appendToLog(`Removed old container: ${oldName}`);
                     } catch (e) {
-                        // Ignore, not critical
+                        appendToLog(`Warning: Could not remove ${oldName}: ${e.message}`);
                     }
                 }
+                if (removedCount > 0) {
+                    appendToLog(`Cleaned up ${removedCount} old container(s).`);
+                } else {
+                    appendToLog('No old containers to clean up.');
+                }
+
+                // Kill old log stream if tracked
+                if (oldDeployment && oldDeployment.logStreamProcess) {
+                    try { oldDeployment.logStreamProcess.kill('SIGTERM'); } catch (e) { }
+                }
+                // Release old port
+                if (oldDeployment && oldDeployment.port && oldDeployment.port !== newPort) {
+                    releasePort(oldDeployment.port);
+                }
+            } catch (err) {
+                appendToLog(`Warning: Container cleanup encountered an error: ${err.message}`);
+            }
+
+            // Prune unused images
+            appendToLog('Cleaning up old images...');
+            try {
+                await spawnPromise('docker', ['image', 'prune', '-f']);
+                appendToLog('Cleanup complete: removed unused image layers.');
+            } catch (e) {
+                // Ignore, not critical
             }
 
             const finalUrl = (deployment.customDomain && deployment.customDomainStatus === 'active') ?
@@ -4685,59 +4702,69 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             }
 
         } catch (error) {
-            appendToLog(`❌ DEPLOYMENT FAILED: ${error.message}`);
-            logger.error(`[DEPLOYMENT ERROR] ${repoUrl}:`, error);
+            // If this deploy was superseded by a newer one, just clean up quietly
+            if (error.message === 'DEPLOYMENT_SUPERSEDED') {
+                appendToLog('🔄 This deployment was cancelled — a newer version is being deployed.');
+                logger.info(`[Core Deployment] Superseded deploy cleaned up for ${lockKey}`);
 
-            // ... (Error handling logic mostly remains, ensuring we clean up the NEW container if it failed)
-            // logic above handles new container cleanup.
-
-            const currentDeployment = activeDeployments[repoUrl];
-            if (currentDeployment && currentDeployment.logStreamProcess) {
-                currentDeployment.logStreamProcess.kill('SIGTERM');
-            }
-
-            // If we reached here, new container failed.
-            // Be careful not to kill the OLD container if it's still running.
-            // `containerName` variable holds the NEW container name.
-            if (containerName) {
-                try {
-                    // Verify we are killing the one we just tried to verify
-                    await spawnPromise('docker', ['rm', '-f', containerName]);
-                    appendToLog('Stopped and removed failed container.');
-                    cleanupContainerBandwidthHistory(containerId);
-                } catch (e) {
-                    // ignore
+                // Clean up the container we may have started
+                if (containerName) {
+                    try {
+                        await spawnPromise('docker', ['rm', '-f', containerName]);
+                        appendToLog('Removed superseded container.');
+                    } catch (e) { /* may not exist yet */ }
                 }
-            }
+                releasePort(newPort);
+                // Do NOT mark deployment as failed — the newer deploy will handle status
+                // Do NOT delete activeDeployments — the newer deploy owns it now
+                // Do NOT emit deployment-failed — user sees the newer deploy's logs
+            } else {
+                appendToLog(`❌ DEPLOYMENT FAILED: ${error.message}`);
+                logger.error(`[DEPLOYMENT ERROR] ${repoUrl}:`, error);
 
-            releasePort(newPort);
+                const currentDeployment = activeDeployments[repoUrl];
+                if (currentDeployment && currentDeployment.logStreamProcess) {
+                    currentDeployment.logStreamProcess.kill('SIGTERM');
+                }
 
-            if (deployment) {
-                // Only mark as failed if we didn't successfully switch? 
-                // If we are here, we didn't switch.
-                await Deployment.findByIdAndUpdate(deployment._id, {
-                    status: 'failed'
+                // Clean up the NEW container that failed
+                if (containerName) {
+                    try {
+                        await spawnPromise('docker', ['rm', '-f', containerName]);
+                        appendToLog('Stopped and removed failed container.');
+                        cleanupContainerBandwidthHistory(containerId);
+                    } catch (e) { /* ignore */ }
+                }
+
+                releasePort(newPort);
+
+                if (deployment) {
+                    await Deployment.findByIdAndUpdate(deployment._id, {
+                        status: 'failed'
+                    });
+                }
+                delete activeDeployments[repoUrl];
+
+                io.to(`${user.id}-${repoName}`).emit('deployment-failed', {
+                    log: `Deployment failed: ${error.message}`,
+                    error: error.message,
+                    repoName: repoName
                 });
             }
-            delete activeDeployments[repoUrl]; // This removes the "active" tracking for the failed one.
-            // Issue: This also removes tracking for the OLD one if we overwrote it. 
-            // Ideally we should restore the old one to `activeDeployments` if it's still alive.
-            // But for now, simple deletion is safer to avoid zombie states in memory. 
-            // The old container is running but "unmanaged" by memory until restart/next deploy.
-
-            io.to(`${user.id}-${repoName}`).emit('deployment-failed', {
-                log: `Deployment failed: ${error.message}`,
-                error: error.message,
-                repoName: repoName
-            });
         } finally {
-            // Guarantee the lock is freed for ALL triggers when deployment ends
-            activeDeploymentLocks.delete(lockKey);
+            // Only release lock if THIS deploy still owns it (not a newer one)
+            const currentLock = activeDeploymentLocks.get(lockKey);
+            if (currentLock === deployAbortController) {
+                activeDeploymentLocks.delete(lockKey);
+            }
             logger.info(`[Core Deployment] Lock released for ${lockKey}`);
         }
     } catch (e) {
         // Guarantee the lock is freed on throw at initialization phase
-        activeDeploymentLocks.delete(lockKey);
+        const currentLock = activeDeploymentLocks.get(lockKey);
+        if (currentLock === deployAbortController) {
+            activeDeploymentLocks.delete(lockKey);
+        }
         throw e;
     }
 
