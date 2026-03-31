@@ -4467,8 +4467,6 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 const dockerRunArgs = [
                     'run', '-d',
                     '--name', containerName,
-                    `--memory=${planLimits.ram}`,
-                    `--cpus=${planLimits.cpu}`,
                     '--pids-limit=256',
                     '--cap-drop=ALL',
                     '--security-opt', 'no-new-privileges',
@@ -4476,6 +4474,12 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                     '--shm-size=2g',
                     '--env-file', envFilePath
                 ];
+                if (planLimits.ram && planLimits.ram.toLowerCase() !== 'unlimited') {
+                    dockerRunArgs.push(`--memory=${planLimits.ram}`);
+                }
+                if (planLimits.cpu && planLimits.cpu.toLowerCase() !== 'unlimited') {
+                    dockerRunArgs.push(`--cpus=${planLimits.cpu}`);
+                }
 
                 (volumes || []).forEach(v => {
                     const containerPath = typeof v === 'string' ? v : v.containerPath;
