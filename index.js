@@ -1635,8 +1635,102 @@ io.use((socket, next) => {
 io.on('connection', (socket) => {
     logger.info(`Socket connected: ${socket.id} for user: ${socket.request.user.username}`);
 
-    socket.on('join-room', (repoName) => {
+    // Per-socket live log stream process
+    let liveLogProcess = null;
+
+    const cleanupLiveLogStream = () => {
+        if (liveLogProcess) {
+            try { liveLogProcess.kill('SIGTERM'); } catch (e) { /* already dead */ }
+            liveLogProcess = null;
+        }
+    };
+
+    const startLiveLogStream = async (repoName, userId) => {
+        // Clean up any existing stream first
+        cleanupLiveLogStream();
+
+        try {
+            // Find the deployment to get the container name
+            const deployment = await Deployment.findOne({
+                repoName: repoName,
+                userId: userId,
+                status: 'running'
+            });
+
+            if (!deployment) return;
+
+            // Find the actual running container name
+            const containerPrefix = `zeeploy-app-${userId}-${repoName}`.toLowerCase();
+            let containerName = null;
+
+            try {
+                const { stdout } = await spawnPromise('docker', [
+                    'ps', '--filter', `name=${containerPrefix}`, '--format', '{{.Names}}',
+                    '--latest'
+                ]);
+                containerName = stdout.trim().split('\n')[0];
+            } catch (e) {
+                return; // No running container found
+            }
+
+            if (!containerName) return;
+
+            // Spawn docker logs -f with --tail to get recent + live logs
+            liveLogProcess = spawn('docker', ['logs', '-f', '--tail', '100', '--timestamps', containerName]);
+
+            const userSpecificRoom = `${userId}-${repoName}`;
+
+            liveLogProcess.stdout.on('data', (data) => {
+                const lines = data.toString().split('\n').filter(l => l.trim());
+                for (const line of lines) {
+                    // Parse Docker timestamp if present (format: 2026-04-01T12:00:00.123456789Z)
+                    const tsMatch = line.match(/^(\d{4}-\d{2}-\d{2}T[\d:.]+Z?)\s(.*)/);
+                    const logMessage = tsMatch ? tsMatch[2] : line;
+                    const timestamp = tsMatch ? new Date(tsMatch[1]).getTime() : Date.now();
+
+                    io.to(userSpecificRoom).emit('log', {
+                        log: logMessage,
+                        timestamp: timestamp,
+                        live: true
+                    });
+                }
+            });
+
+            liveLogProcess.stderr.on('data', (data) => {
+                const lines = data.toString().split('\n').filter(l => l.trim());
+                for (const line of lines) {
+                    const tsMatch = line.match(/^(\d{4}-\d{2}-\d{2}T[\d:.]+Z?)\s(.*)/);
+                    const logMessage = tsMatch ? tsMatch[2] : line;
+                    const timestamp = tsMatch ? new Date(tsMatch[1]).getTime() : Date.now();
+
+                    io.to(userSpecificRoom).emit('log', {
+                        log: logMessage,
+                        timestamp: timestamp,
+                        live: true
+                    });
+                }
+            });
+
+            liveLogProcess.on('close', () => {
+                liveLogProcess = null;
+            });
+
+            liveLogProcess.on('error', (err) => {
+                logger.error(`[LiveLogs] Error streaming logs for ${containerName}: ${err.message}`);
+                liveLogProcess = null;
+            });
+
+            logger.info(`[LiveLogs] Started streaming for ${containerName} -> socket ${socket.id}`);
+        } catch (err) {
+            logger.error(`[LiveLogs] Failed to start stream for ${repoName}: ${err.message}`);
+        }
+    };
+
+    socket.on('join-room', async (repoName) => {
         logger.info(`User ${socket.request.user.username} joining room for ${repoName}`);
+
+        // Clean up previous live log stream when switching rooms
+        cleanupLiveLogStream();
 
         socket.rooms.forEach(room => {
             if (room !== socket.id) {
@@ -1659,11 +1753,21 @@ io.on('connection', (socket) => {
                 status: activeDeployment.status,
                 port: activeDeployment.port
             });
+
+            // If the app is running (not actively deploying), start live log streaming
+            if (activeDeployment.status === 'running') {
+                startLiveLogStream(repoName, socket.request.user.id.toString());
+            }
+        } else {
+            // No active deployment in memory, but the app might still be running
+            // (e.g. after server restart). Try to stream logs anyway.
+            startLiveLogStream(repoName, socket.request.user.id.toString());
         }
     });
 
     socket.on('disconnect', (reason) => {
         logger.info(`Socket ${socket.id} disconnected: ${reason}`);
+        cleanupLiveLogStream();
     });
 
     socket.on('error', (error) => {
