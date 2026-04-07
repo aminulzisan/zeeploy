@@ -6808,7 +6808,7 @@ async function checkExpiredSubscriptions() {
                 user.bandwidthResetDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
                 await user.save();
-                await enforcePlanLimits(user._id, true); // Enforce free plan limits (keep 1 app, pause excess)
+                await enforcePlanLimits(user._id, false); // Free plan = 0 apps, pause ALL
             }
         } else {
             logger.info('[Subscription] No expired plans found.');
@@ -6818,6 +6818,43 @@ async function checkExpiredSubscriptions() {
     }
 }
 
+// --- Admin: Enforce free plan limits on ALL free users (one-time migration) ---
+app.post('/api/admin/enforce-free-limits', ensureAuthenticated, ensureAdmin, async (req, res) => {
+    try {
+        const freeUsers = await User.find({ plan: 'free' });
+        let pausedCount = 0;
+        let totalApps = 0;
+
+        for (const user of freeUsers) {
+            // Skip admins
+            const ADMIN_EMAILS = ['aminulzisan76@gmail.com'];
+            if (ADMIN_EMAILS.includes(user.email)) continue;
+
+            const runningDeployments = await Deployment.find({
+                userId: user._id,
+                status: { $in: ['running', 'deploying'] }
+            });
+
+            if (runningDeployments.length > 0) {
+                totalApps += runningDeployments.length;
+                logger.info(`[Admin Enforce] Pausing ${runningDeployments.length} apps for free user: ${user.username}`);
+                await enforcePlanLimits(user._id, false); // Pause ALL apps
+                pausedCount++;
+            }
+        }
+
+        logger.info(`[Admin Enforce] Done. Paused apps for ${pausedCount} free users (${totalApps} total apps).`);
+        res.json({
+            success: true,
+            message: `Enforced free plan limits. Paused apps for ${pausedCount} users (${totalApps} apps total).`,
+            usersAffected: pausedCount,
+            appsPaused: totalApps
+        });
+    } catch (err) {
+        logger.error('[Admin Enforce] Error:', err);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
 
 async function checkBandwidthUsage() {
     logger.info('Checking user bandwidth usage...');
