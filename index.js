@@ -594,6 +594,7 @@ const Log = require('./models/Log');
 const PlatformStats = require('./models/PlatformStats');
 const Notification = require('./models/Notification');
 const Payment = require('./models/Payment');
+const TrialRecord = require('./models/TrialRecord');
 const PlatformSettings = require('./models/PlatformSettings');
 const ServerModel = require('./models/Server');
 const { setupServer, connectSSH, execCommand, uploadFile, streamCommand } = require('./utils/remoteServer');
@@ -5517,15 +5518,64 @@ app.post('/api/polar/subscribe', ensureApiAuthenticated, ensureEmailProvided, [
             return res.status(400).json({ error: 'Invalid plan configuration.' });
         }
 
-        // Create checkout session with Polar (with 3-day free trial)
+        // --- Trial Eligibility Check (Multi-Layer) ---
+        const clientIP = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip || req.connection?.remoteAddress;
+        const deviceFingerprint = req.body.deviceFingerprint || null;
+        let trialEligible = false;
+        let trialDeniedReason = '';
+
+        if (user.hasUsedTrial) {
+            trialDeniedReason = 'user already used trial';
+        } else {
+            // Build OR conditions to check TrialRecord collection
+            // This survives account deletion
+            const trialCheckConditions = [];
+
+            // Check 1: Device fingerprint (most reliable - survives VPN, browser changes)
+            if (deviceFingerprint) {
+                trialCheckConditions.push({ deviceFingerprint: deviceFingerprint });
+            }
+
+            // Check 2: OAuth ID (catches re-registration with same GitHub/Google)
+            if (user.githubId) {
+                trialCheckConditions.push({ githubId: user.githubId });
+            }
+            if (user.googleId) {
+                trialCheckConditions.push({ googleId: user.googleId });
+            }
+
+            // Check 3: IP address (basic but catches same-network abuse)
+            if (clientIP) {
+                trialCheckConditions.push({ ip: clientIP });
+            }
+
+            // Check 4: Email (catches same email re-use)
+            if (user.email) {
+                trialCheckConditions.push({ email: user.email });
+            }
+
+            if (trialCheckConditions.length > 0) {
+                const existingRecord = await TrialRecord.findOne({ $or: trialCheckConditions });
+                if (existingRecord) {
+                    trialDeniedReason = `matched TrialRecord (fingerprint: ${existingRecord.deviceFingerprint?.substring(0, 8)}..., user: ${existingRecord.username})`;
+                } else {
+                    trialEligible = true;
+                }
+            } else {
+                // No fingerprint, no IP, no email — deny trial for safety
+                trialDeniedReason = 'no identifiable information available';
+            }
+        }
+
+        if (!trialEligible) {
+            logger.info(`[Polar Subscribe] Trial denied for ${user.username}: ${trialDeniedReason}`);
+        }
+
+        // Create checkout session with Polar
         const checkoutData = {
             products: [productId],
             success_url: `https://${MAIN_APP_DOMAIN}/dashboard?payment=success`,
             customer_email: user.email,
-            trial_period: {
-                unit: 'day',
-                duration: 3
-            },
             metadata: {
                 userId: user._id.toString(),
                 plan: plan,
@@ -5533,7 +5583,39 @@ app.post('/api/polar/subscribe', ensureApiAuthenticated, ensureEmailProvided, [
             }
         };
 
-        logger.info(`[Polar Subscribe] Creating checkout for user ${user.username}, plan: ${plan}, billing: ${billing}`);
+        // Only add trial period if user is eligible
+        if (trialEligible) {
+            checkoutData.trial_period = {
+                unit: 'day',
+                duration: 3
+            };
+            // Mark user as having used trial
+            user.hasUsedTrial = true;
+            user.trialIP = clientIP;
+            await user.save();
+
+            // Create permanent TrialRecord (survives account deletion)
+            try {
+                await TrialRecord.create({
+                    deviceFingerprint: deviceFingerprint || 'unknown',
+                    ip: clientIP,
+                    email: user.email,
+                    githubId: user.githubId || null,
+                    googleId: user.googleId || null,
+                    userId: user._id,
+                    username: user.username,
+                    plan: plan
+                });
+            } catch (trialRecordErr) {
+                logger.error('[Polar Subscribe] Failed to create TrialRecord:', trialRecordErr.message);
+            }
+
+            logger.info(`[Polar Subscribe] Trial granted for ${user.username} from IP ${clientIP}, fingerprint: ${deviceFingerprint?.substring(0, 8) || 'none'}...`);
+        } else {
+            logger.info(`[Polar Subscribe] No trial for ${user.username}, proceeding with direct payment`);
+        }
+
+        logger.info(`[Polar Subscribe] Creating checkout for user ${user.username}, plan: ${plan}, billing: ${billing}, trial: ${trialEligible}`);
 
         const response = await axios.post(
             'https://api.polar.sh/v1/checkouts/',

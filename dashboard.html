@@ -868,6 +868,7 @@
             color: #ffffff;
         }
     </style>
+    <script src="https://cdn.jsdelivr.net/npm/@fingerprintjs/fingerprintjs@4/dist/fp.min.js"></script>
 </head>
 
 <body class="min-h-screen">
@@ -2144,10 +2145,10 @@
                     body: JSON.stringify({ key })
                 }),
                 deleteDeployment: (repoName) => apiFetch(`/api/deployments/${repoName}`, { method: 'DELETE' }),
-                subscribe: (plan, billing = 'monthly') => apiFetch('/api/polar/subscribe', {
+                subscribe: (plan, billing = 'monthly', deviceFingerprint = null) => apiFetch('/api/polar/subscribe', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ plan, billing })
+                    body: JSON.stringify({ plan, billing, deviceFingerprint })
                 }),
                 checkDomainStatus: (domain) => apiFetch(`/api/check-domain-status/${domain}`),
                 updateDomain: (repoName, customDomain) => apiFetch(`/api/deployments/${repoName}/domain`, {
@@ -3079,6 +3080,8 @@
                 const renderPlans = (billing) => {
                     plansContainer.innerHTML = '';
                     const isYearly = billing === 'yearly';
+                    const canUseTrial = currentUser && !currentUser.hasUsedTrial;
+                    const defaultButtonText = canUseTrial ? 'Start Free Trial' : 'Subscribe';
 
                     const plansToShow = [
                         {
@@ -3088,7 +3091,7 @@
                             monthlyPrice: PLANS.hobby.price,
                             yearlyPrice: PLANS.hobby.yearlyPrice,
                             priceText: isYearly ? `$${PLANS.hobby.yearlyPrice} / year` : `$${PLANS.hobby.price} / month`,
-                            buttonText: 'Start Free Trial',
+                            buttonText: defaultButtonText,
                             isRecommended: true,
                             buttonClass: 'btn-primary'
                         },
@@ -3099,7 +3102,7 @@
                             monthlyPrice: PLANS.business.price,
                             yearlyPrice: PLANS.business.yearlyPrice,
                             priceText: isYearly ? `$${PLANS.business.yearlyPrice} / year` : `$${PLANS.business.price} / month`,
-                            buttonText: 'Start Free Trial',
+                            buttonText: defaultButtonText,
                             isRecommended: false,
                             buttonClass: 'btn-primary'
                         }
@@ -3141,7 +3144,7 @@
                             <h3 class="text-lg sm:text-2xl font-bold text-white mb-1 sm:mb-2 text-center">${planDetails.name}</h3>
                             <p class="text-slate-400 mb-2 sm:mb-4 text-center text-xs sm:text-sm">${planDetails.description}</p>
                             <div class="text-2xl sm:text-4xl font-bold mb-1 sm:mb-2 text-center">${planDetails.priceText}</div>
-                            <div class="text-center mb-3"><span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-500/15 border border-green-500/30 text-green-400 text-xs font-medium"><i class="fas fa-gift"></i> 3-day free trial</span></div>
+                            ${canUseTrial ? '<div class="text-center mb-3"><span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-500/15 border border-green-500/30 text-green-400 text-xs font-medium"><i class="fas fa-gift"></i> 3-day free trial</span></div>' : ''}
                             ${savingsHtml}
                             <ul class="space-y-2 sm:space-y-3 mb-4 sm:mb-8 text-slate-300 flex-grow text-xs sm:text-sm">${featuresHtml}</ul>
                             <button class="upgrade-plan-btn ${planDetails.buttonClass} w-full py-2 sm:py-3 rounded-lg font-semibold text-sm sm:text-base ${isDisabled ? 'opacity-50 cursor-not-allowed' : ''}" data-plan="${planDetails.id}" data-billing="${billing}" ${isDisabled ? 'disabled' : ''}>${buttonText}</button>
@@ -4013,7 +4016,16 @@
                             btn.disabled = true;
 
                             try {
-                                const res = await api.subscribe(plan, billing);
+                                // Get device fingerprint for trial abuse prevention
+                                let deviceFingerprint = null;
+                                try {
+                                    const fp = await FingerprintJS.load();
+                                    const result = await fp.get();
+                                    deviceFingerprint = result.visitorId;
+                                } catch (fpErr) {
+                                    console.warn('Fingerprint generation failed:', fpErr);
+                                }
+                                const res = await api.subscribe(plan, billing, deviceFingerprint);
                                 if (res.checkoutUrl) {
                                     window.location.href = res.checkoutUrl;
                                 } else if (res.url) {
@@ -4492,6 +4504,13 @@
                     profilePlanBadge.classList.add('bg-slate-500/20', 'text-slate-300', 'border-slate-500/30');
                     document.getElementById('subscription-details').classList.add('hidden');
                     document.getElementById('free-plan-message').classList.remove('hidden');
+                    // Dynamically set button text based on trial eligibility
+                    const upgradeBtn = document.getElementById('upgrade-from-profile-btn');
+                    if (upgradeBtn) {
+                        upgradeBtn.innerHTML = currentUser.hasUsedTrial
+                            ? '<i class="fas fa-rocket mr-2"></i>Subscribe'
+                            : '<i class="fas fa-rocket mr-2"></i>Start Free Trial';
+                    }
                     document.getElementById('billing-actions').classList.add('hidden');
                 } else {
                     profilePlanBadge.classList.add('bg-white/10', 'text-white', 'border-white/30');

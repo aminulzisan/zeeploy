@@ -98,6 +98,14 @@ const UserSchema = new mongoose.Schema({
     bannedAt: {
         type: Date
     },
+    // Trial abuse prevention
+    hasUsedTrial: {
+        type: Boolean,
+        default: false
+    },
+    trialIP: {
+        type: String // IP address used when the trial was started
+    },
     // NEW: Custom Resource Limits (Overrides Plan)
     customLimits: {
         enabled: {
