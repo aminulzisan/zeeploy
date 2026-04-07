@@ -581,8 +581,7 @@
                                 <span>Go to Dashboard</span>
                                 <i class="fas fa-arrow-right"></i>
                             </a>
-                            <p class="mt-4 text-xs text-slate-500 font-mono">No credit card required • Free tier
-                                available</p>
+                            <p class="mt-4 text-xs text-slate-500 font-mono">3-day free trial • No charge until trial ends</p>
                             <p class="mt-2 text-xs text-slate-600">By signing up you agree to our <a href="/terms"
                                     class="underline text-slate-400 hover:text-white transition">Terms & Conditions</a>
                             </p>
@@ -1147,36 +1146,7 @@
                         </div>
                     </div>
 
-                    <div class="max-w-7xl mx-auto grid md:grid-cols-3 gap-8">
-                        <!-- Free Tier -->
-                        <div
-                            class="glass-card p-8 rounded-xl flex flex-col fade-in-up hover:border-white/30 transition-all">
-                            <h3 class="text-xl font-bold text-white font-mono">Starter</h3>
-                            <p class="text-slate-500 text-xs mb-6 uppercase tracking-wider">For Hobbyists</p>
-                            <div class="my-6 pb-6 border-b border-white/5">
-                                <span class="text-5xl font-bold text-white">$0</span>
-                                <span class="text-slate-500 text-sm">/mo</span>
-                            </div>
-                            <ul class="space-y-4 text-slate-300 mb-8 flex-grow text-sm font-light">
-                                <li class="flex items-start"><i
-                                        class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>1 Project</span>
-                                </li>
-                                <li class="flex items-start"><i
-                                        class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>256MB RAM / 0.1
-                                        vCPU</span></li>
-                                <li class="flex items-start"><i
-                                        class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>500MB Storage</span>
-                                </li>
-                                <li class="flex items-start"><i
-                                        class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>1GB/month
-                                        Bandwidth</span></li>
-                                <li class="flex items-start"><i
-                                        class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>Community
-                                        Support</span></li>
-                            </ul>
-                            <a href="/auth/github" class="btn-base btn-secondary btn-md w-full">Start Free</a>
-                        </div>
-
+                    <div class="max-w-7xl mx-auto grid md:grid-cols-2 lg:grid-cols-3 gap-8">
                         <!-- Hobby Tier (Featured) -->
                         <div class="glass-card p-8 rounded-xl flex flex-col fade-in-up relative bg-white/[0.03] border-white/30 transform sm:-translate-y-4 shadow-[0_0_50px_rgba(255,255,255,0.05)]"
                             style="transition-delay: 0.2s;">
@@ -1185,10 +1155,11 @@
                                 Recommended</div>
                             <h3 class="text-xl font-bold text-white font-mono">Pro</h3>
                             <p class="text-slate-500 text-xs mb-6 uppercase tracking-wider">For Creators</p>
-                            <div class="my-6 pb-6 border-b border-white/5">
+                            <div class="my-6 pb-2 border-b border-white/5">
                                 <span id="pro-price" class="text-5xl font-bold text-white">$3.99</span>
                                 <span id="pro-period" class="text-slate-500 text-sm">/mo</span>
                             </div>
+                            <div class="text-center mb-4"><span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-500/15 border border-green-500/30 text-green-400 text-xs font-medium"><i class="fas fa-gift"></i> 3-day free trial</span></div>
                             <ul class="space-y-4 text-slate-300 mb-8 flex-grow text-sm font-light">
                                 <li class="flex items-start"><i
                                         class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>5 Projects</span>
@@ -1214,10 +1185,11 @@
                             style="transition-delay: 0.4s;">
                             <h3 class="text-xl font-bold text-white font-mono">Business</h3>
                             <p class="text-slate-500 text-xs mb-6 uppercase tracking-wider">For Teams</p>
-                            <div class="my-6 pb-6 border-b border-white/5">
-                                <span id="business-price" class="text-5xl font-bold text-white">$9.99</span>
+                            <div class="my-6 pb-2 border-b border-white/5">
+                                <span id="business-price" class="text-5xl font-bold text-white">$14.99</span>
                                 <span id="business-period" class="text-slate-500 text-sm">/mo</span>
                             </div>
+                            <div class="text-center mb-4"><span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-500/15 border border-green-500/30 text-green-400 text-xs font-medium"><i class="fas fa-gift"></i> 3-day free trial</span></div>
                             <ul class="space-y-4 text-slate-300 mb-8 flex-grow text-sm font-light">
                                 <li class="flex items-start"><i
                                         class="fas fa-check text-white mt-1 mr-3 text-xs"></i><span>10 Projects</span>
@@ -1464,7 +1436,7 @@
                         proPeriod.textContent = isYearly ? '/yr' : '/mo';
                     }
                     if (businessPrice) {
-                        businessPrice.textContent = isYearly ? '$99.99' : '$9.99';
+                        businessPrice.textContent = isYearly ? '$149.99' : '$14.99';
                     }
                     if (businessPeriod) {
                         businessPeriod.textContent = isYearly ? '/yr' : '/mo';

@@ -62,7 +62,7 @@ const UserSchema = new mongoose.Schema({
     // Payment tracking fields
     paymentMethod: {
         type: String,
-        enum: ['polar', 'uddoktapay', null],
+        enum: ['polar', null],
         default: null
     },
     lastPaymentDate: {

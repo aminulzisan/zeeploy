@@ -917,54 +917,7 @@
             </div>
         </div>
 
-        <div id="payment-method-modal" class="fixed inset-0 z-60 flex items-center justify-center p-4 hidden">
-            <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
-            <div class="theme-card rounded-2xl p-6 sm:p-8 max-w-md w-full relative z-10 transform transition-all duration-300 scale-95 opacity-0"
-                id="payment-method-modal-content">
-                <h2 class="text-xl sm:text-2xl font-bold mb-2 sm:mb-4 text-center text-white">Select Payment Method</h2>
-                <p class="text-slate-300 mb-6 sm:mb-8 text-center text-sm sm:text-base">Choose how you would like to
-                    pay.</p>
-
-                <div class="space-y-3 sm:space-y-4">
-                    <!-- International -->
-                    <button id="pay-polar-btn"
-                        class="w-full flex items-center justify-between p-3 sm:p-4 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/30 transition-all group">
-                        <div class="flex items-center gap-3 sm:gap-4">
-                            <div
-                                class="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-400 group-hover:text-blue-300 group-hover:bg-blue-500/30 transition-colors">
-                                <i class="fas fa-globe text-sm sm:text-base"></i>
-                            </div>
-                            <div class="text-left">
-                                <div class="font-bold text-white text-sm sm:text-base">International (USD)</div>
-                                <div class="text-xs text-slate-400">Cards, Apple Pay, Google Pay</div>
-                            </div>
-                        </div>
-                        <i class="fas fa-chevron-right text-slate-500 group-hover:text-white transition-colors"></i>
-                    </button>
-
-                    <!-- Local (BDT) -->
-                    <button id="pay-uddoktapay-btn"
-                        class="w-full flex items-center justify-between p-3 sm:p-4 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/30 transition-all group">
-                        <div class="flex items-center gap-3 sm:gap-4">
-                            <div
-                                class="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-green-500/20 flex items-center justify-center text-green-400 group-hover:text-green-300 group-hover:bg-green-500/30 transition-colors">
-                                <span class="font-bold text-sm sm:text-base">৳</span>
-                            </div>
-                            <div class="text-left">
-                                <div class="font-bold text-white text-sm sm:text-base">Local (BDT)</div>
-                                <div class="text-xs text-slate-400">Bkash, Nagad, Rocket</div>
-                            </div>
-                        </div>
-                        <i class="fas fa-chevron-right text-slate-500 group-hover:text-white transition-colors"></i>
-                    </button>
-                </div>
-
-                <div class="text-center mt-6">
-                    <button id="payment-method-cancel-btn"
-                        class="text-slate-400 hover:text-white transition-colors text-sm">Cancel</button>
-                </div>
-            </div>
-        </div>
+        <!-- Payment method modal removed - now goes directly to Polar -->
 
         <div id="subscription-modal" class="fixed inset-0 z-60 flex items-center justify-center p-4 hidden">
             <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
@@ -974,7 +927,7 @@
                 <p class="text-slate-300 mb-4 sm:mb-8 text-center text-sm sm:text-base">Select a plan that fits your
                     needs.</p>
                 <div id="plans-container"
-                    class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-8 mb-4 sm:mb-8">
+                    class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-8 mb-4 sm:mb-8 max-w-3xl mx-auto">
                     <!-- Plan cards will be dynamically inserted here -->
                 </div>
                 <div class="text-center">
@@ -1176,10 +1129,10 @@
                             </div>
 
                             <div id="free-plan-message" class="text-center py-4 hidden">
-                                <p class="text-slate-300 mb-4">You're currently on the Free plan</p>
+                                <p class="text-slate-300 mb-4">No active subscription</p>
                                 <button id="upgrade-from-profile-btn"
                                     class="btn-primary px-6 py-2 rounded-lg font-semibold">
-                                    <i class="fas fa-rocket mr-2"></i>Upgrade Now
+                                    <i class="fas fa-rocket mr-2"></i>Start Free Trial
                                 </button>
                             </div>
                         </div>
@@ -2037,9 +1990,9 @@
             const MAIN_APP_DOMAIN = `www.${BASE_DOMAIN}`;
 
             const PLANS = {
-                free: { name: 'Free', price: 0, yearlyPrice: 0, apps: 1, ram: '256MB', cpu: '0.1 vCPU', storage: '500MB', bandwidth: '1GB/month', bandwidthGB: 1, support: 'Community' },
+                free: { name: 'Free', price: 0, yearlyPrice: 0, apps: 0, ram: '0', cpu: '0', storage: '0', bandwidth: '0', bandwidthGB: 0, support: 'None' },
                 hobby: { name: 'Hobby', price: 3.99, yearlyPrice: 39.99, apps: 5, ram: '2GB', cpu: '1 vCPU', storage: '5GB', bandwidth: '70GB/month', bandwidthGB: 70, support: 'Email' },
-                business: { name: 'Business', price: 9.99, yearlyPrice: 99.99, apps: 10, ram: '5GB', cpu: '2 vCPU', storage: '15GB', bandwidth: 'Unlimited', bandwidthGB: Infinity, support: 'Priority' }
+                business: { name: 'Business', price: 14.99, yearlyPrice: 149.99, apps: 10, ram: '5GB', cpu: '2 vCPU', storage: '15GB', bandwidth: 'Unlimited', bandwidthGB: Infinity, support: 'Priority' }
             };
 
             // Billing period state (monthly or yearly)
@@ -3129,24 +3082,13 @@
 
                     const plansToShow = [
                         {
-                            id: 'free',
-                            ...PLANS.free,
-                            description: 'For personal projects & testing.',
-                            monthlyPrice: 0,
-                            yearlyPrice: 0,
-                            priceText: '$0 / forever',
-                            buttonText: 'Stay on Free',
-                            isRecommended: false,
-                            buttonClass: 'btn-secondary'
-                        },
-                        {
                             id: 'hobby',
                             ...PLANS.hobby,
                             description: 'For indie devs & small projects.',
                             monthlyPrice: PLANS.hobby.price,
                             yearlyPrice: PLANS.hobby.yearlyPrice,
                             priceText: isYearly ? `$${PLANS.hobby.yearlyPrice} / year` : `$${PLANS.hobby.price} / month`,
-                            buttonText: 'Choose Hobby',
+                            buttonText: 'Start Free Trial',
                             isRecommended: true,
                             buttonClass: 'btn-primary'
                         },
@@ -3157,7 +3099,7 @@
                             monthlyPrice: PLANS.business.price,
                             yearlyPrice: PLANS.business.yearlyPrice,
                             priceText: isYearly ? `$${PLANS.business.yearlyPrice} / year` : `$${PLANS.business.price} / month`,
-                            buttonText: 'Choose Business',
+                            buttonText: 'Start Free Trial',
                             isRecommended: false,
                             buttonClass: 'btn-primary'
                         }
@@ -3172,9 +3114,7 @@
                         card.className = `relative plan-card rounded-2xl p-4 sm:p-6 flex flex-col ${planDetails.isRecommended ? 'recommended' : ''}`;
 
                         let features = [];
-                        if (planDetails.id === 'free') {
-                            features = [`<strong>1</strong> Project`, `<strong>256MB</strong> RAM`, `<strong>500MB</strong> Storage`, `<strong>1GB</strong> Bandwidth`];
-                        } else if (planDetails.id === 'hobby') {
+                        if (planDetails.id === 'hobby') {
                             features = [`Up to <strong>${planDetails.apps}</strong> Projects`, `<strong>${planDetails.ram}</strong> RAM`, `<strong>${planDetails.storage}</strong> Storage`, `<strong>70GB</strong> Bandwidth`];
                         } else {
                             features = [`Up to <strong>${planDetails.apps}</strong> Projects`, `<strong>${planDetails.ram}</strong> RAM`, `<strong>${planDetails.storage}</strong> Storage`, `Unlimited Bandwidth`];
@@ -3183,7 +3123,7 @@
 
                         // Calculate savings for yearly
                         let savingsHtml = '';
-                        if (isYearly && planDetails.id !== 'free') {
+                        if (isYearly) {
                             const monthlyCost = planDetails.monthlyPrice * 12;
                             const savings = monthlyCost - planDetails.yearlyPrice;
                             savingsHtml = `<p class="text-xs text-green-400 text-center mb-4">Save $${savings.toFixed(2)}/year</p>`;
@@ -3191,10 +3131,7 @@
 
                         let buttonText = planDetails.buttonText;
                         let isDisabled = false;
-                        if (isCurrentPlan && planDetails.id === 'free') {
-                            buttonText = 'Current Plan';
-                            isDisabled = true;
-                        } else if (isCurrentPlan) {
+                        if (isCurrentPlan) {
                             buttonText = isYearly ? 'Switch to Yearly' : 'Current Plan (Monthly)';
                             isDisabled = !isYearly; // Allow switching to yearly if on monthly
                         }
@@ -3204,6 +3141,7 @@
                             <h3 class="text-lg sm:text-2xl font-bold text-white mb-1 sm:mb-2 text-center">${planDetails.name}</h3>
                             <p class="text-slate-400 mb-2 sm:mb-4 text-center text-xs sm:text-sm">${planDetails.description}</p>
                             <div class="text-2xl sm:text-4xl font-bold mb-1 sm:mb-2 text-center">${planDetails.priceText}</div>
+                            <div class="text-center mb-3"><span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-500/15 border border-green-500/30 text-green-400 text-xs font-medium"><i class="fas fa-gift"></i> 3-day free trial</span></div>
                             ${savingsHtml}
                             <ul class="space-y-2 sm:space-y-3 mb-4 sm:mb-8 text-slate-300 flex-grow text-xs sm:text-sm">${featuresHtml}</ul>
                             <button class="upgrade-plan-btn ${planDetails.buttonClass} w-full py-2 sm:py-3 rounded-lg font-semibold text-sm sm:text-base ${isDisabled ? 'opacity-50 cursor-not-allowed' : ''}" data-plan="${planDetails.id}" data-billing="${billing}" ${isDisabled ? 'disabled' : ''}>${buttonText}</button>
@@ -4069,128 +4007,23 @@
                             const plan = btn.dataset.plan;
                             const billing = btn.dataset.billing || 'monthly';
 
-                            // Don't process free plan clicks
-                            if (plan === 'free') {
-                                hideModal(subscriptionModal);
-                                return;
-                            }
+                            // Show loading state on button
+                            const originalContent = btn.innerHTML;
+                            btn.innerHTML = '<i class="fas fa-spinner fa-spin mx-auto text-white"></i>';
+                            btn.disabled = true;
 
-                            // Store selected plan/billing for payment method modal
-                            window.selectedPlanForPayment = plan;
-                            window.selectedBillingForPayment = billing;
-
-                            // Update Payment Modal UI based on Settings
-                            const polarBtn = document.getElementById('pay-polar-btn');
-                            const uddoktaBtn = document.getElementById('pay-uddoktapay-btn');
-
-                            if (polarBtn) {
-                                const polarLabel = polarBtn.querySelector('.text-left .font-bold');
-                                if (!platformSettings.polarEnabled) {
-                                    polarBtn.style.opacity = '0.5';
-                                    polarBtn.style.pointerEvents = 'none';
-                                    if (polarLabel) polarLabel.innerHTML = 'International (USD) <span class="text-xs text-red-400 bg-red-400/10 px-2 py-0.5 rounded ml-2">Unavailable</span>';
-                                } else {
-                                    polarBtn.style.opacity = '1';
-                                    polarBtn.style.pointerEvents = 'auto';
-                                    if (polarLabel) polarLabel.textContent = 'International (USD)';
+                            try {
+                                const res = await api.subscribe(plan, billing);
+                                if (res.checkoutUrl) {
+                                    window.location.href = res.checkoutUrl;
+                                } else if (res.url) {
+                                    window.location.href = res.url;
                                 }
+                            } catch (error) {
+                                showNotification(`Could not initiate subscription: ${error.message}`, 'error');
+                                btn.innerHTML = originalContent;
+                                btn.disabled = false;
                             }
-
-                            if (uddoktaBtn) {
-                                const uddoktaLabel = uddoktaBtn.querySelector('.text-left .font-bold');
-                                if (!platformSettings.uddoktaPayEnabled) {
-                                    uddoktaBtn.style.opacity = '0.5';
-                                    uddoktaBtn.style.pointerEvents = 'none';
-                                    if (uddoktaLabel) uddoktaLabel.innerHTML = 'Local (BDT) <span class="text-xs text-red-400 bg-red-400/10 px-2 py-0.5 rounded ml-2">Unavailable</span>';
-                                } else {
-                                    uddoktaBtn.style.opacity = '1';
-                                    uddoktaBtn.style.pointerEvents = 'auto';
-                                    if (uddoktaLabel) uddoktaLabel.textContent = 'Local (BDT)';
-                                }
-                            }
-
-                            // Show payment method modal
-                            hideModal(subscriptionModal);
-                            setTimeout(() => {
-                                const modal = document.getElementById('payment-method-modal');
-                                const content = document.getElementById('payment-method-modal-content');
-                                if (modal && content) {
-                                    modal.classList.remove('hidden');
-                                    requestAnimationFrame(() => {
-                                        content.classList.remove('scale-95', 'opacity-0');
-                                        content.classList.add('scale-100', 'opacity-100');
-                                    });
-                                }
-                            }, 300);
-                        }
-                    }
-                },
-                {
-                    id: 'payment-method-cancel-btn', event: 'click', handler: () => {
-                        const modal = document.getElementById('payment-method-modal');
-                        const content = document.getElementById('payment-method-modal-content');
-                        // Animate out
-                        content.classList.add('scale-95', 'opacity-0');
-                        content.classList.remove('scale-100', 'opacity-100');
-                        setTimeout(() => modal.classList.add('hidden'), 300);
-                        // Re-open pricing
-                        setTimeout(() => showPricingModal(window.selectedBillingForPayment), 300);
-                    }
-                },
-                {
-                    id: 'pay-polar-btn', event: 'click', handler: async () => {
-                        const plan = window.selectedPlanForPayment;
-                        const billing = window.selectedBillingForPayment;
-                        const btn = document.getElementById('pay-polar-btn');
-
-                        // Show loading state on button
-                        const originalContent = btn.innerHTML;
-                        btn.innerHTML = '<i class="fas fa-spinner fa-spin mx-auto text-white"></i>';
-                        btn.disabled = true;
-
-                        try {
-                            const res = await api.subscribe(plan, billing);
-                            if (res.checkoutUrl) {
-                                window.location.href = res.checkoutUrl;
-                            } else if (res.url) {
-                                window.location.href = res.url;
-                            }
-                        } catch (error) {
-                            showNotification(`Could not initiate subscription: ${error.message}`, 'error');
-                            btn.innerHTML = originalContent; // Reset
-                            btn.disabled = false;
-                        }
-                    }
-                },
-                {
-                    id: 'pay-uddoktapay-btn', event: 'click', handler: async () => {
-                        const plan = window.selectedPlanForPayment;
-                        const billing = window.selectedBillingForPayment;
-                        const btn = document.getElementById('pay-uddoktapay-btn');
-
-                        // Show loading state
-                        const originalContent = btn.innerHTML;
-                        btn.innerHTML = '<i class="fas fa-spinner fa-spin mx-auto text-white"></i>';
-                        btn.disabled = true;
-
-                        try {
-                            const response = await fetch('/api/payment/initiate', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ planName: plan, period: billing })
-                            });
-
-                            const data = await response.json();
-
-                            if (response.ok && data.payment_url) {
-                                window.location.href = data.payment_url;
-                            } else {
-                                throw new Error(data.error || 'Payment initiation failed');
-                            }
-                        } catch (error) {
-                            showNotification(`Payment Error: ${error.message}`, 'error');
-                            btn.innerHTML = originalContent;
-                            btn.disabled = false;
                         }
                     }
                 },
@@ -5057,7 +4890,7 @@
             const TERMINAL_MAX_SESSION_MS = 15 * 60 * 1000; // 15 minutes
 
             // --- Platform Settings ---
-            let platformSettings = { uddoktaPayEnabled: true, polarEnabled: true };
+            let platformSettings = { polarEnabled: true };
 
             async function fetchSettings() {
                 try {

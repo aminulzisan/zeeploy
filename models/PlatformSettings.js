@@ -6,10 +6,6 @@ const platformSettingsSchema = new mongoose.Schema({
         type: String,
         default: 'platform-settings'
     },
-    uddoktaPayEnabled: {
-        type: Boolean,
-        default: true
-    },
     polarEnabled: {
         type: Boolean,
         default: true

@@ -34,7 +34,7 @@ const PaymentSchema = new mongoose.Schema({
     },
     paymentMethod: {
         type: String,
-        default: 'uddoktapay'
+        default: 'polar'
     },
     senderNumber: {
         type: String

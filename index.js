@@ -244,8 +244,8 @@ const PLANS = {
     },
     business: { // Mapped to Zeeploy Business
         name: 'Business',
-        price: 9.99,
-        yearlyPrice: 99.99,
+        price: 14.99,
+        yearlyPrice: 149.99,
         apps: 10,
         ram: '5g',
         cpu: '2.0',
@@ -609,10 +609,7 @@ async function getPlatformSettings() {
 }
 
 
-// --- UddoktaPay Configuration ---
-const UDDOKTAPAY_API_KEY = process.env.UDDOKTAPAY_API_KEY;
-const UDDOKTAPAY_BASE_URL = process.env.UDDOKTAPAY_BASE_URL || 'https://pay.uddoktapay.com';
-const EXCHANGE_RATE = 125; // 1 USD = 125 BDT
+
 
 
 // --- Middleware ---
@@ -1235,14 +1232,13 @@ app.post('/api/admin/users/:id/resources', isAdmin, async (req, res) => {
 
 app.put('/api/admin/settings', isAdmin, async (req, res) => {
     try {
-        const { uddoktaPayEnabled, polarEnabled } = req.body;
+        const { polarEnabled } = req.body;
         const settings = await getPlatformSettings();
 
-        if (typeof uddoktaPayEnabled === 'boolean') settings.uddoktaPayEnabled = uddoktaPayEnabled;
         if (typeof polarEnabled === 'boolean') settings.polarEnabled = polarEnabled;
 
         await settings.save();
-        logger.info(`[Admin] Updated platform settings: UddoktaPay=${settings.uddoktaPayEnabled}, Polar=${settings.polarEnabled}`);
+        logger.info(`[Admin] Updated platform settings: Polar=${settings.polarEnabled}`);
         res.json(settings);
     } catch (error) {
         logger.error('Failed to update settings:', error);
@@ -1255,7 +1251,6 @@ app.get('/api/settings', async (req, res) => {
     try {
         const settings = await getPlatformSettings();
         res.json({
-            uddoktaPayEnabled: settings.uddoktaPayEnabled,
             polarEnabled: settings.polarEnabled
         });
     } catch (error) {
@@ -1264,319 +1259,7 @@ app.get('/api/settings', async (req, res) => {
     }
 });
 
-// --- UddoktaPay Logic ---
 
-
-async function activatePayment(payment, verifyData) {
-    if (payment.status === 'completed') return; // Prevent double activation
-
-    logger.info(`[Payment Activation] Activating payment ${payment._id} for user ${payment.user}`);
-
-    payment.status = 'completed';
-    payment.invoiceId = verifyData.invoice_id || payment.invoiceId;
-    payment.transactionId = verifyData.transaction_id || verifyData.trx_id;
-    payment.completedAt = new Date();
-    await payment.save();
-
-    const user = await User.findById(payment.user);
-    if (!user) {
-        logger.error(`[Payment Activation] User not found for payment ${payment._id}`);
-        return;
-    }
-
-    user.plan = payment.planName;
-    user.subscriptionStatus = 'active';
-    user.paymentMethod = 'uddoktapay';
-
-    // Set Expiry
-    const durationDays = payment.period === 'yearly' ? 365 : 30;
-    user.planExpiresAt = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
-
-    // Reset Billing Cycle
-    user.bandwidthResetDate = user.planExpiresAt;
-
-    await user.save();
-
-    // Enforce Limits
-    await enforcePlanLimits(user._id, true);
-
-    // Send Notification
-    try {
-        await sendEmail({
-            to: user.email,
-            subject: 'Payment Successful - Zeeploy',
-            html: `<p>Thank you for your payment! Your plan has been upgraded to <strong>${payment.planName}</strong>.</p>`
-        });
-    } catch (e) { logger.error('Failed to send payment email', e); }
-}
-
-// --- UddoktaPay Routes ---
-app.post('/api/payment/initiate', async (req, res) => {
-    if (!req.isAuthenticated()) {
-        return res.status(401).json({ error: 'Unauthorized' });
-    }
-
-    try {
-        const settings = await getPlatformSettings();
-        if (!settings.uddoktaPayEnabled) {
-            return res.status(403).json({ error: 'UddoktaPay payments are currently disabled.' });
-        }
-        const { planName, period } = req.body;
-        const user = req.user;
-
-        if (!PLANS[planName] || planName === 'free') {
-            return res.status(400).json({ error: 'Invalid plan selected' });
-        }
-
-        if (!UDDOKTAPAY_API_KEY) {
-            logger.error('UDDOKTAPAY_API_KEY is not configured');
-            return res.status(500).json({ error: 'Payment gateway configuration error' });
-        }
-
-        // Calculate Amount
-        let amountUSD = 0;
-        if (period === 'monthly') {
-            amountUSD = PLANS[planName].price;
-        } else if (period === 'yearly') {
-            amountUSD = PLANS[planName].yearlyPrice;
-        } else {
-            return res.status(400).json({ error: 'Invalid period' });
-        }
-
-        let amountBDT = Math.ceil(amountUSD * EXCHANGE_RATE);
-
-
-
-        // Create Payment Record
-        const payment = new Payment({
-            user: user._id,
-            planName,
-            period,
-            amountUSD,
-            amountBDT,
-            status: 'pending'
-        });
-        await payment.save();
-
-        // Call UddoktaPay API
-        logger.info(`[UddoktaPay] Initiating payment for ${user.username} - Plan: ${planName}`);
-        logger.info(`[UddoktaPay] Base URL: ${UDDOKTAPAY_BASE_URL}`);
-        logger.info(`[UddoktaPay] API Key (masked): ${UDDOKTAPAY_API_KEY ? UDDOKTAPAY_API_KEY.substring(0, 8) + '...' : 'MISSING'}`);
-
-        const response = await axios.post(`${UDDOKTAPAY_BASE_URL}/api/checkout-v2`, {
-            full_name: user.username, // Using username as full name isn't ideal but works
-            email: user.email || `${user.username}@zeeploy.xyz`, // Fallback email
-            amount: amountBDT.toString(),
-            metadata: {
-                userId: user._id.toString(),
-                planName,
-                period,
-                paymentId: payment._id.toString()
-            },
-            redirect_url: `https://${MAIN_APP_DOMAIN}/api/payment/verify?payment_id=${payment._id}`,
-            cancel_url: `https://${MAIN_APP_DOMAIN}/dashboard?payment=cancelled`,
-            webhook_url: `https://${MAIN_APP_DOMAIN}/api/payment/webhook` // Optional, ensuring verification
-        }, {
-            headers: {
-                'RT-UDDOKTAPAY-API-KEY': UDDOKTAPAY_API_KEY,
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            }
-        });
-
-        if (response.data && response.data.status && response.data.payment_url) {
-            // Update payment with invoice ID immediately if available
-            if (response.data.invoice_id) {
-                payment.invoiceId = response.data.invoice_id;
-                await payment.save();
-            }
-            res.json({ payment_url: response.data.payment_url });
-        } else {
-            logger.error('UddoktaPay Error:', response.data);
-            payment.status = 'failed';
-            await payment.save();
-            res.status(500).json({ error: 'Failed to initiate payment' });
-        }
-
-    } catch (error) {
-        logger.error('Payment Initiation Error:', error);
-        res.status(500).json({ error: 'Internal Server Error' });
-    }
-});
-
-app.get('/api/payment/verify', async (req, res) => {
-    const { payment_id, invoice_id } = req.query;
-
-    if (!payment_id) {
-        return res.redirect('/dashboard?payment=error&message=missing_id');
-    }
-
-    try {
-        const payment = await Payment.findById(payment_id).populate('user');
-        if (!payment) {
-            return res.redirect('/dashboard?payment=error&message=not_found');
-        }
-
-        if (payment.status === 'completed') {
-            return res.redirect('/dashboard?payment=success');
-        }
-
-        const targetInvoiceId = invoice_id || payment.invoiceId;
-
-        if (!targetInvoiceId) {
-            return res.redirect('/dashboard?payment=processing');
-        }
-
-        // Save Invoice ID immediately if not saved (Crucial for Polling)
-        if (targetInvoiceId && !payment.invoiceId) {
-            payment.invoiceId = targetInvoiceId;
-            await payment.save();
-        }
-
-        // Verify with UddoktaPay
-        logger.info(`[UddoktaPay Verify] Verifying PaymentID: ${payment._id}, InvoiceID: ${targetInvoiceId}`);
-
-        const verifyResponse = await axios.post(`${UDDOKTAPAY_BASE_URL}/api/verify-payment`, {
-            invoice_id: targetInvoiceId
-        }, {
-            headers: {
-                'RT-UDDOKTAPAY-API-KEY': UDDOKTAPAY_API_KEY,
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            }
-        });
-
-        const data = verifyResponse.data;
-        logger.info(`[UddoktaPay Verify] Raw Response: ${JSON.stringify(data)}`);
-
-        // Check status (Case Insensitive)
-        const status = data.status ? data.status.toUpperCase() : '';
-
-        if (status === 'COMPLETED') {
-            await activatePayment(payment, data);
-            return res.redirect('/dashboard?payment=success');
-        } else if (status === 'PENDING') {
-            return res.redirect(`/dashboard?payment=pending&payment_id=${payment._id}`);
-        } else {
-            return res.redirect('/dashboard?payment=failed');
-        }
-
-    } catch (error) {
-        logger.error('Payment Verification Error:', error);
-        return res.redirect('/dashboard?payment=error');
-    }
-});
-
-// Check Payment Status (Polling)
-app.get('/api/payment/status/:id', async (req, res) => {
-    try {
-        const payment = await Payment.findById(req.params.id);
-        if (!payment) return res.status(404).json({ error: 'Not found' });
-
-        if (payment.status === 'completed') {
-            return res.json({ status: 'completed' });
-        }
-
-        // If pending, try to verify with gateway
-        const invoiceId = payment.invoiceId;
-        if (invoiceId) {
-            logger.info(`[Payment Status Check] Polling gateway for payment ${payment._id} (Invoice: ${invoiceId})`);
-            try {
-                const verifyResponse = await axios.post(`${UDDOKTAPAY_BASE_URL}/api/verify-payment`, {
-                    invoice_id: invoiceId
-                }, {
-                    headers: {
-                        'RT-UDDOKTAPAY-API-KEY': UDDOKTAPAY_API_KEY,
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json'
-                    }
-                });
-
-                const data = verifyResponse.data;
-                const status = data.status ? data.status.toUpperCase() : '';
-
-                if (status === 'COMPLETED') {
-                    await activatePayment(payment, data);
-                    return res.json({ status: 'completed' });
-                }
-            } catch (e) {
-                logger.error('Polling verification failed', e.message);
-            }
-        }
-
-        res.json({ status: payment.status });
-    } catch (e) {
-        logger.error('Status Check Error', e);
-        res.status(500).json({ error: 'Internal Error' });
-    }
-});
-
-// Use raw body for webhook if needed, but UddoktaPay sends JSON. 
-// Standard json parser is fine as long as we don't verify signature with raw body (UddoktaPay sends API key in header usually).
-app.post('/api/payment/webhook', async (req, res) => {
-    // 1. Verify API Key
-    const receivedKey = req.headers['rt-uddoktapay-api-key'];
-    if (receivedKey !== UDDOKTAPAY_API_KEY) {
-        logger.warn('[UddoktaPay Webhook] Invalid API Key received');
-        return res.status(401).send('Unauthorized');
-    }
-
-    try {
-        const { invoice_id, metadata } = req.body;
-
-        if (!invoice_id) {
-            return res.status(400).send('Missing invoice_id');
-        }
-
-        // 2. Verify with UddoktaPay (Security)
-        logger.info(`[UddoktaPay Webhook] Verifying InvoiceID: ${invoice_id}`);
-
-        const verifyResponse = await axios.post(`${UDDOKTAPAY_BASE_URL}/api/verify-payment`, {
-            invoice_id: invoice_id
-        }, {
-            headers: {
-                'RT-UDDOKTAPAY-API-KEY': UDDOKTAPAY_API_KEY,
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            }
-        });
-
-        const data = verifyResponse.data;
-        logger.info(`[UddoktaPay Webhook] Raw Response: ${JSON.stringify(data)}`);
-
-        // 3. Process if Completed
-        const status = data.status ? data.status.toUpperCase() : '';
-
-        if (status === 'COMPLETED') {
-            // Find payment
-            let payment;
-            // 4. Find Payment Strategy
-            if (data.metadata && data.metadata.paymentId) {
-                payment = await Payment.findById(data.metadata.paymentId).populate('user');
-            } else if (metadata && metadata.paymentId) {
-                payment = await Payment.findById(metadata.paymentId).populate('user');
-            }
-
-            if (!payment) {
-                payment = await Payment.findOne({ invoiceId: invoice_id }).populate('user');
-            }
-
-            if (payment) {
-                await activatePayment(payment, data);
-                return res.send('OK');
-            } else {
-                logger.error(`[UddoktaPay Webhook] Payment not found for invoice ${invoice_id}`);
-                return res.status(404).send('Payment not found');
-            }
-        } else {
-            return res.send('Ignored: Not completed');
-        }
-
-    } catch (error) {
-        logger.error('Webhook Error:', error);
-        res.status(500).send('Internal Server Error');
-    }
-});
 
 
 // --- Lead Tracking ---
@@ -5834,11 +5517,15 @@ app.post('/api/polar/subscribe', ensureApiAuthenticated, ensureEmailProvided, [
             return res.status(400).json({ error: 'Invalid plan configuration.' });
         }
 
-        // Create checkout session with Polar
+        // Create checkout session with Polar (with 3-day free trial)
         const checkoutData = {
             products: [productId],
             success_url: `https://${MAIN_APP_DOMAIN}/dashboard?payment=success`,
             customer_email: user.email,
+            trial_period: {
+                unit: 'day',
+                duration: 3
+            },
             metadata: {
                 userId: user._id.toString(),
                 plan: plan,
@@ -5942,7 +5629,7 @@ app.post('/api/polar/cancel-subscription', ensureApiAuthenticated, async (req, r
         }
 
         if (user.plan === 'free') {
-            return res.status(400).json({ error: 'You are already on the free plan.' });
+            return res.status(400).json({ error: 'You don\'t have an active subscription.' });
         }
 
         logger.info(`[Polar Cancel] Canceling subscription for user ${user.username}, subscription ID: ${user.polarSubscriptionId}`);
