@@ -3763,24 +3763,12 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
         try {
             appendToLog(`--- NEW DEPLOYMENT: ${new Date().toISOString()} ---`);
 
-            // ZERO-DOWNTIME LOGIC: We do NOT kill the old deployment here.
-            // We keep it running until the NEW one is healthy.
-            // We just fetch the info to clean up LATER.
+            // EARLY CLEANUP: The user requested no running deployment during redeployment.
+            // We check for an active deployment to terminate it shortly.
             const oldDeployment = activeDeployments[repoUrl];
             if (oldDeployment) {
-                appendToLog(`Found active deployment on port ${oldDeployment.port}. Will keep running until new version is healthy.`);
+                appendToLog(`Found active deployment on port ${oldDeployment.port}. Will terminate before redeployment starts.`);
             }
-
-            // Ensure we don't hold onto the old "active" reference in a way that blocks new deployment tracking
-            // actually `activeDeployments[repoUrl]` will be overwritten, which is fine, as long as we kept `oldDeployment` var.
-
-            try {
-                // We still need to ensure the SPECIFIC container name we want to use is free.
-                // Since we use the same container name (repo-based), we actually CANNOT run two containers with same name.
-                // PROBLEM: Docker container names must be unique.
-                // FIX: We must use a unique container name for the NEW deployment (e.g. append timestamp).
-                // AND we need to update the `imageName` too if we want to be safe, but image name reuse is fine.
-            } catch (err) { }
 
             appendToLog(`Starting deployment for ${repoName} on port ${newPort} (Targeting internal port ${containerPort})...`);
 
@@ -3889,6 +3877,83 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
 
                 await deployment.save();
                 appendToLog('Deployment record updated.');
+            }
+
+            // --- 1. Determine Server and Early Cleanup ---
+            let targetServer = null;
+            let isRemote = false;
+            let logStreamProcess = null;
+
+            if (deployment.server) {
+                targetServer = await ServerModel.findById(deployment.server);
+            } else {
+                const activeWorker = await ServerModel.findOne({ status: 'active', type: 'worker', isFull: false });
+                if (activeWorker) {
+                    targetServer = activeWorker;
+                    deployment.server = targetServer._id;
+                    await deployment.save();
+                }
+            }
+
+            if (targetServer && targetServer.type === 'worker') isRemote = true;
+
+            appendToLog('Removing old containers before starting redeployment (No Background Build)...');
+            try {
+                const containerPrefix = imageName;
+                const filterCmdArgs = ['ps', '-a', '--filter', `name=^${containerPrefix}`, '--format', '{{.Names}}'];
+                
+                let containerList = [];
+                if (isRemote && targetServer) {
+                    const sshConfig = {
+                        host: targetServer.ip,
+                        username: targetServer.username,
+                        password: targetServer.password ? decrypt(targetServer.password) : undefined,
+                        privateKey: targetServer.privateKey ? decrypt(targetServer.privateKey) : undefined
+                    };
+                    const cleanupConn = await connectSSH(sshConfig);
+                    const listRes = await execCommand(cleanupConn, `docker ps -a --filter "name=${containerPrefix}" --format '{{.Names}}'`);
+                    containerList = listRes.stdout.trim().split('\n').filter(Boolean);
+                    
+                    let removedCount = 0;
+                    for (const oldName of containerList) {
+                        try {
+                            await execCommand(cleanupConn, `docker rm -f ${oldName}`);
+                            removedCount++;
+                            appendToLog(`Removed old remote container: ${oldName}`);
+                        } catch (e) {
+                            appendToLog(`Warning: Could not remove remote ${oldName}: ${e.message}`);
+                        }
+                    }
+                    if (removedCount > 0) appendToLog(`Cleaned up ${removedCount} old remote container(s).`);
+                    cleanupConn.end();
+                } else {
+                    const { stdout: allContainers } = await spawnPromise('docker', filterCmdArgs);
+                    containerList = allContainers.trim().split('\n').filter(Boolean);
+                    
+                    let removedCount = 0;
+                    for (const oldName of containerList) {
+                        try {
+                            await spawnPromise('docker', ['rm', '-f', oldName]);
+                            removedCount++;
+                            appendToLog(`Removed old container: ${oldName}`);
+                        } catch (e) {
+                            appendToLog(`Warning: Could not remove ${oldName}: ${e.message}`);
+                        }
+                    }
+                    if (removedCount > 0) appendToLog(`Cleaned up ${removedCount} old container(s).`);
+                    else appendToLog('No old containers found.');
+                }
+
+                if (oldDeployment) {
+                    if (oldDeployment.logStreamProcess) {
+                        try { oldDeployment.logStreamProcess.kill('SIGTERM'); } catch (e) { }
+                    }
+                    if (oldDeployment.port && oldDeployment.port !== newPort) {
+                        releasePort(oldDeployment.port);
+                    }
+                }
+            } catch (err) {
+                appendToLog(`Warning: Early cleanup encountered an error: ${err.message}`);
             }
 
             const planLimits = getUserLimits(user);
@@ -4120,24 +4185,7 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             }
 
             // --- MULTI-VPS LOGIC ---
-            let targetServer = null;
-            let isRemote = false;
-            let logStreamProcess = null;
-
-            // 1. Determine Server
-            if (deployment.server) {
-                targetServer = await ServerModel.findById(deployment.server);
-            } else {
-                // Prefer worker if available
-                const activeWorker = await ServerModel.findOne({ status: 'active', type: 'worker', isFull: false });
-                if (activeWorker) {
-                    targetServer = activeWorker;
-                    deployment.server = targetServer._id;
-                    await deployment.save();
-                }
-            }
-
-            if (targetServer && targetServer.type === 'worker') isRemote = true;
+            // targetServer, isRemote, logStreamProcess already determined during early cleanup
 
             if (isRemote) {
                 appendToLog(`🚀 Deploying to remote server: ${targetServer.name} (${targetServer.ip})...`);
@@ -4414,28 +4462,31 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
             appendToLog(`Traffic switched to new container on port ${newPort}.`);
 
             // 3. Cleanup ALL old containers for this app (handles orphans from cancelled deploys)
-            appendToLog('Cleaning up all old containers for this app...');
+            appendToLog('Finalizing container cleanup...');
             try {
-                const containerPrefix = imageName; // e.g. zeeploy-app-userid-reponame
-                const { stdout: allContainers } = await spawnPromise('docker', [
-                    'ps', '-a', '--filter', `name=${containerPrefix}`, '--format', '{{.Names}}'
-                ]);
-                const containerList = allContainers.trim().split('\n').filter(Boolean);
-                let removedCount = 0;
-                for (const oldName of containerList) {
-                    if (oldName === containerName) continue; // Skip the new one we just started
-                    try {
-                        await spawnPromise('docker', ['rm', '-f', oldName]);
-                        removedCount++;
-                        appendToLog(`Removed old container: ${oldName}`);
-                    } catch (e) {
-                        appendToLog(`Warning: Could not remove ${oldName}: ${e.message}`);
+                const containerPrefix = imageName;
+                if (isRemote && targetServer) {
+                    const sshConfig = {
+                        host: targetServer.ip,
+                        username: targetServer.username,
+                        password: targetServer.password ? decrypt(targetServer.password) : undefined,
+                        privateKey: targetServer.privateKey ? decrypt(targetServer.privateKey) : undefined
+                    };
+                    const cleanupConn = await connectSSH(sshConfig);
+                    const listRes = await execCommand(cleanupConn, `docker ps -a --filter "name=${containerPrefix}" --format '{{.Names}}'`);
+                    const containerList = listRes.stdout.trim().split('\n').filter(Boolean);
+                    for (const oldName of containerList) {
+                        if (oldName === containerName) continue;
+                        try { await execCommand(cleanupConn, `docker rm -f ${oldName}`); } catch(e) {}
                     }
-                }
-                if (removedCount > 0) {
-                    appendToLog(`Cleaned up ${removedCount} old container(s).`);
+                    cleanupConn.end();
                 } else {
-                    appendToLog('No old containers to clean up.');
+                    const { stdout: allContainers } = await spawnPromise('docker', ['ps', '-a', '--filter', `name=${containerPrefix}`, '--format', '{{.Names}}']);
+                    const containerList = allContainers.trim().split('\n').filter(Boolean);
+                    for (const oldName of containerList) {
+                        if (oldName === containerName) continue;
+                        try { await spawnPromise('docker', ['rm', '-f', oldName]); } catch(e) {}
+                    }
                 }
 
                 // Kill old log stream if tracked
