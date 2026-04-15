@@ -4184,6 +4184,26 @@ async function triggerDirectExecutionDeployment(user, repoUrl, buildCommand, sta
                 appendToLog('Generated optimized Dockerfile (no existing Dockerfile found).');
             }
 
+            // --- EXTRACT EXPOSE PORT FROM DOCKERFILE ---
+            if (fs.existsSync(dockerfilePath)) {
+                try {
+                    const dfContent = fs.readFileSync(dockerfilePath, 'utf8');
+                    // Find `EXPOSE 80` or `EXPOSE 80/tcp`
+                    const exposeMatch = dfContent.match(/^\s*EXPOSE\s+(\d+)/im);
+                    if (exposeMatch) {
+                        const exposedPort = parseInt(exposeMatch[1], 10);
+                        if (exposedPort && exposedPort !== containerPort) {
+                            appendToLog(`✓ Detected EXPOSE ${exposedPort} in Dockerfile. Adjusting container port to ${exposedPort}.`);
+                            containerPort = exposedPort;
+                            deployment.containerPort = containerPort;
+                            await deployment.save();
+                        }
+                    }
+                } catch (err) {
+                    appendToLog(`⚠ Could not parse Dockerfile EXPOSE port: ${err.message}`);
+                }
+            }
+
             // --- MULTI-VPS LOGIC ---
             // targetServer, isRemote, logStreamProcess already determined during early cleanup
 
