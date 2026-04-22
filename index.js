@@ -259,6 +259,16 @@ const PLANS = {
     }
 };
 
+const ADMIN_EMAILS = ['aminulzisan76@gmail.com'];
+
+function isPrivilegedAccount(user) {
+    return !!user && (
+        ADMIN_EMAILS.includes(user.email) ||
+        user.role === 'admin' ||
+        user.role === 'owner'
+    );
+}
+
 
 // Helper to escape shell arguments for SSH commands (even if we sanitize elsewhere, this is defense-in-depth)
 function escapeShellArg(arg) {
@@ -294,14 +304,16 @@ const upload = multer({
 
 // --- Helper: Get User Limits (Custom or Plan) ---
 function getUserLimits(user) {
-    if (user && (user.email === 'aminulzisan76@gmail.com' || user.role === 'admin' || user.role === 'owner')) {
+    if (isPrivilegedAccount(user)) {
         return {
             name: 'Admin Plan',
             ram: 'Unlimited',
             cpu: 'Unlimited',
             storage: 'Unlimited',
+            storageBytes: Infinity,
             apps: Infinity,
-            bandwidthGB: Infinity
+            bandwidthGB: Infinity,
+            terminalBandwidthGB: Infinity
         };
     }
     if (user.customLimits && user.customLimits.enabled) {
@@ -312,7 +324,10 @@ function getUserLimits(user) {
             ram: user.customLimits.ram || plan.ram,
             cpu: user.customLimits.cpu || plan.cpu,
             storage: user.customLimits.storage || plan.storage,
-            apps: user.customLimits.apps || plan.apps
+            storageBytes: plan.storageBytes,
+            apps: user.customLimits.apps || plan.apps,
+            bandwidthGB: plan.bandwidthGB,
+            terminalBandwidthGB: plan.terminalBandwidthGB
         };
     }
     return PLANS[user.plan] || PLANS.free;
@@ -6409,6 +6424,13 @@ app.post('/api/polar/webhook', async (req, res) => {
                     logger.info(`[Polar Webhook] User ${user.username} activated on plan ${user.plan}`);
                     await enforcePlanLimits(user._id, true);
                 } else if (subStatus === 'past_due' || subStatus === 'unpaid') {
+                    if (isPrivilegedAccount(user)) {
+                        logger.info(`[Polar Webhook] Ignoring ${subStatus} downgrade for privileged account ${user.username}.`);
+                        user.paymentMethod = 'polar';
+                        await user.save();
+                        return res.status(200).send('Webhook received');
+                    }
+
                     // Payment FAILED — downgrade to free and pause apps
                     logger.warn(`[Polar Webhook] Payment failed for ${user.username}. Status: ${subStatus}. Downgrading to free.`);
                     user.plan = 'free';
@@ -6433,6 +6455,13 @@ app.post('/api/polar/webhook', async (req, res) => {
             // Find user by subscription ID
             const user = await User.findOne({ polarSubscriptionId: subscription.id });
             if (user) {
+                if (isPrivilegedAccount(user)) {
+                    logger.info(`[Polar Webhook] Ignoring ${type} downgrade for privileged account ${user.username}.`);
+                    user.paymentMethod = 'polar';
+                    await user.save();
+                    return res.status(200).send('Webhook received');
+                }
+
                 if (type === 'subscription.revoked') {
                     // Period has ended — downgrade immediately
                     user.plan = 'free';
@@ -6753,10 +6782,8 @@ async function enforcePlanLimits(userId, shouldResume = false) {
     const user = await User.findById(userId);
     if (!user) return;
 
-    // Owner gets unlimited apps
-    const ADMIN_EMAILS = ['aminulzisan76@gmail.com'];
-    if (ADMIN_EMAILS.includes(user.email)) {
-        logger.info(`[Limits] Skipping limit check for owner account: ${user.username}`);
+    if (isPrivilegedAccount(user)) {
+        logger.info(`[Limits] Skipping limit enforcement for privileged account: ${user.username}`);
         return;
     }
 
@@ -6863,7 +6890,9 @@ async function checkExpiredSubscriptions() {
             },
             planExpiresAt: {
                 $lte: now
-            }
+            },
+            role: { $ne: 'admin' },
+            email: { $nin: ADMIN_EMAILS }
         });
 
         if (expiredUsers.length > 0) {
@@ -6898,8 +6927,7 @@ app.post('/api/admin/enforce-free-limits', ensureAuthenticated, ensureAdmin, asy
 
         for (const user of freeUsers) {
             // Skip admins
-            const ADMIN_EMAILS = ['aminulzisan76@gmail.com'];
-            if (ADMIN_EMAILS.includes(user.email)) continue;
+            if (isPrivilegedAccount(user)) continue;
 
             const runningDeployments = await Deployment.find({
                 userId: user._id,
@@ -7014,7 +7042,8 @@ async function checkBandwidthUsage() {
 
         // --- NEW: Sweeper for Inactive Users with Running Apps ---
         // This catches cases where status changed but apps didn't stop (e.g., server restart)
-        const inactiveUsers = await User.find({ subscriptionStatus: 'inactive' });
+        const inactiveUsers = (await User.find({ subscriptionStatus: 'inactive' }))
+            .filter(user => !isPrivilegedAccount(user));
         const inactiveUserIds = inactiveUsers.map(u => u._id);
 
         if (inactiveUserIds.length > 0) {
@@ -7951,7 +7980,9 @@ async function startServer() {
                     plan: { $ne: 'free' },
                     polarSubscriptionId: { $exists: true, $ne: null },
                     currentPeriodEnd: { $exists: true, $lt: now },
-                    subscriptionStatus: { $nin: ['cancelled', 'inactive'] }
+                    subscriptionStatus: { $nin: ['cancelled', 'inactive'] },
+                    role: { $ne: 'admin' },
+                    email: { $nin: ADMIN_EMAILS }
                 });
 
                 if (failedUsers.length === 0) {
@@ -7959,6 +7990,11 @@ async function startServer() {
                 } else {
                     logger.warn(`[Retroactive Fix] Found ${failedUsers.length} user(s) with expired periods still on paid plans. Downgrading...`);
                     for (const user of failedUsers) {
+                        if (isPrivilegedAccount(user)) {
+                            logger.info(`[Retroactive Fix] Skipping privileged account: ${user.username}`);
+                            continue;
+                        }
+
                         const oldPlan = user.plan;
                         user.plan = 'free';
                         user.subscriptionStatus = 'inactive';
