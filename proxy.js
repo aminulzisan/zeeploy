@@ -41,6 +41,17 @@ const app = express();
 // Trust Caddy reverse proxy for accurate IP detection
 app.set('trust proxy', 1);
 
+function normalizeAssetContentType(req, proxyRes) {
+    const requestPath = (req.originalUrl || req.url || '').split('?')[0].toLowerCase();
+    const currentType = String(proxyRes.headers['content-type'] || '').toLowerCase();
+
+    // Some upstream app servers fall back to a generic content type for AVIF assets.
+    // Normalize it here so browsers render the image instead of treating it as an unknown file.
+    if (requestPath.endsWith('.avif') && (!currentType || currentType.startsWith('application/octet-stream'))) {
+        proxyRes.headers['content-type'] = 'image/avif';
+    }
+}
+
 // MEMORY LEAK FIX: Cache proxy instances by host:port to prevent creating new ones per request
 const proxyCache = new Map();
 
@@ -80,6 +91,9 @@ function getOrCreateProxy(port, host = 'localhost') {
                     proxyReq.setHeader('Origin', newOrigin);
                     // logger.debug(`[Proxy] Sanitized Origin header: ${req.headers.origin} -> ${newOrigin}`);
                 }
+            },
+            proxyRes: (proxyRes, req, res) => {
+                normalizeAssetContentType(req, proxyRes);
             }
         }
     });
