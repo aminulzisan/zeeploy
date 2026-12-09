@@ -183,7 +183,7 @@ function setupTerminalNamespace(io, sessionMiddleware, PLANS) {
 
                 // --- PLAN GATE ---
                 let plan = PLANS[user.plan] || PLANS['free'];
-                if (user.email === 'aminulzisan76@gmail.com' || user.role === 'admin' || user.role === 'owner') {
+                if (user.role === 'admin' || user.role === 'owner') {
                     plan = { ...plan, terminalBandwidthGB: Infinity, storageBytes: Infinity, storage: 'Unlimited' };
                 }
                 if (plan.terminalBandwidthGB === 0) {

@@ -1,4 +1,18 @@
+# Dependencies & Build Artifacts
+node_modules/
+public/style.css
+
+# Environment & Secrets
 .env
+.env.*
+!.env.example
 *.pem
-.env
-private-key.pem
+*.key
+
+# Runtime Data & Logs
+logs/
+repos/
+uploads/
+backups/
+deployments/
+*.log

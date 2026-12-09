@@ -9,7 +9,7 @@
     "build": "tailwindcss -i ./input.css -o ./public/style.css --minify"
   },
   "author": "aminulzisan",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "adm-zip": "^0.5.16",
     "axios": "^1.7.2",

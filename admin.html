@@ -2150,8 +2150,8 @@
                         // Optional: update avatar if img exists
                     }
 
-                    // Show Backup Button
-                    if (user.email === 'aminulzisan76@gmail.com') {
+                    // Show Backup Button for admin/owner roles
+                    if (user.role === 'admin' || user.role === 'owner') {
                         const container = document.getElementById('backupDownloadContainer');
                         if (container) container.style.display = 'block';
                     }

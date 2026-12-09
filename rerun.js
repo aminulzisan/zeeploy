@@ -1,7 +1,11 @@
 require('dotenv').config();
 const axios = require('axios');
 
-const ADMIN_SECRET = process.env.ADMIN_SECRET || 'zeeploy-admin-secret-key';
+const ADMIN_SECRET = process.env.ADMIN_SECRET;
+if (!ADMIN_SECRET) {
+    console.error('Error: ADMIN_SECRET environment variable is required.');
+    process.exit(1);
+}
 const PORT = process.env.PORT || 3000;
 const API_URL = `http://127.0.0.1:${PORT}/api/admin/redeploy-all`;
 

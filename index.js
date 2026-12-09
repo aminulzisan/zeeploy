@@ -197,10 +197,10 @@ if (!SERVER_IP) {
 const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET;
 
 // --- Admin Configuration ---
-// Load admin GitHub IDs from environment variable, fallback to hardcoded for backward compatibility
+// Load admin GitHub IDs from environment variable
 const ADMIN_GITHUB_IDS = process.env.ADMIN_GITHUB_IDS
-    ? process.env.ADMIN_GITHUB_IDS.split(',').map(id => id.trim())
-    : ['113408314'];
+    ? process.env.ADMIN_GITHUB_IDS.split(',').map(id => id.trim()).filter(Boolean)
+    : [];
 
 
 // --- Polar.sh Configuration ---
@@ -259,7 +259,7 @@ const PLANS = {
     }
 };
 
-const ADMIN_EMAILS = ['aminulzisan76@gmail.com'];
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim()).filter(Boolean);
 
 function isPrivilegedAccount(user) {
     return !!user && (
@@ -864,14 +864,13 @@ app.use(async (req, res, next) => {
 
 // --- Admin Middleware (Unified) ---
 function isAdmin(req, res, next) {
-    const ADMIN_EMAILS = ['aminulzisan76@gmail.com'];
     const ADMIN_SECRET = process.env.ADMIN_SECRET;
 
     // Allow access via admin secret header
     if (ADMIN_SECRET && req.headers['x-admin-secret'] === ADMIN_SECRET) return next();
 
-    // Allow access if user has admin role OR admin email
-    if (req.isAuthenticated() && req.user && (req.user.role === 'admin' || ADMIN_EMAILS.includes(req.user.email))) {
+    // Allow access if user has admin/owner role OR configured admin email
+    if (req.isAuthenticated() && req.user && (req.user.role === 'admin' || req.user.role === 'owner' || ADMIN_EMAILS.includes(req.user.email))) {
         return next();
     }
     // If accessing API, return 403
@@ -1778,18 +1777,8 @@ app.use((req, res, next) => {
             'package.json', 'package-lock.json', 'index.js', 'proxy.js',
             'Caddyfile', 'Dockerfile', 'docker-compose.yml',
             'ecosystem.config.js', 'README.md', 'README_PROXY.md',
-            'backup.js', 'debug_mongo.js', 'manual_cleanup.js',
-            'rerun.js', 'revoke_admin.js', 'temp_js_check.js',
-            'verify_fix.js', 'verify_host_header.js', 'verify_socket_fix.js',
-            'reproduce_issue.js', 'admin_magic_link.txt', 'terminal.js',
-            'tailwind.config.js', 'input.css', 'package.json', 'package-lock.json', 'index.js', 'proxy.js',
-            'Caddyfile', 'Dockerfile', 'docker-compose.yml',
-            'ecosystem.config.js', 'README.md', 'README_PROXY.md',
-            'backup.js', 'debug_mongo.js', 'manual_cleanup.js',
-            'rerun.js', 'revoke_admin.js', 'temp_js_check.js',
-            'verify_fix.js', 'verify_host_header.js', 'verify_socket_fix.js',
-            'reproduce_issue.js', 'admin_magic_link.txt', 'terminal.js',
-            'tailwind.config.js', 'input.css'
+            'rerun.js', 'terminal.js',
+            'tailwind.config.js', 'input.css', '.env', '.env.example'
         ];
         // Check if the request path *ends* with any of these filenames (to catch /index.js)
         if (sensitiveFiles.some(file => req.path.endsWith('/' + file) || req.path === '/' + file)) {
@@ -2044,14 +2033,13 @@ function ensurePaidSubscription(req, res, next) {
 
 
 function ensureAdmin(req, res, next) {
-    const ADMIN_EMAILS = ['aminulzisan76@gmail.com'];
     const ADMIN_SECRET = process.env.ADMIN_SECRET;
 
     // Allow access via admin secret header
     if (ADMIN_SECRET && req.headers['x-admin-secret'] === ADMIN_SECRET) return next();
 
-    // Allow access if user has admin role OR admin email
-    if (req.user && (req.user.role === 'admin' || ADMIN_EMAILS.includes(req.user.email))) {
+    // Allow access if user has admin/owner role OR configured admin email
+    if (req.user && (req.user.role === 'admin' || req.user.role === 'owner' || ADMIN_EMAILS.includes(req.user.email))) {
         return next();
     }
     res.status(403).json({
@@ -2153,10 +2141,10 @@ app.get('/blogs/:pagename', (req, res) => {
 
 // --- NEW: Admin Download Backup API ---
 app.get('/api/admin/download-backup', ensureAuthenticated, ensureAdmin, (req, res) => {
-    // STRICT SECURITY: Only main admin can download
-    const MAIN_ADMIN_EMAIL = 'aminulzisan76@gmail.com';
-    if (req.user.email !== MAIN_ADMIN_EMAIL) {
-        return res.status(403).send('Access Denied: Only the Main Admin can download backups.');
+    // STRICT SECURITY: Only configured admin/owner accounts can download
+    const isAllowed = req.user.role === 'owner' || req.user.role === 'admin' || ADMIN_EMAILS.includes(req.user.email);
+    if (!isAllowed) {
+        return res.status(403).send('Access Denied: Only administrators can download backups.');
     }
 
     const backupPath = path.join(__dirname, 'backups', 'zeeploy-backup.zip');
