@@ -1,8 +1,22 @@
 {
   "name": "zeeploy",
   "version": "1.0.0",
-  "description": "A Next-Gen PaaS cloud hosting and deployment platform.",
+  "description": "Self-hosted Node.js PaaS cloud hosting and deployment platform with Docker, Caddy on-demand TLS proxy, GitHub webhooks, and web terminal.",
   "main": "index.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aminulzisan/zeeploy.git"
+  },
+  "keywords": [
+    "paas",
+    "self-hosted",
+    "nodejs",
+    "docker",
+    "caddy",
+    "reverse-proxy",
+    "deployment-platform",
+    "open-source"
+  ],
   "scripts": {
     "start": "node index.js",
     "build:css": "tailwindcss -i ./input.css -o ./public/style.css --watch",
